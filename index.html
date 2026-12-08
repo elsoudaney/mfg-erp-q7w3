@@ -443,6 +443,116 @@ function viewPipeline(){
     <div class="h2">All orders</div><div class="pbody tight">${table('pipeline',cols,rows)}</div>
     <div class="note">Click any row to open it. Stage is derived from the order type, its status and its payments.</div></div></section>`;
 }
+/* ================= Phase 3: Planning, Ledger, People, Reports ================= */
+const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
+/* ---------- Ledger ---------- */
+function viewLedger(){
+  const sel=ui.sel.ledger,cur=ui.draft.ledger;
+  const cols=[{k:'date',label:'Date',fmt:fmtD},{k:'dir',label:'In / Out'},
+    {k:'cat',label:'Category'},{k:'partyName',label:'Party',get:e=>e.customer||e.supplierName||''},
+    {k:'ref',label:'Reference'},{k:'amount',label:'Amount',num:1,fmt:money},
+    {k:'method',label:'Method'},{k:'notes',label:'Notes'}];
+  const left=panel('Ledger',`<div class="pbody tight">${table('ledger',cols,DB.ledger||[])}<div class="toolbar"><button class="btn" data-act="ledger-new">+ New Entry</button><span class="note">${(DB.ledger||[]).length} entries</span></div></div>`);
+  const m=today().slice(0,7),rows=(DB.ledger||[]).filter(e=>(e.date||'').slice(0,7)===m);
+  const inn=rows.filter(e=>e.dir==='In').reduce((a,e)=>a+num(e.amount),0),out=rows.filter(e=>e.dir==='Out').reduce((a,e)=>a+num(e.amount),0);
+  const sum=`<div class="kpis"><div class="kpi"><b>${money(inn)}</b><span>Money in</span></div><div class="kpi"><b>${money(out)}</b><span>Money out</span></div><div class="kpi"><b>${money(inn-out)}</b><span>Net</span></div></div><div class="note">This month · ${rows.length} entries</div>`;
+  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New Entry':'Entry'}</div><div class="pbody"><div class="form">
+      ${fld('Date','date',cur.date,{type:'date'})}${fld('Direction','dir',cur.dir,{opts:['In','Out']})}
+      ${fld('Category','cat',cur.cat,{opts:DB.moneyCats})}${fld('Method','method',cur.method,{opts:DB.payMethods})}
+      ${fld('Customer','customer',cur.customer,{opts:DB.customers.map(c=>c.name),blank:1})}${fld('Supplier','supplierName',cur.supplierName,{opts:DB.suppliers.map(s=>s.name),blank:1})}
+      ${fld('Reference','ref',cur.ref)}${fld('Amount','amount',cur.amount,{type:'number',step:'0.01'})}
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+    <div class="btns"><button class="btn" data-act="ledger-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="ledger-del">Delete</button>'}</div>${sum}</div></section>`:panel('Ledger Entry','<div class="empty">Select an entry or press New</div>');
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
+}
+/* ---------- People ---------- */
+function viewPeople(){
+  const sel=ui.sel.people,cur=ui.draft.people;
+  const cols=[{k:'name',label:'Name'},{k:'role',label:'Role'},
+    {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
+    {k:'rate',label:'Rate / h',num:1,fmt:money},{k:'phone',label:'Phone'}];
+  const left=panel('People',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Person</button><span class="note">${DB.employees.length} people</span></div></div>`);
+  let right;
+  if(!cur){right=panel('Person Details','<div class="empty">Select a person or press New</div>')}
+  else{
+    const te=(DB.timeEntries||[]).filter(t=>t.emp===cur.id);
+    const hrs=te.reduce((a,t)=>a+num(t.hours),0);
+    const rows=te.map(t=>{const o=DB.orders.find(x=>x.id===t.order);return `<tr><td>${fmtD(t.date)}</td><td>${esc(o?o.num:'')}</td><td class="num">${num(t.hours).toFixed(2)}</td><td>${esc(t.notes||'')}</td><td><button class="clr" data-tedel="${t.id}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No time entries yet</td></tr>';
+    right=`<section class="panel"><div class="phead">${sel==='new'?'New Person':'Person Details'}</div><div class="pbody"><div class="form">
+      ${fld('Name','name',cur.name,{req:1,full:1})}${fld('Role','role',cur.role,{opts:DB.roles,blank:1})}
+      ${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1})}
+      ${fld('Rate / hour','rate',cur.rate,{type:'number',step:'0.01'})}${fld('Phone','phone',cur.phone)}
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+      <div class="btns"><button class="btn" data-act="person-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
+      <div class="kpis"><div class="kpi"><b>${hrs.toFixed(2)}</b><span>Hours logged</span></div><div class="kpi"><b>${money(hrs*num(cur.rate))}</b><span>Labour value</span></div><div class="kpi"><b>${te.length}</b><span>Entries</span></div></div>
+      <div class="h2">Time Entries</div><div class="scroll"><table><thead><tr><th>Date</th><th>Work Order</th><th class="num">Hours</th><th>Notes</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="mini"><input type="date" id="tedate" value="${today()}"><select id="teorder"><option value="">No order</option>${DB.orders.filter(o=>o.type==='Work Order').map(o=>`<option value="${o.id}">${esc(o.num)}</option>`).join('')}</select><input type="number" id="tehours" placeholder="Hours" step="0.25" style="max-width:80px"><input id="tenotes" placeholder="Notes"><button class="btn" data-act="te-add">Add</button></div>
+      </div></section>`;
+  }
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
+}
+/* ---------- Reports ---------- */
+function viewReports(){
+  const m=ui.rmonth||today().slice(0,7);
+  const rows=(DB.ledger||[]).filter(e=>(e.date||'').slice(0,7)===m);
+  const cat={};rows.forEach(e=>{const k=e.cat||'Other';cat[k]=cat[k]||{In:0,Out:0};cat[k][e.dir]+=num(e.amount)});
+  const inn=rows.filter(e=>e.dir==='In').reduce((a,e)=>a+num(e.amount),0),out=rows.filter(e=>e.dir==='Out').reduce((a,e)=>a+num(e.amount),0);
+  const pl=`<div class="scroll"><table><thead><tr><th>Category</th><th class="num">Money in</th><th class="num">Money out</th><th class="num">Net</th></tr></thead><tbody>
+    ${Object.keys(cat).sort().map(k=>`<tr><td>${esc(k)}</td><td class="num">${money(cat[k].In)}</td><td class="num">${money(cat[k].Out)}</td><td class="num">${money(cat[k].In-cat[k].Out)}</td></tr>`).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No entries this month</td></tr>'}
+    <tr style="font-weight:800;background:#f6c453"><td>Profit and loss</td><td class="num">${money(inn)}</td><td class="num">${money(out)}</td><td class="num">${money(inn-out)}</td></tr></tbody></table></div>`;
+  const hrsBy={};(DB.timeEntries||[]).forEach(t=>{const e=byId(DB.employees,t.emp);const k=e?e.name:'?';hrsBy[k]=(hrsBy[k]||0)+num(t.hours)});
+  const hours=`<div class="scroll"><table><thead><tr><th>Person</th><th class="num">Hours</th><th class="num">Labour</th></tr></thead><tbody>${Object.keys(hrsBy).sort().map(k=>{const e=DB.employees.find(x=>x.name===k);return `<tr><td>${esc(k)}</td><td class="num">${hrsBy[k].toFixed(2)}</td><td class="num">${money(hrsBy[k]*num(e?e.rate:0))}</td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No time entries yet</td></tr>'}</tbody></table></div>`;
+  const wcRows=DB.workCenters.map(w=>{
+    const steps=[];DB.orders.filter(o=>o.type==='Work Order').forEach(o=>(o.steps||[]).forEach(s=>{if(s.wc===w.id)steps.push(s)}));
+    const h=steps.reduce((a,s)=>a+num(s.hours),0);
+    return `<tr><td><span class="sw" style="background:${w.color}"></span>${esc(w.name)}</td><td class="num">${steps.length}</td><td class="num">${h.toFixed(2)}</td><td class="num">${money(h*num(DB.settings.labourRate))}</td></tr>`}).join('');
+  const wcs=`<div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Steps</th><th class="num">Hours</th><th class="num">Labour</th></tr></thead><tbody>${wcRows}</tbody></table></div>`;
+  return `<section class="panel"><div class="phead">Reports</div><div class="pbody">
+    <div class="toolbar"><span class="lbl">Month</span><input type="month" id="rmonth" value="${m}" data-rmonth><button class="btn sec" data-act="print">Print</button></div>
+    <div class="h2">Profit and loss</div>${pl}
+    <div class="h2">Monthly hours</div>${hours}
+    <div class="h2">Work center hours and labour</div>${wcs}
+  </div></section>`;
+}
+/* ---------- Planning ---------- */
+function demandWeeks(){
+  const start=weekStart(0),weeks=[];
+  for(let i=0;i<Math.max(1,num(DB.settings.planWeeks));i++){const d=new Date(start);d.setDate(d.getDate()+i*7);weeks.push(ymd(d))}
+  return weeks;
+}
+function planningData(){
+  const weeks=demandWeeks(),start=weeks[0];
+  const wos=DB.orders.filter(o=>o.type==='Work Order'&&o.status!=='Done');
+  const demand={},perItem={};
+  wos.forEach(o=>{const w=[...weeks].reverse().find(x=>o.due>=x)||weeks[0];
+    (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(!it)return;
+      perItem[l.item]=perItem[l.item]||{};
+      perItem[l.item][w]=(perItem[l.item][w]||0)+num(l.qty);
+      (it.bom||[]).forEach(b=>{demand[b.id]=demand[b.id]||{};demand[b.id][w]=(demand[b.id][w]||0)+num(b.qty)*num(l.qty)});
+      if(!isMade(it)){demand[l.item]=demand[l.item]||{};demand[l.item][w]=(demand[l.item][w]||0)+num(l.qty)}})});
+  return {weeks,perItem,demand};
+}
+function viewPlanning(){
+  const {weeks,perItem,demand}=planningData();
+  const prods=Object.keys(perItem);
+  const prodTable=`<div class="scroll"><table><thead><tr><th>Product</th>${weeks.map(w=>`<th class="num">w/c ${fmtD(w).slice(0,5)}</th>`).join('')}</tr></thead><tbody>
+    ${prods.map(id=>{const it=byId(DB.items,id);return `<tr><td>${esc(it?it.name:'?')}</td>${weeks.map(w=>`<td class="num">${num(perItem[id][w])||''}</td>`).join('')}</tr>`}).join('')||'<tr><td colspan="'+(weeks.length+1)+'" style="text-align:center;padding:12px">No open work orders</td></tr>'}</tbody></table></div>`;
+  const matIds=Object.keys(demand);
+  const rows=matIds.map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0),short=0;const cells=weeks.map(w=>{bal-=num(demand[id][w]||0);if(bal<0){short+=-bal}return bal});
+    return {it,id,cells,short,need:Math.max(0,Math.ceil(short/10)*10)}});
+  const matTable=`<div class="scroll"><table><thead><tr><th>Material</th><th class="num">On hand</th>${weeks.map(w=>`<th class="num">w/c ${fmtD(w).slice(0,5)}</th>`).join('')}<th class="num">To order</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${esc(r.it?r.it.name:'?')}</td><td class="num">${num(r.it?r.it.open:0)}</td>${r.cells.map(c=>`<td class="num" style="color:${c<0?'#a1271e':'inherit'};font-weight:${c<0?'800':'400'}">${c.toFixed(2)}</td>`).join('')}<td class="num">${r.need||''}</td></tr>`).join('')||'<tr><td colspan="'+(weeks.length+3)+'" style="text-align:center;padding:12px">Nothing to plan</td></tr>'}</tbody></table></div>`;
+  const buys=rows.filter(r=>r.need>0);
+  const bySup={};buys.forEach(r=>{const s=r.it&&r.it.supplier?r.it.supplier:'';(bySup[s]=bySup[s]||[]).push(r)});
+  const buyTable=`<div class="scroll"><table><thead><tr><th>Supplier</th><th>Material</th><th class="num">Order qty</th><th class="num">Unit cost</th><th class="num">Line</th></tr></thead><tbody>
+    ${Object.keys(bySup).map(sid=>bySup[sid].map((r,i)=>{const s=byId(DB.suppliers,sid);return `<tr><td>${i===0?esc(s?s.name:'No supplier'):''}</td><td>${esc(r.it.name)}</td><td class="num">${r.need}</td><td class="num">${money(r.it.cost)}</td><td class="num">${money(r.need*num(r.it.cost))}</td></tr>`}).join('')).join('')||`<tr><td colspan="5" style="text-align:center;padding:12px">No shortages against the open work orders</td></tr>`}</tbody></table></div>`;
+  return `<section class="panel"><div class="phead">Planning</div><div class="pbody">
+    <div class="h2">Products to make (by due week)</div>${prodTable}
+    <div class="h2">Projected material balances</div><div class="note">On hand minus everything the open work orders need, week by week. Negative means a shortage.</div>${matTable}
+    <div class="h2">Purchase list</div>${buyTable}
+    <div class="btns"><button class="btn" data-act="make-pos">Create purchase orders</button><span class="note">One purchase order per supplier, dated today, due after that supplier's lead days.</span></div>
+  </div></section>`;
+}
 /* ---------- Customers / Suppliers ---------- */
 function orderTotal(o){const s=DB.settings,t=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);return t*(1+(s.useTax==='Yes'?num(s.taxPct):0)/100)}
 function partySummary(kind,p){
@@ -487,14 +597,10 @@ Planning:'Projected yarn, dye and chemical balances against incoming work orders
 Ledger:'Money in and money out with categories, references and a monthly mini P&L.',
 Reports:'Profit and loss, monthly hours by person, and hours and labour by work centre.'};
 function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</div><div class="ph"><h2>${t}</h2><p class="note">Built in phase ${ph}. ${esc(SOON[t]||'')}</p></div></section>`}
-function viewPeople(){
-  const cols=[{k:'name',label:'Name'},{k:'role',label:'Role'},{k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},{k:'rate',label:'Rate $/h',num:1,fmt:money}];
-  return panel('People',`<div class="pbody tight">${table('people',cols,DB.employees)}</div>`)+'<div class="note">Time entries arrive in phase 3.</div>';
-}
 /* ---------- shell ---------- */
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
-  const v={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Pipeline:viewPipeline,Planning:()=>viewSoon('Planning',3),Ledger:()=>viewSoon('Ledger',3),Reports:()=>viewSoon('Reports',3)}[ui.tab]();
+  const v={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Pipeline:viewPipeline,Planning:viewPlanning,Ledger:viewLedger,Reports:viewReports}[ui.tab]();
   $('#app').innerHTML=`<header class="topbar"><div class="co">${esc(DB.settings.company)}</div><div class="title">Manufacturing ERP</div><div class="badge">${DB.settings.sampleMode==='Yes'?'Sample data':esc(DB.settings.company)}</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${t}</button>`).join('')}</nav><main>${v}</main></div>`;
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
@@ -524,7 +630,35 @@ document.addEventListener('click',e=>{
   if(d.week){ui.weekOff=(ui.weekOff||0)+Number(d.week);render();return}
   if(d.oldel!==undefined){ui.draft.orders.lines.splice(+d.oldel,1);render();return}
   if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){st.wc=wc;st.day=day;save();toast('Rescheduled')}}render();return}
+  if(d.tedel){DB.timeEntries=DB.timeEntries.filter(t=>t.id!==d.tedel);save();render();return}
   const a=d.act;
+  if(a==='ledger-new'){ui.tab='Ledger';ui.sel.ledger='new';ui.draft.ledger={id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:0,notes:''};render()}
+  else if(a==='ledger-save'){const e=ui.draft.ledger;if(!num(e.amount)){toast('Enter an amount');return}
+    if(ui.sel.ledger==='new'){e.id=uid('l');(DB.ledger=DB.ledger||[]).push(e);ui.sel.ledger=e.id}
+    else DB.ledger[DB.ledger.findIndex(x=>x.id===e.id)]=e;
+    ui.draft.ledger=JSON.parse(JSON.stringify(e));save();render();toast('Saved')}
+  else if(a==='ledger-del'){const e=ui.draft.ledger;if(!confirm('Delete this entry?'))return;DB.ledger=DB.ledger.filter(x=>x.id!==e.id);ui.sel.ledger=null;ui.draft.ledger=null;save();render()}
+  else if(a==='person-new'){ui.tab='People';ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
+  else if(a==='person-save'){const p=ui.draft.people;if(!p.name.trim()){toast('Name is required');return}
+    if(ui.sel.people==='new'){p.id=uid('e');DB.employees.push(p);ui.sel.people=p.id}
+    else DB.employees[DB.employees.findIndex(x=>x.id===p.id)]=p;
+    ui.draft.people=JSON.parse(JSON.stringify(p));save();render();toast('Saved')}
+  else if(a==='person-del'){const p=ui.draft.people;if(!confirm('Delete '+p.name+'?'))return;DB.employees=DB.employees.filter(x=>x.id!==p.id);DB.timeEntries=(DB.timeEntries||[]).filter(t=>t.emp!==p.id);ui.sel.people=null;ui.draft.people=null;save();render()}
+  else if(a==='te-add'){const p=ui.draft.people;const h=num($('#tehours').value);if(!h){toast('Enter hours');return}
+    (DB.timeEntries=DB.timeEntries||[]).push({id:uid('t'),emp:p.id,date:$('#tedate').value,order:$('#teorder').value,hours:h,notes:$('#tenotes').value});save();render();toast('Time entry added')}
+  else if(a==='print'){window.print()}
+  else if(a==='make-pos'){const {demand}=planningData();const rows=Object.keys(demand).map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0),short=0;
+      Object.values(demand[id]).forEach(q=>{bal-=num(q);if(bal<0)short+=-bal});
+      return {it,need:Math.max(0,Math.ceil(short/10)*10)}}).filter(r=>r.need>0&&r.it);
+    if(!rows.length){toast('Nothing to order');return}
+    const by={};rows.forEach(r=>{const s=r.it.supplier||'';(by[s]=by[s]||[]).push(r)});
+    let n=0;Object.keys(by).forEach(sid=>{const sup=byId(DB.suppliers,sid);
+      const o=blankOrder('Purchase Order');o.supplier=sid;o.status='On order';
+      o.due=ymd(addWorkDays(new Date(today()),num(sup?sup.leadDays:7)));
+      o.lines=by[sid].map(r=>({item:r.it.id,qty:r.need,price:num(r.it.cost)}));
+      o.notes='Created from the planning purchase list';
+      DB.orders.push(o);n++});
+    save();render();toast(n+' purchase order'+(n>1?'s':'')+' created')}
   if(a==='item-new'){ui.sel.stock='new';ui.draft.stock=blankItem();ui.itab='Details';render()}
   else if(a==='item-save'){const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
     ['cost','price','open','reorder'].forEach(k=>it[k]=num(it[k]));
@@ -574,6 +708,7 @@ document.addEventListener('input',e=>{
   if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
     if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
     o[d.f]=t.value}
+  else if(d.rmonth!==undefined){ui.rmonth=t.value;render();return}
   else if(d.olq!==undefined){ui.draft.orders.lines[+d.olq].qty=num(t.value);return}
   else if(d.olp!==undefined){ui.draft.orders.lines[+d.olp].price=num(t.value);return}
   else if(d.bomq!==undefined)D().bom[+d.bomq].qty=num(t.value);
