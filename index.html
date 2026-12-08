@@ -369,7 +369,7 @@ function unitSelectHtml(name,val,type,attrs){
 /* Every choice list in the app can be extended from where it is used: a small
    + beside the dropdown opens a pop-up, saves the new choice into its own list
    on the Admin tab, and picks it straight away. */
-const LIST_LABEL={itemTypes:'Item Type',categories:'Category',roles:'Role'};
+const LIST_LABEL={itemTypes:'Item Type',categories:'Category',roles:'Role',colours:'Colour'};
 const addListButton=(key,target)=>`<button type="button" class="addbtn" data-addlist="${esc(key)}" data-addtarget="${esc(target)}" title="Add a new ${esc((LIST_LABEL[key]||key).toLowerCase())}">+</button>`;
 function unitField(label,name,val,type,full){
   const d=unitDef(val),fam=UNIT_DEFS.filter(x=>x.family===d.family),base=fam.find(x=>x.factor===1);
@@ -421,6 +421,63 @@ function bomTableHtml(it){
     ${rows||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div>`;
 }
 
+/* ---------------- recipes: the colour side of a product ----------------
+   A dye recipe belongs to a pair: the material (its type and grade) and the
+   colour. Products point at that pair, so one recipe serves every product of
+   the same material and colour, and changing it changes them all. */
+const rkey=s=>String(s||'').trim().toLowerCase();
+const unitCodes=()=>[...new Set(UNIT_DEFS.map(d=>d.code).concat((DB&&DB.units)||[]).map(ucode))];
+function shadesList(){
+  const set=[];
+  const add=v=>{const t=String(v||'').trim();if(t&&!set.some(x=>rkey(x)===rkey(t)))set.push(t)};
+  ((DB&&DB.colours)||[]).forEach(add);
+  ((DB&&DB.items)||[]).forEach(i=>add(i.shade));
+  ((DB&&DB.recipes)||[]).forEach(r=>add(r.shade));
+  return set.sort((a,b)=>a.localeCompare(b));
+}
+function recipeFor(it){
+  if(!it)return null;
+  const rs=(DB&&DB.recipes)||[];
+  /* A product with a material and a colour is matched on that pair and nothing
+     else: a different colour must not silently borrow the old recipe. */
+  if(it.material&&it.shade)return rs.find(r=>r.material===it.material&&rkey(r.shade)===rkey(it.shade))||null;
+  if(it.recipe)return rs.find(r=>rkey(r.code)===rkey(it.recipe))||null;
+  return null;
+}
+function materialLine(it){return (it&&it.bom||[]).find(b=>b.id===it.material)||null}
+/* How much material one unit of the product takes, in the recipe's own unit. */
+function matPerUnit(it){
+  const r=recipeFor(it),l=materialLine(it),m=it.material?byId(DB.items,it.material):null;
+  if(!l||!m)return 1;
+  const q=num(l.qty);
+  if(!q)return 1;
+  const conv=convQty(q,bomUnit(l,m),(r&&r.unit)||m.unit,m);
+  return conv===null?q:conv;
+}
+function recipeLines(it){
+  const r=recipeFor(it);
+  if(!r)return [];
+  const per=matPerUnit(it);
+  return (r.lines||[]).map(l=>({id:l.id,qty:num(l.qty)*per,unit:l.unit}));
+}
+const allBomLines=it=>(it.bom||[]).concat(recipeLines(it));
+/* The recipe block a product shows: what the colour takes, already multiplied
+   by this product's own material line. */
+function recipeBlockHtml(it){
+  const m=it.material?byId(DB.items,it.material):null;
+  const r=recipeFor(it);
+  if(!m||!it.shade)return `<div class="h2">Dye recipe</div><div class="note">Set the material and the colour on this product, and its dyes come from the recipe for that colour on that material.</div>`;
+  if(!r)return `<div class="h2">Dye recipe</div><div class="note">No recipe yet for <b style="color:var(--acc-t)">${esc(it.shade)}</b> on <b>${esc(m.name)}</b>.</div><div class="btns"><button class="btn" data-act="recipe-create">Create this recipe</button></div>`;
+  const per=matPerUnit(it),pu=ucode(it.unit);
+  const rows=(r.lines||[]).map(l=>{const c=byId(DB.items,l.id),cu=l.unit||(c?c.unit:'');
+    const q=num(l.qty)*per,conv=c?convQty(q,cu,c.unit,c):null;
+    return `<tr><td>${esc(c?c.name:'?')}</td><td class="num">${esc(qtyFmt(q))}</td><td>${esc(cu)}</td><td class="num">${conv===null?(c?'set the pack size':''):esc(uq(conv,c.unit))}</td></tr>`}).join('');
+  return `<div class="h2">Dye recipe — ${esc(r.shade)} on ${esc(m.name)}</div>
+    <div class="note">Recipe <b style="color:var(--acc-t)">${esc(r.code||'—')}</b>, written per one ${esc(r.unit||'kg')} of ${esc(m.name)}. This product takes ${esc(qtyFmt(per))} ${esc(r.unit||'kg')} of it per one ${esc(pu)}, so the figures below are the recipe × ${esc(qtyFmt(per))}. Change the recipe once and every product using it follows.</div>
+    <div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / 1 ${esc(pu)}</th><th>Unit</th><th class="num">In stock unit</th></tr></thead><tbody>${rows||'<tr><td colspan="4" style="text-align:center;padding:12px">The recipe has no components yet</td></tr>'}</tbody></table></div>
+    <div class="btns"><button class="btn sec" data-act="recipe-open">Open the recipe</button></div>`;
+}
+
 /* ---------------- starter data: GLOBE for Spinning and Dyeing ----------------
    Every name and quantity below is a labelled placeholder for the factory to replace. */
 function seed(){
@@ -439,7 +496,7 @@ function seed(){
     {name:'Sample Customer 2 – Weaving',contact:'Buyer 2',phone:'(000) 000-1002',terms:'Net 30'},
     {name:'Sample Customer 3 – Hosiery',contact:'Buyer 3',phone:'(000) 000-1003',terms:'Net 15'}
   ].map(c=>({id:uid('c'),email:'',address:'',notes:'',...c}));
-  const mk=(name,code,type,cat,unit,cost,open,reorder,sup,expiry)=>({id:uid('i'),name,code,desc:'',type,cat,unit,cost,price:0,open,reorder,supplier:sup?S(sup):'',expiry:expiry||'',notes:'',pic:'',recipe:'',shade:'',bom:[],routing:[]});
+  const mk=(name,code,type,cat,unit,cost,open,reorder,sup,expiry)=>({id:uid('i'),name,code,desc:'',type,cat,unit,cost,price:0,open,reorder,supplier:sup?S(sup):'',expiry:expiry||'',notes:'',pic:'',recipe:'',shade:'',material:'',bom:[],routing:[]});
   const items=[
     mk('CF Polyester yarn 150D/48F','RM-101','Raw yarn','CF Polyester','kg',2.1,4800,2000,'Sample Yarn'),
     mk('CF Polyester yarn 300D/96F','RM-102','Raw yarn','CF Polyester','kg',2.05,3600,1500,'Sample Yarn'),
@@ -467,9 +524,9 @@ function seed(){
   items.forEach(it=>{if(PK[it.code])it.pack=PK[it.code]});
   items.find(x=>x.code==='DY-102').expiry='2027-01-15';
   const I=n=>items.find(x=>x.name.startsWith(n)).id;
-  const mkF=(name,code,price,open,recipe,shade,bom,rt)=>{
+  const mkF=(name,code,price,open,recipe,shade,bom,rt,materialName)=>{
     const it=mk(name,code,'Finished product','Dyed yarn','kg',0,open,300,'');
-    it.price=price;it.recipe=recipe;it.shade=shade;
+    it.price=price;it.recipe=recipe;it.shade=shade;it.material=I(materialName);
     it.bom=bom.map(b=>{const o={id:I(b[0]),qty:b[1]};if(b[2])o.unit=b[2];return o});
     it.routing=rt.map(r=>({wc:W(r[1]),name:r[0],hours:r[2]}));
     items.push(it);
@@ -487,15 +544,29 @@ function seed(){
     ['Inspection & Packing','Inspection',pack]];
   /* written in grams, while the chemicals are stocked in kilograms */
   const chem=[['Levelling agent',10000,'mg'],['Wetting agent',10000,'mg'],['Softener',10000,'mg'],['Winding lubricant',5000,'mg']];
+  /* the lubricant is applied at winding, so it stays on the product and does
+     not follow the colour; the dye and its auxiliaries follow the colour. */
+  const lub=[['Winding lubricant',5000,'mg']];
   mkF('Dyed polyester yarn 150D – black','FG-201',26.5,12,'RC-1042','Black',
-    [['CF Polyester yarn 150D',1.25],['Disperse dye – black',40000,'mg']].concat(chem).concat([['Paper cone – 5°57′',1],['Carton box – 12 cones',0.08]]),
-    rt(0.15,0.03,0.10,0.10,0.02,0.03,0.08));
+    [['CF Polyester yarn 150D',1.25]].concat(lub).concat([['Paper cone – 5°57′',1],['Carton box – 12 cones',0.08]]),
+    rt(0.15,0.03,0.10,0.10,0.02,0.03,0.08),'CF Polyester yarn 150D');
   mkF('Dyed nylon yarn 100D – navy','FG-202',34,6,'RC-1051','Navy',
-    [['CF Nylon yarn 100D',1.25],['Acid dye – navy',45000,'mg']].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 12 cones',0.08]]),
-    rt(0.18,0.03,0.12,0.12,0.02,0.03,0.08));
+    [['CF Nylon yarn 100D',1.25]].concat(lub).concat([['Paper cone – 9°15′',1],['Carton box – 12 cones',0.08]]),
+    rt(0.18,0.03,0.12,0.12,0.02,0.03,0.08),'CF Nylon yarn 100D');
   mkF('Dyed polyester yarn 300D – navy','FG-203',24,9,'RC-1063','Navy',
-    [['CF Polyester yarn 300D',1.25],['Disperse dye – navy',40000,'mg']].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 24 cones',0.04]]),
-    rt(0.14,0.03,0.10,0.09,0.02,0.03,0.07));
+    [['CF Polyester yarn 300D',1.25]].concat(lub).concat([['Paper cone – 9°15′',1],['Carton box – 24 cones',0.04]]),
+    rt(0.14,0.03,0.10,0.09,0.02,0.03,0.07),'CF Polyester yarn 300D');
+  /* One recipe per colour on one material, written per 1 kg of that material.
+     The products above take 1.25 kg of material per 1 kg made, so a recipe
+     line of 32,000 mg comes out as the 40,000 mg the product used to carry. */
+  const aux=q=>[['Levelling agent',q,'mg'],['Wetting agent',q,'mg'],['Softener',q,'mg']];
+  const mkR=(code,matName,shade,lines)=>({id:uid('r'),code,material:I(matName),shade,unit:'kg',
+    lines:lines.map(l=>({id:I(l[0]),qty:l[1],unit:l[2]||'kg'})),notes:''});
+  const recipes=[
+    mkR('RC-1042','CF Polyester yarn 150D','Black',[['Disperse dye – black',32000,'mg']].concat(aux(8000))),
+    mkR('RC-1051','CF Nylon yarn 100D','Navy',[['Acid dye – navy',36000,'mg']].concat(aux(8000))),
+    mkR('RC-1063','CF Polyester yarn 300D','Navy',[['Disperse dye – navy',32000,'mg']].concat(aux(8000)))
+  ];
   const emp=[['Sample Operator 1','Dyeing operator','Dyeing',45],['Sample Operator 2','Dyeing operator','Dyeing',45],
     ['Sample Technician','Lab technician','Lab',60],['Sample Operator 3','Winding operator','Winding',42],
     ['Sample Operator 4','Winding operator','Winding',42],['Sample Operator 5','Packing operator','Inspection',38],
@@ -519,7 +590,7 @@ function seed(){
   return {v:3,
     settings:{company:'GLOBE for Spinning and Dyeing',address:'',phone:'',email:'',logo:'',
       currency:'EGP',labourRate:25,overheadPct:30,useTax:'No',taxName:'VAT',taxPct:14,planWeeks:8,ordersFolder:'Orders',
-      paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-12-08',picFolder:'Pictures',routingRev:2},
+      paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-12-08',picFolder:'Pictures',routingRev:2,recipeRev:1},
     workCenters:wc,
     itemTypes:['Raw yarn','Dye','Chemical','Packaging','Finished product'],
     categories:['CF Polyester','CF Nylon','Dyes','Chemicals','Cones','Boxes','Dyed yarn'],
@@ -527,7 +598,8 @@ function seed(){
     moneyCats:['Sales','Raw yarn','Dyes & chemicals','Packaging','Wages','Power','Maintenance','Shipping','Other'],
     payMethods:['Cash','Check','Bank transfer'],
     roles:['Dyeing operator','Lab technician','Winding operator','Packing operator','Shift supervisor','Office & sales'],
-    items,customers,suppliers,employees:emp,orders,
+    items,customers,suppliers,employees:emp,orders,recipes,
+    colours:['Black','Navy','White','Grey'],
     ledger:[{id:uid('l'),date:'2026-12-05',dir:'In',cat:'Sales',customer:'Sample Customer 1 – Knitwear',supplierName:'',ref:'INV-1001',amount:10600,method:'Bank transfer',notes:'Payment on invoice'},
             {id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Raw yarn',customer:'',supplierName:'Sample Yarn Supplier',ref:'PO-1000',amount:4200,method:'Bank transfer',notes:'Yarn purchase'},
             {id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Dyes & chemicals',customer:'',supplierName:'Sample Dye & Chemical Supplier',ref:'PO-1000',amount:1150,method:'Bank transfer',notes:'Dyes and chemicals'}],
@@ -560,7 +632,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;return;
+      DB=d;migrateRecipes();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -571,6 +643,31 @@ function load(){
   }
   DB=seed();save();
   }finally{booting=false}
+}
+/* Saved data from before recipes keeps its numbers: each product's dye lines
+   move into the recipe for its material and colour, divided by the material
+   the product uses, so the product's totals do not change by a milligram. */
+function migrateRecipes(){
+  if(!DB||!DB.settings||DB.settings.recipeRev>=1)return false;
+  DB.recipes=DB.recipes||[];DB.colours=DB.colours||[];
+  (DB.items||[]).forEach(it=>{
+    const bom=it.bom||[];
+    if(!bom.length)return;
+    const matLine=bom.find(b=>{const c=byId(DB.items,b.id);return c&&c.type==='Raw yarn'});
+    const dyes=bom.filter(b=>{const c=byId(DB.items,b.id);return c&&c.type==='Dye'});
+    if(!matLine||!dyes.length||!it.shade)return;
+    const mat=byId(DB.items,matLine.id);
+    it.material=it.material||matLine.id;
+    const per=num(matLine.qty)||1;
+    let r=DB.recipes.find(x=>x.material===it.material&&rkey(x.shade)===rkey(it.shade));
+    if(!r){r={id:uid('r'),code:it.recipe||'',material:it.material,shade:it.shade,unit:(mat&&mat.unit)||'kg',lines:[],notes:''};DB.recipes.push(r)}
+    dyes.forEach(b=>{if(!(r.lines||[]).some(x=>x.id===b.id))r.lines.push({id:b.id,qty:num(b.qty)/per,unit:b.unit||((mat&&mat.unit)||'kg')})});
+    it.bom=bom.filter(b=>dyes.indexOf(b)<0);
+    if(!it.recipe&&r.code)it.recipe=r.code;
+  });
+  DB.colours=[...new Set([].concat(DB.colours,DB.items.map(i=>i.shade).filter(Boolean),DB.recipes.map(r=>r.shade).filter(Boolean)))];
+  DB.settings.recipeRev=1;
+  return true;
 }
 function save(){
   const json=JSON.stringify(DB);
@@ -723,7 +820,7 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 const byId=(arr,id)=>arr.find(x=>x.id===id);
 function itemCost(it,seen=[]){
   const s=DB.settings;
-  let mat=0;(it.bom||[]).forEach(b=>{const c=byId(DB.items,b.id);if(c&&!seen.includes(c.id))mat+=num(b.qty)*(c.type==='Finished product'?itemCost(c,seen.concat(it.id)).cost:num(c.cost))});
+  let mat=0;allBomLines(it).forEach(b=>{const c=byId(DB.items,b.id);if(c&&!seen.includes(c.id))mat+=num(b.qty)*(c.type==='Finished product'?itemCost(c,seen.concat(it.id)).cost:num(c.cost))});
   const hrs=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
   const lab=hrs*num(s.labourRate),ovh=lab*num(s.overheadPct)/100;
   return {mat,hrs,lab,ovh,cost:mat+lab+ovh};
@@ -741,8 +838,10 @@ function status(it){
 function deleteBlockers(it){
   if(!it||!it.id)return [];
   const why=[];
-  const boms=DB.items.filter(x=>x.id!==it.id&&(x.bom||[]).some(b=>b.id===it.id));
+  const boms=DB.items.filter(x=>x.id!==it.id&&allBomLines(x).some(b=>b.id===it.id));
   if(boms.length)why.push('a component of '+boms.length+' bill'+(boms.length>1?'s':'')+' of materials ('+boms.slice(0,2).map(x=>x.name).join(', ')+(boms.length>2?' +'+(boms.length-2)+' more':'')+')');
+  const recs=(DB.recipes||[]).filter(r=>(r.lines||[]).some(l=>l.id===it.id));
+  if(recs.length)why.push('used in '+recs.length+' dye recipe'+(recs.length>1?'s':'')+' ('+recs.slice(0,3).map(r=>(r.code||'')+(r.shade?' '+r.shade:'')).join(', ')+')');
   const lines=DB.orders.filter(o=>(o.lines||[]).some(l=>l.item===it.id));
   const openWO=lines.filter(o=>o.type==='Work Order'&&o.status!=='Done');
   if(openWO.length)why.push('on '+openWO.length+' open work order'+(openWO.length>1?'s':'')+' ('+openWO.slice(0,3).map(o=>o.num).join(', ')+')');
@@ -764,8 +863,9 @@ Ledger:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2z"/><path d="M9 8h7M9 12h7
 People:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>',
 Reports:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
 Products:'<rect x="3" y="4" width="8" height="16" rx="1"/><path d="M14 7h7M14 12h7M14 17h5"/>',
+Recipes:'<path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5"/><circle cx="9" cy="14" r="2"/><path d="M11 14h6"/>',
 Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
-const TABS=['Floor','Orders','Planning','Stock','Products','Suppliers','Customers','People','Reports','Admin'];
+const TABS=['Floor','Orders','Planning','Stock','Products','Recipes','Suppliers','Customers','People','Reports','Admin'];
 const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,pnext:0};
 function table(id,cols,rows,opts={}){
   const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
@@ -796,7 +896,7 @@ function viewStock(){
   const left=panel('Stock Items',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
-function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',bom:[],routing:[]}}
+function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',bom:[],routing:[]}}
 function itemDetail(it,isNew){
   const t=ui.itab;
   const tabs=`<div class="tabs">${['Details','Bill of Materials','Routing'].map(x=>`<button data-itab="${x}" class="${t===x?'on':''}">${x}</button>`).join('')}</div>`;
@@ -808,13 +908,13 @@ function itemDetail(it,isNew){
       ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}${unitField('Unit','unit',it.unit,it.type)}${fld('Description','desc',it.desc,{full:1})}
       ${fld('Opening Stock ('+ucode(it.unit)+')','open',it.open,{type:'number'})}${fld('Reorder Point ('+ucode(it.unit)+')','reorder',it.reorder,{type:'number'})}
       ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}
-      ${isMade(it)?fld('Recipe No. (Orgatex)','recipe',it.recipe):fld('Shade / Colour','shade',it.shade)}
-      ${isMade(it)?fld('Shade / Colour','shade',it.shade):'<div></div>'}
+      ${isMade(it)?fld('Material (type and grade)','material',it.material,{opts:DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(x=>[x.id,x.name]),blank:1}):'<div></div>'}
+      ${fld('Colour','shade',it.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
       ${fld('Notes','notes',it.notes,{area:1,full:1})}
     ${packFieldsHtml(it)}</div>`;
   }else if(t==='Bill of Materials'){
     const mats=DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product');
-    body=`<div class="note">The Orgatex recipe: raw yarn, dyes and chemicals per one ${esc(ucode(it.unit))}, plus cones and boxes.</div>`+bomTableHtml(it)+`<div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
+    body=recipeBlockHtml(it)+`<div class="h2">This product's own components</div><div class="note">What one ${esc(ucode(it.unit))} takes beyond the colour: the material itself, cones, boxes, and anything that does not follow the shade.</div>`+bomTableHtml(it)+`<div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
   }else{
     const tot=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
     body=`<div class="note">Steps and hours per unit, in the order the work runs (per one ${esc(it.unit||'unit')}).</div>
@@ -887,7 +987,7 @@ function stepState(o,s,day){
   if(s.done)return 'done';
   const short=(o.lines||[]).some(l=>{const it=byId(DB.items,l.item);if(!it)return false;
     if(!isMade(it))return num(it.open)<num(l.qty);
-    return (it.bom||[]).some(b=>{const c=byId(DB.items,b.id);return c&&num(c.open)<num(b.qty)*num(l.qty)})});
+    return allBomLines(it).some(b=>{const c=byId(DB.items,b.id);return c&&num(c.open)<num(b.qty)*num(l.qty)})});
   if(short)return 'wait';
   const today=ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
   if((day||s.day)<today)return 'late';
@@ -949,7 +1049,7 @@ function woShortList(o){
   const out=[];
   (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(!it)return;
     if(!isMade(it)){if(num(it.open)<num(l.qty))out.push({name:it.name,need:num(l.qty)-num(it.open)})}
-    else (it.bom||[]).forEach(b=>{const c=byId(DB.items,b.id);if(c&&num(c.open)<num(b.qty)*num(l.qty))out.push({name:c.name,need:num(b.qty)*num(l.qty)-num(c.open)})})});
+    else allBomLines(it).forEach(b=>{const c=byId(DB.items,b.id);if(c&&num(c.open)<num(b.qty)*num(l.qty))out.push({name:c.name,need:num(b.qty)*num(l.qty)-num(c.open)})})});
   return out;
 }
 function floorState(o,s,day){
@@ -1167,7 +1267,7 @@ function planningData(){
       const q=lq===null?0:lq;
       perItem[l.item]=perItem[l.item]||{};
       perItem[l.item][w]=(perItem[l.item][w]||0)+q;
-      (it.bom||[]).forEach(b=>{const comp=byId(DB.items,b.id);if(!comp)return;
+      allBomLines(it).forEach(b=>{const comp=byId(DB.items,b.id);if(!comp)return;
         const per=convQty(num(b.qty),bomUnit(b,comp),comp.unit,comp);
         if(per===null)return;
         demand[b.id]=demand[b.id]||{};demand[b.id][w]=(demand[b.id][w]||0)+per*q});
@@ -1313,14 +1413,15 @@ function productDetail(it,isNew){
     ${fld('Product Name','name',it.name,{req:1,full:1})}${fld('Code','code',it.code)}
     ${fld('Type','type',it.type,{opts:DB.itemTypes,req:1,add:addListButton('itemTypes','type')})}${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}
     ${unitField('Unit','unit',it.unit,it.type)}${fld('Reorder Point ('+ucode(it.unit)+')','reorder',it.reorder,{type:'number'})}
-    ${fld('Shade / Colour','shade',it.shade)}${fld('Recipe No. (Orgatex)','recipe',it.recipe)}
+    ${fld('Material (type and grade)','material',it.material,{opts:DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(x=>[x.id,x.name]),blank:1})}${fld('Colour','shade',it.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
     ${fld('Opening Stock ('+ucode(it.unit)+')','open',it.open,{type:'number'})}
     ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),blank:1})}
     ${fld('Notes','notes',it.notes,{area:1,full:1})}
     ${packFieldsHtml(it)}</div>`;
 
-  const bom=`<div class="h2">Bill of materials</div>
-    <div class="note">The Orgatex recipe: what one ${esc(ucode(it.unit))} is made of.</div>
+  const bom=`${recipeBlockHtml(it)}
+    <div class="h2">This product's own components</div>
+    <div class="note">What one ${esc(ucode(it.unit))} takes beyond the colour: the material itself, cones, boxes, and anything that does not follow the shade.</div>
     ${bomTableHtml(it)}
     <div class="mini"><select id="bomadd">${DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add component</button></div>`;
 
@@ -1347,6 +1448,52 @@ function productDetail(it,isNew){
     ${made?'':'<div class="note">This is a bought-in item: it has no stages of its own.</div>'}
     ${form}${bom}${stages}${pic}${acts}
   </div></section>`;
+}
+/* ================= Recipes: the dye side of a product =================
+   A product at GLOBE is two things: the material it is made from (type and
+   grade) and the colour it is dyed. The dyes belong to that pair, not to the
+   product record, so one recipe serves every product made from the same
+   material in the same colour: change the black recipe once and every black
+   product on that yarn follows. Quantities are written per one unit of the
+   material dyed; a product's own material line says how much material one of
+   its units takes, and the recipe is multiplied by that. */
+function productsUsing(r){return (DB.items||[]).filter(it=>{const m=recipeFor(it);return !!(r&&m&&m.id===r.id)})}
+function viewRecipes(){
+  const sel=ui.sel.recipes,cur=ui.draft.recipes;
+  const cols=[
+    {k:'code',label:'Recipe'},
+    {k:'shade',label:'Colour'},
+    {k:'mat',label:'Material',get:r=>{const m=byId(DB.items,r.material);return m?m.name:''}},
+    {k:'n',label:'Lines',num:1,get:r=>(r.lines||[]).length},
+    {k:'used',label:'Products',num:1,get:r=>productsUsing(r).length}];
+  const left=panel('Dye recipes',`<div class="pbody tight">${table('recipes',cols,DB.recipes)}<div class="toolbar"><button class="btn" data-act="recipe-new">+ New Recipe</button><span class="note">${DB.recipes.length} recipes · one per colour and material</span></div></div>`);
+  const mats=DB.items.filter(x=>x.type!=='Finished product');
+  const ORDER={Dye:0,Chemical:1,Packaging:2,'Raw yarn':3};
+  const comps=DB.items.filter(x=>x.type!=='Finished product')
+    .slice().sort((a,b)=>((ORDER[a.type]!==undefined?ORDER[a.type]:9)-(ORDER[b.type]!==undefined?ORDER[b.type]:9))||a.name.localeCompare(b.name));
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?recipeDetail(cur,sel==='new',mats,comps):panel('Recipe','<div class="empty">Select a recipe or press New</div>')}</div></div>`;
+}
+function recipeDetail(r,isNew,mats,comps){
+  const m=r.material?byId(DB.items,r.material):null;
+  const form=`<div class="form">
+    ${fld('Recipe No.','code',r.code,{req:1})}${fld('Colour','shade',r.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
+    ${fld('Material (type and grade)','material',r.material,{opts:mats.map(x=>[x.id,x.name]),blank:1,req:1,full:1})}
+    ${fld('Quantities are per 1','unit',r.unit||'kg',{opts:['kg','g','t','L']})}
+    ${fld('Notes','notes',r.notes,{area:1,full:1})}</div>`;
+  const rows=(r.lines||[]).map((l,i)=>{const c=byId(DB.items,l.id);
+    return `<tr><td><select data-rlid="${i}" style="width:100%">${comps.map(x=>`<option value="${x.id}"${x.id===l.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
+      <td class="num"><input style="width:80px" type="number" step="any" value="${l.qty}" data-rlq="${i}"></td>
+      <td><select data-rlu="${i}">${unitCodes().map(u=>`<option value="${u}"${u===(l.unit||'')?' selected':''}>${esc(u)}</option>`).join('')}</select></td>
+      <td class="num">${c?esc(uq(num(l.qty),l.unit||c.unit)):''}</td>
+      <td><button class="clr" data-rlinedel="${i}">✕</button></td></tr>`}).join('');
+  const lines=`<div class="h2">What the colour takes</div>
+    <div class="note">Written per one ${esc(r.unit||'kg')} of ${esc(m?m.name:'the material')}. A product made from this material multiplies these by how much material one of its units takes, so the same recipe serves a 150D and a 300D product correctly.</div>
+    <div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty</th><th>Unit</th><th class="num">As written</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div>
+    <div class="mini"><select id="rlitem">${comps.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input id="rlqty" type="number" value="1" step="any" style="max-width:80px"><button class="btn" data-act="rline-add">Add component</button></div>`;
+  const used=productsUsing(r).map(it=>`<div class="row2"><span>${esc(it.name)}</span><b>${esc(it.shade||'')}</b></div>`).join('');
+  const acts=`<div class="btns"><button class="btn" data-act="recipe-save">Save</button><button class="btn sec" data-act="recipe-new">New</button>${isNew?'':'<button class="btn del" data-act="recipe-del">Delete</button>'}</div>`;
+  return `<section class="panel"><div class="phead">${isNew?'New recipe':esc(r.code||'Recipe')}</div><div class="pbody">${form}${lines}
+    <div class="h2">Products using it</div>${used||'<div class="note">No product uses this recipe yet.</div>'}${acts}</div></section>`;
 }
 /* ---------- Customers / Suppliers ---------- */
 function orderTotal(o){const s=DB.settings,t=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);return t*(1+(s.useTax==='Yes'?num(s.taxPct):0)/100)}
@@ -1419,7 +1566,7 @@ function viewAdmin(){
   const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Orders Folder','ordersFolder'],['Pipeline Paid Days','paidDays','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],['Picture Folder','picFolder']];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
-  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Roles','roles')}</div>${set}${data}`;
+  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Colours','colours')}</div>${set}${data}`;
 }
 const SOON={Floor:'Dyeing and finishing board by week: machine rows, drag-and-drop rescheduling, work order cards, KPIs.',
 Orders:'Quotes, work orders, invoices and purchase orders, with shade, Orgatex recipe, machine and cone length on every order.',
@@ -1431,7 +1578,7 @@ function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</
 /* ---------- shell ---------- */
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
-  const VIEWS={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Planning:viewPlanning,Reports:viewReports,Products:viewProducts};
+  const VIEWS={Stock:viewStock,Recipes:viewRecipes,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Planning:viewPlanning,Reports:viewReports,Products:viewProducts};
   /* A tab saved by an older build may no longer exist (Pipeline now lives on
      the Orders screen). Fall back instead of leaving the screen dead. */
   if(!VIEWS[ui.tab]){ui.tab='Orders';try{localStorage.setItem('mfgerp.tab','Orders')}catch(e){}}
@@ -1454,9 +1601,11 @@ function pick(id,rid){
   ui.draft[id]=JSON.parse(JSON.stringify(byId(src,rid)));
   if(id==='stock')ui.itab='Details';
 }
-const D=()=>ui.draft.stock,DP=()=>ui.draft[ui.tab.toLowerCase()];
+/* Stock and Products edit the same record, so both tabs type into the same
+   draft. Without this a field typed on Products was written to Settings. */
+const D=()=>ui.draft.stock,DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock:ui.draft[ui.tab.toLowerCase()];
 function onClick(e){
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-rlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
@@ -1467,6 +1616,7 @@ function onClick(e){
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
+  if(d.rlinedel!==undefined){ui.draft.recipes.lines.splice(+d.rlinedel,1);render();return}
   if(d.rtdel!==undefined){D().routing.splice(+d.rtdel,1);render();return}
   if(d.rtup!==undefined){const i=+d.rtup,r=D().routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t}render();return}
   if(d.rtdn!==undefined){const i=+d.rtdn,r=D().routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t}render();return}
@@ -1536,11 +1686,29 @@ function onClick(e){
       o.notes='Created from the planning purchase list';
       DB.orders.push(o);n++});
     save();render();toast(n+' purchase order'+(n>1?'s':'')+' created')}
-  if(a==='item-new'){ui.sel.stock='new';ui.draft.stock=blankItem();ui.itab='Details';render()}
+  if(a==='recipe-new'){ui.tab='Recipes';ui.sel.recipes='new';ui.draft.recipes={id:'',code:'',material:'',shade:shadesList()[0]||'',unit:'kg',lines:[],notes:''};render()}
+  else if(a==='recipe-save'){const r=ui.draft.recipes;if(!r.code.trim()||!r.material||!r.shade){toast('Recipe No., Colour and Material are required');return}
+    if(ui.sel.recipes==='new'){r.id=uid('r');DB.recipes.push(r);ui.sel.recipes=r.id}else DB.recipes[DB.recipes.findIndex(x=>x.id===r.id)]=r;
+    DB.items.forEach(it=>{if(recipeFor(it)===r)it.recipe=r.code});
+    ui.draft.recipes=JSON.parse(JSON.stringify(r));save();render();toast('Saved '+(r.code||'recipe'))}
+  else if(a==='recipe-del'){const r=ui.draft.recipes;if(!r||!r.id)return;
+    const used=productsUsing(r).length;
+    if(!confirm('Delete recipe '+(r.code||'')+(used?'? '+used+' product'+(used>1?'s':'')+' will lose their dye lines.':'')))return;
+    DB.recipes=DB.recipes.filter(x=>x.id!==r.id);ui.sel.recipes=null;ui.draft.recipes=null;save();render();toast('Deleted')}
+  else if(a==='recipe-open'){const r=recipeFor(D());if(!r){toast('No recipe for this product yet');return}
+    ui.tab='Recipes';ui.sel.recipes=r.id;ui.draft.recipes=JSON.parse(JSON.stringify(r));render()}
+  else if(a==='recipe-create'){const it=D();if(!it.material||!it.shade){toast('Set the material and the colour first');return}
+    let r=recipeFor(it);
+    if(!r){r={id:uid('r'),code:'',material:it.material,shade:it.shade,unit:(byId(DB.items,it.material)||{}).unit||'kg',lines:[],notes:''};DB.recipes.push(r);save()}
+    ui.tab='Recipes';ui.sel.recipes=r.id;ui.draft.recipes=JSON.parse(JSON.stringify(r));render();toast('Add the components, then Save')}
+  else if(a==='rline-add'){const r=ui.draft.recipes;const c=byId(DB.items,$('#rlitem').value);if(!c||!r)return;
+    r.lines=r.lines||[];r.lines.push({id:c.id,qty:num($('#rlqty').value)||1,unit:c.unit});render()}
+  else if(a==='item-new'){ui.sel.stock='new';ui.draft.stock=blankItem();ui.itab='Details';render()}
   else if(a==='item-save'){const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
     ['cost','price','open','reorder'].forEach(k=>it[k]=num(it[k]));
     if(ui.sel.stock==='new'){it.id=uid('i');if(!it.code)it.code=(isMade(it)?'FG-':'RM-')+(200+DB.items.length);DB.items.push(it);ui.sel.stock=it.id}
     else DB.items[DB.items.findIndex(x=>x.id===it.id)]=it;
+    const rr=recipeFor(it);if(rr&&rr.code)it.recipe=rr.code;
     ui.draft.stock=JSON.parse(JSON.stringify(it));save();render();toast('Saved')}
   else if(a==='item-del'){const it=D();if(!it||!it.id)return;
     const why=deleteBlockers(it);
@@ -1608,6 +1776,7 @@ document.addEventListener('input',e=>{
   else if(d.olq!==undefined){ui.draft.orders.lines[+d.olq].qty=num(t.value);return}
   else if(d.olp!==undefined){ui.draft.orders.lines[+d.olp].price=num(t.value);return}
   else if(d.bomq!==undefined)D().bom[+d.bomq].qty=num(t.value);
+  else if(d.rlq!==undefined){if(ui.draft.recipes&&ui.draft.recipes.lines)ui.draft.recipes.lines[+d.rlq].qty=num(t.value)}
   else if(d.pack!==undefined){const o=D();o.pack=o.pack||{};const v=num(t.value);if(v>0)o.pack[d.pack]=v;else delete o.pack[d.pack]}
   else if(d.rth!==undefined)D().routing[+d.rth].hours=num(t.value);
   else if(d.lst){const[k,i]=d.lst.split('|');DB[k][+i]=t.value;save()}
@@ -1621,8 +1790,10 @@ document.addEventListener('change',e=>{
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
   if(d.rtwc!==undefined){D().routing[+d.rtwc].wc=e.target.value;render();return}
   if(d.bomu!==undefined){D().bom[+d.bomu].unit=e.target.value;render();return}
+  if(d.rlid!==undefined){ui.draft.recipes.lines[+d.rlid].id=e.target.value;render();return}
+  if(d.rlu!==undefined){ui.draft.recipes.lines[+d.rlu].unit=e.target.value;render();return}
   if(d.pack!==undefined){render();return}
-  if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder'].includes(d.f)))render();
+  if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade'].includes(d.f)))render();
   if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
   if(d.f&&d.f.startsWith('s:'))render();
 });
@@ -1680,4 +1851,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-   </html>
+                  </html>
