@@ -363,8 +363,9 @@ Customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 
 Ledger:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2z"/><path d="M9 8h7M9 12h7M9 16h4"/>',
 People:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>',
 Reports:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+Products:'<rect x="3" y="4" width="8" height="16" rx="1"/><path d="M14 7h7M14 12h7M14 17h5"/>',
 Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
-const TABS=['Floor','Orders','Pipeline','Planning','Stock','Suppliers','Customers','Ledger','People','Reports','Admin'];
+const TABS=['Floor','Orders','Pipeline','Planning','Stock','Products','Suppliers','Customers','Ledger','People','Reports','Admin'];
 const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{}};
 function table(id,cols,rows,opts={}){
   const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
@@ -540,6 +541,7 @@ function orderDetail(o,isNew){
       ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}</div>
     ${extra}
     <div class="h2">Lines</div>${lines}
+    ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table></div>`:''}
     <div class="totals"><div class="row2"><span>Subtotal</span><b>${money((o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0))}</b></div>
       <div class="row2"><span>${esc(DB.settings.taxName)} ${DB.settings.useTax==='Yes'?'('+DB.settings.taxPct+'%)':'(off)'}</span><b>${money(c-(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0))}</b></div>
       <div class="row2 tot"><span>Total</span><b>${money(c)}</b></div>
@@ -966,6 +968,65 @@ function orderDetail(o,isNew){
       </div>
     </div></section>`;
 }
+/* ================= Products: one record, two views =================
+   The Products tab edits the same DB.items record and the same draft
+   (ui.sel.stock / ui.draft.stock) that Stock edits, so a product cannot
+   drift between the two screens. Stock shows quantities, costs and status;
+   Products shows the product data, its bill of materials and its ordered
+   stage sequence. The stage order here is the order the work order steps
+   are generated in. */
+function viewProducts(){
+  const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
+  const cols=[{k:'code',label:'Code'},{k:'name',label:'Product'},{k:'type',label:'Type'},
+    {k:'price',label:'Price',num:1,fmt:money}];
+  const left=panel('Products',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Product</button><span class="note">${DB.items.length} products · same record as Stock</span></div></div>`);
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?productDetail(cur,sel==='new'):panel('Product','<div class="empty">Select a product or press New</div>')}</div></div>`;
+}
+function productDetail(it,isNew){
+  const s=DB.settings;
+  const made=isMade(it);
+  const form=`<div class="form">
+    ${fld('Product Name','name',it.name,{req:1,full:1})}${fld('Code','code',it.code)}
+    ${fld('Type','type',it.type,{opts:DB.itemTypes,req:1})}${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}
+    ${fld('Unit','unit',it.unit,{opts:DB.units})}${fld('Unit Cost','cost',it.cost,{type:'number',step:'0.01'})}
+    ${fld('Shade / Colour','shade',it.shade)}${fld('Recipe No. (Orgatex)','recipe',it.recipe)}
+    ${fld('Price','price',it.price,{type:'number',step:'0.01'})}${fld('Opening Stock','open',it.open,{type:'number'})}
+    ${fld('Reorder Point','reorder',it.reorder,{type:'number'})}
+    ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),blank:1})}
+    ${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
+
+  const bom=`<div class="h2">Bill of materials</div>
+    <div class="note">The Orgatex recipe: what one ${esc(it.unit||'unit')} is made of.</div>
+    <div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / ${esc(it.unit||'unit')}</th><th class="num">Unit Cost</th><th class="num">Line</th><th></th></tr></thead><tbody>
+    ${(it.bom||[]).map((b,i)=>{const c=byId(DB.items,b.id);const uc=c?unitCost(c):0;
+      return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td class="num">${money(uc)}</td><td class="num">${money(uc*num(b.qty))}</td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}
+    </tbody></table></div>
+    <div class="mini"><select id="bomadd">${DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add component</button></div>`;
+
+  const stages=`<div class="h2">Production stages, in order</div>
+    <div class="note">The work order steps are generated in this order, so moving a row changes the schedule. Hours are per one ${esc(it.unit||'unit')}.</div>
+    <div class="scroll"><table><thead><tr><th style="width:34px">#</th><th>Stage</th><th class="num">Hours per unit</th><th style="width:96px"></th><th style="width:34px"></th></tr></thead><tbody>
+    ${(it.routing||[]).map((r,i)=>{const w=byId(DB.workCenters,r.wc);
+      return `<tr><td class="num">${i+1}</td>
+        <td><select data-rtwc="${i}" style="width:100%">${DB.workCenters.map(x=>`<option value="${x.id}"${x.id===r.wc?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
+        ${r.name?`<div class="note" style="margin:2px 0 0">${esc(r.name)}</div>`:''}</td>
+        <td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td>
+        <td><button class="btn sec" data-rtup="${i}" title="Move up"${i===0?' disabled':''}>▲</button> <button class="btn sec" data-rtdn="${i}" title="Move down"${i===(it.routing||[]).length-1?' disabled':''}>▼</button></td>
+        <td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No stages yet</td></tr>'}
+    </tbody></table></div>
+    <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add stage</button><button class="btn sec" data-act="rt-newstage">+ New stage</button></div>
+    <div class="note">A stage you create here is added to the work centre list in Admin, with hours per day, so the two stay linked.</div>
+    <div class="row2 tot"><span>Total hours per unit</span><b>${(it.routing||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div>`;
+
+  const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button><button class="btn sec" data-act="item-new">New</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
+  const pic=`<div class="h2">Picture</div><div class="btns"><button class="btn sec" data-act="pic-add">Browse</button><button class="btn sec" data-act="pic-del">Remove</button></div>${it.pic?`<div class="pic"><img src="${it.pic}"></div>`:'<div class="note">No picture</div>'}`;
+
+  return `<section class="panel"><div class="phead">${isNew?'New product':esc(it.name||'Product')}</div><div class="pbody">
+    ${made?'':'<div class="note">This is a bought-in item: it has no stages of its own.</div>'}
+    ${form}${bom}${stages}${pic}${acts}
+    <div class="note">Cost is built from the bill of materials and the stage hours: labour at ${money(s.labourRate)}/h plus ${s.overheadPct}% overhead.</div>
+  </div></section>`;
+}
 /* ---------- Customers / Suppliers ---------- */
 function orderTotal(o){const s=DB.settings,t=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);return t*(1+(s.useTax==='Yes'?num(s.taxPct):0)/100)}
 function partySummary(kind,p){
@@ -1051,7 +1112,7 @@ function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</
 /* ---------- shell ---------- */
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
-  const v={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Pipeline:viewPipeline,Planning:viewPlanning,Ledger:viewLedger,Reports:viewReports}[ui.tab]();
+  const v={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Pipeline:viewPipeline,Planning:viewPlanning,Ledger:viewLedger,Reports:viewReports,Products:viewProducts}[ui.tab]();
   $('#app').innerHTML=`<header class="topbar"><div class="co">${esc(DB.settings.company)}</div><div class="title">Manufacturing ERP</div><div class="badge">${DB.settings.sampleMode==='Yes'?'Sample data':esc(DB.settings.company)}</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${t}</button>`).join('')}</nav><main>${v}</main></div>`;
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
@@ -1064,7 +1125,7 @@ function pick(id,rid){
 }
 const D=()=>ui.draft.stock,DP=()=>ui.draft[ui.tab.toLowerCase()];
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn]');
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
@@ -1073,6 +1134,8 @@ document.addEventListener('click',e=>{
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
   if(d.rtdel!==undefined){D().routing.splice(+d.rtdel,1);render();return}
+  if(d.rtup!==undefined){const i=+d.rtup,r=D().routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t}render();return}
+  if(d.rtdn!==undefined){const i=+d.rtdn,r=D().routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t}render();return}
   if(d.lstdel){const[k,i]=d.lstdel.split('|');DB[k].splice(+i,1);save();render();return}
   if(d.lstadd){const i=$('#add-'+d.lstadd);if(i.value.trim()){DB[d.lstadd].push(i.value.trim());save();render()}return}
   if(d.wcdel!==undefined){const w=DB.workCenters[+d.wcdel];if(DB.items.some(x=>x.routing.some(r=>r.wc===w.id))){toast('Used in a routing');return}DB.workCenters.splice(+d.wcdel,1);save();render();return}
@@ -1143,7 +1206,10 @@ document.addEventListener('click',e=>{
   else if(a==='item-del'){const it=D();if(DB.items.some(x=>x.bom.some(b=>b.id===it.id))){toast('Used in a Bill of Materials');return}
     if(!confirm('Delete '+it.name+'?'))return;DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render()}
   else if(a==='bom-add'){D().bom.push({id:$('#bomadd').value,qty:num($('#bomqty').value)||1});render()}
-  else if(a==='rt-add'){D().routing.push({wc:$('#rtadd').value,hours:num($('#rthrs').value)||1});render()}
+  else if(a==='rt-add'){D().routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});render()}
+  else if(a==='rt-newstage'){const n=prompt('Name of the new stage');if(!n||!n.trim())return;
+    const w={id:uid('w'),name:n.trim(),hours:8,color:'#8a94a3'};DB.workCenters.push(w);
+    D().routing.push({wc:w.id,name:'',hours:1});save();render();toast('Stage added to Admin')}
   else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);D().pic=c.toDataURL('image/jpeg',.8);render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
   else if(a==='pic-del'){D().pic='';render()}
   else if(a==='line-add'){const o=ui.draft.orders;const it=byId(DB.items,$('#oline').value);o.lines.push({item:it.id,qty:num($('#olqty').value)||1,price:num(it.price)||num(it.cost)||0});render()}
@@ -1199,6 +1265,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
+  if(d.rtwc!==undefined){D().routing[+d.rtwc].wc=e.target.value;render();return}
   if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&ui.tab==='Stock'&&['type','cost','open','reorder','price'].includes(d.f)))render();
   if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
   if(d.f&&d.f.startsWith('s:'))render();
