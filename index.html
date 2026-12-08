@@ -315,7 +315,7 @@ function itemDetail(it,isNew){
   return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div>${tabs}<div class="pbody"><div class="idetail"><div class="dcol">${body}${acts}</div><div class="scol">${side}</div></div></div></section>`;
 }
 /* ================= Phase 2: Orders, Floor, Pipeline ================= */
-const isWork=d=>{const w=new Date(d).getDay();return w!==5&&w!==6};
+const isWork=d=>new Date(d).getDay()!==5;
 function nextWork(d){let x=new Date(d);while(!isWork(x))x.setDate(x.getDate()+1);return x}
 function addWorkDays(d,n){let x=new Date(d),c=0;while(c<n){x.setDate(x.getDate()+1);if(isWork(x))c++}return x}
 const ymd=d=>{const x=new Date(d);return x.toISOString().slice(0,10)};
@@ -334,26 +334,55 @@ function blankOrder(type){
     due:ymd(addWorkDays(d.sampleMode==='Yes'?d.sampleAnchor:new Date(),num(d.dueDays))),shade:'',recipe:'',machine:'',coneLength:'',notes:'',lines:[],payments:[],steps:[]};
 }
 function orderCost(o){return (o.lines||[]).reduce((a,l)=>{const it=byId(DB.items,l.item);return a+num(l.qty)*(it?unitCost(it):0)},0)}
-function makeSteps(o){
-  const out=[];let d=new Date(o.date);
-  const lines=(o.lines||[]).map(l=>byId(DB.items,l.item)).filter(Boolean);
-  const maxSteps=Math.max(0,...lines.map(it=>(it.routing||[]).length));
-  for(let i=0;i<maxSteps;i++){
-    lines.forEach((it,li)=>{const r=(it.routing||[])[i];if(!r)return;
-      out.push({id:uid('st'),wc:r.wc,item:it.id,qty:(o.lines[li]||{}).qty||0,hours:num(r.hours)*num((o.lines[li]||{}).qty),day:ymd(d),done:false})});
-    d=addWorkDays(d,1);
-  }
-  return out;
+function scheduleOrder(o){
+  const caps={};
+  const capOf=(wc,date)=>{caps[wc]=caps[wc]||{};if(caps[wc][date]===undefined){const w=byId(DB.workCenters,wc);caps[wc][date]=num(w?w.hours:8)||8}return caps[wc][date]};
+  let cursor=new Date(o.date);
+  if(!isWork(cursor))cursor=nextWork(cursor);
+  const steps=[];
+  (o.lines||[]).forEach(l=>{
+    const it=byId(DB.items,l.item);if(!it)return;
+    (it.routing||[]).forEach(r=>{
+      let need=num(r.hours)*num(l.qty);if(need<=0)return;
+      const d=new Date(cursor);const days=[];let guard=0;
+      while(need>1e-9&&guard++<500){
+        if(!isWork(d)){d.setDate(d.getDate()+1);continue}
+        const key=ymd(d),cap=capOf(r.wc,key);
+        if(cap<=1e-9){d.setDate(d.getDate()+1);continue}
+        const take=Math.min(need,cap);
+        caps[r.wc][key]=cap-take;days.push({day:key,hours:take});need-=take;
+        if(need>1e-9)d.setDate(d.getDate()+1);
+      }
+      const end=days.length?days[days.length-1].day:ymd(cursor);
+      steps.push({id:uid('st'),wc:r.wc,item:it.id,qty:num(l.qty),hours:num(r.hours)*num(l.qty),days,day:days.length?days[0].day:ymd(cursor),endDay:end,done:false});
+      cursor=new Date(end);
+      if(!isWork(cursor))cursor=nextWork(cursor);
+    });
+  });
+  return {steps,finish:steps.length?steps[steps.length-1].endDay:ymd(o.date)};
 }
-function stepState(o,s){
+function makeSteps(o){return scheduleOrder(o).steps}
+function hoursOn(s,day){const d=(s.days||[]).find(x=>x.day===day);return d?d.hours:0}
+function onDay(s,day){return (s.days||[]).some(x=>x.day===day)}
+function stepState(o,s,day){
   if(s.done)return 'done';
   const short=(o.lines||[]).some(l=>{const it=byId(DB.items,l.item);if(!it)return false;
     if(!isMade(it))return num(it.open)<num(l.qty);
     return (it.bom||[]).some(b=>{const c=byId(DB.items,b.id);return c&&num(c.open)<num(b.qty)*num(l.qty)})});
   if(short)return 'wait';
   const today=ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
-  if(s.day<today)return 'late';
+  if((day||s.day)<today)return 'late';
   return 'sched';
+}
+function shiftDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return ymd(x)}
+function moveStep(o,st,wc,day){
+  const off=Math.round((new Date(day)-new Date(st.day))/864e5);
+  st.wc=wc;
+  st.days=(st.days||[{day:st.day,hours:st.hours}]).map(sg=>({day:shiftDays(sg.day,off),hours:sg.hours}));
+  st.day=st.days.length?st.days[0].day:day;
+  st.endDay=st.days.length?st.days[st.days.length-1].day:day;
+  o.due=o.steps&&o.steps.length?o.steps[o.steps.length-1].endDay:o.due;
+  return st;
 }
 /* ---------- Orders ---------- */
 const OTYPES=['All','Quotes','Invoices','Work Orders','Purchase Orders'];
@@ -430,8 +459,8 @@ function viewFloor(){
     <div class="kpi"><b>${gm.toFixed(1)}%</b><span>Gross margin</span></div></div>`;
   const head=`<tr><th>Work centre</th>${days.map(d=>`<th class="dayc">${fmtD(d).slice(0,5)}</th>`).join('')}</tr>`;
   const body=DB.workCenters.map(w=>`<tr><td class="wcc"><span class="sw" style="background:${w.color}"></span>${esc(w.name)}</td>${days.map(d=>{
-    const cell=steps.filter(s=>s.wc===w.id&&s.day===d);
-    return `<td class="cell" data-drop="${w.id}|${d}">${cell.map(s=>{const st=stepState(s.o,s);return `<div class="card ${st}" draggable="true" data-drag="${s.o.id}|${s.id}" title="${esc(s.o.num)} · ${esc(byId(DB.items,s.item)?byId(DB.items,s.item).name:'')}">${esc(s.o.num)}<br><small>${esc((byId(DB.items,s.item)||{}).name||'')}</small><br><small>${s.hours.toFixed(2)} h</small></div>`}).join('')}</td>`}).join('')}</tr>`).join('');
+    const cell=steps.filter(s=>s.wc===w.id&&onDay(s,d));
+    return `<td class="cell" data-drop="${w.id}|${d}">${cell.map(s=>{const st=stepState(s.o,s,d);return `<div class="card ${st}" draggable="true" data-drag="${s.o.id}|${s.id}" title="${esc(s.o.num)} · ${esc(byId(DB.items,s.item)?byId(DB.items,s.item).name:'')}">${esc(s.o.num)}<br><small>${esc((byId(DB.items,s.item)||{}).name||'')}</small><br><small>${hoursOn(s,d).toFixed(2)} h of ${s.hours.toFixed(2)}</small></div>`}).join('')}</td>`}).join('')}</tr>`).join('');
   const legend=`<div class="legend"><span><i class="lg sched"></i>Scheduled</span><span><i class="lg late"></i>Late</span><span><i class="lg wait"></i>Waiting for material</span><span><i class="lg done"></i>Done</span></div>`;
   const wk=`<div class="toolbar"><button class="btn sec" data-week="-1">‹ Previous week</button><span class="lbl">Week of ${fmtD(ymd(start))}</span><button class="btn sec" data-week="1">Next week ›</button>${legend}</div>`;
   return `<section class="panel"><div class="phead">Floor</div><div class="pbody">${kpis}<div class="scroll">${wk}<table class="floor"><thead>${head}</thead><tbody>${body}</tbody></table></div></div></section>`;
@@ -535,7 +564,7 @@ function planningData(){
   const weeks=demandWeeks(),start=weeks[0];
   const wos=DB.orders.filter(o=>o.type==='Work Order'&&o.status!=='Done');
   const demand={},perItem={};
-  wos.forEach(o=>{const w=[...weeks].reverse().find(x=>o.due>=x)||weeks[0];
+  wos.forEach(o=>{const startDay=(o.steps&&o.steps.length)?o.steps[0].day:o.date;const w=[...weeks].reverse().find(x=>startDay>=x)||weeks[0];
     (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(!it)return;
       perItem[l.item]=perItem[l.item]||{};
       perItem[l.item][w]=(perItem[l.item][w]||0)+num(l.qty);
@@ -640,7 +669,7 @@ document.addEventListener('click',e=>{
   if(d.newo){ui.tab='Orders';ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);render();return}
   if(d.week){ui.weekOff=(ui.weekOff||0)+Number(d.week);render();return}
   if(d.oldel!==undefined){ui.draft.orders.lines.splice(+d.oldel,1);render();return}
-  if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){st.wc=wc;st.day=day;save();toast('Rescheduled')}}render();return}
+  if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
   if(d.tedel){DB.timeEntries=DB.timeEntries.filter(t=>t.id!==d.tedel);save();render();return}
   const a=d.act;
   if(a==='ledger-new'){ui.tab='Ledger';ui.sel.ledger='new';ui.draft.ledger={id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:0,notes:''};render()}
@@ -685,11 +714,11 @@ document.addEventListener('click',e=>{
   else if(a==='line-add'){const o=ui.draft.orders;const it=byId(DB.items,$('#oline').value);o.lines.push({item:it.id,qty:num($('#olqty').value)||1,price:num(it.price)||num(it.cost)||0});render()}
   else if(a==='order-save'){const o=ui.draft.orders;
     ['num','status','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
-    if(o.type==='Work Order'&&(!o.steps||!o.steps.length))o.steps=makeSteps(o);
+    if(o.type==='Work Order'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
     if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
     ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Saved')}
   else if(a==='order-del'){const o=ui.draft.orders;if(!confirm('Delete '+o.num+'?'))return;DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render()}
-  else if(a==='to-wo'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];w.steps=makeSteps(w);DB.orders.push(w);
+  else if(a==='to-wo'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;DB.orders.push(w);
     q.status='Accepted';DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Orders';render();toast('Work order '+w.num+' created')}
   else if(a==='to-inv'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Invoice';w.num=nextNum('Invoice');w.status='Unpaid';w.payments=[];w.steps=[];DB.orders.push(w);
     save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Orders';render();toast('Invoice '+w.num+' created')}
@@ -712,7 +741,7 @@ document.addEventListener('dragover',e=>{const c=e.target.closest('[data-drop]')
 document.addEventListener('dragleave',e=>{const c=e.target.closest('[data-drop]');if(c)c.classList.remove('over')});
 document.addEventListener('drop',e=>{const c=e.target.closest('[data-drop]');if(!c||!ui.dragging)return;e.preventDefault();c.classList.remove('over');
   const[wc,day]=c.dataset.drop.split('|');const[oid,sid]=ui.dragging.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);
-  if(st){st.wc=wc;st.day=day;ui.dragging=null;save();toast('Rescheduled');render()}});
+  if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));ui.dragging=null;save();toast('Rescheduled');render()}});
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
@@ -737,9 +766,11 @@ document.addEventListener('change',e=>{
   if(d.f&&d.f.startsWith('s:'))render();
 });
 load();
-(DB.orders||[]).filter(o=>o.type==='Work Order'&&(!o.steps||!o.steps.length)).forEach(o=>{
-  o.steps=makeSteps(o);
-  if(o.num==='WO-2210'){o.steps.slice(0,2).forEach(st=>st.done=true)}
+(DB.orders||[]).filter(o=>o.type==='Work Order').forEach(o=>{
+  if(!o.steps||!o.steps.length||!o.steps[0].days){
+    const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;
+    if(o.num==='WO-2210'){o.steps.slice(0,2).forEach(st=>st.done=true)}
+  }
 });
 save();
 const h=decodeURIComponent(location.hash.slice(1)).split('/');if(TABS.includes(h[0])){ui.tab=h[0];if(h[1]&&h[0]==='Stock'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}if(h[0]==='Orders'&&h[1]){const o=DB.orders.find(x=>x.num===h[1]);if(o){ui.tab='Orders';pick('orders',o.id)}}
