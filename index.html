@@ -564,15 +564,18 @@ function seed(){
     items.push(it);
   };
   /* Dyeing -> Lab (shade acceptance) -> Wringing & Drying -> Winding ->
-     Lab (final yarn and colour test) -> Lubrication -> Inspection & Packing.
+     Lubrication -> Lab (final yarn and colour test) -> Inspection & Packing.
+     His words on Dec 8, 10:49 PM: the yarn is wrung and dried after it is
+     accepted in the lab, and the final tests on the yarn and the colour come
+     after lubrication, before inspection and packing.
      The Lab work centre is used twice, as two differently named steps. */
   const rt=(dye,shadeLab,wr,wind,finalLab,lub,pack)=>[
     ['Dyeing','Dyeing',dye],
     ['Lab - shade acceptance','Lab',shadeLab],
     ['Wringing & Drying','Wringing',wr],
     ['Winding (cones)','Winding',wind],
-    ['Lab - final yarn and colour test','Lab',finalLab],
     ['Lubrication','Lubrication',lub],
+    ['Lab - final yarn and colour test','Lab',finalLab],
     ['Inspection & Packing','Inspection',pack]];
   /* written in grams, while the chemicals are stocked in kilograms */
   const chem=[['Levelling agent',10000,'mg'],['Wetting agent',10000,'mg'],['Softener',10000,'mg'],['Winding lubricant',5000,'mg']];
@@ -1886,16 +1889,55 @@ function exportData(){
     toast('Backup downloaded');
   }catch(e){toast('Could not save the backup')}
 }
-function looksLikeBackup(j){
-  return !!j&&typeof j==='object'&&!Array.isArray(j)&&
-    Array.isArray(j.items)&&Array.isArray(j.orders)&&!!j.settings;
+/* Every list the app reads from. A backup that leaves one out gets it empty and
+   the usual migrations run over the result, the same ones a normal load runs. */
+const BACKUP_ARRAYS=['workCenters','itemTypes','categories','units','moneyCats','payMethods','roles',
+  'items','customers','suppliers','employees','orders','recipes','qmsTests','ncrs','colours',
+  'productTypes','ledger','timeEntries'];
+/* The records the app cannot work without. A file missing any of these is not a
+   backup of this app, and is refused before anything is written. */
+const BACKUP_REQUIRED=['items','orders','customers','suppliers','employees','workCenters'];
+function validateBackup(j){
+  if(!j||typeof j!=='object'||Array.isArray(j))return 'That file is not a backup';
+  if(!j.settings||typeof j.settings!=='object'||typeof j.settings.company!=='string')
+    return 'That file is not a backup: it has no company settings';
+  const missing=BACKUP_REQUIRED.filter(k=>!Array.isArray(j[k]));
+  if(missing.length)return 'That backup is incomplete - it has no '+missing.join(', ');
+  return '';
+}
+/* Check and upgrade the candidate in memory, on a copy, before anything is
+   written: a file the migrations cannot handle must not touch what is saved. */
+function prepareBackup(j){
+  const cand=JSON.parse(JSON.stringify(j));
+  BACKUP_ARRAYS.forEach(k=>{if(!Array.isArray(cand[k]))cand[k]=[]});
+  const prev=DB;
+  let out=null,err='';
+  DB=cand;
+  try{
+    migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();
+    out=DB;
+  }catch(e){err=((e&&e.message)||'unknown error')}
+  DB=prev;
+  if(err)return {error:'That backup could not be read: '+err};
+  if(!out||!out.settings||!Array.isArray(out.items)||!Array.isArray(out.orders))
+    return {error:'That backup could not be read'};
+  return {data:out};
 }
 function applyBackup(text){
   let j;try{j=JSON.parse(text)}catch(e){toast('That file is not a backup');return false}
-  if(!looksLikeBackup(j)){toast('That file is not a backup');return false}
-  DB=j;
-  ui.sel={};ui.draft={};ui.boardWO=null;ui.tesel=null;
-  save();render();toast('Backup restored');return true;
+  const bad=validateBackup(j);if(bad){toast(bad);return false}
+  const prep=prepareBackup(j);if(prep.error){toast(prep.error);return false}
+  /* Write first. Until the browser has taken the whole file, the saved copy is
+     still the one from before this restore, so the app must not claim anything. */
+  let stored=false;
+  try{localStorage.setItem(KEY,JSON.stringify(prep.data));stored=true}catch(e){stored=false}
+  if(!stored){
+    toast('Restore failed: this browser refused to store the file. Nothing was changed.');
+    return false;
+  }
+  DB=prep.data;
+  ui.sel={};ui.draft={};ui.boardWO=null;ui.tesel=null;loadNotice=null;
+  render();toast('Backup restored');return true;
 }
 function restoreFromFile(f){
   if(!f){return}
@@ -1903,7 +1945,7 @@ function restoreFromFile(f){
   fr.onload=()=>{
     const text=String(fr.result||'');
     let j;try{j=JSON.parse(text)}catch(e){toast('That file is not a backup');return}
-    if(!looksLikeBackup(j)){toast('That file is not a backup');return}
+    const bad=validateBackup(j);if(bad){toast(bad);return}
     if(!confirm('Restore this backup? Everything saved in this browser now is replaced.'))return;
     applyBackup(text);
   };
@@ -2262,33 +2304,57 @@ DB.workCenters.forEach(w=>{if(String(w.color).toLowerCase()==='#f97316')w.color=
    (FG-201..FG-203) and the seeded work orders (WO-2210..WO-2212), only while
    Sample Mode is on, and only when their steps still match the old sequence.
    Anything he created is left exactly as it is. */
-const ROUTING_REV=2;
+const ROUTING_REV=3;
+/* The sample routing, in the order he described on Dec 8, 10:49 PM: dyeing,
+   then the yarn is accepted in the lab, then wringing and drying, then winding,
+   then lubrication, then the final tests on the yarn and the colour, then
+   inspection and packing. Only the sample records that still carry an older
+   sequence are touched, and only while Sample Mode is on. */
+const ROUTE3=['Dyeing','Lab - shade acceptance','Wringing & Drying','Winding (cones)',
+  'Lubrication','Lab - final yarn and colour test','Inspection & Packing'];
+/* A step is recognised by its own name, and by its work centre only when it has
+   no name of its own - the two lab steps share the Lab work centre. */
+const ROUTE_OLD1=['Dyeing','Wringing & Drying','Lab','Winding (cones)','Lubrication','Inspection & Packing'].join('|');
+const ROUTE_OLD2=['Dyeing','Lab - shade acceptance','Wringing & Drying','Winding (cones)',
+  'Lab - final yarn and colour test','Lubrication','Inspection & Packing'].join('|');
 function upgradeSampleRouting(){
   if(DB.settings.routingRev===ROUTING_REV)return false;
   if(DB.settings.sampleMode!=='Yes')return false;
   const wname=r=>(byId(DB.workCenters,r.wc)||{}).name||'';
-  const oldSig=['Dyeing (Quadro)','Wringing & Drying','Lab','Winding (cones)','Lubrication','Inspection & Packing'].join('|');
+  const sname=r=>(r.name||wname(r));
+  const fixRoute=r=>{
+    const sig=r.map(sname).join('|');
+    if(sig===ROUTE_OLD1){
+      const lab=num(r[2].hours);
+      const shade=Math.round(lab*0.6*100)/100,fin=Math.round((lab-shade)*100)/100;
+      return [
+        {wc:r[0].wc,name:'Dyeing',hours:num(r[0].hours)},
+        {wc:r[2].wc,name:'Lab - shade acceptance',hours:shade},
+        {wc:r[1].wc,name:'Wringing & Drying',hours:num(r[1].hours)},
+        {wc:r[3].wc,name:'Winding (cones)',hours:num(r[3].hours)},
+        {wc:r[4].wc,name:'Lubrication',hours:num(r[4].hours)},
+        {wc:r[2].wc,name:'Lab - final yarn and colour test',hours:fin},
+        {wc:r[5].wc,name:'Inspection & Packing',hours:num(r[5].hours)}
+      ];
+    }
+    if(sig===ROUTE_OLD2){
+      const at=n=>{const x=r.find(y=>sname(y)===n);return {wc:x?x.wc:r[0].wc,hours:num(x?x.hours:0)}};
+      return ROUTE3.map(n=>{const a=at(n);return {wc:a.wc,name:n,hours:a.hours}});
+    }
+    return null;
+  };
   const codes=['FG-201','FG-202','FG-203'];
-  DB.items.filter(it=>codes.includes(it.code)&&(it.routing||[]).length===6&&it.routing.map(wname).join('|')===oldSig).forEach(it=>{
-    const r=it.routing,lab=num(r[2].hours);
-    const shade=Math.round(lab*0.6*100)/100,fin=Math.round((lab-shade)*100)/100;
-    it.routing=[
-      {wc:r[0].wc,name:'Dyeing',hours:num(r[0].hours)},
-      {wc:r[2].wc,name:'Lab - shade acceptance',hours:shade},
-      {wc:r[1].wc,name:'Wringing & Drying',hours:num(r[1].hours)},
-      {wc:r[3].wc,name:'Winding (cones)',hours:num(r[3].hours)},
-      {wc:r[2].wc,name:'Lab - final yarn and colour test',hours:fin},
-      {wc:r[4].wc,name:'Lubrication',hours:num(r[4].hours)},
-      {wc:r[5].wc,name:'Inspection & Packing',hours:num(r[5].hours)}
-    ];
+  DB.items.filter(it=>codes.includes(it.code)&&(it.routing||[]).length>=6).forEach(it=>{
+    const fixed=fixRoute(it.routing);
+    if(fixed)it.routing=fixed;
   });
   const seedWO=['WO-2210','WO-2211','WO-2212'];
-  const map=[0,2,1,3,5,6];
-  DB.orders.filter(o=>seedWO.includes(o.num)&&(o.steps||[]).length===6&&o.steps.map(s=>(byId(DB.workCenters,s.wc)||{}).name||'').join('|')===oldSig).forEach(o=>{
-    const doneOld=o.steps.map(s=>!!s.done);
-    let maxDone=-1;doneOld.forEach((d,k)=>{if(d&&map[k]>maxDone)maxDone=map[k]});
+  DB.orders.filter(o=>seedWO.includes(o.num)&&(o.steps||[]).length>=6).forEach(o=>{
+    const sig=o.steps.map(sname).join('|');
+    if(sig!==ROUTE_OLD1&&sig!==ROUTE_OLD2)return;
+    const doneNames=o.steps.filter(s=>s.done).map(sname);
     const sc=scheduleOrder(o);
-    sc.steps.forEach((s,i)=>{s.done=i<=maxDone});
+    sc.steps.forEach(s=>{s.done=doneNames.includes(s.name||((byId(DB.workCenters,s.wc)||{}).name||''))});
     o.steps=sc.steps;o.due=sc.finish;
   });
   DB.settings.routingRev=ROUTING_REV;
@@ -2308,4 +2374,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-       </html>
+</html>
