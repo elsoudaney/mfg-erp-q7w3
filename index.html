@@ -454,7 +454,29 @@ function colourRecipe(shade,create){
   return r||null;
 }
 const colourCode=shade=>{const r=colourRecipe(shade,false);return r?(r.code||''):''};
+/* The colour whose recipe is open: the one picked on the Products screen, or
+   the product's own colour when the recipe is shown inside Stock. */
+function activeColour(){
+  if(ui.tab==='Stock'&&ui.draft&&ui.draft.stock)return ui.draft.stock.shade||'';
+  return ((DB.colours||[])[ui.csel||0]||'');
+}
 function recipeFor(it){return it?colourRecipe(it.shade,false):null}
+/* There is no product record to keep: a product is a yarn and a colour, and
+   the pair is made when an order needs it. Stock still needs something to
+   count, so the pair gets a stock row the first time an order uses it. */
+function pairName(yarn,shade){return [yarn,shade].filter(Boolean).join(' · ')}
+function pairItem(yarn,shade,create){
+  if(!yarn||!shade)return null;
+  let it=(DB.items||[]).find(x=>x.type==='Finished product'&&rkey(x.ptype)===rkey(yarn)&&rkey(x.shade)===rkey(shade));
+  if(!it&&create){
+    const tpl=((DB.items||[]).find(x=>x.type==='Finished product'&&(x.routing||[]).length)||{}).routing||[];
+    it={id:uid('i'),name:pairName(yarn,shade),code:(colourCode(shade)||'')+'/'+String(yarn).replace(/[^A-Za-z0-9]+/g,''),type:'Finished product',
+      unit:'kg',open:0,reorder:0,supplier:'',notes:'',pic:'',desc:'',cat:'',expiry:'',cost:0,price:0,
+      ptype:yarn,shade,recipe:colourCode(shade),bom:[],routing:JSON.parse(JSON.stringify(tpl))};
+    DB.items.push(it);
+  }
+  return it||null;
+}
 function materialLine(it){
   const own=(it&&it.bom||[]).find(b=>b.id===it.material);
   if(own)return own;
@@ -773,7 +795,7 @@ function openAddChoice(listKey,target){
     const list=DB[listKey]||(DB[listKey]=[]);
     if(list.some(x=>String(x).toLowerCase()===v.toLowerCase())){err.textContent='That is already in the list';return}
     list.push(v);
-    if(listKey==='colours')colourRecipe(v,true);
+    if(listKey==='colours'){colourRecipe(v,true);if(ui.tab==='Products')ui.csel=(DB.colours||[]).length-1;}
     pickValue(target,v);
     save();render();w.remove();toast('Added '+v);
   };
@@ -1375,7 +1397,7 @@ function orderDetail(o,isNew){
   const s=DB.settings;
   const statuses={Quote:['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],
     Invoice:['Unpaid','Part paid','Paid'],'Purchase Order':['On order','Received']}[o.type]||[];
-  const items=DB.items.filter(i=>isPO?i.type!=='Finished product':i.type==='Finished product'||i.type==='Raw yarn');
+  const items=isPO?DB.items.filter(i=>i.type!=='Finished product'):(DB.productTypes||[]).slice();
   const title={Quote:'QUOTE','Work Order':'WORK ORDER',Invoice:'INVOICE','Purchase Order':'PURCHASE ORDER'}[o.type]||o.type;
   const lines=(o.lines||[]).map((l,i)=>{
     const it=byId(DB.items,l.item);
@@ -1414,6 +1436,7 @@ function orderDetail(o,isNew){
               ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}
               ${isPO?fld('Supplier','supplier',o.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),req:1,full:1})
                     :fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1,full:1})}
+              ${fld('Yarn','yarn',o.yarn,{opts:DB.productTypes,blank:1,add:addListButton('productTypes','yarn')})}
               ${fld('Shade / Colour','shade',o.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
               <div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(o.shade,false)?((colourRecipe(o.shade,false).code||'')+' — '+colourRecipe(o.shade,false).shade):'choose the colour first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               ${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}
@@ -1435,8 +1458,8 @@ function orderDetail(o,isNew){
         <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th></th></tr></thead>
           <tbody>${lines||`<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
-        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
-          <span class="note">${(o.lines||[]).length} of ${(o.lines||[]).length} lines · add a line with the button</span></div>
+        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
+          <span class="note">${(o.lines||[]).length} lines · the yarn above plus the colour is the product</span></div>
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
         </div>
@@ -1466,23 +1489,22 @@ function orderDetail(o,isNew){
    Products screen itself and not in the settings. */
 function yarnsBox(){
   const rows=(DB.productTypes||[]).map((v,i)=>`<div class="mini"><input data-lst="productTypes|${i}" value="${esc(v)}"><button class="clr" data-lstdel="productTypes|${i}">✕</button></div>`).join('');
-  return panel('Yarns',`<div class="pbody"><div class="note">The yarns you make: the material with its type and grade.</div>${rows||'<div class="note">No yarns yet</div>'}<div class="mini"><input id="add-productTypes" placeholder="Add yarn…"><button class="btn" data-act="yarn-add">Add</button></div></div>`);
+  return panel('Yarns',`<div class="pbody"><div class="note">The yarns you make: the material with its type and grade. A product is a yarn plus a colour, so there is no product record to keep.</div>${rows||'<div class="note">No yarns yet</div>'}<div class="mini"><input id="add-productTypes" placeholder="Add yarn…"><button class="btn" data-act="yarn-add">Add</button></div></div>`);
 }
 /* A colour is a name and its code (Black - G11001), and the code is also the
    code of the one recipe that colour carries. */
 function coloursBox(){
+  const cur=(ui.csel!==undefined)?ui.csel:0;
   const rows=(DB.colours||[]).map((v,i)=>{const r=colourRecipe(v,false);
-    return `<div class="mini"><input data-lst="colours|${i}" value="${esc(v)}"><input data-ccode="${i}" value="${esc(r?r.code:'')}" placeholder="code" style="max-width:92px"><button class="clr" data-lstdel="colours|${i}">✕</button></div>`}).join('');
-  return panel('Colours',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">COLOUR</span><span style="width:92px">CODE</span><span style="width:26px"></span></div>${rows||'<div class="note">No colours yet</div>'}<div class="mini"><input id="add-colours" placeholder="Add colour…"><input id="add-ccode" placeholder="code" style="max-width:92px"><button class="btn" data-act="colour-add">Add</button></div><div class="note">Each colour carries one dye recipe, and the code is the colour's own code, for example Black - G11001.</div></div>`);
+    return `<div class="mini${i===cur?' sel':''}" data-cpick="${i}" style="cursor:pointer"><input data-lst="colours|${i}" value="${esc(v)}"><input data-ccode="${i}" value="${esc(r?r.code:'')}" placeholder="code" style="max-width:92px"><button class="clr" data-lstdel="colours|${i}">✕</button></div>`}).join('');
+  return panel('Colours',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">COLOUR</span><span style="width:92px">CODE</span><span style="width:26px"></span></div>${rows||'<div class="note">No colours yet</div>'}<div class="mini"><input id="add-colours" placeholder="Add colour…"><input id="add-ccode" placeholder="code" style="max-width:92px"><button class="btn" data-act="colour-add">Add</button></div><div class="note">Each colour carries one dye recipe, and the code is the colour's own code, for example Black - G11001. Click a colour to see and change its recipe.</div></div>`);
 }
 function viewProducts(){
-  const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
-  const cols=[{k:'code',label:'Code'},{k:'name',label:'Product'},
-    {k:'ptype',label:'Yarn (product type)',get:ptypeOf},
-    {k:'shade',label:'Colour',html:x=>x.shade?esc(x.shade+(colourCode(x.shade)?' · '+colourCode(x.shade):'')):''}];
-  const prods=DB.items.filter(x=>x.type==='Finished product');
-  const left=panel('Products',`<div class="pbody tight">${table('stock',cols,prods)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Product</button><span class="note">${prods.length} products · same record as Stock</span></div></div>`);
-  return `<div class="cols"><div class="c1">${left}${yarnsBox()}${coloursBox()}</div><div class="c2">${cur?productDetail(cur,sel==='new'):panel('Product','<div class="empty">Select a product or press New</div>')}</div></div>`;
+  const idx=(ui.csel!==undefined&&DB.colours[ui.csel])?ui.csel:0;
+  const shade=(DB.colours||[])[idx]||'';
+  const right=shade?panel('Dye recipe — '+shade,`<div class="pbody">${colourRecipeHtml({shade,unit:'kg',ptype:''})}</div>`)
+    :panel('Dye recipe','<div class="empty">Add a colour first, then its recipe lives here</div>');
+  return `<div class="cols"><div class="c1">${yarnsBox()}${coloursBox()}</div><div class="c2">${right}</div></div>`;
 }
 function productDetail(it,isNew){
   const s=DB.settings;
@@ -1672,7 +1694,7 @@ function pick(id,rid){
    draft. Without this a field typed on Products was written to Settings. */
 const D=()=>ui.draft.stock,DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock:ui.draft[ui.tab.toLowerCase()];
 function onClick(e){
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
@@ -1683,7 +1705,7 @@ function onClick(e){
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
-  if(d.crlinedel!==undefined){const r=colourRecipe(D().shade,false);if(r){r.lines.splice(+d.crlinedel,1);save();render()}return}
+  if(d.crlinedel!==undefined){const r=colourRecipe(activeColour(),false);if(r){r.lines.splice(+d.crlinedel,1);save();render()}return}
   if(d.rtdel!==undefined){D().routing.splice(+d.rtdel,1);render();return}
   if(d.rtup!==undefined){const i=+d.rtup,r=D().routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t}render();return}
   if(d.rtdn!==undefined){const i=+d.rtdn,r=D().routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t}render();return}
@@ -1694,6 +1716,7 @@ function onClick(e){
     const inSteps=DB.orders.filter(o=>(o.steps||[]).some(st=>st.wc===w.id));
     if(inRt.length||inSteps.length){popup('Delete is blocked','Cannot delete '+w.name+': used in '+inRt.length+' routing'+(inRt.length===1?'':'s')+(inSteps.length?' and '+inSteps.length+' work order'+(inSteps.length===1?'':'s'):''));return}
     DB.workCenters.splice(+d.wcdel,1);save();render();return}
+  if(d.cpick!==undefined){ui.csel=+d.cpick;render();return}
   if(d.ofilter){ui.ofilter=d.ofilter;render();return}
   if(d.newo){ui.tab='Orders';ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);render();return}
   if(d.week){ui.weekOff=(ui.weekOff||0)+Number(d.week);render();return}
@@ -1754,7 +1777,7 @@ function onClick(e){
       DB.orders.push(o);n++});
     save();render();toast(n+' purchase order'+(n>1?'s':'')+' created')}
   if(a==='recipe-create'){const it=D();if(!it.shade){toast('Choose the colour first');return}colourRecipe(it.shade,true);save();render();toast('Recipe created for '+it.shade)}
-  else if(a==='cr-add'){const it=D();const r=colourRecipe(it&&it.shade,true);const c=byId(DB.items,($('#critem')||{}).value);
+  else if(a==='cr-add'){const r=colourRecipe(activeColour(),true);const c=byId(DB.items,($('#critem')||{}).value);
     if(!r||!c){toast('Pick a dye or chemical first');return}
     if(!DYE_TYPES.includes(c.type)){toast('A recipe takes dyes and chemicals only');return}
     r.lines=r.lines||[];r.lines.push({id:c.id,qty:num(($('#crqty')||{}).value)||1,unit:c.unit});save();render();toast('Added '+c.name)}
@@ -1766,7 +1789,8 @@ function onClick(e){
     if(!v){toast('Type the colour first');return}
     if(DB.colours.some(x=>rkey(x)===rkey(v))){toast('That colour is already in the list');return}
     DB.colours.push(v);const r=colourRecipe(v,true);const c=(($('#add-ccode')||{}).value||'').trim();if(r&&c)r.code=c;
-    save();render();toast('Added '+v)}
+    ui.csel=DB.colours.length-1;
+    save();render();toast('Added '+v+' - enter its dyes on the right')}
   else if(a==='item-new'){ui.sel.stock='new';const it=blankItem();
     if(ui.tab==='Products'){it.type='Finished product';it.unit='kg';it.ptype=(DB.productTypes||[])[0]||''}
     ui.draft.stock=it;ui.itab='Details';render()}
@@ -1789,9 +1813,14 @@ function onClick(e){
     D().routing.push({wc:w.id,name:'',hours:1});save();render();toast('Stage added to Admin')}
   else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);D().pic=c.toDataURL('image/jpeg',.8);render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
   else if(a==='pic-del'){D().pic='';render()}
-  else if(a==='line-add'){const o=ui.draft.orders;const it=byId(DB.items,$('#oline').value);o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||num(it.cost)||0});render()}
+  else if(a==='line-add'){const o=ui.draft.orders;const v=($('#oline')||{}).value||'';
+    if(o.type==='Purchase Order'){const it=byId(DB.items,v);if(!it)return;o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||num(it.cost)||0});render();return}
+    if(!o.shade){toast('Choose the colour first');return}
+    const it=pairItem(v,o.shade,true);
+    if(!it){toast('Choose the yarn first');return}
+    o.lines.push({item:it.id,yarn:v,shade:o.shade,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||0});render()}
   else if(a==='order-save'){const o=ui.draft.orders;
-    ['num','status','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
+    ['num','status','yarn','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
     const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
     if(o.type==='Work Order'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
     if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
@@ -1843,8 +1872,8 @@ document.addEventListener('input',e=>{
   else if(d.olq!==undefined){ui.draft.orders.lines[+d.olq].qty=num(t.value);return}
   else if(d.olp!==undefined){ui.draft.orders.lines[+d.olp].price=num(t.value);return}
   else if(d.bomq!==undefined)D().bom[+d.bomq].qty=num(t.value);
-  else if(d.crcode!==undefined){const r=colourRecipe(D().shade,true);if(r){r.code=t.value;save()}}
-  else if(d.crlq!==undefined){const r=colourRecipe(D().shade,false);if(r&&r.lines[+d.crlq]){r.lines[+d.crlq].qty=num(t.value);save()}}
+  else if(d.crcode!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.code=t.value;save()}}
+  else if(d.crlq!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlq]){r.lines[+d.crlq].qty=num(t.value);save()}}
   else if(d.ccode!==undefined){const r=colourRecipe(DB.colours[+d.ccode],true);if(r){r.code=t.value;save()}}
   else if(d.pack!==undefined){const o=D();o.pack=o.pack||{};const v=num(t.value);if(v>0)o.pack[d.pack]=v;else delete o.pack[d.pack]}
   else if(d.rth!==undefined)D().routing[+d.rth].hours=num(t.value);
@@ -1859,9 +1888,9 @@ document.addEventListener('change',e=>{
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
   if(d.rtwc!==undefined){D().routing[+d.rtwc].wc=e.target.value;render();return}
   if(d.bomu!==undefined){D().bom[+d.bomu].unit=e.target.value;render();return}
-  if(d.crunit!==undefined){const r=colourRecipe(D().shade,true);if(r){r.unit=e.target.value;save();render()}return}
-  if(d.crlid!==undefined){const r=colourRecipe(D().shade,false);if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;save();render()}return}
-  if(d.crlu!==undefined){const r=colourRecipe(D().shade,false);if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;save();render()}return}
+  if(d.crunit!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.unit=e.target.value;save();render()}return}
+  if(d.crlid!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;save();render()}return}
+  if(d.crlu!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;save();render()}return}
   if(d.f==='shade'&&ui.tab==='Orders'){const r=colourRecipe(e.target.value,false);if(ui.draft.orders)ui.draft.orders.recipe=r?(r.code||''):'';render();return}
   if(d.pack!==undefined){render();return}
   if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade','ptype'].includes(d.f)))render();
@@ -1922,4 +1951,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-     </html>
+   </html>
