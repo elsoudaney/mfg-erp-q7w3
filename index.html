@@ -1602,7 +1602,7 @@ function yarnsBox(){
       <div class="fld full"><label>Supply method</label><input id="y-supply" value="${esc(inf.supply||'')}" placeholder="customer supplied, bought from a supplier, from stock…"></div>
       <div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div>
     </div>
-    <div class="btns"><button class="btn" data-act="yarn-save">Save</button><button class="btn sec" data-act="yarn-new">New</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
+    <div class="btns"><button class="btn" data-act="yarn-save">Save</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
     :'<div class="note">Press + New Yarn to add the first one.</div>';
   return panel('Yarns',`<div class="pbody tight">
     <div class="note">The yarns you make: the material it comes from, the customer who needs it, the quality he asks for and how the yarn is supplied. A product is a yarn plus a colour, so there is no product record to keep.</div>
@@ -2292,4 +2292,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-</html>
+           </html>
