@@ -668,7 +668,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();return;
+      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -751,6 +751,23 @@ function migrateColourRecipes(){
   (DB.colours||[]).slice().forEach(c=>{add(DB.colours,c);colourRecipe(c,true)});
   (DB.orders||[]).forEach(o=>{if(o.shade){const r=colourRecipe(o.shade,false);if(r)o.recipe=r.code}});
   DB.settings.recipeRev=3;
+  return true;
+}
+/* The quality records arrive after the factory data was already saved, so a
+   saved app gets the same starting examples a new one does - only when it has
+   no quality records at all. */
+function migrateQMS(){
+  if(!DB)return false;
+  if(DB.qmsTests===undefined)DB.qmsTests=[
+    {id:uid('q'),date:'2026-12-06',kind:'Incoming yarn',ref:'PO-1000',ptype:'CF Polyester 150D/48F',shade:'',checks:'Linear density, tenacity, oil pick-up',result:'Pass',by:'Lab technician',notes:'Sample lot'},
+    {id:uid('q'),date:'2026-12-07',kind:'Dye lot',ref:'WO-2210',ptype:'CF Polyester 150D/48F',shade:'Carbon Black',checks:'Shade against the approved standard, dye uptake',result:'Pass',by:'Lab technician',notes:'Shade accepted on the first dip'},
+    {id:uid('q'),date:'2026-12-08',kind:'Final yarn',ref:'WO-2211',ptype:'CF Nylon 100D/24F',shade:'Navy',checks:'Shade, evenness, cone build',result:'Hold',by:'Lab technician',notes:'Second cone from the lot was lighter'},
+    {id:uid('q'),date:'2026-12-08',kind:'Customer return',ref:'INV-1001',ptype:'CF Polyester 150D/48F',shade:'Carbon Black',checks:'Shade and count against the order',result:'Fail',by:'Shift supervisor',notes:'One carton off shade'}
+  ];
+  if(DB.ncrs===undefined)DB.ncrs=[
+    {id:uid('n'),date:'2026-12-08',source:'Lab',ref:'WO-2211',severity:'Major',status:'Under review',desc:'Navy lot came out lighter than the approved standard on the second cone',action:'Re-check the dye recipe for Navy and the yarn lot',closed:'',by:'Lab technician'},
+    {id:uid('n'),date:'2026-12-08',source:'Customer',ref:'INV-1001',severity:'Critical',status:'Open',desc:'One carton of black yarn rejected by the customer for shade',action:'Quarantine the carton and re-dye or replace',closed:'',by:'Office & sales'}
+  ];
   return true;
 }
 function save(){
@@ -1505,15 +1522,17 @@ function yarnsBox(){
 /* The colours and their recipes are one section: the list, and under the
    colour he picks, its code and its dye recipe. */
 function coloursBox(){
-  const cur=(ui.csel!==undefined&&(DB.colours||[])[ui.csel])?ui.csel:0;
-  const shade=(DB.colours||[])[cur]||'';
-  const rows=(DB.colours||[]).map((v,i)=>{const r=colourRecipe(v,false);
-    return `<div class="mini${i===cur?' sel':''}" data-cpick="${i}" style="cursor:pointer"><input data-lst="colours|${i}" value="${esc(v)}"><span class="note" style="min-width:70px;text-align:right">${esc(r?r.code:'')}</span><button class="clr" data-lstdel="colours|${i}">✕</button></div>`}).join('');
-  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):'<div class="note">Add a colour first, then its recipe opens here.</div>';
+  const list=DB.colours||[];
+  const cur=(ui.csel!==undefined&&list[ui.csel])?ui.csel:(list.length?0:-1);
+  const shade=list[cur]||'';
+  const opts=list.map((c,i)=>{const r=colourRecipe(c,false);
+    return `<option value="${i}"${i===cur?' selected':''}>${esc(c)}${r&&r.code?' \u00b7 '+esc(r.code):''}</option>`}).join('');
+  const pick=`<div class="fld full"><label>Colour</label><div class="withadd"><select data-csel="1">${opts||'<option value="">No colours yet</option>'}</select>${addListButton('colours','')}</div></div>`;
+  const manage=shade?`<div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div>`:'';
+  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):'<div class="note">Add a colour with the + beside the list, then its recipe opens here.</div>';
   return panel('Colours and their recipes',`<div class="pbody">
-    <div class="note">A colour carries its own code and its own dye recipe. Press a colour to open it, then enter the dyes and chemicals it takes.</div>
-    ${rows||'<div class="note">No colours yet</div>'}
-    <div class="mini"><input id="add-colours" placeholder="Add colour…"><input id="add-ccode" placeholder="code" style="max-width:92px"><button class="btn" data-act="colour-add">Add</button></div>
+    <div class="note">A colour carries its own code and its own dye recipe. Pick the colour, then enter the dyes and chemicals it takes.</div>
+    <div class="form">${pick}</div>${manage}
     <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">${recipe}</div></div>`);
 }
 function viewProducts(){
@@ -1907,6 +1926,25 @@ function onClick(e){
     if(!v){toast('Type the yarn first');return}
     if(DB.productTypes.some(x=>rkey(x)===rkey(v))){toast('That yarn is already in the list');return}
     DB.productTypes.push(v);save();render();toast('Added '+v)}
+  else if(a==='colour-rename'){const old=activeColour();if(!old)return;
+    const v=(($('#rename-colour')||{}).value||'').trim();
+    if(!v){toast('Type the colour name first');return}
+    if(rkey(v)===rkey(old)){return}
+    if((DB.colours||[]).some(x=>rkey(x)===rkey(v))){toast('That colour is already in the list');return}
+    DB.colours[DB.colours.findIndex(x=>rkey(x)===rkey(old))]=v;
+    const r=colourRecipe(old,false);if(r)r.shade=v;
+    (DB.items||[]).forEach(it=>{if(it.shade&&rkey(it.shade)===rkey(old))it.shade=v});
+    (DB.orders||[]).forEach(o=>{if(o.shade&&rkey(o.shade)===rkey(old))o.shade=v});
+    save();render();toast('Renamed to '+v)}
+  else if(a==='colour-del'){const c=activeColour();if(!c)return;
+    const usedOrders=(DB.orders||[]).filter(o=>o.shade&&rkey(o.shade)===rkey(c)).length;
+    const usedItems=(DB.items||[]).filter(it=>it.type==='Finished product'&&it.shade&&rkey(it.shade)===rkey(c)).length;
+    if(usedOrders||usedItems){
+      popup('Colour still in use',c+' is used by '+(usedOrders?usedOrders+' work order(s)':'')+(usedOrders&&usedItems?' and ':'')+(usedItems?usedItems+' product(s)':'')+'. Change those first, then delete the colour.');
+      return}
+    DB.colours=(DB.colours||[]).filter(x=>rkey(x)!==rkey(c));
+    DB.recipes=(DB.recipes||[]).filter(r=>rkey(r.shade)!==rkey(c));
+    ui.csel=0;save();render();toast('Deleted '+c)}
   else if(a==='colour-add'){const v=(($('#add-colours')||{}).value||'').trim();
     if(!v){toast('Type the colour first');return}
     if(DB.colours.some(x=>rkey(x)===rkey(v))){toast('That colour is already in the list');return}
@@ -2030,6 +2068,7 @@ document.addEventListener('change',e=>{
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
   if(d.rtwc!==undefined){D().routing[+d.rtwc].wc=e.target.value;render();return}
   if(d.bomu!==undefined){D().bom[+d.bomu].unit=e.target.value;render();return}
+  if(d.csel!==undefined){ui.csel=+e.target.value;render();return}
   if(d.crunit!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.unit=e.target.value;save();render()}return}
   if(d.crlid!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;save();render()}return}
   if(d.crlu!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;save();render()}return}
@@ -2093,4 +2132,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-          </html>
+         </html>
