@@ -712,8 +712,12 @@ function migrateColourRecipes(){
     kept.push(best);
   });
   DB.recipes=kept;
+  /* The colour's code is the colour's own (G11001), not the old recipe number,
+     so anything that is not already a colour code becomes the next one. */
+  kept.forEach(r=>{if(!/^G\d+$/i.test(String(r.code||'')))r.code=nextColourCode()});
   (DB.items||[]).forEach(it=>{if(it.type==='Finished product'){add(DB.colours,it.shade);if(it.shade){const r=colourRecipe(it.shade,true);if(r)it.recipe=r.code}}});
   (DB.colours||[]).slice().forEach(c=>{add(DB.colours,c);colourRecipe(c,true)});
+  (DB.orders||[]).forEach(o=>{if(o.shade){const r=colourRecipe(o.shade,false);if(r)o.recipe=r.code}});
   DB.settings.recipeRev=3;
   return true;
 }
