@@ -668,7 +668,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();return;
+      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -677,7 +677,7 @@ function load(){
       DB=seed();save();return;
     }
   }
-  DB=seed();save();
+  DB=seed();migrateQMS();migratePOs();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -768,6 +768,29 @@ function migrateQMS(){
     {id:uid('n'),date:'2026-12-08',source:'Lab',ref:'WO-2211',severity:'Major',status:'Under review',desc:'Navy lot came out lighter than the approved standard on the second cone',action:'Re-check the dye recipe for Navy and the yarn lot',closed:'',by:'Lab technician'},
     {id:uid('n'),date:'2026-12-08',source:'Customer',ref:'INV-1001',severity:'Critical',status:'Open',desc:'One carton of black yarn rejected by the customer for shade',action:'Quarantine the carton and re-dye or replace',closed:'',by:'Office & sales'}
   ];
+  return true;
+}
+/* Purchasing came after the factory data was saved, so two purchase orders
+   from his own suppliers arrive with it - one still on order, one received -
+   and only while he has no purchase orders of his own. */
+function migratePOs(){
+  if(!DB||!DB.settings||DB.settings.poRev>=1)return false;
+  DB.settings.poRev=1;
+  if((DB.orders||[]).some(o=>o.type==='Purchase Order'))return true;
+  const sup=n=>DB.suppliers.find(s=>String(s.name).toLowerCase().indexOf(n)>=0);
+  const item=re=>DB.items.find(i=>re.test(String(i.name)));
+  const anchor=DB.settings.sampleAnchor||today();
+  const mk=(n,supName,status,days,lines)=>{
+    const o=blankOrder('Purchase Order');
+    o.id=uid('o');o.num=n;o.status=status;
+    const s=sup(supName);if(s)o.supplier=s.id;
+    o.date=ymd(anchor);o.due=ymd(addWorkDays(new Date(anchor+'T00:00:00'),days));
+    o.lines=lines.map(l=>l.item?{item:l.item.id,qty:l.qty,price:num(l.item.cost)}:null).filter(Boolean);
+    o.notes='Sample purchase order';
+    DB.orders.push(o);
+  };
+  mk('PO-1000','yarn','Received',21,[{item:item(/^CF Polyester yarn 150D/),qty:1000},{item:item(/^CF Nylon yarn 100D/),qty:500}]);
+  mk('PO-1001','dye','On order',14,[{item:item(/^Disperse dye/),qty:200}]);
   return true;
 }
 function save(){
@@ -1625,24 +1648,22 @@ const recipeBlockHtml=it=>colourRecipeHtml(it);
    material costs and when it last arrived. */
 function poTotals(o){return (o.lines||[]).reduce((a,l)=>a+num(l.qty),0)}
 function viewSuppliers(){
+  const tab=ui.stab||'Suppliers data';
+  const tabs=`<div class="tabs">${['Suppliers data','Purchase orders'].map(x=>`<button data-stab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  if(tab==='Purchase orders')return tabs+purchaseOrdersBox();
   const sel=ui.sel.suppliers,cur=ui.draft.suppliers;
   const cols=[{k:'name',label:'Supplier'},{k:'contact',label:'Contact'},
     {k:'leadDays',label:'Lead days',num:1},
     {k:'open',label:'Open POs',num:1,get:s=>DB.orders.filter(o=>o.type==='Purchase Order'&&o.supplier===s.id&&o.status!=='Received').length}];
-  const left=panel('Suppliers',`<div class="pbody tight">${table('suppliers',cols,DB.suppliers)}<div class="toolbar"><button class="btn" data-act="party-new">+ New Supplier</button><span class="note">${DB.suppliers.length} suppliers</span></div></div>`);
-  const pos=DB.orders.filter(o=>o.type==='Purchase Order'&&(!cur||o.supplier===cur.id));
-  const openPOs=pos.filter(o=>o.status!=='Received');
-  const poRows=pos.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(o=>{
-    const sup=byId(DB.suppliers,o.supplier);
-    return `<tr data-openorder="${o.id}"><td>${esc(o.num)}</td><td>${fmtD(o.date)}</td><td>${fmtD(o.due)}</td>
-      <td>${esc(sup?sup.name:'')}</td><td>${(o.lines||[]).length}</td><td><span class="tag t-${o.status==='Received'?'OK':'MADE'}">${esc(o.status)}</span></td></tr>`}).join('');
+  const left=panel('Suppliers',`<div class="pbody tight">${table('suppliers',cols,DB.suppliers)}<div class="toolbar"><button class="btn" data-act="party-new">+ New Supplier</button><span class="note">${DB.suppliers.length} suppliers · click a row to edit</span></div></div>`);
   const items=DB.items.filter(i=>i.type!=='Finished product'&&(!cur||i.supplier===cur.id));
   const itemRows=items.map(i=>{
     const last=DB.orders.filter(o=>o.type==='Purchase Order'&&(o.lines||[]).some(l=>l.item===i.id)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
     return `<tr data-row="stock|${i.id}"><td>${esc(i.name)}</td><td>${esc(i.type)}</td><td class="num">${esc(uq(i.open,i.unit))}</td>
       <td>${num(i.open)<num(i.reorder)?'<span class="tag t-SHORT">LOW</span>':''}</td><td>${esc(last?fmtD(last.date):'')}</td></tr>`}).join('');
+  const itsPOs=cur?DB.orders.filter(o=>o.type==='Purchase Order'&&o.supplier===cur.id):[];
   const kpis=`<div class="kpis" style="margin-bottom:8px">
-    <div class="kpi"><b>${openPOs.length}</b><span>Open purchase orders</span></div>
+    <div class="kpi"><b>${itsPOs.filter(o=>o.status!=='Received').length}</b><span>Open purchase orders</span></div>
     <div class="kpi"><b>${items.filter(i=>num(i.open)<num(i.reorder)).length}</b><span>Items below reorder</span></div>
     <div class="kpi"><b>${cur?num(cur.leadDays):'–'}</b><span>Lead days</span></div></div>`;
   const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New Supplier':esc(cur.name||'Supplier')}</div><div class="pbody">
@@ -1653,13 +1674,29 @@ function viewSuppliers(){
     ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
     <div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>
       <button class="btn sec" data-act="sup-po">+ Purchase Order</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>
-    <div class="h2">Purchase orders</div>
-    <div class="scroll"><table><thead><tr><th>No</th><th>Date</th><th>Due</th><th>Supplier</th><th class="num">Lines</th><th>Status</th></tr></thead><tbody>${poRows||'<tr><td colspan="6" style="text-align:center;padding:12px">No purchase orders yet</td></tr>'}</tbody></table></div>
     <div class="h2">What he buys from them</div>
     <div class="scroll"><table><thead><tr><th>Material</th><th>Type</th><th class="num">On hand</th><th></th><th>Last bought</th></tr></thead><tbody>${itemRows||'<tr><td colspan="5" style="text-align:center;padding:12px">No material is set to this supplier</td></tr>'}</tbody></table></div>
-    <div class="note">Set an item's supplier on Stock. The planning purchase list uses the supplier and lead days from here.</div></div></section>`
+    <div class="note">Set an item's supplier on Stock. The planning purchase list uses the supplier and lead days from here. This supplier's ${itsPOs.length} purchase order${itsPOs.length===1?'':'s'} are on the Purchase orders tab.</div></div></section>`
     :panel('Supplier Details','<div class="empty">Select a supplier or press New</div>');
-  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
+  return `${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
+}
+/* The purchase orders on their own: every order to every supplier, with what
+   is still open, what is past its due date and what has arrived. A row opens
+   the order itself on the Orders tab. */
+function purchaseOrdersBox(){
+  const pos=DB.orders.filter(o=>o.type==='Purchase Order');
+  const open=pos.filter(o=>o.status!=='Received');
+  const late=open.filter(o=>o.due&&String(o.due)<today());
+  const cols=[{k:'num',label:'No'},{k:'date',label:'Date',fmt:fmtD},{k:'due',label:'Due',fmt:fmtD},
+    {k:'supplier',label:'Supplier',get:o=>{const s=byId(DB.suppliers,o.supplier);return s?s.name:''}},
+    {k:'lines',label:'Lines',num:1,get:o=>(o.lines||[]).length},
+    {k:'status',label:'Status',html:o=>`<span class="tag t-${o.status==='Received'?'OK':'MADE'}">${esc(o.status)}</span>`}];
+  const kpis=`<div class="kpis" style="margin-bottom:8px">
+    <div class="kpi"><b>${open.length}</b><span>Open purchase orders</span></div>
+    <div class="kpi"><b>${late.length}</b><span>Past their due date</span></div>
+    <div class="kpi"><b>${pos.filter(o=>o.status==='Received').length}</b><span>Received</span></div></div>`;
+  return panel('Purchase orders',`<div class="pbody tight">${kpis}${table('pos',cols,pos)}
+    <div class="toolbar"><button class="btn" data-act="po-new">+ New Purchase Order</button><span class="note">${pos.length} purchase order${pos.length===1?'':'s'} · click a row to open it</span></div></div>`);
 }
 
 /* ================= QMS: quality management =================
@@ -1837,14 +1874,14 @@ const DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock
   :(ui.tab==='QMS'?((ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs)
   :ui.draft[ui.tab.toLowerCase()]);
 function onClick(e){
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
   if(d.act==='notice-hide'){loadNotice=null;render();return}
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
-  if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
+  if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='pos'){pick('orders',rid);ui.tab='Orders';render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
@@ -1860,6 +1897,7 @@ function onClick(e){
     if(inRt.length||inSteps.length){popup('Delete is blocked','Cannot delete '+w.name+': used in '+inRt.length+' routing'+(inRt.length===1?'':'s')+(inSteps.length?' and '+inSteps.length+' work order'+(inSteps.length===1?'':'s'):''));return}
     DB.workCenters.splice(+d.wcdel,1);save();render();return}
   if(d.cpick!==undefined){ui.csel=+d.cpick;render();return}
+  if(d.stab){ui.stab=d.stab;render();return}
   if(d.qtab){ui.qtab=d.qtab;ui.sel.qmsTests=null;ui.sel.ncrs=null;ui.draft.qmsTests=null;ui.draft.ncrs=null;render();return}
   if(d.openorder){pick('orders',d.openorder);ui.tab='Orders';render();return}
   if(d.ofilter){ui.ofilter=d.ofilter;render();return}
@@ -2015,6 +2053,9 @@ function onClick(e){
     o.due=ymd(addWorkDays(new Date(today()+'T00:00:00'),num(s.leadDays)||7));
     o.notes='Raised from the supplier record';
     DB.orders.push(o);save();pick('orders',o.id);ui.tab='Orders';render();toast('Purchase order '+o.num+' created')}
+  else if(a==='po-new'){const o=blankOrder('Purchase Order');o.status='On order';
+    o.due=ymd(addWorkDays(new Date(today()+'T00:00:00'),7));
+    DB.orders.push(o);save();pick('orders',o.id);ui.tab='Orders';render();toast('Purchase order '+o.num+' created')}
   else if(a==='party-new'){const k=ui.tab.toLowerCase();ui.sel[k]='new';ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:'',notes:''};render()}
   else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
     if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
@@ -2130,4 +2171,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-</html>
+         </html>
