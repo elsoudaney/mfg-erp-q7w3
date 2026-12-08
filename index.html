@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 :root{--bg:#0e1621;--panel:#18212f;--panel2:#1d2837;--line:#2b3849;--acc:#1c558c;--acc-d:#12395f;--acc-t:#6aa9e6;--amber:#1c558c;--amber-d:#12395f;
---cream:#fdf7ea;--cream2:#d9e9f8;--cream-line:#e6d5b2;--band:#d9e9f8;--band-hover:#c3daf3;--ink:#131b26;--text:#e9eff8;--muted:#9db0c7;--red:#c93a30;--green:#2f8f4e}
+--cream:#e9f1fb;--cream2:#d9e9f8;--cream-line:#c9dcef;--band:#d9e9f8;--band-hover:#c3daf3;--ink:#131b26;--text:#e9eff8;--muted:#9db0c7;--red:#c93a30;--green:#2f8f4e}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-text-size-adjust:100%;min-height:100vh}
 #app{display:flex;flex-direction:column;min-height:100vh}
 .topbar{position:relative;display:flex;align-items:center;justify-content:center;height:60px;padding:0 14px;background:#0b1119;border-bottom:2px solid var(--amber-d)}
@@ -34,7 +34,7 @@ main{flex:1;min-width:0;padding:14px;display:flex;flex-direction:column;gap:12px
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
 .toolbar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:8px 10px;background:var(--panel2);border-bottom:1px solid var(--line)}
 .toolbar .lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase}
-.toolbar select,.toolbar input{background:var(--cream);color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:5px 7px;font-size:12.5px;font-family:inherit;min-width:0}
+.toolbar select,.toolbar input{background:var(--cream);color:var(--ink);border:1px solid #8fb0cf;border-radius:5px;padding:5px 7px;font-size:12.5px;font-family:inherit;min-width:0}
 .toolbar input{flex:1 1 110px}
 .clr{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:5px;width:26px;height:26px;cursor:pointer}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-height:520px;overflow-y:auto}
@@ -47,7 +47,7 @@ tbody tr.sel{background:#b9d4ef;font-weight:700}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .empty{padding:20px;text-align:center;color:var(--muted);background:var(--panel)}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:10.5px;font-weight:800;letter-spacing:.04em}
-.t-OK{background:#d8f0df;color:#17633a}.t-MADE{background:#d6e6fa;color:#1c4f8c}.t-SHORT{background:#fadcd9;color:#a1271e}.t-EXPIRING{background:#fbe6bb;color:#8a5a00}
+.t-OK{background:#d8f0df;color:#17633a}.t-MADE{background:#d6e6fa;color:#1c4f8c}.t-SHORT{background:#fadcd9;color:#a1271e}.t-EXPIRING{background:#cdeef0;color:#0d5b60}
 .btn{appearance:none;border:0;background:var(--acc);color:#fff;font-weight:800;font-size:12px;padding:7px 14px;border-radius:6px;cursor:pointer;font-family:inherit}
 .btn.sec{background:#2b3849;color:var(--text)}.btn.del{background:#7d2620;color:#fff}.btn:hover{filter:brightness(1.1)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
@@ -57,7 +57,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
 .form .full{grid-column:1/-1}
 .fld label{display:block;font-size:10.5px;font-weight:800;color:var(--acc-t);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
-.fld input,.fld select,.fld textarea{width:100%;background:var(--cream);color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:7px 8px;font-size:13px;font-family:inherit}
+.fld input,.fld select,.fld textarea{width:100%;background:var(--cream);color:var(--ink);border:1px solid #8fb0cf;border-radius:5px;padding:7px 8px;font-size:13px;font-family:inherit}
 .fld textarea{min-height:60px;resize:vertical}
 .fld select{text-overflow:ellipsis}
 
@@ -95,7 +95,7 @@ table.floor td.wcc{width:150px;min-width:150px;max-width:150px;position:sticky;l
 .lg.sched{background:#3b82f6}.lg.late{background:#e0453c}.lg.wait{background:#8b7ad8}.lg.done{background:#22a559}
 .totals{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 @media(max-width:860px){.kpis6{grid-template-columns:repeat(2,minmax(0,1fr))}}.ph h2{color:var(--acc-t);letter-spacing:.12em;text-transform:uppercase}
-.mini{display:flex;gap:6px}.mini input,.mini select{flex:1;min-width:0;background:var(--cream);border:1px solid #c3ae86;border-radius:5px;padding:5px;font-size:12.5px}
+.mini{display:flex;gap:6px}.mini input,.mini select{flex:1;min-width:0;background:var(--cream);border:1px solid #8fb0cf;border-radius:5px;padding:5px;font-size:12.5px}
 #printdoc{display:none;background:#fff;color:#000;padding:18px;font-size:12px}
 #printdoc .ph{background:var(--acc-d);color:#fff;padding:10px;text-align:center;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
 #printdoc table{width:100%;border-collapse:collapse;background:#fff;color:#000}
@@ -139,7 +139,7 @@ main{padding:10px}.cols{flex-direction:column}.c1,.c2,.c3{flex:1 1 auto;width:10
 .docleft{flex:1 1 auto;min-width:0}
 .docparty{font-weight:800;font-size:14px}
 .docmeta{flex:0 0 220px;display:flex;flex-direction:column;gap:2px}
-.mrow{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px dotted #d8c8a6;padding:3px 0}
+.mrow{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px dotted #a8c2dc;padding:3px 0}
 .mrow span{color:#6b7381}
 table.doclines{background:#fff;color:var(--ink)}
 table.doclines th{background:var(--acc);color:#fff}
@@ -147,9 +147,9 @@ table.doclines td{background:#fff;border-bottom:1px solid #e8dcc2}
 table.doclines tbody tr:nth-child(even){background:var(--band)}
 .docfoot{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin-top:10px}
 .docnotes{flex:1 1 auto}
-.docnotes textarea{width:100%;min-height:70px;background:#fff;color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:6px;font-family:inherit;font-size:12.5px}
+.docnotes textarea{width:100%;min-height:70px;background:#fff;color:var(--ink);border:1px solid #8fb0cf;border-radius:5px;padding:6px;font-family:inherit;font-size:12.5px}
 .docfoot .totals{flex:0 0 300px;background:#fff;border:1px solid #e8dcc2}
-.docfoot .row2{border-bottom:1px dotted #d8c8a6;color:var(--ink)}
+.docfoot .row2{border-bottom:1px dotted #a8c2dc;color:var(--ink)}
 .docfoot .row2.tot{background:var(--acc);color:#fff;padding:4px 8px}
 .docrail{display:flex;gap:12px;flex-wrap:wrap}
 .docrail .panel{flex:1 1 220px}
@@ -369,7 +369,7 @@ function unitSelectHtml(name,val,type,attrs){
 /* Every choice list in the app can be extended from where it is used: a small
    + beside the dropdown opens a pop-up, saves the new choice into its own list
    on the Admin tab, and picks it straight away. */
-const LIST_LABEL={itemTypes:'Item Type',categories:'Category',roles:'Role',colours:'Colour'};
+const LIST_LABEL={itemTypes:'Item Type',categories:'Category',roles:'Role',colours:'Colour',productTypes:'Product Type'};
 const addListButton=(key,target)=>`<button type="button" class="addbtn" data-addlist="${esc(key)}" data-addtarget="${esc(target)}" title="Add a new ${esc((LIST_LABEL[key]||key).toLowerCase())}">+</button>`;
 function unitField(label,name,val,type,full){
   const d=unitDef(val),fam=UNIT_DEFS.filter(x=>x.family===d.family),base=fam.find(x=>x.factor===1);
@@ -409,7 +409,7 @@ function bomTableHtml(it){
     const conv=c?convQty(q,cu,c.unit,c):null;
     const convCell=!c?'':(conv===null
       ?(sameFamily(cu,c.unit)
-        ?'<span style="color:#e8b341" title="'+esc('Set what one '+cu+' holds on '+c.name)+'">set the pack size</span>'
+        ?'<span style="color:#6aa9e6" title="'+esc('Set what one '+cu+' holds on '+c.name)+'">set the pack size</span>'
         :'<span style="color:#d93a3a" title="'+esc(cu+' and '+ucode(c.unit)+' measure different things')+'">unit mismatch</span>')
       :esc(uq(conv,c.unit)));
     return `<tr><td>${esc(c?c.name:'?')}</td>
@@ -435,19 +435,27 @@ function shadesList(){
   ((DB&&DB.recipes)||[]).forEach(r=>add(r.shade));
   return set.sort((a,b)=>a.localeCompare(b));
 }
+/* The type of product he makes, for example "CF Polyester 140/3". Older records
+   stored the stock item instead, so the item's name stands in for it. */
+const ptypeOf=it=>it?(it.ptype||((it.material&&byId(DB.items,it.material))||{}).name||''):'';
 function recipeFor(it){
   if(!it)return null;
   const rs=(DB&&DB.recipes)||[];
-  /* A product with a material and a colour is matched on that pair and nothing
+  const pt=ptypeOf(it);
+  /* A product with a type and a colour is matched on that pair and nothing
      else: a different colour must not silently borrow the old recipe. */
-  if(it.material&&it.shade)return rs.find(r=>r.material===it.material&&rkey(r.shade)===rkey(it.shade))||null;
+  if(pt&&it.shade)return rs.find(r=>rkey(r.ptype||((r.material&&byId(DB.items,r.material))||{}).name||'')===rkey(pt)&&rkey(r.shade)===rkey(it.shade))||null;
   if(it.recipe)return rs.find(r=>rkey(r.code)===rkey(it.recipe))||null;
   return null;
 }
-function materialLine(it){return (it&&it.bom||[]).find(b=>b.id===it.material)||null}
+function materialLine(it){
+  const own=(it&&it.bom||[]).find(b=>b.id===it.material);
+  if(own)return own;
+  return (it&&it.bom||[]).find(b=>{const c=byId(DB.items,b.id);return c&&c.type==='Raw yarn'})||null;
+}
 /* How much material one unit of the product takes, in the recipe's own unit. */
 function matPerUnit(it){
-  const r=recipeFor(it),l=materialLine(it),m=it.material?byId(DB.items,it.material):null;
+  const r=recipeFor(it),l=materialLine(it),m=l?byId(DB.items,l.id):null;
   if(!l||!m)return 1;
   const q=num(l.qty);
   if(!q)return 1;
@@ -464,16 +472,16 @@ const allBomLines=it=>(it.bom||[]).concat(recipeLines(it));
 /* The recipe block a product shows: what the colour takes, already multiplied
    by this product's own material line. */
 function recipeBlockHtml(it){
-  const m=it.material?byId(DB.items,it.material):null;
+  const pt=ptypeOf(it);
   const r=recipeFor(it);
-  if(!m||!it.shade)return `<div class="h2">Dye recipe</div><div class="note">Set the material and the colour on this product, and its dyes come from the recipe for that colour on that material.</div>`;
-  if(!r)return `<div class="h2">Dye recipe</div><div class="note">No recipe yet for <b style="color:var(--acc-t)">${esc(it.shade)}</b> on <b>${esc(m.name)}</b>.</div><div class="btns"><button class="btn" data-act="recipe-create">Create this recipe</button></div>`;
+  if(!pt||!it.shade)return `<div class="h2">Dye recipe</div><div class="note">Set the product type and the colour, and its dyes come from the recipe for that colour on that type.</div>`;
+  if(!r)return `<div class="h2">Dye recipe</div><div class="note">No recipe yet for <b style="color:var(--acc-t)">${esc(it.shade)}</b> on <b>${esc(pt)}</b>.</div><div class="btns"><button class="btn" data-act="recipe-create">Create this recipe</button></div>`;
   const per=matPerUnit(it),pu=ucode(it.unit);
   const rows=(r.lines||[]).map(l=>{const c=byId(DB.items,l.id),cu=l.unit||(c?c.unit:'');
     const q=num(l.qty)*per,conv=c?convQty(q,cu,c.unit,c):null;
     return `<tr><td>${esc(c?c.name:'?')}</td><td class="num">${esc(qtyFmt(q))}</td><td>${esc(cu)}</td><td class="num">${conv===null?(c?'set the pack size':''):esc(uq(conv,c.unit))}</td></tr>`}).join('');
-  return `<div class="h2">Dye recipe — ${esc(r.shade)} on ${esc(m.name)}</div>
-    <div class="note">Recipe <b style="color:var(--acc-t)">${esc(r.code||'—')}</b>, written per one ${esc(r.unit||'kg')} of ${esc(m.name)}. This product takes ${esc(qtyFmt(per))} ${esc(r.unit||'kg')} of it per one ${esc(pu)}, so the figures below are the recipe × ${esc(qtyFmt(per))}. Change the recipe once and every product using it follows.</div>
+  return `<div class="h2">Dye recipe — ${esc(r.shade)} on ${esc(pt)}</div>
+    <div class="note">Recipe <b style="color:var(--acc-t)">${esc(r.code||'—')}</b>, written per one ${esc(r.unit||'kg')} of ${esc(pt)}. This product takes ${esc(qtyFmt(per))} ${esc(r.unit||'kg')} of it per one ${esc(pu)}, so the figures below are the recipe × ${esc(qtyFmt(per))}. Change the recipe once and every product using it follows.</div>
     <div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / 1 ${esc(pu)}</th><th>Unit</th><th class="num">In stock unit</th></tr></thead><tbody>${rows||'<tr><td colspan="4" style="text-align:center;padding:12px">The recipe has no components yet</td></tr>'}</tbody></table></div>
     <div class="btns"><button class="btn sec" data-act="recipe-open">Open the recipe</button></div>`;
 }
@@ -526,7 +534,8 @@ function seed(){
   const I=n=>items.find(x=>x.name.startsWith(n)).id;
   const mkF=(name,code,price,open,recipe,shade,bom,rt,materialName)=>{
     const it=mk(name,code,'Finished product','Dyed yarn','kg',0,open,300,'');
-    it.price=price;it.recipe=recipe;it.shade=shade;it.material=I(materialName);
+    it.price=price;it.recipe=recipe;it.shade=shade;
+    const m=items.find(x=>x.name.startsWith(materialName));it.material=m.id;it.ptype=m.name.replace(' yarn','');
     it.bom=bom.map(b=>{const o={id:I(b[0]),qty:b[1]};if(b[2])o.unit=b[2];return o});
     it.routing=rt.map(r=>({wc:W(r[1]),name:r[0],hours:r[2]}));
     items.push(it);
@@ -547,7 +556,7 @@ function seed(){
   /* the lubricant is applied at winding, so it stays on the product and does
      not follow the colour; the dye and its auxiliaries follow the colour. */
   const lub=[['Winding lubricant',5000,'mg']];
-  mkF('Dyed polyester yarn 150D – black','FG-201',26.5,12,'RC-1042','Black',
+  mkF('Dyed polyester yarn 150D – black','FG-201',26.5,12,'RC-1042','Carbon Black',
     [['CF Polyester yarn 150D',1.25]].concat(lub).concat([['Paper cone – 5°57′',1],['Carton box – 12 cones',0.08]]),
     rt(0.15,0.03,0.10,0.10,0.02,0.03,0.08),'CF Polyester yarn 150D');
   mkF('Dyed nylon yarn 100D – navy','FG-202',34,6,'RC-1051','Navy',
@@ -560,12 +569,12 @@ function seed(){
      The products above take 1.25 kg of material per 1 kg made, so a recipe
      line of 32,000 mg comes out as the 40,000 mg the product used to carry. */
   const aux=q=>[['Levelling agent',q,'mg'],['Wetting agent',q,'mg'],['Softener',q,'mg']];
-  const mkR=(code,matName,shade,lines)=>({id:uid('r'),code,material:I(matName),shade,unit:'kg',
+  const mkR=(code,ptype,shade,lines)=>({id:uid('r'),code,ptype,shade,unit:'kg',
     lines:lines.map(l=>({id:I(l[0]),qty:l[1],unit:l[2]||'kg'})),notes:''});
   const recipes=[
-    mkR('RC-1042','CF Polyester yarn 150D','Black',[['Disperse dye – black',32000,'mg']].concat(aux(8000))),
-    mkR('RC-1051','CF Nylon yarn 100D','Navy',[['Acid dye – navy',36000,'mg']].concat(aux(8000))),
-    mkR('RC-1063','CF Polyester yarn 300D','Navy',[['Disperse dye – navy',32000,'mg']].concat(aux(8000)))
+    mkR('RC-1042','CF Polyester 150D/48F','Carbon Black',[['Disperse dye – black',32000,'mg']].concat(aux(8000))),
+    mkR('RC-1051','CF Nylon 100D/24F','Navy',[['Acid dye – navy',36000,'mg']].concat(aux(8000))),
+    mkR('RC-1063','CF Polyester 300D/96F','Navy',[['Disperse dye – navy',32000,'mg']].concat(aux(8000)))
   ];
   const emp=[['Sample Operator 1','Dyeing operator','Dyeing',45],['Sample Operator 2','Dyeing operator','Dyeing',45],
     ['Sample Technician','Lab technician','Lab',60],['Sample Operator 3','Winding operator','Winding',42],
@@ -575,22 +584,22 @@ function seed(){
   const c0=customers[0].id,c1=customers[1].id;
   const orders=[
     {id:uid('o'),num:'Q-1041',type:'Quote',customer:c0,status:'Accepted',date:'2026-12-01',due:'2026-12-24',
-     shade:'Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder order',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[]},
+     shade:'Carbon Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder order',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[]},
     {id:uid('o'),num:'WO-2210',type:'Work Order',customer:c0,status:'In progress',date:'2026-12-06',due:'2026-12-24',
-     shade:'Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder work order',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[]},
+     shade:'Carbon Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder work order',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[]},
     {id:uid('o'),num:'WO-2211',type:'Work Order',customer:c1,status:'Released',date:'2026-12-07',due:'2026-12-27',
      shade:'Navy',recipe:'RC-1051',machine:'Quadro 2',coneLength:'1.5 kg',notes:'Placeholder work order',lines:[{item:I('Dyed nylon yarn 100D – navy'),qty:250,price:34}],payments:[]},
     {id:uid('o'),num:'WO-2212',type:'Work Order',customer:customers[2].id,status:'Released',date:'2026-12-09',due:'2026-12-30',
      shade:'Navy',recipe:'RC-1063',machine:'Any available',coneLength:'1.0 kg',notes:'Placeholder work order',lines:[{item:I('Dyed polyester yarn 300D – navy'),qty:180,price:24}],payments:[]},
     {id:uid('o'),num:'INV-1001',type:'Invoice',customer:c0,status:'Paid',date:'2026-12-03',due:'2026-12-18',
-     shade:'Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder invoice',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[{date:'2026-12-05',amount:10600,method:'Bank transfer'}]},
+     shade:'Carbon Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder invoice',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[{date:'2026-12-05',amount:10600,method:'Bank transfer'}]},
     {id:uid('o'),num:'Q-1042',type:'Quote',customer:c1,status:'Sent',date:'2026-12-03',due:'2026-12-22',
      shade:'Navy',recipe:'RC-1051',machine:'Quadro 2',coneLength:'1.5 kg',notes:'',lines:[{item:I('Dyed nylon yarn 100D – navy'),qty:250,price:34}],payments:[]}
   ];
   return {v:3,
     settings:{company:'GLOBE for Spinning and Dyeing',address:'',phone:'',email:'',logo:'',
       currency:'EGP',labourRate:25,overheadPct:30,useTax:'No',taxName:'VAT',taxPct:14,planWeeks:8,ordersFolder:'Orders',
-      paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-12-08',picFolder:'Pictures',routingRev:2,recipeRev:1},
+      paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-12-08',picFolder:'Pictures',routingRev:2,recipeRev:2},
     workCenters:wc,
     itemTypes:['Raw yarn','Dye','Chemical','Packaging','Finished product'],
     categories:['CF Polyester','CF Nylon','Dyes','Chemicals','Cones','Boxes','Dyed yarn'],
@@ -599,7 +608,8 @@ function seed(){
     payMethods:['Cash','Check','Bank transfer'],
     roles:['Dyeing operator','Lab technician','Winding operator','Packing operator','Shift supervisor','Office & sales'],
     items,customers,suppliers,employees:emp,orders,recipes,
-    colours:['Black','Navy','White','Grey'],
+    colours:['Carbon Black','Tomato Red','Navy','White','Grey'],
+    productTypes:['CF Polyester 140/3','CF Polyester 150D/48F','CF Nylon 100D/24F','CF Polyester 300D/96F'],
     ledger:[{id:uid('l'),date:'2026-12-05',dir:'In',cat:'Sales',customer:'Sample Customer 1 – Knitwear',supplierName:'',ref:'INV-1001',amount:10600,method:'Bank transfer',notes:'Payment on invoice'},
             {id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Raw yarn',customer:'',supplierName:'Sample Yarn Supplier',ref:'PO-1000',amount:4200,method:'Bank transfer',notes:'Yarn purchase'},
             {id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Dyes & chemicals',customer:'',supplierName:'Sample Dye & Chemical Supplier',ref:'PO-1000',amount:1150,method:'Bank transfer',notes:'Dyes and chemicals'}],
@@ -632,7 +642,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;migrateRecipes();return;
+      DB=d;migrateRecipes();migrateRecipeTypes();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -667,6 +677,24 @@ function migrateRecipes(){
   });
   DB.colours=[...new Set([].concat(DB.colours,DB.items.map(i=>i.shade).filter(Boolean),DB.recipes.map(r=>r.shade).filter(Boolean)))];
   DB.settings.recipeRev=1;
+  return true;
+}
+/* Recipes were first keyed by the stock item; the pair he works with is the
+   product type and the colour, so the item's name becomes the type. */
+function migrateRecipeTypes(){
+  if(!DB||!DB.settings||DB.settings.recipeRev>=2)return false;
+  DB.productTypes=DB.productTypes||[];DB.colours=DB.colours||[];
+  const add=(arr,v)=>{const t=String(v||'').trim();if(t&&!arr.some(x=>rkey(x)===rkey(t)))arr.push(t)};
+  (DB.recipes||[]).forEach(r=>{
+    if(!r.ptype){const m=r.material?byId(DB.items,r.material):null;r.ptype=m?m.name:''}
+    delete r.material;
+  });
+  (DB.items||[]).forEach(it=>{
+    if(!it.ptype&&it.material){const m=byId(DB.items,it.material);if(m)it.ptype=m.name}
+    if(it.type==='Finished product'){add(DB.productTypes,it.ptype);add(DB.colours,it.shade)}
+  });
+  (DB.recipes||[]).forEach(r=>{add(DB.productTypes,r.ptype);add(DB.colours,r.shade)});
+  DB.settings.recipeRev=2;
   return true;
 }
 function save(){
@@ -710,7 +738,7 @@ function openAddChoice(listKey,target){
   w.className='popwrap';
   w.innerHTML=`<div class="popbox add"><div class="phead">Add ${esc(label)}</div><div class="pbody">
     <div class="fld"><label>New ${esc(label)}</label><input id="addval" autocomplete="off" placeholder="Type it here"></div>
-    <div class="note" id="adderr" style="color:#e8b341;min-height:15px"></div>
+    <div class="note" id="adderr" style="color:#d93a3a;min-height:15px"></div>
     <div class="btns"><button class="btn" data-addsave="1">Save</button><button class="btn sec" data-popclose="1">Cancel</button></div></div></div>`;
   document.body.appendChild(w);
   const inp=w.querySelector('#addval'),err=w.querySelector('#adderr');
@@ -741,7 +769,7 @@ function openAddUnit(target){
     <div class="fld"><label>Name</label><input id="uname2" autocomplete="off" placeholder="Dozen"></div>
     <div class="fld"><label>Family</label><select id="ufam">${fams.map(f=>`<option value="${f[0]}">${esc(f[1])}</option>`).join('')}</select></div>
     <div class="fld"><label>One of it = how many base units</label><input id="ufactor" type="number" step="any" min="0" value="1"></div>
-    <div class="note" id="uerr" style="color:#e8b341;min-height:15px"></div>
+    <div class="note" id="uerr" style="color:#d93a3a;min-height:15px"></div>
     <div class="btns"><button class="btn" data-addusave="1">Save</button><button class="btn sec" data-popclose="1">Cancel</button></div></div></div>`;
   document.body.appendChild(w);
   w.querySelector('#ucode2').focus();
@@ -773,7 +801,7 @@ function openAddWorkCenter(target){
   w.innerHTML=`<div class="popbox add"><div class="phead">Add Work Center</div><div class="pbody">
     <div class="fld"><label>Work center name</label><input id="wcname" autocomplete="off" placeholder="for example Twisting"></div>
     <div class="fld"><label>Hours per day</label><input id="wchours" type="number" step="any" min="1" value="8"></div>
-    <div class="note" id="wcerr" style="color:#e8b341;min-height:15px"></div>
+    <div class="note" id="wcerr" style="color:#d93a3a;min-height:15px"></div>
     <div class="btns"><button class="btn" data-addwcsave="1">Save</button><button class="btn sec" data-popclose="1">Cancel</button></div></div></div>`;
   document.body.appendChild(w);
   w.querySelector('#wcname').focus();
@@ -800,9 +828,18 @@ document.addEventListener('click',e=>{
   e.preventDefault();e.stopPropagation();
   const t=b.getAttribute('data-addtarget');
   if(b.hasAttribute('data-addlist'))openAddChoice(b.getAttribute('data-addlist'),t);
+  else if(b.hasAttribute('data-addrecipe'))openAddRecipe(t);
   else if(b.hasAttribute('data-addunit'))openAddUnit(t);
   else if(b.hasAttribute('data-addwc'))openAddWorkCenter(t);
 },true);
+/* A recipe is a record, not a list value: the + opens a new recipe with the
+   colour already filled in, and saving it there puts it in every recipe list. */
+function openAddRecipe(target){
+  const d=(ui.draft&&ui.draft.orders)||{};
+  ui.tab='Recipes';ui.sel.recipes='new';
+  ui.draft.recipes={id:'',code:'',ptype:'',shade:d.shade||'',unit:'kg',lines:[],notes:''};
+  render();toast('Fill the recipe, then Save');
+}
 /* Put the new choice straight into whatever record is open. */
 function pickValue(target,val){
   if(!target)return;
@@ -896,7 +933,7 @@ function viewStock(){
   const left=panel('Stock Items',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
-function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',bom:[],routing:[]}}
+function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
 function itemDetail(it,isNew){
   const t=ui.itab;
   const tabs=`<div class="tabs">${['Details','Bill of Materials','Routing'].map(x=>`<button data-itab="${x}" class="${t===x?'on':''}">${x}</button>`).join('')}</div>`;
@@ -1352,7 +1389,7 @@ function orderDetail(o,isNew){
               ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}
               ${isPO?fld('Supplier','supplier',o.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),req:1,full:1})
                     :fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1,full:1})}
-              ${fld('Shade / Colour','shade',o.shade)}${fld('Recipe No. (Orgatex)','recipe',o.recipe)}
+              ${fld('Shade / Colour','shade',o.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}${fld('Recipe No. (Orgatex)','recipe',o.recipe,{opts:(DB.recipes||[]).map(r=>[r.code,(r.code||'')+(r.shade?' — '+r.shade:'')+(r.ptype?' on '+r.ptype:'')]),blank:1,add:'<button type="button" class="addbtn" data-addrecipe="1" data-addtarget="recipe" title="Add a new recipe">+</button>'})}
               ${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}
               ${fld('Cone Length','coneLength',o.coneLength)}
             </div>
@@ -1403,7 +1440,8 @@ function viewProducts(){
   const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
   const cols=[{k:'code',label:'Code'},{k:'name',label:'Product'},{k:'type',label:'Type'},
     ];
-  const left=panel('Products',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Product</button><span class="note">${DB.items.length} products · same record as Stock</span></div></div>`);
+  const prods=DB.items.filter(x=>x.type==='Finished product');
+  const left=panel('Products',`<div class="pbody tight">${table('stock',cols,prods)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Product</button><span class="note">${prods.length} products · same record as Stock</span></div></div>`);
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?productDetail(cur,sel==='new'):panel('Product','<div class="empty">Select a product or press New</div>')}</div></div>`;
 }
 function productDetail(it,isNew){
@@ -1411,9 +1449,8 @@ function productDetail(it,isNew){
   const made=isMade(it);
   const form=`<div class="form">
     ${fld('Product Name','name',it.name,{req:1,full:1})}${fld('Code','code',it.code)}
-    ${fld('Type','type',it.type,{opts:DB.itemTypes,req:1,add:addListButton('itemTypes','type')})}${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}
+    ${fld('Product Type','ptype',it.ptype,{opts:DB.productTypes,blank:1,req:1,add:addListButton('productTypes','ptype')})}${fld('Colour','shade',it.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
     ${unitField('Unit','unit',it.unit,it.type)}${fld('Reorder Point ('+ucode(it.unit)+')','reorder',it.reorder,{type:'number'})}
-    ${fld('Material (type and grade)','material',it.material,{opts:DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(x=>[x.id,x.name]),blank:1})}${fld('Colour','shade',it.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
     ${fld('Opening Stock ('+ucode(it.unit)+')','open',it.open,{type:'number'})}
     ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),blank:1})}
     ${fld('Notes','notes',it.notes,{area:1,full:1})}
@@ -1463,21 +1500,20 @@ function viewRecipes(){
   const cols=[
     {k:'code',label:'Recipe'},
     {k:'shade',label:'Colour'},
-    {k:'mat',label:'Material',get:r=>{const m=byId(DB.items,r.material);return m?m.name:''}},
+    {k:'mat',label:'Product Type',get:r=>r.ptype||''},
     {k:'n',label:'Lines',num:1,get:r=>(r.lines||[]).length},
     {k:'used',label:'Products',num:1,get:r=>productsUsing(r).length}];
   const left=panel('Dye recipes',`<div class="pbody tight">${table('recipes',cols,DB.recipes)}<div class="toolbar"><button class="btn" data-act="recipe-new">+ New Recipe</button><span class="note">${DB.recipes.length} recipes · one per colour and material</span></div></div>`);
-  const mats=DB.items.filter(x=>x.type!=='Finished product');
   const ORDER={Dye:0,Chemical:1,Packaging:2,'Raw yarn':3};
   const comps=DB.items.filter(x=>x.type!=='Finished product')
     .slice().sort((a,b)=>((ORDER[a.type]!==undefined?ORDER[a.type]:9)-(ORDER[b.type]!==undefined?ORDER[b.type]:9))||a.name.localeCompare(b.name));
-  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?recipeDetail(cur,sel==='new',mats,comps):panel('Recipe','<div class="empty">Select a recipe or press New</div>')}</div></div>`;
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?recipeDetail(cur,sel==='new',comps):panel('Recipe','<div class="empty">Select a recipe or press New</div>')}</div></div>`;
 }
-function recipeDetail(r,isNew,mats,comps){
-  const m=r.material?byId(DB.items,r.material):null;
+function recipeDetail(r,isNew,comps){
+  const pt=r.ptype||'';
   const form=`<div class="form">
     ${fld('Recipe No.','code',r.code,{req:1})}${fld('Colour','shade',r.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
-    ${fld('Material (type and grade)','material',r.material,{opts:mats.map(x=>[x.id,x.name]),blank:1,req:1,full:1})}
+    ${fld('Product Type','ptype',r.ptype,{opts:DB.productTypes,blank:1,req:1,full:1,add:addListButton('productTypes','ptype')})}
     ${fld('Quantities are per 1','unit',r.unit||'kg',{opts:['kg','g','t','L']})}
     ${fld('Notes','notes',r.notes,{area:1,full:1})}</div>`;
   const rows=(r.lines||[]).map((l,i)=>{const c=byId(DB.items,l.id);
@@ -1487,7 +1523,7 @@ function recipeDetail(r,isNew,mats,comps){
       <td class="num">${c?esc(uq(num(l.qty),l.unit||c.unit)):''}</td>
       <td><button class="clr" data-rlinedel="${i}">✕</button></td></tr>`}).join('');
   const lines=`<div class="h2">What the colour takes</div>
-    <div class="note">Written per one ${esc(r.unit||'kg')} of ${esc(m?m.name:'the material')}. A product made from this material multiplies these by how much material one of its units takes, so the same recipe serves a 150D and a 300D product correctly.</div>
+    <div class="note">Written per one ${esc(r.unit||'kg')} of ${esc(pt||'the product type')}. A product made from this material multiplies these by how much material one of its units takes, so the same recipe serves a 150D and a 300D product correctly.</div>
     <div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty</th><th>Unit</th><th class="num">As written</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div>
     <div class="mini"><select id="rlitem">${comps.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input id="rlqty" type="number" value="1" step="any" style="max-width:80px"><button class="btn" data-act="rline-add">Add component</button></div>`;
   const used=productsUsing(r).map(it=>`<div class="row2"><span>${esc(it.name)}</span><b>${esc(it.shade||'')}</b></div>`).join('');
@@ -1566,7 +1602,7 @@ function viewAdmin(){
   const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Orders Folder','ordersFolder'],['Pipeline Paid Days','paidDays','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],['Picture Folder','picFolder']];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
-  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Colours','colours')}</div>${set}${data}`;
+  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Colours','colours')}${listBox('Product Types','productTypes')}</div>${set}${data}`;
 }
 const SOON={Floor:'Dyeing and finishing board by week: machine rows, drag-and-drop rescheduling, work order cards, KPIs.',
 Orders:'Quotes, work orders, invoices and purchase orders, with shade, Orgatex recipe, machine and cone length on every order.',
@@ -1703,7 +1739,9 @@ function onClick(e){
     ui.tab='Recipes';ui.sel.recipes=r.id;ui.draft.recipes=JSON.parse(JSON.stringify(r));render();toast('Add the components, then Save')}
   else if(a==='rline-add'){const r=ui.draft.recipes;const c=byId(DB.items,$('#rlitem').value);if(!c||!r)return;
     r.lines=r.lines||[];r.lines.push({id:c.id,qty:num($('#rlqty').value)||1,unit:c.unit});render()}
-  else if(a==='item-new'){ui.sel.stock='new';ui.draft.stock=blankItem();ui.itab='Details';render()}
+  else if(a==='item-new'){ui.sel.stock='new';const it=blankItem();
+    if(ui.tab==='Products'){it.type='Finished product';it.unit='kg';it.ptype=(DB.productTypes||[])[0]||''}
+    ui.draft.stock=it;ui.itab='Details';render()}
   else if(a==='item-save'){const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
     ['cost','price','open','reorder'].forEach(k=>it[k]=num(it[k]));
     if(ui.sel.stock==='new'){it.id=uid('i');if(!it.code)it.code=(isMade(it)?'FG-':'RM-')+(200+DB.items.length);DB.items.push(it);ui.sel.stock=it.id}
@@ -1793,7 +1831,7 @@ document.addEventListener('change',e=>{
   if(d.rlid!==undefined){ui.draft.recipes.lines[+d.rlid].id=e.target.value;render();return}
   if(d.rlu!==undefined){ui.draft.recipes.lines[+d.rlu].unit=e.target.value;render();return}
   if(d.pack!==undefined){render();return}
-  if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade'].includes(d.f)))render();
+  if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade','ptype'].includes(d.f)))render();
   if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
   if(d.f&&d.f.startsWith('s:'))render();
 });
@@ -1851,4 +1889,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-                  </html>
+</html>
