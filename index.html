@@ -265,6 +265,114 @@ const SHOW_MONEY=false;
 const money=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+cur();
 const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
 
+/* ---------------- units of measure ----------------
+   A unit is not just a label. Every unit belongs to a family and carries the
+   number of base units in one of it, so a ton, a kilogram, a gram and a
+   milligram convert exactly. The base of each family: mass kg, volume L,
+   count pc, length m. */
+const UNIT_DEFS=[
+  {code:'t',   name:'Ton',        family:'mass',  factor:1000},
+  {code:'kg',  name:'Kilogram',   family:'mass',  factor:1},
+  {code:'g',   name:'Gram',       family:'mass',  factor:0.001},
+  {code:'mg',  name:'Milligram',  family:'mass',  factor:0.000001},
+  {code:'L',   name:'Litre',      family:'volume',factor:1},
+  {code:'mL',  name:'Millilitre', family:'volume',factor:0.001},
+  {code:'pc',  name:'Piece',      family:'count', factor:1},
+  {code:'cone',name:'Cone',       family:'count', factor:1},
+  {code:'box', name:'Box',        family:'count', factor:1},
+  {code:'carton',name:'Carton',   family:'count', factor:1},
+  {code:'bag', name:'Bag',        family:'count', factor:1},
+  {code:'roll',name:'Roll',       family:'count', factor:1},
+  {code:'pack',name:'Pack',       family:'count', factor:1},
+  {code:'m',   name:'Metre',      family:'length',factor:1},
+  {code:'cm',  name:'Centimetre', family:'length',factor:0.01},
+  {code:'mm',  name:'Millimetre', family:'length',factor:0.001}
+];
+const UNIT_FAMILY_LABEL={mass:'mass',volume:'volume',count:'count',length:'length'};
+/* Older records use these spellings; they are read as the same unit. */
+const UNIT_ALIAS={pcs:'pc',piece:'pc',pieces:'pc',litre:'L',liter:'L',ltr:'L',ton:'t',tons:'t',gram:'g',grams:'g',kgs:'kg',milligram:'mg',ml:'mL',metre:'m',meter:'m'};
+const ucode=u=>{const s=String(u==null?'':u).trim();return UNIT_ALIAS[s]||UNIT_ALIAS[s.toLowerCase()]||s};
+const unitDef=u=>{const c=ucode(u);return UNIT_DEFS.find(d=>d.code===c)||{code:c||'unit',name:c||'unit',family:'count',factor:1,unknown:true}};
+const unitFamily=u=>unitDef(u).family;
+const toBase=(n,u)=>num(n)*unitDef(u).factor;
+const fromBase=(n,u)=>num(n)/unitDef(u).factor;
+const sameFamily=(a,b)=>unitFamily(a)===unitFamily(b);
+/* a quantity expressed in another unit, or null when the families differ */
+const convQty=(n,from,to)=>{
+  if(!sameFamily(from,to)) return null;
+  /* toPrecision keeps ton -> kg -> g -> mg exact instead of 999.9999999999999 */
+  return +(num(n)*unitDef(from).factor/unitDef(to).factor).toPrecision(12);
+};
+/* Small quantities must never round to zero: grams and milligrams keep their
+   digits all the way down. */
+function qtyFmt(n){
+  const v=Number(n)||0; if(!v) return '0';
+  const a=Math.abs(v);
+  const d=a>=1000?2:(a>=1?3:(a>=0.001?5:8));
+  return v.toLocaleString('en-US',{maximumFractionDigits:d});
+}
+const uq=(n,u)=>qtyFmt(n)+' '+unitDef(u).code;
+/* Which units make sense for which kind of item. The item's dropdown shows
+   these first and every other unit after them, so a different unit is still
+   one click away. */
+const TYPE_UNITS={
+  'Raw yarn':['t','kg','g'],
+  'Dye':['g','mg','kg'],
+  'Chemical':['g','mg','kg','L','mL'],
+  'Packaging':['cone','carton','box','bag','roll','pack','pc'],
+  'Finished product':['kg','t','cone','carton','pc']
+};
+function unitOptLabel(c){
+  const d=unitDef(c);
+  if(d.unknown) return c;
+  const base=UNIT_DEFS.find(x=>x.family===d.family&&x.factor===1);
+  const conv=d.factor===1?'base unit':('1 '+d.code+' = '+qtyFmt(d.factor)+' '+base.code);
+  return d.code+' — '+d.name+' ('+d.family+', '+conv+')';
+}
+function unitSelectHtml(name,val,type,attrs){
+  const cur=ucode(val);
+  const pref=(TYPE_UNITS[type]||[]).filter(c=>!unitDef(c).unknown);
+  const all=UNIT_DEFS.map(d=>d.code).concat(((DB&&DB.units)||[]).map(ucode)).filter((v,i,a)=>a.indexOf(v)===i);
+  const others=all.filter(c=>pref.indexOf(c)<0);
+  const opt=c=>`<option value="${esc(c)}"${c===cur?' selected':''}>${esc(unitOptLabel(c))}</option>`;
+  return `<select data-f="${name}"${attrs||''}>${pref.length?`<optgroup label="For ${esc(type)}">${pref.map(opt).join('')}</optgroup>`:''}${others.length?`<optgroup label="Other units">${others.map(opt).join('')}</optgroup>`:''}</select>`;
+}
+function unitField(label,name,val,type,full){
+  const d=unitDef(val),fam=UNIT_DEFS.filter(x=>x.family===d.family),base=fam.find(x=>x.factor===1);
+  const note=fam.map(x=>x.code+(x.factor===1?' = base':' = '+qtyFmt(x.factor)+' '+base.code)).join(' · ');
+  return `<div class="fld ${full?'full':''}"><label>${esc(label)}</label>${unitSelectHtml(name,val,type)}<div class="note" style="margin-top:4px">${esc(d.family.charAt(0).toUpperCase()+d.family.slice(1))} units: ${esc(note)}</div></div>`;
+}
+/* The unit a bill-of-materials line is written in. Old lines have none, so they
+   fall back to the component's own unit. */
+const bomUnit=(b,c)=>ucode(b&&b.unit?b.unit:(c?c.unit:'pc'));
+function bomUnitSelect(i,cu,c){
+  const fam=unitFamily(cu);
+  const list=UNIT_DEFS.filter(d=>d.family===fam).map(d=>d.code);
+  if(list.indexOf(ucode(cu))<0)list.push(ucode(cu));
+  return `<select data-bomu="${i}" style="max-width:120px">${list.map(x=>`<option value="${esc(x)}"${x===ucode(cu)?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+}
+/* One bill of materials, shared by Stock and Products so the two screens can
+   never drift apart. Every quantity carries its unit, and the line shows what
+   it becomes in the component's stock unit so a recipe in grams against stock
+   in kilograms is visible. */
+function bomTableHtml(it){
+  const pu=ucode(it.unit);
+  const rows=(it.bom||[]).map((b,i)=>{
+    const c=byId(DB.items,b.id),cu=bomUnit(b,c);
+    const q=num(b.qty);
+    const conv=c?convQty(q,cu,c.unit):null;
+    const convCell=!c?'':(conv===null
+      ?'<span style="color:#d93a3a" title="'+esc(cu+' and '+ucode(c.unit)+' measure different things')+'">unit mismatch</span>'
+      :esc(uq(conv,c.unit)));
+    return `<tr><td>${esc(c?c.name:'?')}</td>
+      <td class="num"><input style="width:80px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td>
+      <td>${bomUnitSelect(i,cu,c)}</td>
+      <td class="num">${convCell}</td>
+      <td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('');
+  return `<div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / 1 ${esc(pu)}</th><th>Unit</th><th class="num">In stock unit</th><th></th></tr></thead><tbody>
+    ${rows||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div>`;
+}
+
 /* ---------------- starter data: GLOBE for Spinning and Dyeing ----------------
    Every name and quantity below is a labelled placeholder for the factory to replace. */
 function seed(){
@@ -303,12 +411,15 @@ function seed(){
     mk('Carton box – 24 cones','PK-104','Packaging','Boxes','box',1.6,1500,600,'Sample Packaging'),
     mk('Polybag liner','PK-105','Packaging','Boxes','box',0.1,5000,2000,'Sample Packaging')
   ];
+  /* At GLOBE the dyes and chemicals are counted in grams, not kilograms: the
+     sample keeps the same physical quantity, written in the unit he uses. */
+  items.forEach(it=>{if(it.type==='Dye'||it.type==='Chemical'){it.unit='g';it.open=Math.round(it.open*1000);it.reorder=Math.round(it.reorder*1000)}});
   items.find(x=>x.code==='DY-102').expiry='2027-01-15';
   const I=n=>items.find(x=>x.name.startsWith(n)).id;
   const mkF=(name,code,price,open,recipe,shade,bom,rt)=>{
-    const it=mk(name,code,'Finished product','Dyed yarn','cone',0,open,1,'');
+    const it=mk(name,code,'Finished product','Dyed yarn','kg',0,open,300,'');
     it.price=price;it.recipe=recipe;it.shade=shade;
-    it.bom=bom.map(b=>({id:I(b[0]),qty:b[1]}));
+    it.bom=bom.map(b=>{const o={id:I(b[0]),qty:b[1]};if(b[2])o.unit=b[2];return o});
     it.routing=rt.map(r=>({wc:W(r[1]),name:r[0],hours:r[2]}));
     items.push(it);
   };
@@ -323,15 +434,16 @@ function seed(){
     ['Lab - final yarn and colour test','Lab',finalLab],
     ['Lubrication','Lubrication',lub],
     ['Inspection & Packing','Inspection',pack]];
-  const chem=[['Levelling agent',0.01],['Wetting agent',0.01],['Softener',0.01],['Winding lubricant',0.005]];
+  /* written in grams, while the chemicals are stocked in kilograms */
+  const chem=[['Levelling agent',10000,'mg'],['Wetting agent',10000,'mg'],['Softener',10000,'mg'],['Winding lubricant',5000,'mg']];
   mkF('Dyed polyester yarn 150D – black','FG-201',26.5,12,'RC-1042','Black',
-    [['CF Polyester yarn 150D',1.25],['Disperse dye – black',0.04]].concat(chem).concat([['Paper cone – 5°57′',1],['Carton box – 12 cones',0.08]]),
+    [['CF Polyester yarn 150D',1.25],['Disperse dye – black',40000,'mg']].concat(chem).concat([['Paper cone – 5°57′',1],['Carton box – 12 cones',0.08]]),
     rt(0.15,0.03,0.10,0.10,0.02,0.03,0.08));
   mkF('Dyed nylon yarn 100D – navy','FG-202',34,6,'RC-1051','Navy',
-    [['CF Nylon yarn 100D',1.25],['Acid dye – navy',0.045]].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 12 cones',0.08]]),
+    [['CF Nylon yarn 100D',1.25],['Acid dye – navy',45000,'mg']].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 12 cones',0.08]]),
     rt(0.18,0.03,0.12,0.12,0.02,0.03,0.08));
   mkF('Dyed polyester yarn 300D – navy','FG-203',24,9,'RC-1063','Navy',
-    [['CF Polyester yarn 300D',1.25],['Disperse dye – navy',0.04]].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 24 cones',0.04]]),
+    [['CF Polyester yarn 300D',1.25],['Disperse dye – navy',40000,'mg']].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 24 cones',0.04]]),
     rt(0.14,0.03,0.10,0.09,0.02,0.03,0.07));
   const emp=[['Sample Operator 1','Dyeing operator','Dyeing',45],['Sample Operator 2','Dyeing operator','Dyeing',45],
     ['Sample Technician','Lab technician','Lab',60],['Sample Operator 3','Winding operator','Winding',42],
@@ -360,7 +472,7 @@ function seed(){
     workCenters:wc,
     itemTypes:['Raw yarn','Dye','Chemical','Packaging','Finished product'],
     categories:['CF Polyester','CF Nylon','Dyes','Chemicals','Cones','Boxes','Dyed yarn'],
-    units:['kg','pcs','cone','box','litre'],
+    units:['t','kg','g','mg','L','mL','pc','cone','box','carton','bag','roll','pack','m','cm','mm'],
     moneyCats:['Sales','Raw yarn','Dyes & chemicals','Packaging','Wages','Power','Maintenance','Shipping','Other'],
     payMethods:['Cash','Check','Bank transfer'],
     roles:['Dyeing operator','Lab technician','Winding operator','Packing operator','Shift supervisor','Office & sales'],
@@ -514,12 +626,12 @@ const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${es
 function viewStock(){
   const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
   const cols=[{k:'name',label:'Item Name'},{k:'type',label:'Item Type'},
-    {k:'open',label:'On Hand',num:1},
+    {k:'open',label:'On Hand',num:1,html:x=>esc(uq(x.open,x.unit))},
     {k:'st',label:'Status',get:status,html:x=>`<span class="tag t-${status(x)}">${status(x)}</span>`}];
   const left=panel('Stock Items',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
-function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:DB.units[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',bom:[],routing:[]}}
+function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',bom:[],routing:[]}}
 function itemDetail(it,isNew){
   const t=ui.itab;
   const tabs=`<div class="tabs">${['Details','Bill of Materials','Routing'].map(x=>`<button data-itab="${x}" class="${t===x?'on':''}">${x}</button>`).join('')}</div>`;
@@ -529,15 +641,15 @@ function itemDetail(it,isNew){
   let body;
   if(t==='Details'){
     body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,full:1})}
-      ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}${fld('Unit','unit',it.unit,{opts:DB.units})}${fld('Description','desc',it.desc,{full:1})}
-      ${fld('Opening Stock','open',it.open,{type:'number'})}${fld('Reorder Point','reorder',it.reorder,{type:'number'})}
+      ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}${unitField('Unit','unit',it.unit,it.type)}${fld('Description','desc',it.desc,{full:1})}
+      ${fld('Opening Stock ('+ucode(it.unit)+')','open',it.open,{type:'number'})}${fld('Reorder Point ('+ucode(it.unit)+')','reorder',it.reorder,{type:'number'})}
       ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}
       ${isMade(it)?fld('Recipe No. (Orgatex)','recipe',it.recipe):fld('Shade / Colour','shade',it.shade)}
       ${isMade(it)?fld('Shade / Colour','shade',it.shade):'<div></div>'}
       ${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
   }else if(t==='Bill of Materials'){
     const mats=DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product');
-    body=`<div class="note">The Orgatex recipe: raw yarn, dyes and chemicals per one ${esc(it.unit||'unit')}, plus cones and boxes.</div><div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / ${esc(it.unit||'unit')}</th><th></th></tr></thead><tbody>${(it.bom||[]).map((b,i)=>{const c=byId(DB.items,b.id);return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div><div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
+    body=`<div class="note">The Orgatex recipe: raw yarn, dyes and chemicals per one ${esc(ucode(it.unit))}, plus cones and boxes.</div>`+bomTableHtml(it)+`<div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
   }else{
     const tot=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
     body=`<div class="note">Steps and hours per unit, in the order the work runs (per one ${esc(it.unit||'unit')}).</div>
@@ -550,7 +662,7 @@ function itemDetail(it,isNew){
     ${it.recipe?`<div class="note">Recipe <b style="color:var(--acc-t)">${esc(it.recipe)}</b>${it.shade?' · shade '+esc(it.shade):''}</div>`:''}
     ${isMade(it)?'<div class="note">Made here: Bill of Materials + Routing tabs</div>':''}
     ${st?`<div><span class="tag t-${st}">${st}</span></div>`:''}
-    <div class="kpis"><div class="kpi"><b>${num(it.open)}</b><span>On hand</span></div><div class="kpi"><b>${num(it.reorder)}</b><span>Reorder point</span></div></div>
+    <div class="kpis"><div class="kpi"><b>${qtyFmt(it.open)}</b><span>On hand (${esc(ucode(it.unit))})</span></div><div class="kpi"><b>${qtyFmt(it.reorder)}</b><span>Reorder point (${esc(ucode(it.unit))})</span></div></div>
     <div class="pic">${it.pic?`<img src="${it.pic}">`:'No picture'}</div><div class="btns"><button class="btn sec" data-act="pic-add">Add Picture</button><button class="btn sec" data-act="pic-del">Remove</button></div>
     <div class="h2">Hours per unit</div>
     <div class="row2 tot"><span>Stage hours</span><b>${(it.routing||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div>`;
@@ -885,17 +997,23 @@ function planningData(){
   const demand={},perItem={};
   wos.forEach(o=>{const startDay=(o.steps&&o.steps.length)?o.steps[0].day:o.date;const w=[...weeks].reverse().find(x=>startDay>=x)||weeks[0];
     (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(!it)return;
+      /* the line may be written in another unit than the item's stock unit */
+      const lq=convQty(num(l.qty),l.unit||it.unit,it.unit);
+      const q=lq===null?0:lq;
       perItem[l.item]=perItem[l.item]||{};
-      perItem[l.item][w]=(perItem[l.item][w]||0)+num(l.qty);
-      (it.bom||[]).forEach(b=>{demand[b.id]=demand[b.id]||{};demand[b.id][w]=(demand[b.id][w]||0)+num(b.qty)*num(l.qty)});
-      if(!isMade(it)){demand[l.item]=demand[l.item]||{};demand[l.item][w]=(demand[l.item][w]||0)+num(l.qty)}})});
+      perItem[l.item][w]=(perItem[l.item][w]||0)+q;
+      (it.bom||[]).forEach(b=>{const comp=byId(DB.items,b.id);if(!comp)return;
+        const per=convQty(num(b.qty),bomUnit(b,comp),comp.unit);
+        if(per===null)return;
+        demand[b.id]=demand[b.id]||{};demand[b.id][w]=(demand[b.id][w]||0)+per*q});
+      if(!isMade(it)){demand[l.item]=demand[l.item]||{};demand[l.item][w]=(demand[l.item][w]||0)+q}})});
   return {weeks,perItem,demand};
 }
 function viewPlanning(){
   const {weeks,perItem,demand}=planningData();
   const prods=Object.keys(perItem);
   const prodTable=`<div class="scroll"><table><thead><tr><th>Product</th>${weeks.map(w=>`<th class="num">${mdy(w)}</th>`).join('')}</tr></thead><tbody>
-    ${prods.map(id=>{const it=byId(DB.items,id);return `<tr><td>${esc(it?it.name:'?')}</td>${weeks.map(w=>`<td class="num">${num(perItem[id][w])||''}</td>`).join('')}</tr>`}).join('')||'<tr><td colspan="'+(weeks.length+1)+'" style="text-align:center;padding:12px">No open work orders</td></tr>'}</tbody></table></div>`;
+    ${prods.map(id=>{const it=byId(DB.items,id);return `<tr><td>${esc(it?it.name:'?')}</td>${weeks.map(w=>`<td class="num">${perItem[id][w]?esc(uq(perItem[id][w],it?it.unit:'')):''}</td>`).join('')}</tr>`}).join('')||'<tr><td colspan="'+(weeks.length+1)+'" style="text-align:center;padding:12px">No open work orders</td></tr>'}</tbody></table></div>`;
   const poSupply={};
   DB.orders.filter(o=>o.type==='Purchase Order'&&o.status!=='Received').forEach(o=>{
     const wk=[...weeks].reverse().find(x=>(o.due||'')>=x)||weeks[0];
@@ -904,18 +1022,18 @@ function viewPlanning(){
   const rows=matIds.map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0);
     const cells=weeks.map(w=>{bal+=num((poSupply[id]||{})[w]||0)-num((demand[id]||{})[w]||0);return bal});
     const low=Math.min(0,...cells);
-    return {it,id,cells,short:-low,need:Math.max(0,Math.ceil(-low))}});
+    return {it,id,cells,short:-low,need:Math.max(0,-low)}});
   const matTable=`<div class="scroll"><table><thead><tr><th>Material</th>${weeks.map(w=>`<th class="num">${mdy(w)}</th>`).join('')}</tr></thead><tbody>
-    ${rows.map(r=>`<tr><td>${esc(r.it?r.it.name:'?')}</td>${r.cells.map(c=>`<td class="num" style="color:${c<0?'#e2564d':'#2e9e63'};font-weight:${c<0?'800':'400'}">${Math.round(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="'+(weeks.length+1)+'" style="text-align:center;padding:12px">Nothing to plan</td></tr>'}</tbody></table></div>`;
+    ${rows.map(r=>`<tr><td>${esc(r.it?r.it.name:'?')} <span class="note">${esc(ucode(r.it?r.it.unit:''))}</span></td>${r.cells.map(c=>`<td class="num" style="color:${c<0?'#e2564d':'#2e9e63'};font-weight:${c<0?'800':'400'}">${qtyFmt(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="'+(weeks.length+1)+'" style="text-align:center;padding:12px">Nothing to plan</td></tr>'}</tbody></table></div>`;
   const buys=rows.filter(r=>r.need>0);
   const supOf=r=>r.it&&r.it.supplier?byId(DB.suppliers,r.it.supplier):null;
   const sups=new Set(buys.map(r=>(r.it.supplier||'')).filter(Boolean));
   const buyTable=`<div class="scroll"><table><thead><tr><th>Material</th><th>Supplier</th><th class="num">Qty</th><th>Unit</th><th>Arrives</th></tr></thead><tbody>
     ${buys.map(r=>{const s=supOf(r);const lead=num(s?s.leadDays:7);
-      return `<tr><td>${esc(r.it.name)}</td><td>${esc(s?s.name:'No supplier')}</td><td class="num">${r.need}</td><td>${esc(r.it.unit||'')}</td><td>${shortDay(ymd(addWorkDays(new Date(today()+'T00:00:00'),lead)))}</td></tr>`}).join('')||`<tr><td colspan="5" style="text-align:center;padding:12px">No shortages against the open work orders</td></tr>`}</tbody></table></div>`;
+      return `<tr><td>${esc(r.it.name)}</td><td>${esc(s?s.name:'No supplier')}</td><td class="num">${esc(qtyFmt(r.need))}</td><td>${esc(ucode(r.it.unit))}</td><td>${shortDay(ymd(addWorkDays(new Date(today()+'T00:00:00'),lead)))}</td></tr>`}).join('')||`<tr><td colspan="5" style="text-align:center;padding:12px">No shortages against the open work orders</td></tr>`}</tbody></table></div>`;
   const line=buys.length?`<div class="toolbar" style="margin-top:10px"><b class="bhtitle">${sups.size} purchase order${sups.size===1?'':'s'} would cover every shortfall · ${buys.length} materials</b><button class="btn" data-act="make-pos">Create Purchase Orders</button></div>`:'';
   return `<section class="panel"><div class="phead">Planning</div><div class="pbody">
-    <div class="plangrid"><div class="plg1"><div class="h2">Planned production by week (open work orders, units)</div>${prodTable}
+    <div class="plangrid"><div class="plg1"><div class="h2">Planned production by week (open work orders, each in its own unit)</div>${prodTable}
       <div class="note">Green = fits the work centers' hours that week · amber = over 90% · red = over capacity (move it on the Floor, add a shift or outsource). Hours per day per work center are set on Admin.</div></div>
     <div class="plg2"><div class="h2">Materials: projected balance by week</div>${matTable}
       <div class="note">Balance = on hand + purchase orders due that week − what the work orders need. Red = short.</div></div></div>
@@ -938,6 +1056,7 @@ function orderDetail(o,isNew){
       <td>${esc(it?it.name:'')}</td>
       <td><input data-oldesc="${i}" value="${esc(l.desc||'')}" placeholder="Description"></td>
       <td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td>
+      <td>${esc(ucode(l.unit||(it?it.unit:'pc')))}</td>
       <td><button class="clr" data-oldel="${i}">✕</button></td></tr>`}).join('');
   const meta=(label,val)=>`<div class="mrow"><span>${esc(label)}</span><b>${esc(val)}</b></div>`;
   return `<section class="panel"><div class="phead">${isNew?'New '+o.type:esc(o.type)+' '+esc(o.num)}</div>
@@ -985,8 +1104,8 @@ function orderDetail(o,isNew){
             ${o.type==='Invoice'?meta('Paid date',(o.payments&&o.payments.length)?fmtD(o.payments[o.payments.length-1].date):''):''}
           </div>
         </div>
-        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th></th></tr></thead>
-          <tbody>${lines||`<tr><td colspan="4" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
+        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th></th></tr></thead>
+          <tbody>${lines||`<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
         <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
           <span class="note">${(o.lines||[]).length} of ${(o.lines||[]).length} lines · add a line with the button</span></div>
@@ -1028,22 +1147,19 @@ function productDetail(it,isNew){
   const form=`<div class="form">
     ${fld('Product Name','name',it.name,{req:1,full:1})}${fld('Code','code',it.code)}
     ${fld('Type','type',it.type,{opts:DB.itemTypes,req:1})}${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}
-    ${fld('Unit','unit',it.unit,{opts:DB.units})}${fld('Reorder Point','reorder',it.reorder,{type:'number'})}
+    ${unitField('Unit','unit',it.unit,it.type)}${fld('Reorder Point ('+ucode(it.unit)+')','reorder',it.reorder,{type:'number'})}
     ${fld('Shade / Colour','shade',it.shade)}${fld('Recipe No. (Orgatex)','recipe',it.recipe)}
-    ${fld('Opening Stock','open',it.open,{type:'number'})}
+    ${fld('Opening Stock ('+ucode(it.unit)+')','open',it.open,{type:'number'})}
     ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),blank:1})}
     ${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
 
   const bom=`<div class="h2">Bill of materials</div>
-    <div class="note">The Orgatex recipe: what one ${esc(it.unit||'unit')} is made of.</div>
-    <div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / ${esc(it.unit||'unit')}</th><th></th></tr></thead><tbody>
-    ${(it.bom||[]).map((b,i)=>{const c=byId(DB.items,b.id);
-      return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No components yet</td></tr>'}
-    </tbody></table></div>
+    <div class="note">The Orgatex recipe: what one ${esc(ucode(it.unit))} is made of.</div>
+    ${bomTableHtml(it)}
     <div class="mini"><select id="bomadd">${DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add component</button></div>`;
 
   const stages=`<div class="h2">Production stages, in order</div>
-    <div class="note">The work order steps are generated in this order, so moving a row changes the schedule. Hours are per one ${esc(it.unit||'unit')}.</div>
+    <div class="note">The work order steps are generated in this order, so moving a row changes the schedule. Hours are per one ${esc(ucode(it.unit))}.</div>
     <div class="scroll"><table><thead><tr><th style="width:34px">#</th><th>Stage</th><th class="num">Hours per unit</th><th style="width:96px"></th><th style="width:34px"></th></tr></thead><tbody>
     ${(it.routing||[]).map((r,i)=>{const w=byId(DB.workCenters,r.wc);
       return `<tr><td class="num">${i+1}</td>
@@ -1252,7 +1368,7 @@ function onClick(e){
     let n=0;Object.keys(by).forEach(sid=>{const sup=byId(DB.suppliers,sid);
       const o=blankOrder('Purchase Order');o.supplier=sid;o.status='On order';
       o.due=ymd(addWorkDays(new Date(today()),num(sup?sup.leadDays:7)));
-      o.lines=by[sid].map(r=>({item:r.it.id,qty:r.need,price:num(r.it.cost)}));
+      o.lines=by[sid].map(r=>({item:r.it.id,qty:r.need,unit:r.it.unit,price:num(r.it.cost)}));
       o.notes='Created from the planning purchase list';
       DB.orders.push(o);n++});
     save();render();toast(n+' purchase order'+(n>1?'s':'')+' created')}
@@ -1266,16 +1382,16 @@ function onClick(e){
     const why=deleteBlockers(it);
     if(why.length){toast('Cannot delete '+it.name+': it is '+why[0]);render();return}
     const oh=num(it.open);
-    const q=oh>0?'This product still has '+num(oh)+' '+(it.unit||'')+' on hand. Delete it anyway?':'Delete '+it.name+'?';
+    const q=oh>0?'This product still has '+uq(oh,it.unit)+' on hand. Delete it anyway?':'Delete '+it.name+'?';
     if(!confirm(q))return;DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();toast('Deleted '+it.name)}
-  else if(a==='bom-add'){D().bom.push({id:$('#bomadd').value,qty:num($('#bomqty').value)||1});render()}
+  else if(a==='bom-add'){const c=byId(DB.items,$('#bomadd').value);if(!c)return;D().bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});render()}
   else if(a==='rt-add'){D().routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});render()}
   else if(a==='rt-newstage'){const n=prompt('Name of the new stage');if(!n||!n.trim())return;
     const w={id:uid('w'),name:n.trim(),hours:8,color:'#8a94a3'};DB.workCenters.push(w);
     D().routing.push({wc:w.id,name:'',hours:1});save();render();toast('Stage added to Admin')}
   else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);D().pic=c.toDataURL('image/jpeg',.8);render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
   else if(a==='pic-del'){D().pic='';render()}
-  else if(a==='line-add'){const o=ui.draft.orders;const it=byId(DB.items,$('#oline').value);o.lines.push({item:it.id,qty:num($('#olqty').value)||1,price:num(it.price)||num(it.cost)||0});render()}
+  else if(a==='line-add'){const o=ui.draft.orders;const it=byId(DB.items,$('#oline').value);o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||num(it.cost)||0});render()}
   else if(a==='order-save'){const o=ui.draft.orders;
     ['num','status','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
     if(o.type==='Work Order'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
@@ -1339,7 +1455,8 @@ document.addEventListener('change',e=>{
   const d=e.target.dataset;
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
   if(d.rtwc!==undefined){D().routing[+d.rtwc].wc=e.target.value;render();return}
-  if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&ui.tab==='Stock'&&['type','cost','open','reorder','price'].includes(d.f)))render();
+  if(d.bomu!==undefined){D().bom[+d.bomu].unit=e.target.value;render();return}
+  if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder'].includes(d.f)))render();
   if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
   if(d.f&&d.f.startsWith('s:'))render();
 });
@@ -1397,4 +1514,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-                 </html>
+</html>
