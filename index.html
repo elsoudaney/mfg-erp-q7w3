@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 :root{--bg:#0e1621;--panel:#18212f;--panel2:#1d2837;--line:#2b3849;--acc:#1c558c;--acc-d:#12395f;--acc-t:#6aa9e6;--amber:#1c558c;--amber-d:#12395f;
---cream:#fdf7ea;--cream2:#f8eed9;--cream-line:#e6d5b2;--ink:#131b26;--text:#e9eff8;--muted:#9db0c7;--red:#c93a30;--green:#2f8f4e}
+--cream:#fdf7ea;--cream2:#d9e9f8;--cream-line:#e6d5b2;--band:#d9e9f8;--band-hover:#c3daf3;--ink:#131b26;--text:#e9eff8;--muted:#9db0c7;--red:#c93a30;--green:#2f8f4e}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-text-size-adjust:100%;min-height:100vh}
 #app{display:flex;flex-direction:column;min-height:100vh}
 .topbar{position:relative;display:flex;align-items:center;justify-content:center;height:60px;padding:0 14px;background:#0b1119;border-bottom:2px solid var(--amber-d)}
@@ -38,11 +38,11 @@ main{flex:1;min-width:0;padding:14px;display:flex;flex-direction:column;gap:12px
 .toolbar input{flex:1 1 110px}
 .clr{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:5px;width:26px;height:26px;cursor:pointer}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-height:520px;overflow-y:auto}
-table{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--cream);color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff;color:var(--ink)}
 thead th{background:var(--acc);color:#fff;text-align:left;font-size:11px;font-weight:800;padding:7px 9px;white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;border-right:1px solid var(--acc-d)}
 thead th .ar{opacity:.5;font-size:9px;margin-left:3px}thead th.sorted .ar{opacity:1}
 tbody td{padding:6px 9px;border-bottom:1px solid var(--cream-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
-tbody tr:nth-child(even){background:var(--cream2)}tbody tr{cursor:pointer}tbody tr:hover{background:#dbe8f6}
+tbody tr:nth-child(even){background:var(--band)}tbody tr{cursor:pointer}tbody tr:hover{background:var(--band-hover)}
 tbody tr.sel{background:#b9d4ef;font-weight:700}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .empty{padding:20px;text-align:center;color:var(--muted);background:var(--panel)}
@@ -144,7 +144,7 @@ main{padding:10px}.cols{flex-direction:column}.c1,.c2,.c3{flex:1 1 auto;width:10
 table.doclines{background:#fff;color:var(--ink)}
 table.doclines th{background:var(--acc);color:#fff}
 table.doclines td{background:#fff;border-bottom:1px solid #e8dcc2}
-table.doclines tbody tr:nth-child(even){background:#fdf7ea}
+table.doclines tbody tr:nth-child(even){background:var(--band)}
 .docfoot{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin-top:10px}
 .docnotes{flex:1 1 auto}
 .docnotes textarea{width:100%;min-height:70px;background:#fff;color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:6px;font-family:inherit;font-size:12.5px}
@@ -1524,4 +1524,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-   </html>
+</html>
