@@ -624,6 +624,16 @@ function seed(){
     payMethods:['Cash','Check','Bank transfer'],
     roles:['Dyeing operator','Lab technician','Winding operator','Packing operator','Shift supervisor','Office & sales'],
     items,customers,suppliers,employees:emp,orders,recipes,
+    qmsTests:[
+      {id:uid('q'),date:'2026-12-06',kind:'Incoming yarn',ref:'PO-1000',ptype:'CF Polyester 150D/48F',shade:'',checks:'Linear density, tenacity, oil pick-up',result:'Pass',by:'Lab technician',notes:'Sample lot'},
+      {id:uid('q'),date:'2026-12-07',kind:'Dye lot',ref:'WO-2210',ptype:'CF Polyester 150D/48F',shade:'Carbon Black',checks:'Shade against the approved standard, dye uptake',result:'Pass',by:'Lab technician',notes:'Shade accepted on the first dip'},
+      {id:uid('q'),date:'2026-12-08',kind:'Final yarn',ref:'WO-2211',ptype:'CF Nylon 100D/24F',shade:'Navy',checks:'Shade, evenness, cone build',result:'Hold',by:'Lab technician',notes:'Second cone from the lot was lighter'},
+      {id:uid('q'),date:'2026-12-08',kind:'Customer return',ref:'INV-1001',ptype:'CF Polyester 150D/48F',shade:'Carbon Black',checks:'Shade and count against the order',result:'Fail',by:'Shift supervisor',notes:'One carton off shade'}
+    ],
+    ncrs:[
+      {id:uid('n'),date:'2026-12-08',source:'Lab',ref:'WO-2211',severity:'Major',status:'Under review',desc:'Navy lot came out lighter than the approved standard on the second cone',action:'Re-check the dye recipe for Navy and the yarn lot',closed:'',by:'Lab technician'},
+      {id:uid('n'),date:'2026-12-08',source:'Customer',ref:'INV-1001',severity:'Critical',status:'Open',desc:'One carton of black yarn rejected by the customer for shade',action:'Quarantine the carton and re-dye or replace',closed:'',by:'Office & sales'}
+    ],
     colours:['Carbon Black','Tomato Red','Navy','White','Grey'],
     productTypes:['CF Polyester 140/3','CF Polyester 150D/48F','CF Nylon 100D/24F','CF Polyester 300D/96F'],
     ledger:[{id:uid('l'),date:'2026-12-05',dir:'In',cat:'Sales',customer:'Sample Customer 1 – Knitwear',supplierName:'',ref:'INV-1001',amount:10600,method:'Bank transfer',notes:'Payment on invoice'},
@@ -948,8 +958,9 @@ People:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/
 Reports:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
 Products:'<rect x="3" y="4" width="8" height="16" rx="1"/><path d="M14 7h7M14 12h7M14 17h5"/>',
 Recipes:'<path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5"/><circle cx="9" cy="14" r="2"/><path d="M11 14h6"/>',
+QMS:'<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
 Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
-const TABS=['Floor','Orders','Planning','Stock','Products','Suppliers','Customers','People','Reports','Admin'];
+const TABS=['Floor','Orders','Planning','Stock','Products','Suppliers','Customers','People','Reports','QMS','Admin'];
 const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,pnext:0};
 function table(id,cols,rows,opts={}){
   const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
@@ -1575,9 +1586,9 @@ function colourRecipeHtml(it){
       <td class="num">${esc(qtyFmt(q))}</td>
       <td><button class="clr" data-crlinedel="${i}">✕</button></td></tr>`}).join('');
   const used=productsInColour(r.shade);
-  return `<div class="h2">Dye recipe — ${esc(r.shade)}${r.code?' ('+esc(r.code)+')':''}</div>
+  return `<div class="h2" style="margin-top:2px">Dye recipe — ${esc(r.shade)}${r.code?' ('+esc(r.code)+')':''}</div>
     <div class="note">The colour carries the recipe. Every product dyed <b style="color:var(--acc-t)">${esc(r.shade)}</b> takes these quantities whichever yarn it is made from: change it once here and all ${used.length} product${used.length===1?'':'s'} in this colour follow. Only dyes and chemicals go in a recipe; the yarn, cones and boxes are the product's own components, below.</div>
-    <div class="form"><div class="fld"><label>Colour code *</label><input data-crcode="1" value="${esc(r.code||'')}" placeholder="for example G11001"></div>
+    <div class="form" style="margin-top:10px"><div class="fld"><label>Colour code *</label><input data-crcode="1" value="${esc(r.code||'')}" placeholder="for example G11001"></div>
       <div class="fld"><label>Quantities are per 1</label><select data-crunit="1">${['kg','g','t','L'].map(u=>`<option value="${u}"${u===(r.unit||'kg')?' selected':''}>${esc(u)}</option>`).join('')}</select></div></div>
     <div class="scroll"><table><thead><tr><th>Dye or chemical</th><th class="num">Qty / 1 ${esc(r.unit||'kg')}</th><th>Unit</th><th class="num">In stock unit</th><th class="num">Per 1 ${esc(pu)}</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="6" style="text-align:center;padding:12px">No dyes yet - add the first one below</td></tr>'}</tbody></table></div>
     <div class="mini"><select id="critem">${dyes.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input id="crqty" type="number" value="1" step="any" style="max-width:80px"><button class="btn" data-act="cr-add">Add dye or chemical</button></div>
@@ -1585,6 +1596,108 @@ function colourRecipeHtml(it){
     <div class="h2">Products in this colour</div>${used.length?used.map(x=>`<div class="row2"><span>${esc(x.name)}</span><b>${esc(x.code||'')}</b></div>`).join(''):'<div class="note">No product uses this colour yet.</div>'}`;
 }
 const recipeBlockHtml=it=>colourRecipeHtml(it);
+/* ================= Purchasing (the Suppliers tab) =================
+   Everything about buying: the suppliers, their terms and lead time, the
+   purchase orders each one has, the materials he buys from them and what each
+   material costs and when it last arrived. */
+function poTotals(o){return (o.lines||[]).reduce((a,l)=>a+num(l.qty),0)}
+function viewSuppliers(){
+  const sel=ui.sel.suppliers,cur=ui.draft.suppliers;
+  const cols=[{k:'name',label:'Supplier'},{k:'contact',label:'Contact'},
+    {k:'leadDays',label:'Lead days',num:1},
+    {k:'open',label:'Open POs',num:1,get:s=>DB.orders.filter(o=>o.type==='Purchase Order'&&o.supplier===s.id&&o.status!=='Received').length}];
+  const left=panel('Suppliers',`<div class="pbody tight">${table('suppliers',cols,DB.suppliers)}<div class="toolbar"><button class="btn" data-act="party-new">+ New Supplier</button><span class="note">${DB.suppliers.length} suppliers</span></div></div>`);
+  const pos=DB.orders.filter(o=>o.type==='Purchase Order'&&(!cur||o.supplier===cur.id));
+  const openPOs=pos.filter(o=>o.status!=='Received');
+  const poRows=pos.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(o=>{
+    const sup=byId(DB.suppliers,o.supplier);
+    return `<tr data-openorder="${o.id}"><td>${esc(o.num)}</td><td>${fmtD(o.date)}</td><td>${fmtD(o.due)}</td>
+      <td>${esc(sup?sup.name:'')}</td><td>${(o.lines||[]).length}</td><td><span class="tag t-${o.status==='Received'?'OK':'MADE'}">${esc(o.status)}</span></td></tr>`}).join('');
+  const items=DB.items.filter(i=>i.type!=='Finished product'&&(!cur||i.supplier===cur.id));
+  const itemRows=items.map(i=>{
+    const last=DB.orders.filter(o=>o.type==='Purchase Order'&&(o.lines||[]).some(l=>l.item===i.id)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+    return `<tr data-row="stock|${i.id}"><td>${esc(i.name)}</td><td>${esc(i.type)}</td><td class="num">${esc(uq(i.open,i.unit))}</td>
+      <td>${num(i.open)<num(i.reorder)?'<span class="tag t-SHORT">LOW</span>':''}</td><td>${esc(last?fmtD(last.date):'')}</td></tr>`}).join('');
+  const kpis=`<div class="kpis" style="margin-bottom:8px">
+    <div class="kpi"><b>${openPOs.length}</b><span>Open purchase orders</span></div>
+    <div class="kpi"><b>${items.filter(i=>num(i.open)<num(i.reorder)).length}</b><span>Items below reorder</span></div>
+    <div class="kpi"><b>${cur?num(cur.leadDays):'–'}</b><span>Lead days</span></div></div>`;
+  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New Supplier':esc(cur.name||'Supplier')}</div><div class="pbody">
+    ${kpis}<div class="form">
+    ${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}
+    ${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}
+    ${fld('Payment terms','terms',cur.terms)}${fld('Lead days','leadDays',cur.leadDays,{type:'number'})}
+    ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+    <div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>
+      <button class="btn sec" data-act="sup-po">+ Purchase Order</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>
+    <div class="h2">Purchase orders</div>
+    <div class="scroll"><table><thead><tr><th>No</th><th>Date</th><th>Due</th><th>Supplier</th><th class="num">Lines</th><th>Status</th></tr></thead><tbody>${poRows||'<tr><td colspan="6" style="text-align:center;padding:12px">No purchase orders yet</td></tr>'}</tbody></table></div>
+    <div class="h2">What he buys from them</div>
+    <div class="scroll"><table><thead><tr><th>Material</th><th>Type</th><th class="num">On hand</th><th></th><th>Last bought</th></tr></thead><tbody>${itemRows||'<tr><td colspan="5" style="text-align:center;padding:12px">No material is set to this supplier</td></tr>'}</tbody></table></div>
+    <div class="note">Set an item's supplier on Stock. The planning purchase list uses the supplier and lead days from here.</div></div></section>`
+    :panel('Supplier Details','<div class="empty">Select a supplier or press New</div>');
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
+}
+
+/* ================= QMS: quality management =================
+   Two records his factory already keeps on paper: the quality test on a lot
+   (incoming yarn, a dye lot, the finished yarn) and the non-conformity that
+   comes out of a failed test or a customer complaint. */
+const QTEST_KINDS=['Incoming yarn','Dye lot','Final yarn','Customer return'];
+const QTEST_RESULTS=['Pass','Hold','Fail'];
+const NC_SOURCES=['Incoming','Dyeing','Lab','Winding','Packing','Customer'];
+const NC_SEVERITY=['Minor','Major','Critical'];
+const NC_STATUS=['Open','Under review','Closed'];
+function qmsKpis(){
+  const month=today().slice(0,7);
+  const tests=(DB.qmsTests||[]).filter(t=>(t.date||'').slice(0,7)===month);
+  const pass=tests.filter(t=>t.result==='Pass').length;
+  const rate=tests.length?Math.round(pass*100/tests.length):0;
+  const open=(DB.ncrs||[]).filter(n=>n.status!=='Closed').length;
+  const crit=(DB.ncrs||[]).filter(n=>n.status!=='Closed'&&n.severity==='Critical').length;
+  return `<div class="kpis" style="margin-bottom:8px">
+    <div class="kpi"><b>${tests.length}</b><span>Tests this month</span></div>
+    <div class="kpi"><b>${rate}%</b><span>Pass rate</span></div>
+    <div class="kpi"><b>${open}</b><span>Open non-conformities</span></div>
+    <div class="kpi"><b>${crit}</b><span>Critical, open</span></div></div>`;
+}
+function viewQMS(){
+  const tab=ui.qtab||'Tests';
+  const isT=tab==='Tests';
+  const key=isT?'qmsTests':'ncrs';
+  const sel=ui.sel[key],cur=ui.draft[key];
+  const tabs=`<div class="tabs">${['Tests','Non-conformities'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const cols=isT
+    ? [{k:'date',label:'Date',fmt:fmtD},{k:'kind',label:'Test'},{k:'ref',label:'Reference'},{k:'shade',label:'Colour'},
+       {k:'result',label:'Result',html:x=>`<span class="tag t-${x.result==='Pass'?'OK':x.result==='Hold'?'EXPIRING':'SHORT'}">${esc(x.result||'')}</span>`}]
+    : [{k:'date',label:'Date',fmt:fmtD},{k:'source',label:'Found at'},{k:'ref',label:'Reference'},
+       {k:'severity',label:'Severity'},{k:'status',label:'Status'}];
+  const left=panel(isT?'Quality tests':'Non-conformities',`<div class="pbody tight">${table(key,cols,DB[key]||[])}
+    <div class="toolbar"><button class="btn" data-act="qms-new">+ New ${isT?'test':'non-conformity'}</button><span class="note">${(DB[key]||[]).length} records</span></div></div>`);
+  let body;
+  if(isT){
+    body=cur?`<section class="panel"><div class="phead">${sel==='new'?'New test':esc(cur.kind||'Test')+' · '+fmtD(cur.date)}</div><div class="pbody"><div class="form">
+      ${fld('Date','date',cur.date,{type:'date'})}${fld('Test','kind',cur.kind,{opts:QTEST_KINDS})}
+      ${fld('Reference','ref',cur.ref)}${fld('Colour','shade',cur.shade,{opts:shadesList(),blank:1})}
+      ${fld('Yarn','ptype',cur.ptype,{opts:DB.productTypes,blank:1})}
+      ${fld('What was checked','checks',cur.checks,{area:1,full:1})}
+      ${fld('Result','result',cur.result,{opts:QTEST_RESULTS})}${fld('Checked by','by',cur.by,{opts:DB.roles,blank:1})}
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+      <div class="btns"><button class="btn" data-act="qms-save">Save</button><button class="btn sec" data-act="qms-new">New</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
+      :panel('Test','<div class="empty">Select a test or press New</div>');
+  }else{
+    body=cur?`<section class="panel"><div class="phead">${sel==='new'?'New non-conformity':esc(cur.source||'')+' · '+fmtD(cur.date)}</div><div class="pbody"><div class="form">
+      ${fld('Date','date',cur.date,{type:'date'})}${fld('Found at','source',cur.source,{opts:NC_SOURCES})}
+      ${fld('Reference','ref',cur.ref)}${fld('Severity','severity',cur.severity,{opts:NC_SEVERITY})}
+      ${fld('Status','status',cur.status,{opts:NC_STATUS})}
+      ${fld('What went wrong','desc',cur.desc,{area:1,full:1})}
+      ${fld('Action taken','action',cur.action,{area:1,full:1})}
+      ${fld('Closed on','closed',cur.closed,{type:'date'})}${fld('Owner','by',cur.by,{opts:DB.roles,blank:1})}</div>
+      <div class="btns"><button class="btn" data-act="qms-save">Save</button><button class="btn sec" data-act="qms-new">New</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
+      :panel('Non-conformity','<div class="empty">Select a record or press New</div>');
+  }
+  return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and anything that fails becomes a non-conformity with an owner and an action. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+}
 /* ---------- Customers / Suppliers ---------- */
 function orderTotal(o){const s=DB.settings,t=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);return t*(1+(s.useTax==='Yes'?num(s.taxPct):0)/100)}
 function partySummary(kind,p){
@@ -1668,7 +1781,7 @@ function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</
 /* ---------- shell ---------- */
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
-  const VIEWS={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Planning:viewPlanning,Reports:viewReports,Products:viewProducts};
+  const VIEWS={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:viewSuppliers,QMS:viewQMS,Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Planning:viewPlanning,Reports:viewReports,Products:viewProducts};
   /* A tab saved by an older build may no longer exist (Pipeline now lives on
      the Orders screen). Fall back instead of leaving the screen dead. */
   if(ui.tab==='Recipes')ui.tab='Products';
@@ -1694,9 +1807,14 @@ function pick(id,rid){
 }
 /* Stock and Products edit the same record, so both tabs type into the same
    draft. Without this a field typed on Products was written to Settings. */
-const D=()=>ui.draft.stock,DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock:ui.draft[ui.tab.toLowerCase()];
+const D=()=>ui.draft.stock;
+/* The record the visible form edits: the stock/product draft, the quality
+   record on QMS, or the party record on the other tabs. */
+const DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock
+  :(ui.tab==='QMS'?((ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs)
+  :ui.draft[ui.tab.toLowerCase()]);
 function onClick(e){
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
@@ -1719,6 +1837,8 @@ function onClick(e){
     if(inRt.length||inSteps.length){popup('Delete is blocked','Cannot delete '+w.name+': used in '+inRt.length+' routing'+(inRt.length===1?'':'s')+(inSteps.length?' and '+inSteps.length+' work order'+(inSteps.length===1?'':'s'):''));return}
     DB.workCenters.splice(+d.wcdel,1);save();render();return}
   if(d.cpick!==undefined){ui.csel=+d.cpick;render();return}
+  if(d.qtab){ui.qtab=d.qtab;ui.sel.qmsTests=null;ui.sel.ncrs=null;ui.draft.qmsTests=null;ui.draft.ncrs=null;render();return}
+  if(d.openorder){pick('orders',d.openorder);ui.tab='Orders';render();return}
   if(d.ofilter){ui.ofilter=d.ofilter;render();return}
   if(d.newo){ui.tab='Orders';ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);render();return}
   if(d.week){ui.weekOff=(ui.weekOff||0)+Number(d.week);render();return}
@@ -1838,6 +1958,26 @@ function onClick(e){
     if(o.type==='Invoice'){const bal=balOf(o);o.status=bal<=0.005?'Paid':(bal<orderTotal(o)?'Part paid':'Unpaid');
       const c=byId(DB.customers,o.customer);DB.ledger.push({id:uid('l'),date:$('#pdate').value,dir:'In',cat:'Sales',party:o.customer,ref:o.num,amount:amt,method:$('#pmeth').value,notes:'Payment on invoice',customer:c?c.name:''})}
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Payment recorded')}
+  else if(a==='qms-new'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs';
+    ui.sel[k]='new';
+    ui.draft[k]=(k==='qmsTests')
+      ?{id:'',date:today(),kind:QTEST_KINDS[0],ref:'',ptype:(DB.productTypes||[])[0]||'',shade:'',checks:'',result:'Pass',by:'',notes:''}
+      :{id:'',date:today(),source:NC_SOURCES[0],ref:'',severity:'Minor',status:'Open',desc:'',action:'',closed:'',by:''};
+    render()}
+  else if(a==='qms-save'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
+    if(!r.date){toast('A date is required');return}
+    DB[k]=DB[k]||[];
+    if(ui.sel[k]==='new'){r.id=uid(k==='qmsTests'?'q':'n');DB[k].push(r);ui.sel[k]=r.id}
+    else DB[k][DB[k].findIndex(x=>x.id===r.id)]=r;
+    ui.draft[k]=JSON.parse(JSON.stringify(r));save();render();toast('Saved')}
+  else if(a==='qms-del'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
+    if(!r||!r.id)return;if(!confirm('Delete this record?'))return;
+    DB[k]=(DB[k]||[]).filter(x=>x.id!==r.id);ui.sel[k]=null;ui.draft[k]=null;save();render();toast('Deleted')}
+  else if(a==='sup-po'){const s=ui.draft.suppliers;if(!s||!s.id){toast('Save the supplier first');return}
+    const o=blankOrder('Purchase Order');o.supplier=s.id;o.status='On order';
+    o.due=ymd(addWorkDays(new Date(today()+'T00:00:00'),num(s.leadDays)||7));
+    o.notes='Raised from the supplier record';
+    DB.orders.push(o);save();pick('orders',o.id);ui.tab='Orders';render();toast('Purchase order '+o.num+' created')}
   else if(a==='party-new'){const k=ui.tab.toLowerCase();ui.sel[k]='new';ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:'',notes:''};render()}
   else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
     if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
@@ -1953,4 +2093,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-     </html>
+          </html>
