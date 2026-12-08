@@ -109,7 +109,7 @@ main{padding:10px}.cols{flex-direction:column}.c1,.c2,.c3{flex:1 1 auto;width:10
 <div id="app"></div>
 <div id="toast"></div>
 <script>
-const KEY='mfgerp.v2';
+const KEY='mfgerp.v3';
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=p=>p+Math.random().toString(36).slice(2,8);
@@ -190,10 +190,12 @@ function seed(){
      shade:'Navy',recipe:'RC-1051',machine:'Quadro 2',coneLength:'1.5 kg',notes:'Placeholder work order',lines:[{item:I('Dyed nylon yarn 100D – navy'),qty:250,price:34}],payments:[]},
     {id:uid('o'),num:'WO-2212',type:'Work Order',customer:customers[2].id,status:'Released',date:'2026-12-09',due:'2026-12-30',
      shade:'Navy',recipe:'RC-1063',machine:'Any available',coneLength:'1.0 kg',notes:'Placeholder work order',lines:[{item:I('Dyed polyester yarn 300D – navy'),qty:180,price:24}],payments:[]},
+    {id:uid('o'),num:'INV-1001',type:'Invoice',customer:c0,status:'Paid',date:'2026-12-03',due:'2026-12-18',
+     shade:'Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder invoice',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[{date:'2026-12-05',amount:10600,method:'Bank transfer'}]},
     {id:uid('o'),num:'Q-1042',type:'Quote',customer:c1,status:'Sent',date:'2026-12-03',due:'2026-12-22',
      shade:'Navy',recipe:'RC-1051',machine:'Quadro 2',coneLength:'1.5 kg',notes:'',lines:[{item:I('Dyed nylon yarn 100D – navy'),qty:250,price:34}],payments:[]}
   ];
-  return {v:2,
+  return {v:3,
     settings:{company:'GLOBE for Spinning and Dyeing',address:'',phone:'',email:'',logo:'',
       currency:'EGP',labourRate:25,overheadPct:30,useTax:'No',taxName:'VAT',taxPct:14,planWeeks:8,ordersFolder:'Orders',
       paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-12-08',picFolder:'Pictures'},
@@ -204,7 +206,16 @@ function seed(){
     moneyCats:['Sales','Raw yarn','Dyes & chemicals','Packaging','Wages','Power','Maintenance','Shipping','Other'],
     payMethods:['Cash','Check','Bank transfer'],
     roles:['Dyeing operator','Lab technician','Winding operator','Packing operator','Shift supervisor','Office & sales'],
-    items,customers,suppliers,employees:emp,orders,ledger:[],timeEntries:[]};
+    items,customers,suppliers,employees:emp,orders,
+    ledger:[{id:uid('l'),date:'2026-12-05',dir:'In',cat:'Sales',customer:'Sample Customer 1 – Knitwear',supplierName:'',ref:'INV-1001',amount:10600,method:'Bank transfer',notes:'Payment on invoice'},
+            {id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Raw yarn',customer:'',supplierName:'Sample Yarn Supplier',ref:'PO-1000',amount:4200,method:'Bank transfer',notes:'Yarn purchase'},
+            {id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Dyes & chemicals',customer:'',supplierName:'Sample Dye & Chemical Supplier',ref:'PO-1000',amount:1150,method:'Bank transfer',notes:'Dyes and chemicals'}],
+    timeEntries:[{emp:emp[0].id,date:'2026-12-06',order:'',hours:8,notes:'Dyeing run'},
+                 {emp:emp[0].id,date:'2026-12-07',order:'',hours:8,notes:'Dyeing run'},
+                 {emp:emp[2].id,date:'2026-12-07',order:'',hours:5,notes:'Lab tests'},
+                 {emp:emp[3].id,date:'2026-12-08',order:'',hours:8,notes:'Winding'},
+                 {emp:emp[5].id,date:'2026-12-08',order:'',hours:7,notes:'Packing'},
+                 {emp:emp[6].id,date:'2026-12-08',order:'',hours:8,notes:'Supervision'}].map(t=>({id:uid('t'),...t}))};
 }
 let DB;
 function load(){try{const j=localStorage.getItem(KEY);if(j){DB=JSON.parse(j);return}}catch(e){}DB=seed();save()}
@@ -633,7 +644,7 @@ document.addEventListener('click',e=>{
   if(d.tedel){DB.timeEntries=DB.timeEntries.filter(t=>t.id!==d.tedel);save();render();return}
   const a=d.act;
   if(a==='ledger-new'){ui.tab='Ledger';ui.sel.ledger='new';ui.draft.ledger={id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:0,notes:''};render()}
-  else if(a==='ledger-save'){const e=ui.draft.ledger;if(!num(e.amount)){toast('Enter an amount');return}
+  else if(a==='ledger-save'){const e=ui.draft.ledger;e.amount=num(e.amount);if(!e.amount){toast('Enter an amount');return}
     if(ui.sel.ledger==='new'){e.id=uid('l');(DB.ledger=DB.ledger||[]).push(e);ui.sel.ledger=e.id}
     else DB.ledger[DB.ledger.findIndex(x=>x.id===e.id)]=e;
     ui.draft.ledger=JSON.parse(JSON.stringify(e));save();render();toast('Saved')}
@@ -680,7 +691,7 @@ document.addEventListener('click',e=>{
   else if(a==='order-del'){const o=ui.draft.orders;if(!confirm('Delete '+o.num+'?'))return;DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render()}
   else if(a==='to-wo'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];w.steps=makeSteps(w);DB.orders.push(w);
     q.status='Accepted';DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Orders';render();toast('Work order '+w.num+' created')}
-  else if(a==='to-inv'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Invoice';w.num=nextNum('Invoice');w.status='Unpaid';w.payments=[];w.steps=q.steps||[];DB.orders.push(w);
+  else if(a==='to-inv'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Invoice';w.num=nextNum('Invoice');w.status='Unpaid';w.payments=[];w.steps=[];DB.orders.push(w);
     save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Orders';render();toast('Invoice '+w.num+' created')}
   else if(a==='wo-complete'){const o=ui.draft.orders;(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
   else if(a==='pay-add'){const o=ui.draft.orders;const amt=num($('#pamt').value);if(!amt){toast('Enter an amount');return}
