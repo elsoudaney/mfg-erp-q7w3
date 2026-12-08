@@ -1455,7 +1455,9 @@ function orderDetail(o,isNew){
   const s=DB.settings;
   const statuses={Quote:['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],
     Invoice:['Unpaid','Part paid','Paid'],'Purchase Order':['On order','Received']}[o.type]||[];
-  const items=isPO?DB.items.filter(i=>i.type!=='Finished product'):(DB.productTypes||[]).slice();
+  /* A purchase order offers only what he buys from the supplier he chose. */
+  const poSup=isPO?byId(DB.suppliers,o.supplier):null;
+  const items=isPO?DB.items.filter(i=>i.type!=='Finished product'&&poSup&&i.supplier===poSup.id):(DB.productTypes||[]).slice();
   const title={Quote:'QUOTE','Work Order':'WORK ORDER',Invoice:'INVOICE','Purchase Order':'PURCHASE ORDER'}[o.type]||o.type;
   const lines=(o.lines||[]).map((l,i)=>{
     const it=byId(DB.items,l.item);
@@ -1516,8 +1518,8 @@ function orderDetail(o,isNew){
         <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th></th></tr></thead>
           <tbody>${lines||`<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
-        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
-          <span class="note">${(o.lines||[]).length} lines · ${isPO?'the materials being bought':'the yarn above plus the colour is the product'}</span></div>
+        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
+          <span class="note">${(o.lines||[]).length} lines · ${isPO?(poSup?'the materials he buys from '+esc(poSup.name):'choose the supplier first, then its materials can be added'):'the yarn above plus the colour is the product'}</span></div>
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
         </div>
@@ -1667,7 +1669,12 @@ function viewSuppliers(){
   const itemRows=items.map(i=>{
     const last=DB.orders.filter(o=>o.type==='Purchase Order'&&(o.lines||[]).some(l=>l.item===i.id)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
     return `<tr data-row="stock|${i.id}"><td>${esc(i.name)}</td><td>${esc(i.type)}</td><td class="num">${esc(uq(i.open,i.unit))}</td>
-      <td>${num(i.open)<num(i.reorder)?'<span class="tag t-SHORT">LOW</span>':''}</td><td>${esc(last?fmtD(last.date):'')}</td></tr>`}).join('');
+      <td>${num(i.open)<num(i.reorder)?'<span class="tag t-SHORT">LOW</span>':''}</td><td>${esc(last?fmtD(last.date):'')}</td>
+      <td><button class="clr" data-act="sup-item-del" data-sid="${esc(i.id)}" title="Stop buying this from this supplier">✕</button></td></tr>`}).join('');
+  /* The link is the item's supplier. He can set it here as well as on Stock,
+     because this is where he thinks about what he buys from whom. */
+  const linkable=cur?DB.items.filter(i=>i.type!=='Finished product'&&i.supplier!==cur.id):[];
+  const linkRow=cur?`<div class="mini" style="margin-top:6px"><select id="supitem">${linkable.length?linkable.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join(''):'<option value="">Every material is already linked to this supplier</option>'}</select><button class="btn" data-act="sup-item-add">Add material</button></div>`:'';
   const itsPOs=cur?DB.orders.filter(o=>o.type==='Purchase Order'&&o.supplier===cur.id):[];
   const kpis=`<div class="kpis" style="margin-bottom:8px">
     <div class="kpi"><b>${itsPOs.filter(o=>o.status!=='Received').length}</b><span>Open purchase orders</span></div>
@@ -1682,8 +1689,9 @@ function viewSuppliers(){
     <div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>
       <button class="btn sec" data-act="sup-po">+ Purchase Order</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>
     <div class="h2">What he buys from them</div>
-    <div class="scroll"><table><thead><tr><th>Material</th><th>Type</th><th class="num">On hand</th><th></th><th>Last bought</th></tr></thead><tbody>${itemRows||'<tr><td colspan="5" style="text-align:center;padding:12px">No material is set to this supplier</td></tr>'}</tbody></table></div>
-    <div class="note">Set an item's supplier on Stock. The planning purchase list uses the supplier and lead days from here. This supplier's ${itsPOs.length} purchase order${itsPOs.length===1?'':'s'} are on the Purchase orders tab.</div></div></section>`
+    <div class="scroll"><table><thead><tr><th>Material</th><th>Type</th><th class="num">On hand</th><th></th><th>Last bought</th><th></th></tr></thead><tbody>${itemRows||'<tr><td colspan="6" style="text-align:center;padding:12px">No material is linked to this supplier yet</td></tr>'}</tbody></table></div>
+    ${linkRow}
+    <div class="note">These are the materials he buys from this supplier, and a purchase order for this supplier offers only these. Add or remove them here or by setting an item's supplier on Stock. The planning purchase list uses the supplier and lead days from here. This supplier's ${itsPOs.length} purchase order${itsPOs.length===1?'':'s'} are on the Purchase orders tab.</div></div></section>`
     :panel('Supplier Details','<div class="empty">Select a supplier or press New</div>');
   return `${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
@@ -2025,7 +2033,9 @@ function onClick(e){
   else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);D().pic=c.toDataURL('image/jpeg',.8);render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
   else if(a==='pic-del'){D().pic='';render()}
   else if(a==='line-add'){const o=ui.draft.orders;const v=($('#oline')||{}).value||'';
-    if(o.type==='Purchase Order'){const it=byId(DB.items,v);if(!it)return;o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||num(it.cost)||0});render();return}
+    if(o.type==='Purchase Order'){const it=byId(DB.items,v);
+      if(!it){toast('Link a material to this supplier first');return}
+      o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||num(it.cost)||0});render();return}
     if(!o.shade){toast('Choose the colour first');return}
     const it=pairItem(v,o.shade,true);
     if(!it){toast('Choose the yarn first');return}
@@ -2071,6 +2081,13 @@ function onClick(e){
   else if(a==='po-new'){const o=blankOrder('Purchase Order');o.status='On order';
     o.due=ymd(addWorkDays(new Date(today()+'T00:00:00'),7));
     ui.sel.orders='new';ui.draft.orders=o;ui.stab='Purchase orders';render();toast('Fill the order, then Save')}
+  else if(a==='sup-item-add'){const s=ui.draft.suppliers;if(!s||!s.id){toast('Save the supplier first');return}
+    const it=byId(DB.items,($('#supitem')||{}).value);
+    if(!it){toast('Every material is already linked to this supplier');return}
+    it.supplier=s.id;save();render();toast(it.name+' is bought from '+s.name)}
+  else if(a==='sup-item-del'){const it=byId(DB.items,t.dataset.sid);
+    if(!it)return;
+    it.supplier='';save();render();toast(it.name+' is no longer linked to this supplier')}
   else if(a==='party-new'){const k=ui.tab.toLowerCase();ui.sel[k]='new';ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:'',notes:''};render()}
   else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
     if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
@@ -2126,6 +2143,7 @@ document.addEventListener('change',e=>{
   if(d.crunit!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.unit=e.target.value;save();render()}return}
   if(d.crlid!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;save();render()}return}
   if(d.crlu!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;save();render()}return}
+  if(d.f==='supplier'&&ui.tab==='Suppliers'&&ui.stab==='Purchase orders'){render();return}
   if(d.f==='shade'&&ui.tab==='Orders'){const r=colourRecipe(e.target.value,false);if(ui.draft.orders)ui.draft.orders.recipe=r?(r.code||''):'';render();return}
   if(d.pack!==undefined){render();return}
   if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade','ptype'].includes(d.f)))render();
@@ -2186,4 +2204,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-   </html>
+                           </html>
