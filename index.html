@@ -1462,6 +1462,19 @@ function orderDetail(o,isNew){
    Products shows the product data, its bill of materials and its ordered
    stage sequence. The stage order here is the order the work order steps
    are generated in. */
+/* A product is a yarn plus a colour, so the two lists he works from sit on the
+   Products screen itself and not in the settings. */
+function yarnsBox(){
+  const rows=(DB.productTypes||[]).map((v,i)=>`<div class="mini"><input data-lst="productTypes|${i}" value="${esc(v)}"><button class="clr" data-lstdel="productTypes|${i}">✕</button></div>`).join('');
+  return panel('Yarns',`<div class="pbody"><div class="note">The yarns you make: the material with its type and grade.</div>${rows||'<div class="note">No yarns yet</div>'}<div class="mini"><input id="add-productTypes" placeholder="Add yarn…"><button class="btn" data-act="yarn-add">Add</button></div></div>`);
+}
+/* A colour is a name and its code (Black - G11001), and the code is also the
+   code of the one recipe that colour carries. */
+function coloursBox(){
+  const rows=(DB.colours||[]).map((v,i)=>{const r=colourRecipe(v,false);
+    return `<div class="mini"><input data-lst="colours|${i}" value="${esc(v)}"><input data-ccode="${i}" value="${esc(r?r.code:'')}" placeholder="code" style="max-width:92px"><button class="clr" data-lstdel="colours|${i}">✕</button></div>`}).join('');
+  return panel('Colours',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">COLOUR</span><span style="width:92px">CODE</span><span style="width:26px"></span></div>${rows||'<div class="note">No colours yet</div>'}<div class="mini"><input id="add-colours" placeholder="Add colour…"><input id="add-ccode" placeholder="code" style="max-width:92px"><button class="btn" data-act="colour-add">Add</button></div><div class="note">Each colour carries one dye recipe, and the code is the colour's own code, for example Black - G11001.</div></div>`);
+}
 function viewProducts(){
   const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
   const cols=[{k:'code',label:'Code'},{k:'name',label:'Product'},
@@ -1469,7 +1482,7 @@ function viewProducts(){
     {k:'shade',label:'Colour',html:x=>x.shade?esc(x.shade+(colourCode(x.shade)?' · '+colourCode(x.shade):'')):''}];
   const prods=DB.items.filter(x=>x.type==='Finished product');
   const left=panel('Products',`<div class="pbody tight">${table('stock',cols,prods)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Product</button><span class="note">${prods.length} products · same record as Stock</span></div></div>`);
-  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?productDetail(cur,sel==='new'):panel('Product','<div class="empty">Select a product or press New</div>')}</div></div>`;
+  return `<div class="cols"><div class="c1">${left}${yarnsBox()}${coloursBox()}</div><div class="c2">${cur?productDetail(cur,sel==='new'):panel('Product','<div class="empty">Select a product or press New</div>')}</div></div>`;
 }
 function productDetail(it,isNew){
   const s=DB.settings;
@@ -1613,20 +1626,13 @@ function restoreFromFile(f){
 function listBox(title,key){
   return panel(title,`<div class="pbody">${DB[key].map((v,i)=>`<div class="mini"><input data-lst="${key}|${i}" value="${esc(v)}"><button class="clr" data-lstdel="${key}|${i}">✕</button></div>`).join('')}<div class="mini"><input id="add-${key}" placeholder="Add new…"><button class="btn" data-lstadd="${key}">Add</button></div></div>`);
 }
-/* A colour is a name and its code (Black - G11001), and the code is also the
-   code of the one recipe that colour carries. */
-function coloursBox(){
-  const rows=DB.colours.map((v,i)=>{const r=colourRecipe(v,false);
-    return `<div class="mini"><input data-lst="colours|${i}" value="${esc(v)}"><input data-ccode="${i}" value="${esc(r?r.code:'')}" placeholder="code" style="max-width:92px"><button class="clr" data-lstdel="colours|${i}">✕</button></div>`}).join('');
-  return panel('Colours',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">COLOUR</span><span style="width:92px">CODE</span><span style="width:26px"></span></div>${rows||'<div class="note">No colours yet</div>'}<div class="mini"><input id="add-colours" placeholder="Add colour…"><input id="add-ccode" placeholder="code" style="max-width:92px"><button class="btn" data-act="colour-add">Add</button></div><div class="note">Each colour carries one dye recipe, and the code is the colour's own code, for example Black - G11001.</div></div>`);
-}
 function viewAdmin(){
   const s=DB.settings;
   const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="width:40px">COLOUR</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input type="color" style="width:40px;padding:0" data-wcc="${i}" value="${w.color}"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
   const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Orders Folder','ordersFolder'],['Pipeline Paid Days','paidDays','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],['Picture Folder','picFolder']];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
-  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Roles','roles')}${coloursBox()}${listBox('Product Types','productTypes')}</div>${set}${data}`;
+  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Roles','roles')}</div>${set}${data}`;
 }
 const SOON={Floor:'Dyeing and finishing board by week: machine rows, drag-and-drop rescheduling, work order cards, KPIs.',
 Orders:'Quotes, work orders, invoices and purchase orders, with shade, Orgatex recipe, machine and cone length on every order.',
@@ -1752,6 +1758,10 @@ function onClick(e){
     if(!r||!c){toast('Pick a dye or chemical first');return}
     if(!DYE_TYPES.includes(c.type)){toast('A recipe takes dyes and chemicals only');return}
     r.lines=r.lines||[];r.lines.push({id:c.id,qty:num(($('#crqty')||{}).value)||1,unit:c.unit});save();render();toast('Added '+c.name)}
+  else if(a==='yarn-add'){const v=(($('#add-productTypes')||{}).value||'').trim();
+    if(!v){toast('Type the yarn first');return}
+    if(DB.productTypes.some(x=>rkey(x)===rkey(v))){toast('That yarn is already in the list');return}
+    DB.productTypes.push(v);save();render();toast('Added '+v)}
   else if(a==='colour-add'){const v=(($('#add-colours')||{}).value||'').trim();
     if(!v){toast('Type the colour first');return}
     if(DB.colours.some(x=>rkey(x)===rkey(v))){toast('That colour is already in the list');return}
@@ -1912,4 +1922,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-   </html>
+     </html>
