@@ -420,13 +420,13 @@ function viewOrders(){
   const filt=ui.ofilter||'All',sel=ui.sel.orders,cur=ui.draft.orders;
   const want=TYPEOF[filt];
   const rows=DB.orders.filter(o=>!want||o.type===want);
-  const cols=[{k:'num',label:'Order'},{k:'type',label:'Type'},{k:'stage',label:'Stage',get:pipelineStage},
+  const cols=[{k:'num',label:'Order'},{k:'type',label:'Type',nosearch:1},
     {k:'party',label:'Customer / Supplier',get:partyName},
-    {k:'date',label:'Date',fmt:fmtD},{k:'due',label:'Due',fmt:fmtD},
-    {k:'status',label:'Status'},{k:'shade',label:'Shade'},
-    {k:'recipe',label:'Recipe'},
-    {k:'tot',label:'Total',num:1,get:orderTotal,fmt:money},
-    {k:'bal',label:'Balance',num:1,get:balOf,fmt:money}];
+    {k:'date',label:'From',fmt:fmtD},{k:'due',label:'Due',fmt:fmtD,nosearch:1},
+    {k:'status',label:'Status'},{k:'shade',label:'Shade',nosearch:1},
+    {k:'recipe',label:'Recipe',nosearch:1},{k:'notes',label:'Notes',nosearch:1},
+    {k:'tot',label:'Total',num:1,get:orderTotal,fmt:money,nosearch:1},
+    {k:'bal',label:'Balance',num:1,get:balOf,fmt:money,nosearch:1}];
   const tabs=`<div class="tabs">${OTYPES.map(t=>`<button data-ofilter="${t}" class="${filt===t?'on':''}">${t}${t==='All'?'':' ('+DB.orders.filter(o=>o.type===TYPEOF[t]).length+')'}</button>`).join('')}</div>`;
   const newMenu=`<div class="toolbar"><span class="lbl">New</span>${['Quote','Invoice','Work Order','Purchase Order'].map(t=>`<button class="btn sec" data-newo="${t}">+ ${t}</button>`).join('')}<span class="note">${rows.length} shown</span></div>`;
   const left=`<section class="panel"><div class="phead">Orders</div>${tabs}<div class="pbody tight">${table('orders',cols,rows)}${newMenu}</div></section>`;
