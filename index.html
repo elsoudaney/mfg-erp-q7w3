@@ -595,14 +595,14 @@ function floorState(o,s,day){
 
 function weekStart(off){
   const a=new Date(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
-  a.setDate(a.getDate()+off*14);
+  a.setDate(a.getDate()+off*7);
   while(a.getDay()!==6)a.setDate(a.getDate()-1);
   a.setHours(0,0,0,0);
   return a;
 }
 function viewFloor(){
   const off=ui.weekOff||0,start=weekStart(off),days=[];
-  for(let i=0;i<14;i++){const d=new Date(start);d.setDate(d.getDate()+i);if(d.getDay()!==5)days.push(ymd(d))}
+  for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);if(d.getDay()!==5)days.push(ymd(d))}
   const todayS=todayStr();
   const steps=[];DB.orders.filter(o=>o.type==='Work Order').forEach(o=>(o.steps||[]).forEach(s=>steps.push({...s,o})));
   const wos=DB.orders.filter(o=>o.type==='Work Order'),open=wos.filter(o=>o.status!=='Done');
@@ -1323,4 +1323,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-  </html>
+            </html>
