@@ -1073,7 +1073,7 @@ function itemDetail(it,isNew){
   const t=ui.itab;
   const tabs=`<div class="tabs">${['Details','Bill of Materials','Routing'].map(x=>`<button data-itab="${x}" class="${t===x?'on':''}">${x}</button>`).join('')}</div>`;
 
-  const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button><button class="btn sec" data-act="item-new">New</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
+  const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
   let body;
   if(t==='Details'){
     body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,full:1,add:addListButton('itemTypes','type')})}
@@ -1375,16 +1375,16 @@ function viewPeople(){
   const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
     {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
     ];
-  const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}</div>`);
+  const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${DB.employees.length} people · click a row to edit</span></div></div>`);
   const mid=cur?`<section class="panel"><div class="phead">Employee Details</div>
-    <div class="toolbar"><button class="btn" data-act="person-new">+ New</button><button class="btn sec" data-act="person-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
+    <div class="toolbar"><button class="btn" data-act="person-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
     <div class="pbody"><div class="form">
       ${fld('Employee Name','name',cur.name,{req:1,full:1})}
       ${fld('Role','role',cur.role,{opts:DB.roles,blank:1,add:addListButton('roles','role')})}${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1,add:`<button type="button" class="addbtn" data-addwc="1" data-addtarget="wc" title="Add a new work center">+</button>`})}
       ${fld('Start Date','start',cur.start,{type:'date'})}
       ${fld('Phone','phone',cur.phone)}
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div></div></section>`
-    :panel('Employee Details','<div class="empty">Select a person or press New</div>');
+    :panel('Employee Details','<div class="empty">Select a person, or press + New Employee under the list</div>');
   const te=(DB.timeEntries||[]).filter(t=>cur&&t.emp===cur.id).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const rows=te.map(t=>{const o=DB.orders.find(x=>x.id===t.order);return `<tr data-tesel="${t.id}" class="${ui.tesel===t.id?'sel':''}"><td>${fmtD(t.date)}</td><td>${esc(o?o.num:'')}</td><td class="num">${num(t.hours).toFixed(1)}</td><td>${esc(t.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No time entries yet</td></tr>';
   const hrs=te.reduce((a,t)=>a+num(t.hours),0);
@@ -1569,6 +1569,19 @@ function orderDetail(o,isNew){
             <button class="btn sec" data-act="order-print">Print</button>
             <button class="btn sec" data-act="order-pdf">Save As PDF</button>
           </div></div></div>
+        ${o.type==='Invoice'&&!isNew?`<div class="panel" style="container-type:normal"><div class="phead">Payment</div><div class="pbody">
+          <div class="form">
+            <div class="fld"><label>Amount</label><input id="pamt" type="number" step="any" placeholder="0"></div>
+            <div class="fld"><label>Date</label><input id="pdate" type="date" value="${today()}"></div>
+            <div class="fld"><label>Method</label><select id="pmeth">${(DB.payMethods||['Cash','Bank transfer','Cheque']).map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
+          </div>
+          <button class="btn" data-act="pay-add">Record Payment</button>
+          <div class="note">Record what the customer has paid against this invoice. The status becomes Part paid or Paid by itself.</div>
+          <div class="h2">Payments (${(o.payments||[]).length})</div>
+          <div class="scroll"><table><thead><tr><th>Date</th><th>Method</th><th class="num">Amount</th></tr></thead><tbody>
+            ${(o.payments||[]).map(x=>`<tr><td>${fmtD(x.date)}</td><td>${esc(x.method||'')}</td><td class="num">${num(x.amount).toLocaleString('en-US')}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;padding:10px">Nothing recorded yet</td></tr>'}
+          </tbody></table></div>
+        </div></div>`:''}
       </div>
     </div></section>`;
 }
@@ -1667,7 +1680,7 @@ function productDetail(it,isNew){
     <div class="row2 tot"><span>Total hours per unit</span><b>${(it.routing||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div>`;
 
 
-  const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button><button class="btn sec" data-act="item-new">New</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
+  const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
   const pic=`<div class="h2">Picture</div><div class="btns"><button class="btn sec" data-act="pic-add">Browse</button><button class="btn sec" data-act="pic-del">Remove</button></div>${it.pic?`<div class="pic"><img src="${it.pic}"></div>`:'<div class="note">No picture</div>'}`;
 
   return `<section class="panel"><div class="phead">${isNew?'New product':esc(it.name||'Product')}</div><div class="pbody">
@@ -1745,7 +1758,7 @@ function viewSuppliers(){
     ${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}
     ${fld('Payment terms','terms',cur.terms)}${fld('Lead days','leadDays',cur.leadDays,{type:'number'})}
     ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
-    <div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>
+    <div class="btns"><button class="btn" data-act="party-save">Save</button>
       <button class="btn sec" data-act="sup-po">+ Purchase Order</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>
     <div class="h2">Supplied Products</div>
     <div class="scroll"><table><thead><tr><th>Material</th><th>Type</th><th class="num">On hand</th><th></th><th>Last bought</th><th></th></tr></thead><tbody>${itemRows||'<tr><td colspan="6" style="text-align:center;padding:12px">No material is linked to this supplier yet</td></tr>'}</tbody></table></div>
@@ -1822,7 +1835,7 @@ function viewQMS(){
       ${fld('What was checked','checks',cur.checks,{area:1,full:1})}
       ${fld('Result','result',cur.result,{opts:QTEST_RESULTS})}${fld('Checked by','by',cur.by,{opts:DB.roles,blank:1})}
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
-      <div class="btns"><button class="btn" data-act="qms-save">Save</button><button class="btn sec" data-act="qms-new">New</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
+      <div class="btns"><button class="btn" data-act="qms-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
       :panel('Test','<div class="empty">Select a test or press New</div>');
   }else{
     body=cur?`<section class="panel"><div class="phead">${sel==='new'?'New non-conformity':esc(cur.source||'')+' · '+fmtD(cur.date)}</div><div class="pbody"><div class="form">
@@ -1832,7 +1845,7 @@ function viewQMS(){
       ${fld('What went wrong','desc',cur.desc,{area:1,full:1})}
       ${fld('Action taken','action',cur.action,{area:1,full:1})}
       ${fld('Closed on','closed',cur.closed,{type:'date'})}${fld('Owner','by',cur.by,{opts:DB.roles,blank:1})}</div>
-      <div class="btns"><button class="btn" data-act="qms-save">Save</button><button class="btn sec" data-act="qms-new">New</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
+      <div class="btns"><button class="btn" data-act="qms-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
       :panel('Non-conformity','<div class="empty">Select a record or press New</div>');
   }
   return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and anything that fails becomes a non-conformity with an owner and an action. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
@@ -1858,7 +1871,7 @@ function viewParty(kind){
   const cols=[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
   const left=panel(one+'s',`<div class="pbody tight">${table(id,cols,DB[kind])}<div class="toolbar"><button class="btn" data-act="party-new">+ New ${one}</button><span class="note">${DB[kind].length} ${kind}</span></div></div>`);
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
-  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
+  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
 /* ---------- Backup & restore ---------- */
@@ -1949,6 +1962,11 @@ function pick(id,rid){
 const D=()=>ui.draft.stock;
 /* The record the visible form edits: the stock/product draft, the quality
    record on QMS, or the party record on the other tabs. */
+/* The record panels edit a copy, so a one-click structural change (a BOM line,
+   a routing step, a picture, a document line) has to be written back before it
+   is saved - otherwise the click is lost when the panel redraws. */
+function commitStock(){const it=ui.draft.stock;if(it&&it.id){const i=DB.items.findIndex(x=>x.id===it.id);if(i>=0)DB.items[i]=it;save();return true}return false}
+function commitOrder(){const o=ui.draft.orders;if(o&&o.id){const i=DB.orders.findIndex(x=>x.id===o.id);if(i>=0)DB.orders[i]=o;save();return true}return false}
 const DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock
   :(ui.tab==='QMS'?((ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs)
   :(ui.tab==='Suppliers'&&ui.stab==='Purchase orders')?ui.draft.orders
@@ -1964,11 +1982,11 @@ function onClick(e){
   if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='yarns'){ui.ynew=false;ui.ysel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
-  if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
+  if(d.bomdel!==undefined){const it=D();it.bom.splice(+d.bomdel,1);commitStock();render();return}
   if(d.crlinedel!==undefined){const r=colourRecipe(activeColour(),false);if(r){r.lines.splice(+d.crlinedel,1);save();render()}return}
-  if(d.rtdel!==undefined){D().routing.splice(+d.rtdel,1);render();return}
-  if(d.rtup!==undefined){const i=+d.rtup,r=D().routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t}render();return}
-  if(d.rtdn!==undefined){const i=+d.rtdn,r=D().routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t}render();return}
+  if(d.rtdel!==undefined){const it=D();it.routing.splice(+d.rtdel,1);commitStock();render();return}
+  if(d.rtup!==undefined){const i=+d.rtup,r=D().routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t;commitStock()}render();return}
+  if(d.rtdn!==undefined){const i=+d.rtdn,r=D().routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t;commitStock()}render();return}
   if(d.lstdel){const[k,i]=d.lstdel.split('|');DB[k].splice(+i,1);save();render();return}
   if(d.lstadd){const i=$('#add-'+d.lstadd);if(i.value.trim()){DB[d.lstadd].push(i.value.trim());save();render()}return}
   if(d.wcdel!==undefined){const w=DB.workCenters[+d.wcdel];
@@ -1987,7 +2005,7 @@ function onClick(e){
   if(d.boardwo!==undefined){if(ui.boardWO){pick('orders',ui.boardWO);ui.tab='Orders';render()}else toast('Click a bar on the board first');return}
   if(d.rmonth){const b=(ui.rmonth||today()).slice(0,7);const x=new Date(b+'-01T12:00:00');x.setMonth(x.getMonth()+Number(d.rmonth));ui.rmonth=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');render();return}
   if(d.tesel){ui.tesel=d.tesel;render();return}
-  if(d.oldel!==undefined){ui.draft.orders.lines.splice(+d.oldel,1);render();return}
+  if(d.oldel!==undefined){const o=ui.draft.orders;o.lines.splice(+d.oldel,1);commitOrder();render();return}
   if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
   if(d.tedel){DB.timeEntries=DB.timeEntries.filter(t=>t.id!==d.tedel);save();render();return}
   const a=d.act;
@@ -2113,21 +2131,21 @@ function onClick(e){
     const oh=num(it.open);
     const q=oh>0?'This product still has '+uq(oh,it.unit)+' on hand. Delete it anyway?':'Delete '+it.name+'?';
     if(!confirm(q))return;DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();toast('Deleted '+it.name)}
-  else if(a==='bom-add'){const c=byId(DB.items,$('#bomadd').value);if(!c)return;D().bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});render()}
-  else if(a==='rt-add'){D().routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});render()}
+  else if(a==='bom-add'){const c=byId(DB.items,$('#bomadd').value);if(!c)return;const it=D();it.bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});commitStock();render()}
+  else if(a==='rt-add'){const it=D();it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});commitStock();render()}
   else if(a==='rt-newstage'){const n=prompt('Name of the new stage');if(!n||!n.trim())return;
     const w={id:uid('w'),name:n.trim(),hours:8,color:'#8a94a3'};DB.workCenters.push(w);
     D().routing.push({wc:w.id,name:'',hours:1});save();render();toast('Stage added to Admin')}
-  else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);D().pic=c.toDataURL('image/jpeg',.8);render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
-  else if(a==='pic-del'){D().pic='';render()}
+  else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const it2=D();it2.pic=c.toDataURL('image/jpeg',.8);commitStock();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
+  else if(a==='pic-del'){const it=D();it.pic='';commitStock();render()}
   else if(a==='line-add'){const o=ui.draft.orders;const v=($('#oline')||{}).value||'';
     if(o.type==='Purchase Order'){const it=byId(DB.items,v);
       if(!it){toast('Link a material to this supplier first');return}
-      o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||num(it.cost)||0});render();return}
+      o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||num(it.cost)||0});commitOrder();render();return}
     if(!o.shade){toast('Choose the colour first');return}
     const it=pairItem(v,o.shade,true);
     if(!it){toast('Choose the yarn first');return}
-    o.lines.push({item:it.id,yarn:v,shade:o.shade,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||0});render()}
+    o.lines.push({item:it.id,yarn:v,shade:o.shade,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||0});commitOrder();render()}
   else if(a==='order-save'){const o=ui.draft.orders;
     ['num','status','yarn','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
     const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
@@ -2292,4 +2310,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-           </html>
+     </html>
