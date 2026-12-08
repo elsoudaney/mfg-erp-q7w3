@@ -1491,20 +1491,22 @@ function yarnsBox(){
   const rows=(DB.productTypes||[]).map((v,i)=>`<div class="mini"><input data-lst="productTypes|${i}" value="${esc(v)}"><button class="clr" data-lstdel="productTypes|${i}">✕</button></div>`).join('');
   return panel('Yarns',`<div class="pbody"><div class="note">The yarns you make: the material with its type and grade. A product is a yarn plus a colour, so there is no product record to keep.</div>${rows||'<div class="note">No yarns yet</div>'}<div class="mini"><input id="add-productTypes" placeholder="Add yarn…"><button class="btn" data-act="yarn-add">Add</button></div></div>`);
 }
-/* A colour is a name and its code (Black - G11001), and the code is also the
-   code of the one recipe that colour carries. */
+/* The colours and their recipes are one section: the list, and under the
+   colour he picks, its code and its dye recipe. */
 function coloursBox(){
-  const cur=(ui.csel!==undefined)?ui.csel:0;
+  const cur=(ui.csel!==undefined&&(DB.colours||[])[ui.csel])?ui.csel:0;
+  const shade=(DB.colours||[])[cur]||'';
   const rows=(DB.colours||[]).map((v,i)=>{const r=colourRecipe(v,false);
-    return `<div class="mini${i===cur?' sel':''}" data-cpick="${i}" style="cursor:pointer"><input data-lst="colours|${i}" value="${esc(v)}"><input data-ccode="${i}" value="${esc(r?r.code:'')}" placeholder="code" style="max-width:92px"><button class="clr" data-lstdel="colours|${i}">✕</button></div>`}).join('');
-  return panel('Colours',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">COLOUR</span><span style="width:92px">CODE</span><span style="width:26px"></span></div>${rows||'<div class="note">No colours yet</div>'}<div class="mini"><input id="add-colours" placeholder="Add colour…"><input id="add-ccode" placeholder="code" style="max-width:92px"><button class="btn" data-act="colour-add">Add</button></div><div class="note">Each colour carries one dye recipe, and the code is the colour's own code, for example Black - G11001. Click a colour to see and change its recipe.</div></div>`);
+    return `<div class="mini${i===cur?' sel':''}" data-cpick="${i}" style="cursor:pointer"><input data-lst="colours|${i}" value="${esc(v)}"><span class="note" style="min-width:70px;text-align:right">${esc(r?r.code:'')}</span><button class="clr" data-lstdel="colours|${i}">✕</button></div>`}).join('');
+  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):'<div class="note">Add a colour first, then its recipe opens here.</div>';
+  return panel('Colours and their recipes',`<div class="pbody">
+    <div class="note">A colour carries its own code and its own dye recipe. Press a colour to open it, then enter the dyes and chemicals it takes.</div>
+    ${rows||'<div class="note">No colours yet</div>'}
+    <div class="mini"><input id="add-colours" placeholder="Add colour…"><input id="add-ccode" placeholder="code" style="max-width:92px"><button class="btn" data-act="colour-add">Add</button></div>
+    <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">${recipe}</div></div>`);
 }
 function viewProducts(){
-  const idx=(ui.csel!==undefined&&DB.colours[ui.csel])?ui.csel:0;
-  const shade=(DB.colours||[])[idx]||'';
-  const right=shade?panel('Dye recipe — '+shade,`<div class="pbody">${colourRecipeHtml({shade,unit:'kg',ptype:''})}</div>`)
-    :panel('Dye recipe','<div class="empty">Add a colour first, then its recipe lives here</div>');
-  return `<div class="cols"><div class="c1">${yarnsBox()}${coloursBox()}</div><div class="c2">${right}</div></div>`;
+  return `<div class="cols"><div class="c1">${yarnsBox()}</div><div class="c2">${coloursBox()}</div></div>`;
 }
 function productDetail(it,isNew){
   const s=DB.settings;
@@ -1951,4 +1953,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-   </html>
+     </html>
