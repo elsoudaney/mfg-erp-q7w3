@@ -234,6 +234,11 @@ table.floor th.dayc{min-width:104px}
 @media(max-width:640px){.pstrip{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.pstage{padding:4px 6px}.pname{font-size:8px}.pnum{font-size:15px}.pval{font-size:9px}}
 /* --- why a delete is refused --- */
 .blocked{background:#3a1b1a;border:1px solid #7d2620;color:#ffd7d3;border-radius:6px;padding:7px 9px;font-size:12px;line-height:1.45}
+.popwrap{position:fixed;inset:0;background:rgba(4,8,14,.62);z-index:9000;display:flex;align-items:center;justify-content:center;padding:18px}
+.popbox{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden}
+.popbox .phead{background:#3a1b1a;color:#ffd7d3;border-bottom:1px solid #7d2620}
+.popmsg{font-size:12.5px;line-height:1.5;padding:2px 0 10px}
+.popbox .btns{justify-content:flex-end}
 .blocked b{color:#ffb3ac}
 .errbox{background:#3a1b1a;border:1px solid #7d2620;color:#ffd7d3;border-radius:6px;padding:10px;font-size:12.5px;line-height:1.5}
 
@@ -555,6 +560,14 @@ function noticeHtml(){
   }
   return '';
 }
+/* A short pop-up for the one moment it is needed: when a delete is refused. */
+function popup(title,msg){
+  const w=document.createElement('div');
+  w.className='popwrap';
+  w.innerHTML=`<div class="popbox"><div class="phead">${esc(title)}</div><div class="pbody"><div class="popmsg">${esc(msg)}</div><div class="btns"><button class="btn" data-popclose="1">OK</button></div></div></div>`;
+  w.addEventListener('click',e=>{if(e.target===w||e.target.hasAttribute('data-popclose'))w.remove()});
+  document.body.appendChild(w);
+}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
 const byId=(arr,id)=>arr.find(x=>x.id===id);
 function itemCost(it,seen=[]){
@@ -635,8 +648,7 @@ function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],
 function itemDetail(it,isNew){
   const t=ui.itab;
   const tabs=`<div class="tabs">${['Details','Bill of Materials','Routing'].map(x=>`<button data-itab="${x}" class="${t===x?'on':''}">${x}</button>`).join('')}</div>`;
-  const why=isNew?[]:deleteBlockers(it);
-  const whyBox=why.length?`<div class="blocked"><b>Delete is blocked.</b> This item is ${why.join('; ')}. Remove those references first, or keep it.</div>`:'';
+
   const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button><button class="btn sec" data-act="item-new">New</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
   let body;
   if(t==='Details'){
@@ -666,7 +678,7 @@ function itemDetail(it,isNew){
     <div class="pic">${it.pic?`<img src="${it.pic}">`:'No picture'}</div><div class="btns"><button class="btn sec" data-act="pic-add">Add Picture</button><button class="btn sec" data-act="pic-del">Remove</button></div>
     <div class="h2">Hours per unit</div>
     <div class="row2 tot"><span>Stage hours</span><b>${(it.routing||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div>`;
-  return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div>${tabs}<div class="pbody"><div class="idetail"><div class="dcol">${whyBox}${body}${acts}</div><div class="scol">${side}</div></div></div></section>`;
+  return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div>${tabs}<div class="pbody"><div class="idetail"><div class="dcol">${body}${acts}</div><div class="scol">${side}</div></div></div></section>`;
 }
 /* ================= Phase 2: Orders, Floor, Pipeline ================= */
 const isWork=d=>new Date(d).getDay()!==5;
@@ -1173,13 +1185,11 @@ function productDetail(it,isNew){
     <div class="note">A stage you create here is added to the work centre list in Admin, with hours per day, so the two stay linked.</div>
     <div class="row2 tot"><span>Total hours per unit</span><b>${(it.routing||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div>`;
 
-  const why=isNew?[]:deleteBlockers(it);
-  const whyBox=why.length?`<div class="blocked"><b>Delete is blocked.</b> This product is ${why.join('; ')}. Remove those references first, or keep it.</div>`:'';
+
   const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button><button class="btn sec" data-act="item-new">New</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
   const pic=`<div class="h2">Picture</div><div class="btns"><button class="btn sec" data-act="pic-add">Browse</button><button class="btn sec" data-act="pic-del">Remove</button></div>${it.pic?`<div class="pic"><img src="${it.pic}"></div>`:'<div class="note">No picture</div>'}`;
 
   return `<section class="panel"><div class="phead">${isNew?'New product':esc(it.name||'Product')}</div><div class="pbody">
-    ${whyBox}
     ${made?'':'<div class="note">This is a bought-in item: it has no stages of its own.</div>'}
     ${form}${bom}${stages}${pic}${acts}
   </div></section>`;
@@ -1311,7 +1321,7 @@ function onClick(e){
   if(d.wcdel!==undefined){const w=DB.workCenters[+d.wcdel];
     const inRt=DB.items.filter(x=>(x.routing||[]).some(r=>r.wc===w.id));
     const inSteps=DB.orders.filter(o=>(o.steps||[]).some(st=>st.wc===w.id));
-    if(inRt.length||inSteps.length){toast('Cannot delete '+w.name+': used in '+inRt.length+' routing'+(inRt.length===1?'':'s')+(inSteps.length?' and '+inSteps.length+' work order'+(inSteps.length===1?'':'s'):''));return}
+    if(inRt.length||inSteps.length){popup('Delete is blocked','Cannot delete '+w.name+': used in '+inRt.length+' routing'+(inRt.length===1?'':'s')+(inSteps.length?' and '+inSteps.length+' work order'+(inSteps.length===1?'':'s'):''));return}
     DB.workCenters.splice(+d.wcdel,1);save();render();return}
   if(d.ofilter){ui.ofilter=d.ofilter;render();return}
   if(d.newo){ui.tab='Orders';ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);render();return}
@@ -1380,7 +1390,7 @@ function onClick(e){
     ui.draft.stock=JSON.parse(JSON.stringify(it));save();render();toast('Saved')}
   else if(a==='item-del'){const it=D();if(!it||!it.id)return;
     const why=deleteBlockers(it);
-    if(why.length){toast('Cannot delete '+it.name+': it is '+why[0]);render();return}
+    if(why.length){popup('Delete is blocked','Cannot delete '+it.name+'. It is '+why.join('; ')+'. Remove those references first, or keep it.');return}
     const oh=num(it.open);
     const q=oh>0?'This product still has '+uq(oh,it.unit)+' on hand. Delete it anyway?':'Delete '+it.name+'?';
     if(!confirm(q))return;DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();toast('Deleted '+it.name)}
@@ -1414,7 +1424,7 @@ function onClick(e){
     ui.draft[k]=JSON.parse(JSON.stringify(p));save();render();toast('Saved')}
   else if(a==='party-del'){const k=ui.tab.toLowerCase(),p=DP();
     const used=DB.orders.filter(o=>k==='customers'?o.customer===p.id:o.supplier===p.id);
-    if(used.length){toast('Cannot delete '+p.name+': on '+used.length+' order'+(used.length===1?'':'s')+' ('+used.slice(0,2).map(o=>o.num).join(', ')+')');return}
+    if(used.length){popup('Delete is blocked','Cannot delete '+p.name+'. It is on '+used.length+' order'+(used.length===1?'':'s')+' ('+used.slice(0,2).map(o=>o.num).join(', ')+'). Remove it from those orders first.');return}
     if(!confirm('Delete '+p.name+'?'))return;DB[k]=DB[k].filter(x=>x.id!==p.id);ui.sel[k]=null;ui.draft[k]=null;save();render()}
   else if(a==='wc-add'){DB.workCenters.push({id:uid('w'),name:'New Work Center',hours:8,color:'#888888'});save();render()}
   else if(a==='logo-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,400/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);DB.settings.logo=c.toDataURL('image/png');save();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
@@ -1514,4 +1524,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-</html>
+   </html>
