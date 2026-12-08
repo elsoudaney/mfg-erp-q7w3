@@ -1001,6 +1001,9 @@ Recipes:'<path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5"/><circle cx="9" cy="14"
 QMS:'<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
 Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
 const TABS=['Floor','Orders','Planning','Stock','Products','Suppliers','Customers','People','Reports','QMS','Admin'];
+/* The tab's record stays 'Suppliers' (saved screens and links use it); the
+   name on the rail is what he reads. */
+const TAB_LABEL={Suppliers:'Purchasing'};
 const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,pnext:0};
 function table(id,cols,rows,opts={}){
   const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
@@ -1855,7 +1858,7 @@ function render(){
       <div class="btns"><button class="btn" data-act="reload">Reload the page</button></div>
       <div class="note">No data was changed. If it happens again, send this message to your assistant.</div></div></section>`;
   }
-  $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co"><img class="brand" src="${LOGO}" alt="GLOBE"><span>${esc(DB.settings.company)}</span></div><div class="title">Manufacturing ERP</div><div class="badge">${DB.settings.sampleMode==='Yes'?'Sample data':esc(DB.settings.company)}</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${t}</button>`).join('')}</nav><main>${v}</main></div>`;
+  $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co"><img class="brand" src="${LOGO}" alt="GLOBE"><span>${esc(DB.settings.company)}</span></div><div class="title">Manufacturing ERP</div><div class="badge">${DB.settings.sampleMode==='Yes'?'Sample data':esc(DB.settings.company)}</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}</button>`).join('')}</nav><main>${v}</main></div>`;
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
 }
@@ -2171,4 +2174,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-         </html>
+   </html>
