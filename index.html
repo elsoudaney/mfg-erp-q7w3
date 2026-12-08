@@ -131,6 +131,37 @@ body.pv #printdoc{display:block}
 main{padding:10px}.cols{flex-direction:column}.c1,.c2,.c3{flex:1 1 auto;width:100%}
 .form{grid-template-columns:1fr}
 }
+/* Order document layout - append inside the <style> block in parts/a.html */
+.doc{background:var(--cream);color:var(--ink);border-radius:8px;padding:14px}
+.dochead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid var(--amber);padding-bottom:10px}
+.doclogo{max-height:54px;margin-bottom:6px}
+.docname{font-size:17px;font-weight:800}
+.docsmall{font-size:11.5px;color:#5a6472}
+.doctitle{font-size:20px;font-weight:800;letter-spacing:.12em;color:var(--ink);background:var(--amber);padding:6px 12px;border-radius:4px}
+.docbody{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin:12px 0}
+.docleft{flex:1 1 auto;min-width:0}
+.docparty{font-weight:800;font-size:14px}
+.docmeta{flex:0 0 220px;display:flex;flex-direction:column;gap:2px}
+.mrow{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px dotted #d8c8a6;padding:3px 0}
+.mrow span{color:#6b7381}
+table.doclines{background:#fff;color:var(--ink)}
+table.doclines th{background:var(--amber);color:#1a1206}
+table.doclines td{background:#fff;border-bottom:1px solid #e8dcc2}
+table.doclines tbody tr:nth-child(even){background:#fdf7ea}
+.docfoot{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin-top:10px}
+.docnotes{flex:1 1 auto}
+.docnotes textarea{width:100%;min-height:70px;background:#fff;color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:6px;font-family:inherit;font-size:12.5px}
+.docfoot .totals{flex:0 0 300px;background:#fff;border:1px solid #e8dcc2}
+.docfoot .row2{border-bottom:1px dotted #d8c8a6;color:var(--ink)}
+.docfoot .row2.tot{background:var(--amber);padding:4px 8px}
+.docrail{display:flex;gap:12px;flex-wrap:wrap}
+.docrail .panel{flex:1 1 220px}
+@media(max-width:1000px){.docbody{flex-direction:column}.docmeta{flex:1 1 auto;width:100%}.docfoot{flex-direction:column}.docfoot .totals{flex:1 1 auto;width:100%}}
+
+
+.cols.orders .c1{flex:0 0 430px}
+.cols.orders .c2{flex:1 1 auto}
+@media(max-width:1000px){.cols.orders .c1{flex:1 1 auto}}
 </style>
 </head>
 <body>
@@ -430,7 +461,7 @@ function viewOrders(){
   const tabs=`<div class="tabs">${OTYPES.map(t=>`<button data-ofilter="${t}" class="${filt===t?'on':''}">${t}${t==='All'?'':' ('+DB.orders.filter(o=>o.type===TYPEOF[t]).length+')'}</button>`).join('')}</div>`;
   const newMenu=`<div class="toolbar"><span class="lbl">New</span>${['Quote','Invoice','Work Order','Purchase Order'].map(t=>`<button class="btn sec" data-newo="${t}">+ ${t}</button>`).join('')}<span class="note">${rows.length} shown</span></div>`;
   const left=`<section class="panel"><div class="phead">Orders</div>${tabs}<div class="pbody tight">${table('orders',cols,rows)}${newMenu}</div></section>`;
-  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?orderDetail(cur,sel==='new'):panel('Order Details','<div class="empty">Select an order or press New</div>')}</div></div>`;
+  return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${cur?orderDetail(cur,sel==='new'):panel('Order Details','<div class="empty">Select an order or press New</div>')}</div></div>`;
 }
 function orderDetail(o,isNew){
   const isPO=o.type==='Purchase Order',c=orderTotal(o),paid=(o.payments||[]).reduce((a,p)=>a+num(p.amount),0);
@@ -645,6 +676,107 @@ function viewPlanning(){
     <div class="h2">Purchase list</div>${buyTable}
     <div class="btns"><button class="btn" data-act="make-pos">Create purchase orders</button><span class="note">One purchase order per supplier, dated today, due after that supplier's lead days.</span></div>
   </div></section>`;
+}
+/* Order detail in the video's printed-document layout (fr-23).
+   Next run: drop the old orderDetail from e.js and load this file before d.js. */
+function orderDetail(o,isNew){
+  const isPO=o.type==='Purchase Order';
+  const p=isPO?byId(DB.suppliers,o.supplier):byId(DB.customers,o.customer);
+  const s=DB.settings;
+  const sub=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);
+  const tot=orderTotal(o),paid=(o.payments||[]).reduce((a,x)=>a+num(x.amount),0);
+  const statuses={Quote:['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],
+    Invoice:['Unpaid','Part paid','Paid'],'Purchase Order':['On order','Received']}[o.type]||[];
+  const items=DB.items.filter(i=>isPO?i.type!=='Finished product':i.type==='Finished product'||i.type==='Raw yarn');
+  const title={Quote:'QUOTE','Work Order':'WORK ORDER',Invoice:'INVOICE','Purchase Order':'PURCHASE ORDER'}[o.type]||o.type;
+  const lines=(o.lines||[]).map((l,i)=>{
+    const it=byId(DB.items,l.item);
+    return `<tr>
+      <td>${esc(it?it.name:'')}</td>
+      <td><input data-oldesc="${i}" value="${esc(l.desc||'')}" placeholder="Description"></td>
+      <td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td>
+      <td class="num"><input style="width:80px" type="number" step="0.01" value="${l.price}" data-olp="${i}"></td>
+      <td class="num">${money(num(l.qty)*num(l.price))}</td>
+      <td><button class="clr" data-oldel="${i}">✕</button></td></tr>`}).join('');
+  const meta=(label,val)=>`<div class="mrow"><span>${esc(label)}</span><b>${esc(val)}</b></div>`;
+  return `<section class="panel"><div class="phead">${isNew?'New '+o.type:esc(o.type)+' '+esc(o.num)}</div>
+    <div class="toolbar">
+      <button class="btn" data-act="order-save">Save</button>
+      ${isNew?'':'<button class="btn del" data-act="order-del">Delete</button>'}
+      <button class="btn sec" data-act="order-prev">◀ Prev</button><button class="btn sec" data-act="order-next">Next ▶</button>
+      <span class="note" style="margin-left:auto">${esc(o.num)}</span></div>
+    <div class="pbody">
+      <div class="doc">
+        <div class="dochead">
+          <div class="docc">
+            ${s.logo?`<img src="${s.logo}" class="doclogo">`:''}
+            <div class="docname">${esc(s.company)}</div>
+            <div class="docsmall">${esc(s.address||'')}</div>
+            <div class="docsmall">${esc(s.phone||'')} ${esc(s.email||'')}</div>
+          </div>
+          <div class="doctitle">${esc(title)}</div>
+        </div>
+        <div class="docbody">
+          <div class="docleft">
+            <div class="h2">${isPO?'Supplier':'Bill to'}</div>
+            <div class="docparty">${esc(p?p.name:'')}</div>
+            <div class="docsmall">${esc(p&&p.address?p.address:'')}</div>
+            <div class="docsmall">${esc(p&&p.contact?p.contact:'')} ${esc(p&&p.phone?p.phone:'')}</div>
+            <div class="form" style="margin-top:10px">
+              ${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
+              ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}
+              ${isPO?fld('Supplier','supplier',o.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),req:1,full:1})
+                    :fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1,full:1})}
+              ${fld('Shade / Colour','shade',o.shade)}${fld('Recipe No. (Orgatex)','recipe',o.recipe)}
+              ${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}
+              ${fld('Cone Length','coneLength',o.coneLength)}
+            </div>
+          </div>
+          <div class="docmeta">
+            ${meta(o.type==='Purchase Order'?'Order No.':o.type+' No.',o.num)}
+            ${meta('Date',fmtD(o.date))}
+            ${meta('Due date',fmtD(o.due))}
+            ${meta('Status',o.status)}
+            ${meta('Shade',o.shade||'')}
+            ${meta('Recipe',o.recipe||'')}
+            ${meta('Machine',o.machine||'')}
+            ${meta('Cone length',o.coneLength||'')}
+            ${o.type==='Invoice'?meta('Paid date',(o.payments&&o.payments.length)?fmtD(o.payments[o.payments.length-1].date):''):''}
+          </div>
+        </div>
+        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Line Total</th><th></th></tr></thead>
+          <tbody>${lines||`<tr><td colspan="6" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
+        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
+          <span class="note">${(o.lines||[]).length} of ${(o.lines||[]).length} lines · add a line with the button</span></div>
+        <div class="docfoot">
+          <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
+          <div class="totals">
+            <div class="row2"><span>Subtotal</span><b>${money(sub)}</b></div>
+            <div class="row2"><span>${esc(s.taxName)} ${s.useTax==='Yes'?num(s.taxPct).toFixed(2)+'%':'(off)'}</span><b>${money(tot-sub)}</b></div>
+            <div class="row2 tot"><span>Total</span><b>${money(tot)}</b></div>
+            <div class="row2"><span>Payments</span><b>${money(paid)}</b></div>
+            <div class="row2 tot"><span>Balance</span><b>${money(tot-paid)}</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="docrail">
+        <div class="panel" style="container-type:normal"><div class="phead">Next step</div><div class="pbody">
+          <div class="btns" style="flex-direction:column">
+            <button class="btn sec" data-act="order-print">Print</button>
+            <button class="btn sec" data-act="order-pdf">Save As PDF</button>
+            ${o.type==='Quote'&&!isNew?'<button class="btn sec" data-act="to-wo">Make Work Order</button>':''}
+            ${(o.type==='Work Order'||o.type==='Quote')&&!isNew?'<button class="btn sec" data-act="to-inv">Make Invoice</button>':''}
+            ${o.type==='Work Order'&&!isNew?'<button class="btn sec" data-act="wo-complete">Complete</button>':''}
+          </div></div></div>
+        <div class="panel" style="container-type:normal"><div class="phead">Payment</div><div class="pbody">
+          <div class="fld"><label>Amount</label><input id="pamt" type="number" step="0.01" placeholder="0.00"></div>
+          <div class="fld"><label>Date</label><input type="date" id="pdate" value="${ymd(s.sampleMode==='Yes'?s.sampleAnchor:new Date())}"></div>
+          <div class="fld"><label>Method</label><select id="pmeth">${DB.payMethods.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
+          <button class="btn" data-act="pay-add">Record Payment</button>
+          <div class="note">Recording a payment adds a matching money-in entry to the Ledger. An invoice can be paid in parts.</div>
+        </div></div>
+      </div>
+    </div></section>`;
 }
 /* ---------- Customers / Suppliers ---------- */
 function orderTotal(o){const s=DB.settings,t=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);return t*(1+(s.useTax==='Yes'?num(s.taxPct):0)/100)}
