@@ -934,6 +934,7 @@ function orderDetail(o,isNew){
         </div>
         <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Line Total</th><th></th></tr></thead>
           <tbody>${lines||`<tr><td colspan="6" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
+        ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
         <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
           <span class="note">${(o.lines||[]).length} of ${(o.lines||[]).length} lines · add a line with the button</span></div>
         <div class="docfoot">
@@ -1323,4 +1324,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-            </html>
+          </html>
