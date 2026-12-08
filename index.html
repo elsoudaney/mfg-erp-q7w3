@@ -1091,7 +1091,7 @@ function itemDetail(it,isNew){
     const tot=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
     body=`<div class="note">Steps and hours per unit, in the order the work runs (per one ${esc(it.unit||'unit')}).</div>
       <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
-      <div class="h2">Item routing steps</div><div class="scroll"><table><thead><tr><th>Work Center</th><th class="num">Hours Per Unit</th><th></th></tr></thead><tbody>${(it.routing||[]).map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}"><span class="sw" style="background:${w?w.color:'#888'}"></span>${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
+      <div class="h2">Item routing steps</div><div class="scroll"><table><thead><tr><th>Work Center</th><th class="num">Hours Per Unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${(it.routing||[]).map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}"><span class="sw" style="background:${w?w.color:'#888'}"></span>${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===(it.routing||[]).length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
       <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`;
   }
   const st=isNew?null:status(it);
@@ -2310,4 +2310,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-     </html>
+</html>
