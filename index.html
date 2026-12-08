@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1119">
+<title>Manufacturing ERP</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+:root{--bg:#0e1621;--panel:#18212f;--panel2:#1d2837;--line:#2b3849;--amber:#f2a91b;--amber-d:#c8871a;
+--cream:#fdf7ea;--cream2:#f8eed9;--cream-line:#e6d5b2;--ink:#131b26;--text:#e9eff8;--muted:#9db0c7;--red:#c93a30;--green:#2f8f4e}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-text-size-adjust:100%;min-height:100vh}
+#app{display:flex;flex-direction:column;min-height:100vh}
+.topbar{position:relative;display:flex;align-items:center;justify-content:center;height:60px;padding:0 14px;background:#0b1119;border-bottom:2px solid var(--amber-d)}
+.topbar .co{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .title{font-size:19px;font-weight:800;letter-spacing:.22em;color:#fff;text-transform:uppercase}
+.topbar .badge{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:var(--amber);color:#1a1206;font-size:10px;font-weight:800;letter-spacing:.07em;padding:5px 9px;border-radius:4px;text-transform:uppercase;white-space:nowrap}
+.body{display:flex;flex:1;min-height:0}
+.rail{width:82px;flex:0 0 82px;background:#0b1119;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px;padding:8px 6px;overflow-y:auto}
+.rail button{appearance:none;border:0;background:transparent;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border-radius:9px;font-size:9.5px;font-weight:700;font-family:inherit}
+.rail button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rail button:hover{background:#16202d;color:#dfe8f4}
+.rail button.on{background:var(--amber);color:#15100a}
+main{flex:1;min-width:0;padding:14px;display:flex;flex-direction:column;gap:12px}
+.panel{container-type:inline-size;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.phead{background:var(--amber);color:#1a1206;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:7px 10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbody{padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.pbody.tight{padding:0;gap:0}
+.cols{display:flex;gap:12px;align-items:flex-start}
+.c1{flex:1.2 1 0;min-width:0}.c2{flex:1 1 0;min-width:0}.c3{flex:0 0 280px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
+.toolbar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:8px 10px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.toolbar .lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase}
+.toolbar select,.toolbar input{background:var(--cream);color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:5px 7px;font-size:12.5px;font-family:inherit;min-width:0}
+.toolbar input{flex:1 1 110px}
+.clr{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:5px;width:26px;height:26px;cursor:pointer}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-height:520px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--cream);color:var(--ink)}
+thead th{background:var(--amber);color:#1a1206;text-align:left;font-size:11px;font-weight:800;padding:7px 9px;white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;border-right:1px solid #d99b16}
+thead th .ar{opacity:.5;font-size:9px;margin-left:3px}thead th.sorted .ar{opacity:1}
+tbody td{padding:6px 9px;border-bottom:1px solid var(--cream-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+tbody tr:nth-child(even){background:var(--cream2)}tbody tr{cursor:pointer}tbody tr:hover{background:#f4dcaa}
+tbody tr.sel{background:#f6c453;font-weight:700}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.empty{padding:20px;text-align:center;color:var(--muted);background:var(--panel)}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:10.5px;font-weight:800;letter-spacing:.04em}
+.t-OK{background:#d8f0df;color:#17633a}.t-MADE{background:#d6e6fa;color:#1c4f8c}.t-SHORT{background:#fadcd9;color:#a1271e}.t-EXPIRING{background:#fbe6bb;color:#8a5a00}
+.btn{appearance:none;border:0;background:var(--amber);color:#1a1206;font-weight:800;font-size:12px;padding:7px 14px;border-radius:6px;cursor:pointer;font-family:inherit}
+.btn.sec{background:#2b3849;color:var(--text)}.btn.del{background:#7d2620;color:#fff}.btn:hover{filter:brightness(1.1)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:2px;background:var(--panel2);padding:6px 8px 0;border-bottom:1px solid var(--line)}
+.tabs button{appearance:none;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:12px;padding:8px 12px;border-radius:6px 6px 0 0;cursor:pointer;font-family:inherit}
+.tabs button.on{background:var(--amber);color:#1a1206}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
+.form .full{grid-column:1/-1}
+.fld label{display:block;font-size:10.5px;font-weight:800;color:var(--amber);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.fld input,.fld select,.fld textarea{width:100%;background:var(--cream);color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:7px 8px;font-size:13px;font-family:inherit}
+.fld textarea{min-height:60px;resize:vertical}
+.fld select{text-overflow:ellipsis}
+
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.kpi b{display:block;font-size:17px;color:#fff}.kpi span{font-size:10px;color:var(--amber);font-weight:800;text-transform:uppercase}
+.h2{color:var(--amber);font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--amber-d);padding-bottom:4px}
+.row2{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.row2.tot{font-weight:800;color:var(--amber);border-bottom:0;font-size:14px}
+.pic{height:110px;border:1px dashed var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;overflow:hidden;background:#0f1824}
+.pic img{max-width:100%;max-height:100%}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;margin-right:6px;border:1px solid #0006}
+.note{color:var(--muted);font-size:12px;line-height:1.5}
+.idetail{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.idetail .dcol{flex:1 1 330px;min-width:0}
+.idetail .scol{flex:0 1 290px;min-width:230px}
+.idetail .scol{display:flex;flex-direction:column;gap:8px;background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:10px}
+.ph{text-align:center;padding:50px 20px}
+.kpis6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.kpis6 .kpi b{font-size:15px}
+table.floor{background:#101a26;color:var(--text);min-width:100%}
+table.floor th{background:var(--amber);color:#1a1206;font-size:11px;padding:6px}
+table.floor td.cell{background:#14202e;border:1px solid #23303f;height:74px;vertical-align:top;padding:3px;min-width:104px;overflow:hidden}
+table.floor td.cell.over{outline:2px dashed var(--amber);background:#1b2a3b}
+table.floor td.wcc{width:150px;min-width:150px;max-width:150px;position:sticky;left:0;z-index:3;background:#182430;color:var(--text);font-weight:700;font-size:11.5px;padding:6px 8px;white-space:nowrap}
+.card{background:#22334a;border-left:3px solid #3b82f6;border-radius:5px;padding:3px 5px;margin-bottom:3px;font-size:10.5px;font-weight:700;line-height:1.25;cursor:grab;color:#fff}
+.card small{font-weight:500;color:#c8d6e6}
+.card.done{background:#1c3d2a;border-left-color:#22a559}
+.card.late{background:#4a1d1b;border-left-color:#e0453c}
+.card.wait{background:#4a3a12;border-left-color:#f2a91b}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-left:auto;flex-wrap:wrap}
+.legend .lg{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.lg.sched{background:#3b82f6}.lg.late{background:#e0453c}.lg.wait{background:#f2a91b}.lg.done{background:#22a559}
+.totals{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+@media(max-width:860px){.kpis6{grid-template-columns:repeat(2,minmax(0,1fr))}}.ph h2{color:var(--amber);letter-spacing:.12em;text-transform:uppercase}
+.mini{display:flex;gap:6px}.mini input,.mini select{flex:1;min-width:0;background:var(--cream);border:1px solid #c3ae86;border-radius:5px;padding:5px;font-size:12.5px}
+#printdoc{display:none;background:#fff;color:#000;padding:18px;font-size:12px}
+#printdoc .ph{background:#f2a91b;color:#000;padding:10px;text-align:center;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+#printdoc table{width:100%;border-collapse:collapse;background:#fff;color:#000}
+#printdoc th{background:#f2a91b;color:#000;text-align:left;padding:6px;font-size:11px}
+#printdoc td{padding:6px;border-bottom:1px solid #ccc}
+#printdoc .num{text-align:right}
+#printdoc .hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:14px}
+#printdoc .hdr img{max-height:64px}
+#printdoc .tot{margin-top:12px;width:280px;margin-left:auto}
+#printdoc .tot div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #ddd}
+#printdoc .tot div.b{font-weight:800;border-bottom:0;background:#f2a91b;padding:5px}
+body.pv{background:#fff}
+body.pv #app,body.pv #toast{display:none}
+body.pv #printdoc{display:block}
+@media print{body{background:#fff}#app,#toast{display:none !important}#printdoc{display:block !important}}
+#toast{display:none !important}
+  #printdoc{display:block !important;padding:0;color:#000;font-size:12px}
+  #printdoc .ph{background:#f2a91b;color:#000;padding:10px;text-align:center;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+  #printdoc table{width:100%;border-collapse:collapse;background:#fff;color:#000}
+  #printdoc th{background:#f2a91b;color:#000;text-align:left;padding:6px;font-size:11px}
+  #printdoc td{padding:6px;border-bottom:1px solid #ccc}
+  #printdoc .num{text-align:right}
+  #printdoc .hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:14px}
+  #printdoc .hdr img{max-height:64px}
+  #printdoc .tot{margin-top:12px;width:280px;margin-left:auto}
+  #printdoc .tot div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #ddd}
+  #printdoc .tot div.b{font-weight:800;border-bottom:0;background:#f2a91b;padding:5px}
+}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#f2a91b;color:#1a1206;font-weight:800;padding:8px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+@media(max-width:1000px){.idetail{grid-template-columns:1fr}}
+@media(max-width:860px){
+.topbar{height:54px}.topbar .co{display:none}.topbar{justify-content:flex-start}.topbar .title{font-size:12px;letter-spacing:.1em}.topbar .badge{font-size:8px;padding:4px 6px;right:8px}
+.body{flex-direction:column}
+.rail{width:100%;flex:0 0 auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:5px}
+.rail button{flex:0 0 58px}
+main{padding:10px}.cols{flex-direction:column}.c1,.c2,.c3{flex:1 1 auto;width:100%}
+.form{grid-template-columns:1fr}
+}
+/* Order document layout - append inside the <style> block in parts/a.html */
+.doc{background:var(--cream);color:var(--ink);border-radius:8px;padding:14px}
+.dochead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid var(--amber);padding-bottom:10px}
+.doclogo{max-height:54px;margin-bottom:6px}
+.docname{font-size:17px;font-weight:800}
+.docsmall{font-size:11.5px;color:#5a6472}
+.doctitle{font-size:20px;font-weight:800;letter-spacing:.12em;color:var(--ink);background:var(--amber);padding:6px 12px;border-radius:4px}
+.docbody{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin:12px 0}
+.docleft{flex:1 1 auto;min-width:0}
+.docparty{font-weight:800;font-size:14px}
+.docmeta{flex:0 0 220px;display:flex;flex-direction:column;gap:2px}
+.mrow{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px dotted #d8c8a6;padding:3px 0}
+.mrow span{color:#6b7381}
+table.doclines{background:#fff;color:var(--ink)}
+table.doclines th{background:var(--amber);color:#1a1206}
+table.doclines td{background:#fff;border-bottom:1px solid #e8dcc2}
+table.doclines tbody tr:nth-child(even){background:#fdf7ea}
+.docfoot{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin-top:10px}
+.docnotes{flex:1 1 auto}
+.docnotes textarea{width:100%;min-height:70px;background:#fff;color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:6px;font-family:inherit;font-size:12.5px}
+.docfoot .totals{flex:0 0 300px;background:#fff;border:1px solid #e8dcc2}
+.docfoot .row2{border-bottom:1px dotted #d8c8a6;color:var(--ink)}
+.docfoot .row2.tot{background:var(--amber);padding:4px 8px}
+.docrail{display:flex;gap:12px;flex-wrap:wrap}
+.docrail .panel{flex:1 1 220px}
+@media(max-width:1000px){.docbody{flex-direction:column}.docmeta{flex:1 1 auto;width:100%}.docfoot{flex-direction:column}.docfoot .totals{flex:1 1 auto;width:100%}}
+
+
+.cols.orders .c1{flex:0 0 500px}
+.cols.orders .c2{flex:1 1 auto}
+@media(max-width:1000px){.cols.orders .c1{flex:1 1 auto}}
+/* --- video-fidelity pass --- */
+.kpis6 .kpi{text-align:left;padding:8px 10px}
+.kpi .k{display:block;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#9fb0c4;font-weight:800}
+.kpi.warn .k{color:var(--amber)}
+.kpi b{display:block;font-size:18px;line-height:1.15;margin:2px 0}
+.kpi .cap{display:block;font-size:9.5px;color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0}
+.bhtitle{color:var(--amber);font-weight:800;font-size:11.5px;letter-spacing:.07em;text-transform:uppercase}
+.toolbar.boardhead{flex-wrap:wrap;gap:6px}
+table.floor th.dayc{white-space:nowrap;text-align:center}
+table.floor th.loadh{width:56px}
+table.floor td.loadc{background:#182430;color:#c8d6e6;text-align:right;font-weight:800;font-size:11px;padding:0 8px}
+.bar{font-size:10.5px;font-weight:700;color:#fff;border-radius:4px;padding:3px 6px;margin:0 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab}
+.bar small{font-weight:600;opacity:.8}
+.bar.sched{background:#2f6fd0}
+.bar.ontrack{background:#2e9e63}
+.bar.late{background:#c0392b}
+.bar.wait{background:#f2a91b;color:#1a1206}
+.bar.done{background:#6b7b8c}
+.lg.ontrack{background:#2e9e63}
+.legend{justify-content:flex-start;margin:8px 0 4px}
+.wohint{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;margin:4px 0}
+.stages{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:8px 0 12px}
+.stage{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:8px}
+.stname{font-size:9.5px;letter-spacing:.06em;color:#9fb0c4;font-weight:800}
+.stnum{font-size:19px;font-weight:800;color:#fff}
+.stval{font-size:11px;color:var(--amber);font-weight:700;margin-bottom:6px}
+.stlist div{font-size:10.5px;color:#c8d6e6;padding:1px 0;cursor:pointer}
+.stlist div:hover{color:#fff}
+.stmore{font-size:10.5px;color:var(--muted);margin-top:4px}
+.hsub{text-transform:none;letter-spacing:0;color:var(--muted);font-weight:600;font-size:11px}
+.ledgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 220px;gap:10px;align-items:start}
+.peoplegrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.1fr);gap:10px;align-items:start}
+.repgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;align-items:start}
+.plangrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+tr.grp td{background:#1b2634;color:var(--amber);font-weight:800;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+tr.totrow td{font-weight:800;background:#16202c;color:#e9eff8}
+table.floor th:first-child{position:sticky;left:0;z-index:4;width:150px;min-width:150px}
+table.floor th.loadh,table.floor td.loadc{position:sticky;right:0;z-index:3;background:#182430;width:56px;min-width:56px}
+table.floor thead th.loadh{background:var(--amber)}
+table.floor th.dayc{min-width:104px}
+@media(max-width:1100px){.stages{grid-template-columns:repeat(4,minmax(0,1fr))}.ledgrid,.peoplegrid,.repgrid,.plangrid{grid-template-columns:1fr}}
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="printdoc"></div>
+<div id="toast"></div>
+<script>
+const KEY='mfgerp.v3';
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=p=>p+Math.random().toString(36).slice(2,8);
+const cur=()=>((DB&&DB.settings&&DB.settings.currency)||'EGP');
+const money=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+cur();
+const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
+
+/* ---------------- starter data: GLOBE for Spinning and Dyeing ----------------
+   Every name and quantity below is a labelled placeholder for the factory to replace. */
+function seed(){
+  const wc=[['Dyeing (Quadro)',16,'#e0453c'],['Wringing & Drying',16,'#f97316'],['Lab',8,'#8b5cf6'],
+            ['Winding (cones)',16,'#22a559'],['Lubrication',8,'#14b8a6'],['Inspection & Packing',8,'#3b82f6'],
+            ['Finished Goods',8,'#8a94a3']].map(a=>({id:uid('w'),name:a[0],hours:a[1],color:a[2]}));
+  const W=n=>wc.find(x=>x.name.startsWith(n)).id;
+  const suppliers=[
+    {name:'Sample Yarn Supplier',contact:'Contact 1',phone:'(000) 000-0001',email:'yarn@supplier.example',terms:'Net 30',leadDays:21},
+    {name:'Sample Dye & Chemical Supplier',contact:'Contact 2',phone:'(000) 000-0002',email:'dyes@supplier.example',terms:'Net 30',leadDays:14},
+    {name:'Sample Packaging Supplier',contact:'Contact 3',phone:'(000) 000-0003',email:'pack@supplier.example',terms:'Net 15',leadDays:10}
+  ].map(s=>({id:uid('s'),address:'',notes:'',...s}));
+  const S=n=>suppliers.find(x=>x.name.startsWith(n)).id;
+  const customers=[
+    {name:'Sample Customer 1 – Knitwear',contact:'Buyer 1',phone:'(000) 000-1001',terms:'Net 30'},
+    {name:'Sample Customer 2 – Weaving',contact:'Buyer 2',phone:'(000) 000-1002',terms:'Net 30'},
+    {name:'Sample Customer 3 – Hosiery',contact:'Buyer 3',phone:'(000) 000-1003',terms:'Net 15'}
+  ].map(c=>({id:uid('c'),email:'',address:'',notes:'',...c}));
+  const mk=(name,code,type,cat,unit,cost,open,reorder,sup,expiry)=>({id:uid('i'),name,code,desc:'',type,cat,unit,cost,price:0,open,reorder,supplier:sup?S(sup):'',expiry:expiry||'',notes:'',pic:'',recipe:'',shade:'',bom:[],routing:[]});
+  const items=[
+    mk('CF Polyester yarn 150D/48F','RM-101','Raw yarn','CF Polyester','kg',2.1,4800,2000,'Sample Yarn'),
+    mk('CF Polyester yarn 300D/96F','RM-102','Raw yarn','CF Polyester','kg',2.05,3600,1500,'Sample Yarn'),
+    mk('CF Nylon yarn 100D/24F','RM-103','Raw yarn','CF Nylon','kg',3.4,1800,800,'Sample Yarn'),
+    mk('CF Nylon yarn 210D/48F','RM-104','Raw yarn','CF Nylon','kg',3.25,1200,800,'Sample Yarn'),
+    mk('Disperse dye – black (sample)','DY-101','Dye','Dyes','kg',12,120,50,'Sample Dye'),
+    mk('Disperse dye – navy (sample)','DY-102','Dye','Dyes','kg',13.5,60,40,'Sample Dye'),
+    mk('Acid dye – navy (sample)','DY-103','Dye','Dyes','kg',14,80,40,'Sample Dye'),
+    mk('Levelling agent','CH-101','Chemical','Chemicals','kg',3.5,200,80,'Sample Dye'),
+    mk('Wetting agent','CH-102','Chemical','Chemicals','kg',3.2,150,60,'Sample Dye'),
+    mk('Sequestering agent','CH-103','Chemical','Chemicals','kg',4.1,90,40,'Sample Dye'),
+    mk('Softener','CH-104','Chemical','Chemicals','kg',4.4,100,40,'Sample Dye'),
+    mk('Winding lubricant','CH-105','Chemical','Chemicals','kg',5,60,25,'Sample Dye'),
+    mk('Paper cone – 5°57′','PK-101','Packaging','Cones','pcs',0.35,20000,8000,'Sample Packaging'),
+    mk('Paper cone – 9°15′','PK-102','Packaging','Cones','pcs',0.45,12000,5000,'Sample Packaging'),
+    mk('Carton box – 12 cones','PK-103','Packaging','Boxes','box',1.2,3000,1000,'Sample Packaging'),
+    mk('Carton box – 24 cones','PK-104','Packaging','Boxes','box',1.6,1500,600,'Sample Packaging'),
+    mk('Polybag liner','PK-105','Packaging','Boxes','box',0.1,5000,2000,'Sample Packaging')
+  ];
+  items.find(x=>x.code==='DY-102').expiry='2027-01-15';
+  const I=n=>items.find(x=>x.name.startsWith(n)).id;
+  const mkF=(name,code,price,open,recipe,shade,bom,rt)=>{
+    const it=mk(name,code,'Finished product','Dyed yarn','cone',0,open,1,'');
+    it.price=price;it.recipe=recipe;it.shade=shade;
+    it.bom=bom.map(b=>({id:I(b[0]),qty:b[1]}));
+    it.routing=rt.map(r=>({wc:W(r[0]),hours:r[1]}));
+    items.push(it);
+  };
+  const rt=(dye,wr,lab,wind,lub,pack)=>[['Dyeing',dye],['Wringing',wr],['Lab',lab],['Winding',wind],['Lubrication',lub],['Inspection',pack]];
+  const chem=[['Levelling agent',0.01],['Wetting agent',0.01],['Softener',0.01],['Winding lubricant',0.005]];
+  mkF('Dyed polyester yarn 150D – black','FG-201',26.5,12,'RC-1042','Black',
+    [['CF Polyester yarn 150D',1.25],['Disperse dye – black',0.04]].concat(chem).concat([['Paper cone – 5°57′',1],['Carton box – 12 cones',0.08]]),
+    rt(0.15,0.1,0.05,0.1,0.03,0.08));
+  mkF('Dyed nylon yarn 100D – navy','FG-202',34,6,'RC-1051','Navy',
+    [['CF Nylon yarn 100D',1.25],['Acid dye – navy',0.045]].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 12 cones',0.08]]),
+    rt(0.18,0.12,0.05,0.12,0.03,0.08));
+  mkF('Dyed polyester yarn 300D – navy','FG-203',24,9,'RC-1063','Navy',
+    [['CF Polyester yarn 300D',1.25],['Disperse dye – navy',0.04]].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 24 cones',0.04]]),
+    rt(0.14,0.1,0.05,0.09,0.03,0.07));
+  const emp=[['Sample Operator 1','Dyeing operator','Dyeing',45],['Sample Operator 2','Dyeing operator','Dyeing',45],
+    ['Sample Technician','Lab technician','Lab',60],['Sample Operator 3','Winding operator','Winding',42],
+    ['Sample Operator 4','Winding operator','Winding',42],['Sample Operator 5','Packing operator','Inspection',38],
+    ['Sample Supervisor','Shift supervisor','Winding',70],['Sample Clerk','Office & sales','',50]]
+    .map(e=>({id:uid('e'),name:e[0],role:e[1],wc:e[2]?W(e[2]):'',rate:e[3],start:'',phone:'',notes:''}));
+  const c0=customers[0].id,c1=customers[1].id;
+  const orders=[
+    {id:uid('o'),num:'Q-1041',type:'Quote',customer:c0,status:'Accepted',date:'2026-12-01',due:'2026-12-24',
+     shade:'Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder order',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[]},
+    {id:uid('o'),num:'WO-2210',type:'Work Order',customer:c0,status:'In progress',date:'2026-12-06',due:'2026-12-24',
+     shade:'Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder work order',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[]},
+    {id:uid('o'),num:'WO-2211',type:'Work Order',customer:c1,status:'Released',date:'2026-12-07',due:'2026-12-27',
+     shade:'Navy',recipe:'RC-1051',machine:'Quadro 2',coneLength:'1.5 kg',notes:'Placeholder work order',lines:[{item:I('Dyed nylon yarn 100D – navy'),qty:250,price:34}],payments:[]},
+    {id:uid('o'),num:'WO-2212',type:'Work Order',customer:customers[2].id,status:'Released',date:'2026-12-09',due:'2026-12-30',
+     shade:'Navy',recipe:'RC-1063',machine:'Any available',coneLength:'1.0 kg',notes:'Placeholder work order',lines:[{item:I('Dyed polyester yarn 300D – navy'),qty:180,price:24}],payments:[]},
+    {id:uid('o'),num:'INV-1001',type:'Invoice',customer:c0,status:'Paid',date:'2026-12-03',due:'2026-12-18',
+     shade:'Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder invoice',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[{date:'2026-12-05',amount:10600,method:'Bank transfer'}]},
+    {id:uid('o'),num:'Q-1042',type:'Quote',customer:c1,status:'Sent',date:'2026-12-03',due:'2026-12-22',
+     shade:'Navy',recipe:'RC-1051',machine:'Quadro 2',coneLength:'1.5 kg',notes:'',lines:[{item:I('Dyed nylon yarn 100D – navy'),qty:250,price:34}],payments:[]}
+  ];
+  return {v:3,
+    settings:{company:'GLOBE for Spinning and Dyeing',address:'',phone:'',email:'',logo:'',
+      currency:'EGP',labourRate:25,overheadPct:30,useTax:'No',taxName:'VAT',taxPct:14,planWeeks:8,ordersFolder:'Orders',
+      paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-12-08',picFolder:'Pictures'},
+    workCenters:wc,
+    itemTypes:['Raw yarn','Dye','Chemical','Packaging','Finished product'],
+    categories:['CF Polyester','CF Nylon','Dyes','Chemicals','Cones','Boxes','Dyed yarn'],
+    units:['kg','pcs','cone','box','litre'],
+    moneyCats:['Sales','Raw yarn','Dyes & chemicals','Packaging','Wages','Power','Maintenance','Shipping','Other'],
+    payMethods:['Cash','Check','Bank transfer'],
+    roles:['Dyeing operator','Lab technician','Winding operator','Packing operator','Shift supervisor','Office & sales'],
+    items,customers,suppliers,employees:emp,orders,
+    ledger:[{id:uid('l'),date:'2026-12-05',dir:'In',cat:'Sales',customer:'Sample Customer 1 – Knitwear',supplierName:'',ref:'INV-1001',amount:10600,method:'Bank transfer',notes:'Payment on invoice'},
+            {id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Raw yarn',customer:'',supplierName:'Sample Yarn Supplier',ref:'PO-1000',amount:4200,method:'Bank transfer',notes:'Yarn purchase'},
+            {id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Dyes & chemicals',customer:'',supplierName:'Sample Dye & Chemical Supplier',ref:'PO-1000',amount:1150,method:'Bank transfer',notes:'Dyes and chemicals'}],
+    timeEntries:[{emp:emp[0].id,date:'2026-12-06',order:'',hours:8,notes:'Dyeing run'},
+                 {emp:emp[0].id,date:'2026-12-07',order:'',hours:8,notes:'Dyeing run'},
+                 {emp:emp[2].id,date:'2026-12-07',order:'',hours:5,notes:'Lab tests'},
+                 {emp:emp[3].id,date:'2026-12-08',order:'',hours:8,notes:'Winding'},
+                 {emp:emp[5].id,date:'2026-12-08',order:'',hours:7,notes:'Packing'},
+                 {emp:emp[6].id,date:'2026-12-08',order:'',hours:8,notes:'Supervision'}].map(t=>({id:uid('t'),...t}))};
+}
+let DB;
+function load(){try{const j=localStorage.getItem(KEY);if(j){DB=JSON.parse(j);return}}catch(e){}DB=seed();save()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('Storage full')}}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
+const byId=(arr,id)=>arr.find(x=>x.id===id);
+function itemCost(it,seen=[]){
+  const s=DB.settings;
+  let mat=0;(it.bom||[]).forEach(b=>{const c=byId(DB.items,b.id);if(c&&!seen.includes(c.id))mat+=num(b.qty)*(c.type==='Finished product'?itemCost(c,seen.concat(it.id)).cost:num(c.cost))});
+  const hrs=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
+  const lab=hrs*num(s.labourRate),ovh=lab*num(s.overheadPct)/100;
+  return {mat,hrs,lab,ovh,cost:mat+lab+ovh};
+}
+function isMade(it){return it.type==='Finished product'||(it.bom&&it.bom.length>0)}
+function unitCost(it){return isMade(it)?itemCost(it).cost:num(it.cost)}
+function status(it){
+  if(num(it.open)<num(it.reorder))return 'SHORT';
+  if(it.expiry){const a=new Date(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:Date.now()),d=(new Date(it.expiry)-a)/864e5;if(d<=30)return 'EXPIRING'}
+  return isMade(it)?'MADE':'OK';
+}
+const ICON={
+Floor:'<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+Orders:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+Pipeline:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',
+Planning:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+Stock:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+Suppliers:'<path d="M2 7h12v10H2zM14 10h5l3 3v4h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+Customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 5a3 3 0 010 6M22 20c0-3-2-5-4-5.5"/>',
+Ledger:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2z"/><path d="M9 8h7M9 12h7M9 16h4"/>',
+People:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>',
+Reports:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
+const TABS=['Floor','Orders','Pipeline','Planning','Stock','Suppliers','Customers','Ledger','People','Reports','Admin'];
+const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{}};
+function table(id,cols,rows,opts={}){
+  const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
+  let r=rows.filter(x=>!q||(qf==='*'?cols:cols.filter(c=>c.k===qf)).some(c=>String(c.get?c.get(x):x[c.k]).toLowerCase().includes(q)));
+  const s=ui.sort[id];
+  if(s){const c=cols.find(c=>c.k===s.k);const g=x=>c.get?c.get(x):x[c.k];r=r.slice().sort((a,b)=>{let A=g(a),B=g(b);const d=c.num?num(A)-num(B):String(A).localeCompare(String(B));return s.d*d})}
+  const tb=`<div class="toolbar"><span class="lbl">Search By</span><select data-qf="${id}"><option value="*">All</option>${cols.filter(c=>!c.nosearch).map(c=>`<option value="${c.k}"${qf===c.k?' selected':''}>${esc(c.label)}</option>`).join('')}</select><input data-q="${id}" placeholder="Search" value="${esc(ui.q[id]||'')}"><button class="clr" data-clr="${id}" title="Clear">✕</button></div>`;
+  const th=cols.map(c=>`<th class="${c.num?'num':''}${s&&s.k===c.k?' sorted':''}" data-sort="${id}|${c.k}">${esc(c.label)}<span class="ar">${s&&s.k===c.k?(s.d>0?'▲':'▼'):'▲▼'}</span></th>`).join('');
+  const body=r.map(x=>`<tr data-row="${id}|${x.id}" class="${ui.sel[id]===x.id?'sel':''}">${cols.map(c=>{const v=c.get?c.get(x):x[c.k];return `<td class="${c.num?'num':''}">${c.html?c.html(x):esc(c.fmt?c.fmt(v):v)}</td>`}).join('')}</tr>`).join('');
+  return `${tb}<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length}" style="text-align:center;padding:16px">No matches</td></tr>`}</tbody></table></div>`;
+}
+function fld(label,name,val,o={}){
+  let inp;
+  if(o.opts)inp=`<select data-f="${name}">${o.blank?'<option value=""></option>':''}${o.opts.map(x=>{const v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;return `<option value="${esc(v)}"${v===val?' selected':''}>${esc(l)}</option>`}).join('')}</select>`;
+  else if(o.area)inp=`<textarea data-f="${name}">${esc(val)}</textarea>`;
+  else inp=`<input data-f="${name}" type="${o.type||'text'}" ${o.step?'step="'+o.step+'"':''} value="${esc(val)}">`;
+  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
+}
+const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${esc(t)}</div>${b}</section>`;
+
+/* ---------- Stock ---------- */
+function viewStock(){
+  const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
+  const cols=[{k:'name',label:'Item Name'},{k:'type',label:'Item Type'},
+    {k:'open',label:'On Hand',num:1},
+    {k:'cost',label:'Cost',num:1,get:unitCost,fmt:money},
+    {k:'st',label:'Status',get:status,html:x=>`<span class="tag t-${status(x)}">${status(x)}</span>`}];
+  const left=panel('Stock Items',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
+}
+function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:DB.units[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',bom:[],routing:[]}}
+function itemDetail(it,isNew){
+  const t=ui.itab;
+  const tabs=`<div class="tabs">${['Details','Bill of Materials','Routing'].map(x=>`<button data-itab="${x}" class="${t===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button><button class="btn sec" data-act="item-new">New</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
+  let body;
+  if(t==='Details'){
+    body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,full:1})}
+      ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}${fld('Unit','unit',it.unit,{opts:DB.units})}${fld('Description','desc',it.desc,{full:1})}
+      ${fld('Unit Cost','cost',it.cost,{type:'number',step:'0.01'})}${fld('Price','price',it.price,{type:'number',step:'0.01'})}
+      ${fld('Opening Stock','open',it.open,{type:'number'})}${fld('Reorder Point','reorder',it.reorder,{type:'number'})}
+      ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}
+      ${isMade(it)?fld('Recipe No. (Orgatex)','recipe',it.recipe):fld('Shade / Colour','shade',it.shade)}
+      ${isMade(it)?fld('Shade / Colour','shade',it.shade):'<div></div>'}
+      ${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
+  }else if(t==='Bill of Materials'){
+    const mats=DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product');
+    body=`<div class="note">The Orgatex recipe: raw yarn, dyes and chemicals per one ${esc(it.unit||'unit')}, plus cones and boxes.</div><div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / ${esc(it.unit||'unit')}</th><th class="num">Unit Cost</th><th class="num">Line</th><th></th></tr></thead><tbody>${it.bom.map((b,i)=>{const c=byId(DB.items,b.id);const uc=c?unitCost(c):0;return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td class="num">${money(uc)}</td><td class="num">${money(uc*num(b.qty))}</td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div><div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
+  }else{
+    const tot=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
+    body=`<div class="note">Steps and hours per unit, in the order the work runs (per one ${esc(it.unit||'unit')}).</div>
+      <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
+      <div class="h2">Item routing steps</div><div class="scroll"><table><thead><tr><th>Work Center</th><th class="num">Hours Per Unit</th><th></th></tr></thead><tbody>${it.routing.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td><span class="sw" style="background:${w?w.color:'#888'}"></span>${esc(w?w.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
+      <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`;
+  }
+  const c=itemCost(it),st=isNew?null:status(it),s=DB.settings;
+  const side=`<div class="h2">${esc(it.name||'New item')}</div><div class="note">${esc([it.code,it.type,it.cat].filter(Boolean).join(' – '))}</div>
+    ${it.recipe?`<div class="note">Recipe <b style="color:var(--amber)">${esc(it.recipe)}</b>${it.shade?' · shade '+esc(it.shade):''}</div>`:''}
+    ${isMade(it)?'<div class="note">Made here: Bill of Materials + Routing tabs</div>':''}
+    ${st?`<div><span class="tag t-${st}">${st}</span></div>`:''}
+    <div class="kpis"><div class="kpi"><b>${num(it.open)}</b><span>On hand</span></div><div class="kpi"><b>${money(unitCost(it))}</b><span>Cost</span></div><div class="kpi"><b>${num(it.price)?money(it.price):'—'}</b><span>Price</span></div></div>
+    <div class="pic">${it.pic?`<img src="${it.pic}">`:'No picture'}</div><div class="btns"><button class="btn sec" data-act="pic-add">Add Picture</button><button class="btn sec" data-act="pic-del">Remove</button></div>
+    <div class="h2">Cost per unit</div>
+    <div class="row2"><span>Materials</span><b>${money(c.mat)}</b></div>
+    <div class="row2"><span>Labour (${c.hrs.toFixed(2)} h × ${money(s.labourRate)})</span><b>${money(c.lab)}</b></div>
+    <div class="row2"><span>Overhead (${s.overheadPct}% of labour)</span><b>${money(c.ovh)}</b></div>
+    <div class="row2 tot"><span>Cost</span><b>${money(isMade(it)?c.cost:num(it.cost))}</b></div>`;
+  return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div>${tabs}<div class="pbody"><div class="idetail"><div class="dcol">${body}${acts}</div><div class="scol">${side}</div></div></div></section>`;
+}
+/* ================= Phase 2: Orders, Floor, Pipeline ================= */
+const isWork=d=>new Date(d).getDay()!==5;
+function nextWork(d){let x=new Date(d);while(!isWork(x))x.setDate(x.getDate()+1);return x}
+function addWorkDays(d,n){let x=new Date(d),c=0;while(c<n){x.setDate(x.getDate()+1);if(isWork(x))c++}return x}
+const ymd=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const fmtD=d=>{if(!d)return'';const x=new Date(d);return String(x.getMonth()+1).padStart(2,'0')+'/'+String(x.getDate()).padStart(2,'0')+'/'+x.getFullYear()};
+const partyName=o=>{const p=o.customer?byId(DB.customers,o.customer):o.supplier?byId(DB.suppliers,o.supplier):null;return p?p.name:''};
+const balOf=o=>orderTotal(o)-(o.payments||[]).reduce((a,p)=>a+num(p.amount),0);
+function nextNum(type){
+  const pre={Quote:'Q-',Invoice:'INV-','Work Order':'WO-','Purchase Order':'PO-'}[type];
+  const nums=DB.orders.filter(o=>o.num.startsWith(pre)).map(o=>num(o.num.replace(/\D/g,'')));
+  return pre+(Math.max(1000,...nums)+1);
+}
+function blankOrder(type){
+  const c=DB.customers[0],s=DB.suppliers[0],d=DB.settings;
+  return {id:'',num:nextNum(type),type,customer:type==='Purchase Order'?'':(c?c.id:''),supplier:type==='Purchase Order'?(s?s.id:''):'',
+    status:type==='Quote'?'Draft':type==='Purchase Order'?'On order':'Released',date:ymd(d.sampleMode==='Yes'?d.sampleAnchor:new Date()),
+    due:ymd(addWorkDays(d.sampleMode==='Yes'?d.sampleAnchor:new Date(),num(d.dueDays))),shade:'',recipe:'',machine:'',coneLength:'',notes:'',lines:[],payments:[],steps:[]};
+}
+function orderCost(o){return (o.lines||[]).reduce((a,l)=>{const it=byId(DB.items,l.item);return a+num(l.qty)*(it?unitCost(it):0)},0)}
+function scheduleOrder(o){
+  const caps={};
+  const capOf=(wc,date)=>{caps[wc]=caps[wc]||{};if(caps[wc][date]===undefined){const w=byId(DB.workCenters,wc);caps[wc][date]=num(w?w.hours:8)||8}return caps[wc][date]};
+  let cursor=new Date(o.date);
+  if(!isWork(cursor))cursor=nextWork(cursor);
+  const steps=[];
+  (o.lines||[]).forEach(l=>{
+    const it=byId(DB.items,l.item);if(!it)return;
+    (it.routing||[]).forEach(r=>{
+      let need=num(r.hours)*num(l.qty);if(need<=0)return;
+      const d=new Date(cursor);const days=[];let guard=0;
+      while(need>1e-9&&guard++<500){
+        if(!isWork(d)){d.setDate(d.getDate()+1);continue}
+        const key=ymd(d),cap=capOf(r.wc,key);
+        if(cap<=1e-9){d.setDate(d.getDate()+1);continue}
+        const take=Math.min(need,cap);
+        caps[r.wc][key]=cap-take;days.push({day:key,hours:take});need-=take;
+        if(need>1e-9)d.setDate(d.getDate()+1);
+      }
+      const end=days.length?days[days.length-1].day:ymd(cursor);
+      steps.push({id:uid('st'),wc:r.wc,item:it.id,qty:num(l.qty),hours:num(r.hours)*num(l.qty),days,day:days.length?days[0].day:ymd(cursor),endDay:end,done:false});
+      cursor=new Date(end);
+      if(!isWork(cursor))cursor=nextWork(cursor);
+    });
+  });
+  return {steps,finish:steps.length?steps[steps.length-1].endDay:ymd(o.date)};
+}
+function makeSteps(o){return scheduleOrder(o).steps}
+function hoursOn(s,day){const d=(s.days||[]).find(x=>x.day===day);return d?d.hours:0}
+function onDay(s,day){return (s.days||[]).some(x=>x.day===day)}
+function stepState(o,s,day){
+  if(s.done)return 'done';
+  const short=(o.lines||[]).some(l=>{const it=byId(DB.items,l.item);if(!it)return false;
+    if(!isMade(it))return num(it.open)<num(l.qty);
+    return (it.bom||[]).some(b=>{const c=byId(DB.items,b.id);return c&&num(c.open)<num(b.qty)*num(l.qty)})});
+  if(short)return 'wait';
+  const today=ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
+  if((day||s.day)<today)return 'late';
+  return 'sched';
+}
+function shiftDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return ymd(x)}
+function moveStep(o,st,wc,day){
+  const off=Math.round((new Date(day)-new Date(st.day))/864e5);
+  st.wc=wc;
+  st.days=(st.days||[{day:st.day,hours:st.hours}]).map(sg=>({day:shiftDays(sg.day,off),hours:sg.hours}));
+  st.day=st.days.length?st.days[0].day:day;
+  st.endDay=st.days.length?st.days[st.days.length-1].day:day;
+  o.due=o.steps&&o.steps.length?o.steps[o.steps.length-1].endDay:o.due;
+  return st;
+}
+/* ---------- Orders ---------- */
+const OTYPES=['All','Quotes','Invoices','Work Orders','Purchases'];
+const TYPEOF={Quotes:'Quote',Invoices:'Invoice','Work Orders':'Work Order','Purchases':'Purchase Order'};
+function viewOrders(){
+  const filt=ui.ofilter||'All',sel=ui.sel.orders,cur=ui.draft.orders;
+  const want=TYPEOF[filt];
+  const rows=DB.orders.filter(o=>!want||o.type===want);
+  const cols=[{k:'num',label:'Order #'},{k:'date',label:'Order Date',fmt:fmtD,nosearch:1},
+    {k:'type',label:'Type',nosearch:1},{k:'party',label:'Customer/Supplier',get:partyName},
+    {k:'tot',label:'Total',num:1,get:orderTotal,fmt:money,nosearch:1},{k:'status',label:'Status'}];
+  const tabs=`<div class="tabs">${OTYPES.map(t=>`<button data-ofilter="${t}" class="${filt===t?'on':''}">${t} ${t==='All'?DB.orders.length:DB.orders.filter(o=>o.type===TYPEOF[t]).length}</button>`).join('')}</div>`;
+  const newMenu=`<div class="toolbar"><span class="lbl">New</span>${['Quote','Invoice','Work Order','Purchase Order'].map(t=>`<button class="btn sec" data-newo="${t}">+ ${t}</button>`).join('')}<span class="note">${rows.length} shown</span></div>`;
+  const left=`<section class="panel"><div class="phead">Orders</div>${tabs}<div class="pbody tight">${table('orders',cols,rows)}${newMenu}</div></section>`;
+  return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${cur?orderDetail(cur,sel==='new'):panel('Order Details','<div class="empty">Select an order or press New</div>')}</div></div>`;
+}
+function orderDetail(o,isNew){
+  const isPO=o.type==='Purchase Order',c=orderTotal(o),paid=(o.payments||[]).reduce((a,p)=>a+num(p.amount),0);
+  const statuses={Quote:['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],Invoice:['Unpaid','Part paid','Paid'],'Purchase Order':['On order','Received']}[o.type]||[];
+  const items=DB.items.filter(i=>isPO?i.type!=='Finished product':i.type==='Finished product'||i.type==='Raw yarn');
+  const lines=`<div class="scroll"><table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th><th></th></tr></thead><tbody>${(o.lines||[]).map((l,i)=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td><td class="num"><input style="width:80px" type="number" step="0.01" value="${l.price}" data-olp="${i}"></td><td class="num">${money(num(l.qty)*num(l.price))}</td><td><button class="clr" data-oldel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>'}</tbody></table></div>
+    <div class="mini"><select id="oline">${items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button></div>`;
+  const extra=`<div class="form">${fld('Shade / Colour','shade',o.shade)}${fld('Recipe No. (Orgatex)','recipe',o.recipe)}${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}${fld('Cone Length','coneLength',o.coneLength)}</div>`;
+  const pays=`<div class="h2">Payments</div>${(o.payments||[]).map((p,i)=>`<div class="row2"><span>${fmtD(p.date)} · ${esc(p.method||'')}</span><b>${money(p.amount)}</b></div>`).join('')||'<div class="note">No payments yet.</div>'}
+    <div class="mini"><input type="date" id="pdate" value="${ymd(DB.settings.sampleAnchor)}"><input type="number" id="pamt" placeholder="Amount" step="0.01"><select id="pmeth">${DB.payMethods.map(m=>`<option>${esc(m)}</option>`).join('')}</select><button class="btn" data-act="pay-add">Record</button></div>`;
+  const acts=`<div class="btns"><button class="btn" data-act="order-save">Save</button>${isNew?'':'<button class="btn sec" data-act="order-del">Delete</button>'}
+    ${o.type==='Quote'&&!isNew?'<button class="btn sec" data-act="to-wo">Make Work Order</button>':''}
+    ${(o.type==='Work Order'||o.type==='Quote')&&!isNew?'<button class="btn sec" data-act="to-inv">Make Invoice</button>':''}
+    ${o.type==='Work Order'&&!isNew?'<button class="btn sec" data-act="wo-complete">Complete</button>':''}
+    ${isNew?'':'<button class="btn sec" data-act="order-print">Print</button>'}</div>`;
+  return `<section class="panel"><div class="phead">${isNew?'New '+o.type:o.type+' '+esc(o.num)}</div><div class="pbody">
+    <div class="form">${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
+      ${isPO?fld('Supplier','supplier',o.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),req:1}):fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1})}
+      ${isPO?'<div></div>':''}
+      ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}</div>
+    ${extra}
+    <div class="h2">Lines</div>${lines}
+    <div class="totals"><div class="row2"><span>Subtotal</span><b>${money((o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0))}</b></div>
+      <div class="row2"><span>${esc(DB.settings.taxName)} ${DB.settings.useTax==='Yes'?'('+DB.settings.taxPct+'%)':'(off)'}</span><b>${money(c-(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0))}</b></div>
+      <div class="row2 tot"><span>Total</span><b>${money(c)}</b></div>
+      <div class="row2"><span>Payments (${(o.payments||[]).length})</span><b>${money(paid)}</b></div>
+      <div class="row2 tot"><span>Balance</span><b>${money(c-paid)}</b></div></div>
+    ${pays}${acts}</div></section>`;
+}
+function printOrder(o,skip){
+  const s=DB.settings,p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
+  const sub=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0),tot=orderTotal(o);
+  const paid=(o.payments||[]).reduce((a,x)=>a+num(x.amount),0);
+  $('#printdoc').innerHTML=`<div class="hdr"><div>${s.logo?`<img src="${s.logo}">`:''}
+      <h2 style="margin:6px 0 2px">${esc(s.company)}</h2>
+      <div>${esc(s.address||'')}</div><div>${esc(s.phone||'')} ${esc(s.email||'')}</div></div>
+    <div style="text-align:right"><div style="font-size:16px;font-weight:800">${esc(o.type.toUpperCase())}</div>
+      <div>${esc(o.num)}</div><div>Date ${fmtD(o.date)}</div><div>Due ${fmtD(o.due)}</div><div>Status ${esc(o.status)}</div></div></div>
+    <div class="ph">${esc(o.type)} ${esc(o.num)}</div>
+    <div style="display:flex;gap:24px;margin:10px 0">
+      <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
+      <div><b>Details</b><br>Shade: ${esc(o.shade||'')}<br>Recipe: ${esc(o.recipe||'')}<br>Machine: ${esc(o.machine||'')}<br>Cone length: ${esc(o.coneLength||'')}</div></div>
+    <table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td class="num">${money(l.price)}</td><td class="num">${money(num(l.qty)*num(l.price))}</td></tr>`}).join('')}</tbody></table>
+    <div class="tot"><div><span>Subtotal</span><span>${money(sub)}</span></div>
+      <div><span>${esc(s.taxName)}</span><span>${money(tot-sub)}</span></div>
+      <div class="b"><span>Total</span><span>${money(tot)}</span></div>
+      <div><span>Paid</span><span>${money(paid)}</span></div>
+      <div class="b"><span>Balance</span><span>${money(tot-paid)}</span></div></div>
+    ${o.notes?`<p style="margin-top:12px">${esc(o.notes)}</p>`:''}`;
+  if(!skip)window.print();
+}
+/* ---------- Floor ---------- */
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const money0=n=>(Math.round(num(n))||0).toLocaleString('en-US')+' '+cur();
+const todayStr=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
+const shortDay=d=>{const x=new Date(d);return DOW[x.getDay()]+' '+(x.getMonth()+1)+'/'+x.getDate()};
+const mdy=d=>{const x=new Date(d);return MON[x.getMonth()]+' '+x.getDate()};
+function woShortList(o){
+  const out=[];
+  (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(!it)return;
+    if(!isMade(it)){if(num(it.open)<num(l.qty))out.push({name:it.name,need:num(l.qty)-num(it.open)})}
+    else (it.bom||[]).forEach(b=>{const c=byId(DB.items,b.id);if(c&&num(c.open)<num(b.qty)*num(l.qty))out.push({name:c.name,need:num(b.qty)*num(l.qty)-num(c.open)})})});
+  return out;
+}
+function floorState(o,s,day){
+  const st=stepState(o,s,day);
+  if(st!=='sched')return st;
+  return day===todayStr()?'ontrack':'sched';
+}
+
+function weekStart(off){
+  const a=new Date(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
+  a.setDate(a.getDate()+off*14);
+  while(a.getDay()!==6)a.setDate(a.getDate()-1);
+  a.setHours(0,0,0,0);
+  return a;
+}
+function viewFloor(){
+  const off=ui.weekOff||0,start=weekStart(off),days=[];
+  for(let i=0;i<14;i++){const d=new Date(start);d.setDate(d.getDate()+i);if(d.getDay()!==5)days.push(ymd(d))}
+  const todayS=todayStr();
+  const steps=[];DB.orders.filter(o=>o.type==='Work Order').forEach(o=>(o.steps||[]).forEach(s=>steps.push({...s,o})));
+  const wos=DB.orders.filter(o=>o.type==='Work Order'),open=wos.filter(o=>o.status!=='Done');
+  const openVal=open.reduce((a,o)=>a+orderTotal(o),0);
+  const cut=shiftDays(todayS,-30),dueIn=wos.filter(o=>o.due>=cut&&o.due<=todayS);
+  const onTime=dueIn.filter(o=>o.status==='Done').length;
+  const pct=dueIn.length?Math.round(onTime/dueIn.length*100):100;
+  const inProd=open.filter(o=>o.status==='In progress').length;
+  const busy=DB.workCenters.filter(w=>steps.some(s=>{if(s.wc!==w.id||!onDay(s,todayS))return false;const st=stepState(s.o,s,todayS);return st!=='wait'&&st!=='done'})).length;
+  const shortWOs=open.filter(o=>woShortList(o).length).length;
+  const shortItems=DB.items.filter(i=>status(i)==='SHORT').length;
+  const stockVal=DB.items.reduce((a,i)=>a+num(i.open)*unitCost(i),0);
+  const rawVal=DB.items.filter(i=>i.type!=='Finished product').reduce((a,i)=>a+num(i.open)*unitCost(i),0);
+  const finVal=stockVal-rawVal;
+  const mth=todayS.slice(0,7);
+  const invs=DB.orders.filter(o=>o.type==='Invoice'&&(o.date||'').slice(0,7)===mth);
+  const rev=invs.reduce((a,o)=>a+orderTotal(o),0),cost=invs.reduce((a,o)=>a+orderCost(o),0);
+  const gm=rev?Math.round((rev-cost)/rev*100):0;
+  const kpi=(k,v,cap,warn)=>`<div class="kpi${warn?' warn':''}"><span class="k">${k}</span><b>${v}</b><span class="cap">${cap}</span></div>`;
+  const kpis=`<div class="kpis6">
+    ${kpi('On-time (30 days)',dueIn.length?pct+'%':'—',dueIn.length?`${onTime} of ${dueIn.length} work orders on time`:'no work orders due in the last 30 days')}
+    ${kpi('Open orders',open.length,`${money0(openVal)} to build and ship`)}
+    ${kpi('In production',inProd+(inProd===1?' WO':' WOs'),`${busy} of ${DB.workCenters.length} work centers busy now`)}
+    ${kpi('Material shortages',shortItems,`${shortWOs} work order${shortWOs===1?'':'s'} waits for material`,1)}
+    ${kpi('Stock value',money0(stockVal),`raw ${money0(rawVal)} · finished ${money0(finVal)}`)}
+    ${kpi('Gross margin (month)',gm+'%',`on ${money0(rev)} invoiced this month`,1)}</div>`;
+  const range=days.length?`(${mdy(days[0])} – ${mdy(days[days.length-1])})`:'';
+  const barHtml=(s,day,hrs)=>{const st=floorState(s.o,s,day),it=byId(DB.items,s.item);
+    return `<div class="bar ${st}" draggable="true" data-drag="${s.o.id}|${s.id}" data-bar="${s.o.id}" title="${esc(s.o.num)} · ${esc(it?it.name:'')} · ${hrs.toFixed(2)} h of ${num(s.hours).toFixed(2)} h · ${esc(s.o.status)}">${esc(s.o.num)} · ${esc(it?it.name:'')}${num(s.qty)?' ×'+num(s.qty):''}</div>`};
+  const head=`<tr><th>Work center</th>${days.map(d=>`<th class="dayc">${shortDay(d)}</th>`).join('')}<th class="loadh">Load</th></tr>`;
+  const rows=DB.workCenters.map(w=>{
+    const map={};days.forEach(d=>{map[d]=steps.filter(s=>s.wc===w.id&&onDay(s,d))});
+    let cells='',i=0;
+    while(i<days.length){
+      const set=map[days[i]];
+      if(set.length===1){
+        let j=i+1;while(j<days.length&&map[days[j]].length===1&&map[days[j]][0]===set[0])j++;
+        const s=set[0],hrs=days.slice(i,j).reduce((a,d)=>a+hoursOn(s,d),0);
+        cells+=`<td class="cell" colspan="${j-i}" data-drop="${w.id}|${days[i]}">${barHtml(s,days[i],hrs)}</td>`;
+        i=j;
+      }else{
+        cells+=`<td class="cell" data-drop="${w.id}|${days[i]}">${set.map(s=>barHtml(s,days[i],hoursOn(s,days[i]))).join('')}</td>`;
+        i++;
+      }
+    }
+    const hrs=steps.filter(s=>s.wc===w.id).reduce((a,s)=>a+days.reduce((b,d)=>b+hoursOn(s,d),0),0);
+    const cap=days.length*(num(w.hours)||8),load=cap?Math.round(hrs/cap*100):0;
+    return `<tr><td class="wcc"><span class="sw" style="background:${w.color}"></span>${esc(w.name)}</td>${cells}<td class="loadc">${load}%</td></tr>`;
+  }).join('');
+  const legend=`<div class="legend"><span><i class="lg ontrack"></i>on track</span><span><i class="lg sched"></i>scheduled</span><span><i class="lg late"></i>rush / late</span><span><i class="lg wait"></i>waiting for material</span><span><i class="lg done"></i>done</span></div>`;
+  const pickWO=ui.boardWO?DB.orders.find(o=>o.id===ui.boardWO):null;
+  const card=pickWO?`<div class="wohint"><b>${esc(pickWO.num)}</b> · ${esc(partyName(pickWO))} · ${esc(pickWO.status)} · due ${fmtD(pickWO.due)} · ${(pickWO.steps||[]).length} operations · ${money(orderTotal(pickWO))}</div>`:'';
+  return `<section class="panel"><div class="phead">Floor</div><div class="pbody">${kpis}
+    <div class="toolbar boardhead"><span class="bhtitle">Production board · work centers × days ${range}</span>
+      <button class="btn sec" data-week="-1">◀ Prev</button><button class="btn sec" data-week="0">This Week</button><button class="btn sec" data-week="1">Next ▶</button>
+      <button class="btn sec" data-boardwo="1">Open Work Order</button></div>
+    <div class="scroll"><table class="floor"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
+    ${legend}${card}
+    <div class="note">Click a bar to see its work order here · drag it to another day or work center to move it · Open Work Order shows it on Orders</div></div></section>`;
+}
+/* ---------- Pipeline ---------- */
+function pipelineStage(o){
+  if(o.type==='Quote')return o.status==='Accepted'?'Ordered':'Quoted';
+  if(o.type==='Work Order'){
+    if(woShortList(o).length)return 'Materials';
+    if(o.status==='Done')return 'QC & Ship';
+    return 'In production';
+  }
+  if(o.type==='Invoice'){return balOf(o)<=0?'Paid':'Invoiced'}
+  return 'Ordered';
+}
+function nextStepText(o){
+  const st=pipelineStage(o);
+  if(st==='Quoted')return 'Make the invoice';
+  if(st==='Ordered')return 'Release the work orders';
+  if(st==='Materials'){const sh=woShortList(o);return `Waiting for ${sh.length} material${sh.length===1?'':'s'} (${sh[0]?sh[0].name:''}${sh.length>1?' +'+(sh.length-1):''})`}
+  if(st==='In production'){const tot=(o.steps||[]).length,done=(o.steps||[]).filter(s=>s.done).length;return `${done} of ${tot} work orders done`}
+  if(st==='QC & Ship')return 'Make the invoice';
+  if(st==='Invoiced')return 'Collect payment';
+  return 'Paid';
+}
+function viewPipeline(){
+  const stages=['Quoted','Ordered','Materials','In production','QC & Ship','Invoiced','Paid'];
+  const label={Paid:'Paid · last 30 days'};
+  const orders=DB.orders.filter(o=>o.type!=='Purchase Order');
+  const st={};orders.forEach(o=>{const k=pipelineStage(o);(st[k]=st[k]||[]).push(o)});
+  const colsHtml=stages.map(k=>{
+    const list=(st[k]||[]).slice().sort((a,b)=>String(a.due).localeCompare(String(b.due)));
+    const val=list.reduce((a,o)=>a+orderTotal(o),0);
+    return `<div class="stage"><div class="stname">${(label[k]||k).toUpperCase()}</div><div class="stnum">${list.length}</div><div class="stval">${money(val)}</div>
+      <div class="stlist">${list.slice(0,5).map(o=>`<div data-row="pipeline|${o.id}">${esc(o.num)} · ${esc(partyName(o))}</div>`).join('')}</div>
+      ${list.length>5?`<div class="stmore">+${list.length-5} more</div>`:''}</div>`;
+  }).join('');
+  const open=orders.filter(o=>pipelineStage(o)!=='Paid').slice().sort((a,b)=>String(a.due).localeCompare(String(b.due)));
+  const cols=[{k:'num',label:'Order'},{k:'party',label:'Customer',get:partyName},
+    {k:'due',label:'Due',get:o=>shortDay(o.due),nosearch:1},
+    {k:'val',label:'Value',num:1,get:orderTotal,fmt:money,nosearch:1},
+    {k:'stage',label:'Stage',get:pipelineStage},{k:'next',label:'Next step',get:nextStepText,nosearch:1}];
+  return `<section class="panel"><div class="phead">Pipeline</div><div class="pbody">
+    <div class="h2">Order to cash · every open order, stage by stage</div>
+    <div class="stages">${colsHtml}</div>
+    <div class="h2">Open orders · next step <span class="hsub">(click an order to open it)</span></div>
+    <div class="pbody tight">${table('pipeline',cols,open)}</div></div></section>`;
+}
+/* ================= Phase 3: Planning, Ledger, People, Reports ================= */
+const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
+/* ---------- Ledger ---------- */
+const blankLedger=()=>({id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:'',notes:''});
+function viewLedger(){
+  const sel=ui.sel.ledger;
+  if(!ui.draft.ledger)ui.draft.ledger=blankLedger();
+  const cur=ui.draft.ledger;
+  const cols=[{k:'ref',label:'Reference'},
+    {k:'date',label:'Entry Date',fmt:fmtD,nosearch:1},
+    {k:'dir',label:'Direction',nosearch:1,html:e=>`<b style="color:${e.dir==='In'?'#2e9e63':'#d93a3a'}">${esc(e.dir)}</b>`},
+    {k:'cat',label:'Category'},
+    {k:'partyName',label:'Party',get:e=>e.customer||e.supplierName||''},
+    {k:'amount',label:'Amount',num:1,fmt:money,nosearch:1}];
+  const list=(DB.ledger||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  const left=panel('Money Entries',`<div class="pbody tight">${table('ledger',cols,list)}</div>`);
+  const form=`<section class="panel"><div class="phead">Money Entry Details</div>
+    <div class="toolbar"><button class="btn" data-act="ledger-new">+ New</button><button class="btn sec" data-act="ledger-save">Save</button>${cur.id?'<button class="btn del" data-act="ledger-del">Delete</button>':''}</div>
+    <div class="pbody"><div class="form">
+      ${fld('Entry Date','date',cur.date,{type:'date',req:1,full:1})}
+      ${fld('Direction','dir',cur.dir,{opts:['In','Out'],req:1})}${fld('Category','cat',cur.cat,{opts:DB.moneyCats,req:1})}
+      ${fld('Party','customer',cur.customer||cur.supplierName||'',{opts:DB.customers.map(c=>c.name).concat(DB.suppliers.map(s=>s.name)),blank:1})}
+      ${fld('Reference','ref',cur.ref)}
+      ${fld('Amount','amount',cur.amount,{type:'number',step:'0.01',req:1})}${fld('Method','method',cur.method,{opts:DB.payMethods})}
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div></div></section>`;
+  const mth=today().slice(0,7),rows=(DB.ledger||[]).filter(e=>(e.date||'').slice(0,7)===mth);
+  const inn=rows.filter(e=>e.dir==='In').reduce((a,e)=>a+num(e.amount),0),out=rows.filter(e=>e.dir==='Out').reduce((a,e)=>a+num(e.amount),0);
+  const box=`<section class="panel"><div class="phead">This Month</div><div class="pbody">
+    <div class="row2"><span>Month</span><b>${MON[+mth.slice(5,7)-1]} ${mth.slice(0,4)}</b></div>
+    <div class="row2"><span>Money in</span><b>${money(inn)}</b></div>
+    <div class="row2"><span>Money out</span><b>${money(out)}</b></div>
+    <div class="row2"><span>Net (in - out)</span><b style="color:${inn-out<0?'#d93a3a':'#2e9e63'}">${money(inn-out)}</b></div>
+    <div class="row2"><span>Entries</span><b>${rows.length}</b></div></div></section>`;
+  return `<div class="ledgrid"><div class="lg1">${left}</div><div class="lg2">${form}</div><div class="lg3">${box}</div></div>`;
+}
+/* ---------- People ---------- */
+function viewPeople(){
+  const sel=ui.sel.people,cur=ui.draft.people;
+  const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
+    {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
+    {k:'rate',label:'Hourly Rate',num:1,fmt:money}];
+  const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}</div>`);
+  const mid=cur?`<section class="panel"><div class="phead">Employee Details</div>
+    <div class="toolbar"><button class="btn" data-act="person-new">+ New</button><button class="btn sec" data-act="person-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
+    <div class="pbody"><div class="form">
+      ${fld('Employee Name','name',cur.name,{req:1,full:1})}
+      ${fld('Role','role',cur.role,{opts:DB.roles,blank:1})}${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1})}
+      ${fld('Hourly Rate','rate',cur.rate,{type:'number',step:'0.01',req:1})}${fld('Start Date','start',cur.start,{type:'date'})}
+      ${fld('Phone','phone',cur.phone)}
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div></div></section>`
+    :panel('Employee Details','<div class="empty">Select a person or press New</div>');
+  const te=(DB.timeEntries||[]).filter(t=>cur&&t.emp===cur.id).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const rows=te.map(t=>{const o=DB.orders.find(x=>x.id===t.order);return `<tr data-tesel="${t.id}" class="${ui.tesel===t.id?'sel':''}"><td>${fmtD(t.date)}</td><td>${esc(o?o.num:'')}</td><td class="num">${num(t.hours).toFixed(1)}</td><td>${esc(t.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No time entries yet</td></tr>';
+  const hrs=te.reduce((a,t)=>a+num(t.hours),0);
+  const right=cur?`<section class="panel"><div class="phead">Time Entries</div>
+    <div class="toolbar"><button class="btn" data-act="te-new">+ New</button><button class="btn sec" data-act="te-add">Save</button><button class="btn del" data-act="te-del">Delete</button></div>
+    <div class="pbody"><div class="form">
+      <div class="fld"><label>Work Date *</label><input type="date" id="tedate" value="${today()}"></div>
+      <div class="fld"><label>WO No</label><select id="teorder"><option value="">No order</option>${DB.orders.filter(o=>o.type==='Work Order').map(o=>`<option value="${o.id}">${esc(o.num)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Hours *</label><input type="number" id="tehours" step="0.25" placeholder="0"></div>
+      <div class="fld"><label>Notes</label><input id="tenotes" placeholder="Notes"></div></div>
+      <div class="h2">Employee time entries · ${hrs.toFixed(1)} h</div>
+      <div class="scroll"><table><thead><tr><th>Work Date</th><th>WO No</th><th class="num">Hours</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table></div>
+    </div></section>`:panel('Time Entries','<div class="empty">Select a person first</div>');
+  return `<div class="peoplegrid"><div class="pg1">${left}</div><div class="pg2">${mid}</div><div class="pg3">${right}</div></div>`;
+}
+/* ---------- Reports ---------- */
+function viewReports(){
+  const base=ui.rmonth||today().slice(0,7);
+  const months=[];
+  for(let i=5;i>=0;i--){const d=new Date(base+'-01T12:00:00');d.setMonth(d.getMonth()-i);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
+  const led=DB.ledger||[];
+  const sum=(m,cat,dir)=>led.filter(e=>(e.date||'').slice(0,7)===m&&(e.cat||'Other')===cat&&e.dir===dir).reduce((a,e)=>a+num(e.amount),0);
+  const inCats=Array.from(new Set(led.filter(e=>e.dir==='In').map(e=>e.cat||'Other'))).sort();
+  const outCats=Array.from(new Set(led.filter(e=>e.dir==='Out').map(e=>e.cat||'Other'))).sort();
+  const tIn=months.map(m=>inCats.reduce((a,c)=>a+sum(m,c,'In'),0));
+  const tOut=months.map(m=>outCats.reduce((a,c)=>a+sum(m,c,'Out'),0));
+  const row=(cat,dir)=>`<tr><td>${esc(cat)}</td>${months.map(m=>{const v=sum(m,cat,dir);return `<td class="num">${v?money(v):'–'}</td>`}).join('')}</tr>`;
+  const pl=`<div class="scroll"><table><thead><tr><th>Profit &amp; loss</th>${months.map(m=>`<th class="num">${MON[+m.slice(5,7)-1]} ${m.slice(0,4)}</th>`).join('')}</tr></thead><tbody>
+    <tr class="grp"><td colspan="7">Money in</td></tr>${inCats.map(c=>row(c,'In')).join('')}
+    <tr class="totrow"><td>Total in</td>${tIn.map(v=>`<td class="num">${money(v)}</td>`).join('')}</tr>
+    <tr class="grp"><td colspan="7">Money out</td></tr>${outCats.map(c=>row(c,'Out')).join('')}
+    <tr class="totrow"><td>Total out</td>${tOut.map(v=>`<td class="num">${money(v)}</td>`).join('')}</tr>
+    <tr class="totrow"><td>Net (in - out)</td>${months.map((m,i)=>`<td class="num" style="color:${tIn[i]-tOut[i]<0?'#d93a3a':'#2e9e63'}">${money(tIn[i]-tOut[i])}</td>`).join('')}</tr></tbody></table></div>`;
+  const te=(DB.timeEntries||[]).filter(t=>(t.date||'').slice(0,7)===base);
+  const wkStartOf=d=>{const x=new Date(d);const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return ymd(x)};
+  const otBy={};te.forEach(t=>{const k=t.emp+'|'+wkStartOf(t.date);otBy[k]=(otBy[k]||0)+num(t.hours)});
+  const otOf={};Object.keys(otBy).forEach(k=>{const emp=k.split('|')[0];otOf[emp]=(otOf[emp]||0)+Math.max(0,otBy[k]-40)});
+  const byEmp={};te.forEach(t=>{byEmp[t.emp]=(byEmp[t.emp]||0)+num(t.hours)});
+  const empRows=Object.keys(byEmp).map(id=>{const e=byId(DB.employees,id);const h=byEmp[id],o=otOf[id]||0,r=num(e?e.rate:0);
+    return {name:e?e.name:'?',h,o,r,cost:h*r+o*r*0.5,wc:e?e.wc:''}}).sort((a,b)=>b.h-a.h);
+  const tH=empRows.reduce((a,x)=>a+x.h,0),tO=empRows.reduce((a,x)=>a+x.o,0),tC=empRows.reduce((a,x)=>a+x.cost,0);
+  const hours=`<div class="scroll"><table><thead><tr><th>Employee</th><th class="num">Hours</th><th class="num">Overtime</th><th class="num">Rate</th><th class="num">Labour cost</th></tr></thead><tbody>
+    ${empRows.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.h.toFixed(1)}</td><td class="num">${x.o?x.o.toFixed(1):'–'}</td><td class="num">${money(x.r)}</td><td class="num">${money(x.cost)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No time entries this month</td></tr>'}
+    <tr class="totrow"><td>Total (${empRows.length} people)</td><td class="num">${tH.toFixed(1)}</td><td class="num">${tO?tO.toFixed(1):'–'}</td><td class="num"></td><td class="num">${money(tC)}</td></tr></tbody></table></div>`;
+  const byWC={};empRows.forEach(x=>{const k=x.wc||'';byWC[k]=byWC[k]||{h:0,o:0,cost:0};byWC[k].h+=x.h;byWC[k].o+=x.o;byWC[k].cost+=x.cost});
+  const wcRows=Object.keys(byWC).map(k=>{const w=byId(DB.workCenters,k);return {name:w?w.name:'Office / other',...byWC[k]}}).sort((a,b)=>b.h-a.h);
+  const wc=`<div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours</th><th class="num">Overtime</th><th class="num">Labour cost</th></tr></thead><tbody>
+    ${wcRows.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.h.toFixed(1)}</td><td class="num">${x.o?x.o.toFixed(1):'–'}</td><td class="num">${money(x.cost)}</td></tr>`).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No hours this month</td></tr>'}</tbody></table></div>`;
+  return `<div class="repgrid"><div class="rg1"><section class="panel"><div class="phead">Profit &amp; loss by month (money in / out, from the Ledger)</div><div class="pbody">${pl}
+    <div class="note">Cash basis: what came in and went out of the bank each month. Categories come from Admin &gt; Money Categories; add a row here for any new one.</div></div></section></div>
+    <div class="rg2"><section class="panel"><div class="phead">Monthly hours</div><div class="pbody">
+      <div class="toolbar"><span class="lbl">Month</span><button class="btn sec" data-rmonth="-1">◀</button><b>${MON[+base.slice(5,7)-1]} ${base.slice(0,4)}</b><button class="btn sec" data-rmonth="1">▶</button><button class="btn sec" data-act="print">Print</button></div>
+      ${hours}<div class="h2" style="margin-top:10px">Work center</div>${wc}
+      <div class="note">Overtime = hours over 40 in a Monday–Sunday week (the days inside the month). Labour cost = hours × rate + overtime × rate × 0.5</div></div></section></div></div>`;
+}
+/* ---------- Planning ---------- */
+function demandWeeks(){
+  const start=weekStart(0),weeks=[];
+  for(let i=0;i<Math.max(1,num(DB.settings.planWeeks));i++){const d=new Date(start);d.setDate(d.getDate()+i*7);weeks.push(ymd(d))}
+  return weeks;
+}
+function planningData(){
+  const weeks=demandWeeks(),start=weeks[0];
+  const wos=DB.orders.filter(o=>o.type==='Work Order'&&o.status!=='Done');
+  const demand={},perItem={};
+  wos.forEach(o=>{const startDay=(o.steps&&o.steps.length)?o.steps[0].day:o.date;const w=[...weeks].reverse().find(x=>startDay>=x)||weeks[0];
+    (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(!it)return;
+      perItem[l.item]=perItem[l.item]||{};
+      perItem[l.item][w]=(perItem[l.item][w]||0)+num(l.qty);
+      (it.bom||[]).forEach(b=>{demand[b.id]=demand[b.id]||{};demand[b.id][w]=(demand[b.id][w]||0)+num(b.qty)*num(l.qty)});
+      if(!isMade(it)){demand[l.item]=demand[l.item]||{};demand[l.item][w]=(demand[l.item][w]||0)+num(l.qty)}})});
+  return {weeks,perItem,demand};
+}
+function viewPlanning(){
+  const {weeks,perItem,demand}=planningData();
+  const prods=Object.keys(perItem);
+  const prodTable=`<div class="scroll"><table><thead><tr><th>Product</th>${weeks.map(w=>`<th class="num">${mdy(w)}</th>`).join('')}</tr></thead><tbody>
+    ${prods.map(id=>{const it=byId(DB.items,id);return `<tr><td>${esc(it?it.name:'?')}</td>${weeks.map(w=>`<td class="num">${num(perItem[id][w])||''}</td>`).join('')}</tr>`}).join('')||'<tr><td colspan="'+(weeks.length+1)+'" style="text-align:center;padding:12px">No open work orders</td></tr>'}</tbody></table></div>`;
+  const matIds=Object.keys(demand);
+  const rows=matIds.map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0),short=0;const cells=weeks.map(w=>{bal-=num(demand[id][w]||0);if(bal<0){short+=-bal}return bal});
+    return {it,id,cells,short,need:Math.max(0,Math.ceil(short/10)*10)}});
+  const matTable=`<div class="scroll"><table><thead><tr><th>Material</th>${weeks.map(w=>`<th class="num">${mdy(w)}</th>`).join('')}</tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${esc(r.it?r.it.name:'?')}</td>${r.cells.map(c=>`<td class="num" style="color:${c<0?'#e2564d':'#2e9e63'};font-weight:${c<0?'800':'400'}">${Math.round(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="'+(weeks.length+1)+'" style="text-align:center;padding:12px">Nothing to plan</td></tr>'}</tbody></table></div>`;
+  const buys=rows.filter(r=>r.need>0);
+  const supOf=r=>r.it&&r.it.supplier?byId(DB.suppliers,r.it.supplier):null;
+  const sups=new Set(buys.map(r=>(r.it.supplier||'')).filter(Boolean));
+  const total=buys.reduce((a,r)=>a+r.need*num(r.it.cost),0);
+  const buyTable=`<div class="scroll"><table><thead><tr><th>Material</th><th>Supplier</th><th class="num">Qty</th><th>Unit</th><th class="num">Unit cost</th><th class="num">Cost</th><th>Arrives</th></tr></thead><tbody>
+    ${buys.map(r=>{const s=supOf(r);const lead=num(s?s.leadDays:7);
+      return `<tr><td>${esc(r.it.name)}</td><td>${esc(s?s.name:'No supplier')}</td><td class="num">${r.need}</td><td>${esc(r.it.unit||'')}</td><td class="num">${money(r.it.cost)}</td><td class="num">${money(r.need*num(r.it.cost))}</td><td>${shortDay(ymd(addWorkDays(new Date(today()+'T00:00:00'),lead)))}</td></tr>`}).join('')||`<tr><td colspan="7" style="text-align:center;padding:12px">No shortages against the open work orders</td></tr>`}</tbody></table></div>`;
+  const line=buys.length?`<div class="toolbar" style="margin-top:10px"><b class="bhtitle">${sups.size} purchase order${sups.size===1?'':'s'} would cover every shortfall · ${money(total)} · ${buys.length} materials</b><button class="btn" data-act="make-pos">Create Purchase Orders</button></div>`:'';
+  return `<section class="panel"><div class="phead">Planning</div><div class="pbody">
+    <div class="plangrid"><div class="plg1"><div class="h2">Planned production by week (open work orders, units)</div>${prodTable}
+      <div class="note">Green = fits the work centers' hours that week · amber = over 90% · red = over capacity (move it on the Floor, add a shift or outsource). Hours per day per work center are set on Admin.</div></div>
+    <div class="plg2"><div class="h2">Materials: projected balance by week</div>${matTable}
+      <div class="note">Balance = on hand + purchase orders due that week − what the work orders need. Red = short.</div></div></div>
+    ${line}<div class="h2">To order</div>${buyTable}
+  </div></section>`;
+}
+/* Order detail in the video's printed-document layout (fr-23).
+   Next run: drop the old orderDetail from e.js and load this file before d.js. */
+function orderDetail(o,isNew){
+  const isPO=o.type==='Purchase Order';
+  const p=isPO?byId(DB.suppliers,o.supplier):byId(DB.customers,o.customer);
+  const s=DB.settings;
+  const sub=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);
+  const tot=orderTotal(o),paid=(o.payments||[]).reduce((a,x)=>a+num(x.amount),0);
+  const statuses={Quote:['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],
+    Invoice:['Unpaid','Part paid','Paid'],'Purchase Order':['On order','Received']}[o.type]||[];
+  const items=DB.items.filter(i=>isPO?i.type!=='Finished product':i.type==='Finished product'||i.type==='Raw yarn');
+  const title={Quote:'QUOTE','Work Order':'WORK ORDER',Invoice:'INVOICE','Purchase Order':'PURCHASE ORDER'}[o.type]||o.type;
+  const lines=(o.lines||[]).map((l,i)=>{
+    const it=byId(DB.items,l.item);
+    return `<tr>
+      <td>${esc(it?it.name:'')}</td>
+      <td><input data-oldesc="${i}" value="${esc(l.desc||'')}" placeholder="Description"></td>
+      <td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td>
+      <td class="num"><input style="width:80px" type="number" step="0.01" value="${l.price}" data-olp="${i}"></td>
+      <td class="num">${money(num(l.qty)*num(l.price))}</td>
+      <td><button class="clr" data-oldel="${i}">✕</button></td></tr>`}).join('');
+  const meta=(label,val)=>`<div class="mrow"><span>${esc(label)}</span><b>${esc(val)}</b></div>`;
+  return `<section class="panel"><div class="phead">${isNew?'New '+o.type:esc(o.type)+' '+esc(o.num)}</div>
+    <div class="toolbar">
+      <button class="btn" data-act="order-save">Save</button>
+      ${isNew?'':'<button class="btn del" data-act="order-del">Delete</button>'}
+      <button class="btn sec" data-act="order-prev">◀ Prev</button><button class="btn sec" data-act="order-next">Next ▶</button>
+      <span class="note" style="margin-left:auto">${esc(o.num)}</span></div>
+    <div class="pbody">
+      <div class="doc">
+        <div class="dochead">
+          <div class="docc">
+            ${s.logo?`<img src="${s.logo}" class="doclogo">`:''}
+            <div class="docname">${esc(s.company)}</div>
+            <div class="docsmall">${esc(s.address||'')}</div>
+            <div class="docsmall">${esc(s.phone||'')} ${esc(s.email||'')}</div>
+          </div>
+          <div class="doctitle">${esc(title)}</div>
+        </div>
+        <div class="docbody">
+          <div class="docleft">
+            <div class="h2">${isPO?'Supplier':'Bill to'}</div>
+            <div class="docparty">${esc(p?p.name:'')}</div>
+            <div class="docsmall">${esc(p&&p.address?p.address:'')}</div>
+            <div class="docsmall">${esc(p&&p.contact?p.contact:'')} ${esc(p&&p.phone?p.phone:'')}</div>
+            <div class="form" style="margin-top:10px">
+              ${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
+              ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}
+              ${isPO?fld('Supplier','supplier',o.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),req:1,full:1})
+                    :fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1,full:1})}
+              ${fld('Shade / Colour','shade',o.shade)}${fld('Recipe No. (Orgatex)','recipe',o.recipe)}
+              ${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}
+              ${fld('Cone Length','coneLength',o.coneLength)}
+            </div>
+          </div>
+          <div class="docmeta">
+            ${meta(o.type==='Purchase Order'?'Order No.':o.type+' No.',o.num)}
+            ${meta('Date',fmtD(o.date))}
+            ${meta('Due date',fmtD(o.due))}
+            ${meta('Status',o.status)}
+            ${meta('Shade',o.shade||'')}
+            ${meta('Recipe',o.recipe||'')}
+            ${meta('Machine',o.machine||'')}
+            ${meta('Cone length',o.coneLength||'')}
+            ${o.type==='Invoice'?meta('Paid date',(o.payments&&o.payments.length)?fmtD(o.payments[o.payments.length-1].date):''):''}
+          </div>
+        </div>
+        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Line Total</th><th></th></tr></thead>
+          <tbody>${lines||`<tr><td colspan="6" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
+        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
+          <span class="note">${(o.lines||[]).length} of ${(o.lines||[]).length} lines · add a line with the button</span></div>
+        <div class="docfoot">
+          <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
+          <div class="totals">
+            <div class="row2"><span>Subtotal</span><b>${money(sub)}</b></div>
+            <div class="row2"><span>${esc(s.taxName)} ${s.useTax==='Yes'?num(s.taxPct).toFixed(2)+'%':'(off)'}</span><b>${money(tot-sub)}</b></div>
+            <div class="row2 tot"><span>Total</span><b>${money(tot)}</b></div>
+            <div class="row2"><span>Payments</span><b>${money(paid)}</b></div>
+            <div class="row2 tot"><span>Balance</span><b>${money(tot-paid)}</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="docrail">
+        <div class="panel" style="container-type:normal"><div class="phead">Next step</div><div class="pbody">
+          <div class="btns" style="flex-direction:column">
+            ${isNew?'':'<button class="btn sec" data-act="order-email">Email</button>'}
+            ${o.type==='Work Order'&&!isNew?'<button class="btn sec" data-act="wo-schedule">Schedule</button><button class="btn sec" data-act="wo-release">Release</button><button class="btn sec" data-act="wo-start">Start</button><button class="btn sec" data-act="wo-stepdone">Step Done</button>':''}
+            ${o.type==='Work Order'&&!isNew?'<button class="btn sec" data-act="wo-complete">Complete</button>':''}
+            ${o.type==='Quote'&&!isNew?'<button class="btn sec" data-act="to-wo">Make Work Order</button>':''}
+            ${(o.type==='Work Order'||o.type==='Quote')&&!isNew?'<button class="btn sec" data-act="to-inv">Make Invoice</button>':''}
+            <button class="btn sec" data-act="order-print">Print</button>
+            <button class="btn sec" data-act="order-pdf">Save As PDF</button>
+          </div></div></div>
+        <div class="panel" style="container-type:normal"><div class="phead">Payment</div><div class="pbody">
+          <div class="fld"><label>Amount</label><input id="pamt" type="number" step="0.01" placeholder="0.00"></div>
+          <div class="fld"><label>Date</label><input type="date" id="pdate" value="${ymd(s.sampleMode==='Yes'?s.sampleAnchor:new Date())}"></div>
+          <div class="fld"><label>Method</label><select id="pmeth">${DB.payMethods.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
+          <button class="btn" data-act="pay-add">Record Payment</button>
+          <div class="note">Recording a payment adds a matching money-in entry to the Ledger. An invoice can be paid in parts.</div>
+        </div></div>
+      </div>
+    </div></section>`;
+}
+/* ---------- Customers / Suppliers ---------- */
+function orderTotal(o){const s=DB.settings,t=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);return t*(1+(s.useTax==='Yes'?num(s.taxPct):0)/100)}
+function partySummary(kind,p){
+  const os=DB.orders||[],pay=(DB.ledger||[]).filter(e=>e.party===p.id);
+  if(kind==='suppliers'){
+    const pos=os.filter(o=>o.type==='Purchase Order'&&o.supplier===p.id);
+    return [['Open purchase orders',pos.filter(o=>o.status!=='Received').length],
+            ['Received purchase orders',pos.filter(o=>o.status==='Received').length],
+            ['Items from this supplier',DB.items.filter(i=>i.supplier===p.id).length],
+            ['Paid to date',money(pay.filter(e=>e.dir==='Out').reduce((a,e)=>a+num(e.amount),0))],
+            ['Lead days',p.leadDays||0]];
+  }
+  const mine=os.filter(o=>o.customer===p.id&&o.type!=='Purchase Order');
+  const inv=mine.filter(o=>o.type==='Invoice'),paid=inv.reduce((a,o)=>a+(o.payments||[]).reduce((b,x)=>b+num(x.amount),0),0);
+  const tot=inv.reduce((a,o)=>a+orderTotal(o),0);
+  return [['Open orders',mine.filter(o=>o.status!=='Paid').length],['Invoices',inv.length],
+          ['Invoiced total',money(tot)],['Paid to date',money(paid)],['Balance',money(tot-paid)]];
+}
+function viewParty(kind){
+  const one=kind==='customers'?'Customer':'Supplier',id=kind,sel=ui.sel[id],cur=ui.draft[id];
+  const cols=[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
+  const left=panel(one+'s',`<div class="pbody tight">${table(id,cols,DB[kind])}<div class="toolbar"><button class="btn" data-act="party-new">+ New ${one}</button><span class="note">${DB[kind].length} ${kind}</span></div></div>`);
+  const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
+  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
+}
+/* ---------- Admin ---------- */
+function listBox(title,key){
+  return panel(title,`<div class="pbody">${DB[key].map((v,i)=>`<div class="mini"><input data-lst="${key}|${i}" value="${esc(v)}"><button class="clr" data-lstdel="${key}|${i}">✕</button></div>`).join('')}<div class="mini"><input id="add-${key}" placeholder="Add new…"><button class="btn" data-lstadd="${key}">Add</button></div></div>`);
+}
+function viewAdmin(){
+  const s=DB.settings;
+  const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="width:40px">COLOUR</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input type="color" style="width:40px;padding:0" data-wcc="${i}" value="${w.color}"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
+  const sf=[['Currency','currency'],['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Labour Rate','labourRate','number'],['Overhead (% of labour)','overheadPct','number'],['Use Sales Tax?','useTax','yn'],['Sales Tax Name','taxName'],['Tax Rate','taxPct','number'],['Planning Weeks','planWeeks','number'],['Orders Folder','ordersFolder'],['Pipeline Paid Days','paidDays','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],['Picture Folder','picFolder']];
+  const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
+  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Money Categories','moneyCats')}${listBox('Pay Methods','payMethods')}${listBox('Roles','roles')}</div>${set}`;
+}
+const SOON={Floor:'Dyeing and finishing board by week: machine rows, drag-and-drop rescheduling, work order cards, KPIs.',
+Orders:'Quotes, work orders, invoices and purchase orders, with shade, Orgatex recipe, machine and cone length on every order.',
+Pipeline:'Every order from quote to paid in one list, with counts per stage.',
+Planning:'Projected yarn, dye and chemical balances against incoming work orders, and the purchase list that creates the purchase orders.',
+Ledger:'Money in and money out with categories, references and a monthly mini P&L.',
+Reports:'Profit and loss, monthly hours by person, and hours and labour by work centre.'};
+function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</div><div class="ph"><h2>${t}</h2><p class="note">Built in phase ${ph}. ${esc(SOON[t]||'')}</p></div></section>`}
+/* ---------- shell ---------- */
+function render(){
+  const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
+  const v={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Pipeline:viewPipeline,Planning:viewPlanning,Ledger:viewLedger,Reports:viewReports}[ui.tab]();
+  $('#app').innerHTML=`<header class="topbar"><div class="co">${esc(DB.settings.company)}</div><div class="title">Manufacturing ERP</div><div class="badge">${DB.settings.sampleMode==='Yes'?'Sample data':esc(DB.settings.company)}</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${t}</button>`).join('')}</nav><main>${v}</main></div>`;
+  if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
+  if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
+}
+function pick(id,rid){
+  ui.sel[id]=rid;ui.scrollTo=1;
+  const src=id==='stock'?DB.items:DB[id];
+  ui.draft[id]=JSON.parse(JSON.stringify(byId(src,rid)));
+  if(id==='stock')ui.itab='Details';
+}
+const D=()=>ui.draft.stock,DP=()=>ui.draft[ui.tab.toLowerCase()];
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel]');
+  if(!t)return;const d=t.dataset;
+  if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
+  if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
+  if(d.row){let[id,rid]=d.row.split('|');if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
+  if(d.clr){ui.q[d.clr]='';render();return}
+  if(d.itab){ui.itab=d.itab;render();return}
+  if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
+  if(d.rtdel!==undefined){D().routing.splice(+d.rtdel,1);render();return}
+  if(d.lstdel){const[k,i]=d.lstdel.split('|');DB[k].splice(+i,1);save();render();return}
+  if(d.lstadd){const i=$('#add-'+d.lstadd);if(i.value.trim()){DB[d.lstadd].push(i.value.trim());save();render()}return}
+  if(d.wcdel!==undefined){const w=DB.workCenters[+d.wcdel];if(DB.items.some(x=>x.routing.some(r=>r.wc===w.id))){toast('Used in a routing');return}DB.workCenters.splice(+d.wcdel,1);save();render();return}
+  if(d.ofilter){ui.ofilter=d.ofilter;render();return}
+  if(d.newo){ui.tab='Orders';ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);render();return}
+  if(d.week){ui.weekOff=(ui.weekOff||0)+Number(d.week);render();return}
+  if(d.bar){ui.boardWO=d.bar;render();return}
+  if(d.boardwo!==undefined){if(ui.boardWO){pick('orders',ui.boardWO);ui.tab='Orders';render()}else toast('Click a bar on the board first');return}
+  if(d.rmonth){const b=(ui.rmonth||today()).slice(0,7);const x=new Date(b+'-01T12:00:00');x.setMonth(x.getMonth()+Number(d.rmonth));ui.rmonth=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');render();return}
+  if(d.tesel){ui.tesel=d.tesel;render();return}
+  if(d.oldel!==undefined){ui.draft.orders.lines.splice(+d.oldel,1);render();return}
+  if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
+  if(d.tedel){DB.timeEntries=DB.timeEntries.filter(t=>t.id!==d.tedel);save();render();return}
+  const a=d.act;
+  if(a==='ledger-new'){ui.tab='Ledger';ui.sel.ledger='new';ui.draft.ledger={id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:0,notes:''};render()}
+  else if(a==='ledger-save'){const e=ui.draft.ledger;e.amount=num(e.amount);if(!e.amount){toast('Enter an amount');return}
+    if(!e.id){e.id=uid('l');(DB.ledger=DB.ledger||[]).push(e);ui.sel.ledger=e.id}
+    else DB.ledger[DB.ledger.findIndex(x=>x.id===e.id)]=e;
+    ui.draft.ledger=JSON.parse(JSON.stringify(e));save();render();toast('Saved')}
+  else if(a==='ledger-del'){const e=ui.draft.ledger;if(!confirm('Delete this entry?'))return;DB.ledger=DB.ledger.filter(x=>x.id!==e.id);ui.sel.ledger=null;ui.draft.ledger=null;save();render()}
+  else if(a==='person-new'){ui.tab='People';ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
+  else if(a==='person-save'){const p=ui.draft.people;if(!p.name.trim()){toast('Name is required');return}
+    if(ui.sel.people==='new'){p.id=uid('e');DB.employees.push(p);ui.sel.people=p.id}
+    else DB.employees[DB.employees.findIndex(x=>x.id===p.id)]=p;
+    ui.draft.people=JSON.parse(JSON.stringify(p));save();render();toast('Saved')}
+  else if(a==='person-del'){const p=ui.draft.people;if(!confirm('Delete '+p.name+'?'))return;DB.employees=DB.employees.filter(x=>x.id!==p.id);DB.timeEntries=(DB.timeEntries||[]).filter(t=>t.emp!==p.id);ui.sel.people=null;ui.draft.people=null;save();render()}
+  else if(a==='te-add'){const p=ui.draft.people;const h=num($('#tehours').value);if(!h){toast('Enter hours');return}
+    (DB.timeEntries=DB.timeEntries||[]).push({id:uid('t'),emp:p.id,date:$('#tedate').value,order:$('#teorder').value,hours:h,notes:$('#tenotes').value});save();render();toast('Time entry added')}
+  else if(a==='print'){window.print()}
+  else if(a==='order-pdf'){printOrder(ui.draft.orders)}
+  else if(a==='order-email'){const o=ui.draft.orders;const p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
+    const to=p&&p.email?p.email:'';location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(o.type+' '+o.num+' from '+DB.settings.company)}
+  else if(a==='wo-schedule'||a==='wo-release'||a==='wo-start'||a==='wo-stepdone'){const o=ui.draft.orders;
+    if(!o.id||ui.sel.orders==='new'){toast('Save the work order first');return}
+    if(a==='wo-schedule'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
+    else if(a==='wo-release')o.status='Released';
+    else if(a==='wo-start')o.status='In progress';
+    else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}st.done=true;if((o.steps||[]).every(s=>s.done))o.status='Done'}
+    DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
+    toast(a==='wo-schedule'?'Rescheduled from '+fmtD(o.date):a==='wo-stepdone'?'Step done':'Status set to '+o.status)}
+  else if(a==='te-new'){['tedate','tehours','tenotes'].forEach(i=>{const el=$('#'+i);if(el)el.value=''});const sel=$('#teorder');if(sel)sel.value='';toast('New time entry')}
+  else if(a==='te-del'){if(!ui.tesel){toast('Click a time entry first');return}if(!confirm('Delete this time entry?'))return;DB.timeEntries=(DB.timeEntries||[]).filter(t=>t.id!==ui.tesel);ui.tesel=null;save();render()}
+  else if(a==='order-prev'||a==='order-next'){const list=DB.orders.filter(o=>{const want=TYPEOF[ui.ofilter||'All'];return !want||o.type===want});
+    const i=list.findIndex(o=>o.id===ui.draft.orders.id);const j=a==='order-prev'?i-1:i+1;
+    if(j<0||j>=list.length){toast('No more orders');return}
+    pick('orders',list[j].id);render()}
+  else if(a==='order-print'){printOrder(ui.draft.orders)}
+  else if(a==='make-pos'){const {demand}=planningData();const rows=Object.keys(demand).map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0),short=0;
+      Object.values(demand[id]).forEach(q=>{bal-=num(q);if(bal<0)short+=-bal});
+      return {it,need:Math.max(0,Math.ceil(short/10)*10)}}).filter(r=>r.need>0&&r.it);
+    if(!rows.length){toast('Nothing to order');return}
+    const by={};rows.forEach(r=>{const s=r.it.supplier||'';(by[s]=by[s]||[]).push(r)});
+    let n=0;Object.keys(by).forEach(sid=>{const sup=byId(DB.suppliers,sid);
+      const o=blankOrder('Purchase Order');o.supplier=sid;o.status='On order';
+      o.due=ymd(addWorkDays(new Date(today()),num(sup?sup.leadDays:7)));
+      o.lines=by[sid].map(r=>({item:r.it.id,qty:r.need,price:num(r.it.cost)}));
+      o.notes='Created from the planning purchase list';
+      DB.orders.push(o);n++});
+    save();render();toast(n+' purchase order'+(n>1?'s':'')+' created')}
+  if(a==='item-new'){ui.sel.stock='new';ui.draft.stock=blankItem();ui.itab='Details';render()}
+  else if(a==='item-save'){const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
+    ['cost','price','open','reorder'].forEach(k=>it[k]=num(it[k]));
+    if(ui.sel.stock==='new'){it.id=uid('i');if(!it.code)it.code=(isMade(it)?'FG-':'RM-')+(200+DB.items.length);DB.items.push(it);ui.sel.stock=it.id}
+    else DB.items[DB.items.findIndex(x=>x.id===it.id)]=it;
+    ui.draft.stock=JSON.parse(JSON.stringify(it));save();render();toast('Saved')}
+  else if(a==='item-del'){const it=D();if(DB.items.some(x=>x.bom.some(b=>b.id===it.id))){toast('Used in a Bill of Materials');return}
+    if(!confirm('Delete '+it.name+'?'))return;DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render()}
+  else if(a==='bom-add'){D().bom.push({id:$('#bomadd').value,qty:num($('#bomqty').value)||1});render()}
+  else if(a==='rt-add'){D().routing.push({wc:$('#rtadd').value,hours:num($('#rthrs').value)||1});render()}
+  else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);D().pic=c.toDataURL('image/jpeg',.8);render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
+  else if(a==='pic-del'){D().pic='';render()}
+  else if(a==='line-add'){const o=ui.draft.orders;const it=byId(DB.items,$('#oline').value);o.lines.push({item:it.id,qty:num($('#olqty').value)||1,price:num(it.price)||num(it.cost)||0});render()}
+  else if(a==='order-save'){const o=ui.draft.orders;
+    ['num','status','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
+    if(o.type==='Work Order'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
+    if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
+    ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Saved')}
+  else if(a==='order-del'){const o=ui.draft.orders;if(!confirm('Delete '+o.num+'?'))return;DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render()}
+  else if(a==='to-wo'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;DB.orders.push(w);
+    q.status='Accepted';DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Orders';render();toast('Work order '+w.num+' created')}
+  else if(a==='to-inv'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Invoice';w.num=nextNum('Invoice');w.status='Unpaid';w.payments=[];w.steps=[];DB.orders.push(w);
+    save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Orders';render();toast('Invoice '+w.num+' created')}
+  else if(a==='wo-complete'){const o=ui.draft.orders;(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
+  else if(a==='pay-add'){const o=ui.draft.orders;const amt=num($('#pamt').value);if(!amt){toast('Enter an amount');return}
+    o.payments=o.payments||[];o.payments.push({date:$('#pdate').value,amount:amt,method:$('#pmeth').value});
+    if(o.type==='Invoice'){const bal=balOf(o);o.status=bal<=0.005?'Paid':(bal<orderTotal(o)?'Part paid':'Unpaid');
+      const c=byId(DB.customers,o.customer);DB.ledger.push({id:uid('l'),date:$('#pdate').value,dir:'In',cat:'Sales',party:o.customer,ref:o.num,amount:amt,method:$('#pmeth').value,notes:'Payment on invoice',customer:c?c.name:''})}
+    DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Payment recorded')}
+  else if(a==='party-new'){const k=ui.tab.toLowerCase();ui.sel[k]='new';ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:'',notes:''};render()}
+  else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
+    if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
+    ui.draft[k]=JSON.parse(JSON.stringify(p));save();render();toast('Saved')}
+  else if(a==='party-del'){const k=ui.tab.toLowerCase(),p=DP();if(!confirm('Delete '+p.name+'?'))return;DB[k]=DB[k].filter(x=>x.id!==p.id);ui.sel[k]=null;ui.draft[k]=null;save();render()}
+  else if(a==='wc-add'){DB.workCenters.push({id:uid('w'),name:'New Work Center',hours:8,color:'#888888'});save();render()}
+  else if(a==='logo-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,400/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);DB.settings.logo=c.toDataURL('image/png');save();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
+  else if(a==='logo-del'){DB.settings.logo='';save();render()}
+  else if(a==='reset'){if(confirm('Reset all data to the sample data?')){localStorage.removeItem(KEY);load();ui.sel={};ui.draft={};render()}}
+});
+document.addEventListener('dragstart',e=>{const t=e.target.closest('[data-drag]');if(t){ui.dragging=t.dataset.drag;e.dataTransfer.effectAllowed='move'}});
+document.addEventListener('dragover',e=>{const c=e.target.closest('[data-drop]');if(c&&ui.dragging){e.preventDefault();c.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const c=e.target.closest('[data-drop]');if(c)c.classList.remove('over')});
+document.addEventListener('drop',e=>{const c=e.target.closest('[data-drop]');if(!c||!ui.dragging)return;e.preventDefault();c.classList.remove('over');
+  const[wc,day]=c.dataset.drop.split('|');const[oid,sid]=ui.dragging.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);
+  if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));ui.dragging=null;save();toast('Rescheduled');render()}});
+document.addEventListener('input',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
+  if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
+    if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
+    o[d.f]=t.value}
+  else if(d.rmonth!==undefined){ui.rmonth=t.value;render();return}
+  else if(d.olq!==undefined){ui.draft.orders.lines[+d.olq].qty=num(t.value);return}
+  else if(d.olp!==undefined){ui.draft.orders.lines[+d.olp].price=num(t.value);return}
+  else if(d.bomq!==undefined)D().bom[+d.bomq].qty=num(t.value);
+  else if(d.rth!==undefined)D().routing[+d.rth].hours=num(t.value);
+  else if(d.lst){const[k,i]=d.lst.split('|');DB[k][+i]=t.value;save()}
+  else if(d.wcn!==undefined){DB.workCenters[+d.wcn].name=t.value;save()}
+  else if(d.wch!==undefined){DB.workCenters[+d.wch].hours=num(t.value);save()}
+  else if(d.wcc!==undefined){DB.workCenters[+d.wcc].color=t.value;save()}
+});
+document.addEventListener('change',e=>{
+  const d=e.target.dataset;
+  if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
+  if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&ui.tab==='Stock'&&['type','cost','open','reorder','price'].includes(d.f)))render();
+  if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
+  if(d.f&&d.f.startsWith('s:'))render();
+});
+load();
+(DB.orders||[]).filter(o=>o.type==='Work Order').forEach(o=>{
+  if(!o.steps||!o.steps.length||!o.steps[0].days){
+    const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;
+    if(o.num==='WO-2210'){o.steps.slice(0,2).forEach(st=>st.done=true)}
+  }
+});
+save();
+const h=decodeURIComponent(location.hash.slice(1)).split('/');if(TABS.includes(h[0])){ui.tab=h[0];if(h[1]&&h[0]==='Stock'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}if(h[0]==='Orders'&&h[1]){const o=DB.orders.find(x=>x.num===h[1]);if(o){ui.tab='Orders';pick('orders',o.id);if(h[2]==='print'){document.body.classList.add('pv');setTimeout(()=>{printOrder(o,true)},50)}}}
+if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCase();if(h[1]&&(k==='customers'||k==='suppliers')){const p=DB[k].find(x=>x.name===h[1]);if(p)pick(k,p.id)}}}
+render();
+</script>
+</body>
+</html>
