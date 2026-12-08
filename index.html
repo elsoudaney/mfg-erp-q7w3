@@ -454,6 +454,17 @@ function colourRecipe(shade,create){
   return r||null;
 }
 const colourCode=shade=>{const r=colourRecipe(shade,false);return r?(r.code||''):''};
+/* A yarn carries more than its name: the material it comes from, the customer
+   who needs it, the quality he asks for and how the yarn is supplied. The list
+   of yarn names stays as it was, so orders and products keep working. */
+function yarnInfo(name,create){
+  const k=rkey(name);
+  if(!k)return null;
+  DB.yarnInfo=DB.yarnInfo||[];
+  let r=DB.yarnInfo.find(x=>rkey(x.name)===k);
+  if(!r&&create){r={id:uid('y'),name:String(name),material:'',customer:'',specs:'',supply:'',notes:''};DB.yarnInfo.push(r)}
+  return r||null;
+}
 /* The colour whose recipe is open: the one picked on the Products screen, or
    the product's own colour when the recipe is shown inside Stock. */
 function activeColour(){
@@ -668,7 +679,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();return;
+      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -677,7 +688,7 @@ function load(){
       DB=seed();save();return;
     }
   }
-  DB=seed();migrateQMS();migratePOs();save();
+  DB=seed();migrateQMS();migratePOs();migrateYarnInfo();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -791,6 +802,29 @@ function migratePOs(){
   };
   mk('PO-1000','yarn','Received',21,[{item:item(/^CF Polyester yarn 150D/),qty:1000},{item:item(/^CF Nylon yarn 100D/),qty:500}]);
   mk('PO-1001','dye','On order',14,[{item:item(/^Disperse dye/),qty:200}]);
+  return true;
+}
+/* The yarn records arrive after his data was already saved: the sample yarns
+   get the material, the customer, the quality he asks for and the supply
+   method once, and anything he has typed himself is left alone. */
+function migrateYarnInfo(){
+  if(!DB||!DB.settings||DB.settings.yarnRev>=1)return false;
+  DB.settings.yarnRev=1;
+  const c1=(DB.customers||[])[0],c2=(DB.customers||[])[1];
+  const seed=[
+    ['CF Polyester 140/3','Polyester FDY, bright',c1,'140 denier / 3 ply, tenacity 4.0 g/d min, twist 120 T/m','Bought from Sample Yarn Supplier'],
+    ['CF Polyester 150D/48F','Polyester FDY, semi-dull',c1,'150 denier / 48 filaments, tenacity 4.2 g/d min, elongation 18-25%, oil pick-up 0.35-0.45%','Bought from Sample Yarn Supplier'],
+    ['CF Nylon 100D/24F','Nylon 6 FDY',c2,'100 denier / 24 filaments, tenacity 5.0 g/d min, shrinkage 6% max','Customer supplied: he sends the greige yarn'],
+    ['CF Polyester 300D/96F','Polyester FDY, semi-dull',c2,'300 denier / 96 filaments, tenacity 4.5 g/d min, evenness CV 2% max','Bought from Sample Yarn Supplier']
+  ];
+  seed.forEach(r=>{
+    const inf=yarnInfo(r[0],true);
+    if(!inf)return;
+    if(!inf.material)inf.material=r[1];
+    if(!inf.customer&&r[2])inf.customer=r[2].id;
+    if(!inf.specs)inf.specs=r[3];
+    if(!inf.supply)inf.supply=r[4];
+  });
   return true;
 }
 function save(){
@@ -1548,8 +1582,33 @@ function orderDetail(o,isNew){
 /* A product is a yarn plus a colour, so the two lists he works from sit on the
    Products screen itself and not in the settings. */
 function yarnsBox(){
-  const rows=(DB.productTypes||[]).map((v,i)=>`<div class="mini"><input data-lst="productTypes|${i}" value="${esc(v)}"><button class="clr" data-lstdel="productTypes|${i}">✕</button></div>`).join('');
-  return panel('Yarns',`<div class="pbody"><div class="note">The yarns you make: the material with its type and grade. A product is a yarn plus a colour, so there is no product record to keep.</div>${rows||'<div class="note">No yarns yet</div>'}<div class="mini"><input id="add-productTypes" placeholder="Add yarn…"><button class="btn" data-act="yarn-add">Add</button></div></div>`);
+  const list=DB.productTypes||[];
+  const isNew=!!ui.ynew;
+  const cur=(!isNew&&ui.ysel!==undefined&&list[ui.ysel])?ui.ysel:(list.length?0:-1);
+  const name=isNew?'':(list[cur]||'');
+  const rows=list.map((n,i)=>{const inf=yarnInfo(n,false)||{};
+    const c=inf.customer?byId(DB.customers,inf.customer):null;
+    return {id:String(i),name:n,material:inf.material||'',customer:c?c.name:'',supply:inf.supply||''}});
+  const cols=[{k:'name',label:'Yarn'},{k:'material',label:'Material'},
+              {k:'customer',label:'Customer'},{k:'supply',label:'Supply method'}];
+  if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
+  const inf=isNew?{name:'',material:'',customer:'',specs:'',supply:'',notes:''}:(name?yarnInfo(name,true):null);
+  const form=inf?`<div class="h2">${isNew?'New yarn':esc(name)}</div>
+    <div class="form">
+      <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
+      <div class="fld"><label>Material used</label><input id="y-material" value="${esc(inf.material||'')}" placeholder="polyester FDY, nylon 6…"></div>
+      <div class="fld"><label>Customer who needs it</label><select id="y-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${inf.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="fld full"><label>Quality specifications the customer asks for</label><textarea id="y-specs" placeholder="denier and filaments, tenacity, elongation, oil pick-up, shrinkage…">${esc(inf.specs||'')}</textarea></div>
+      <div class="fld full"><label>Supply method</label><input id="y-supply" value="${esc(inf.supply||'')}" placeholder="customer supplied, bought from a supplier, from stock…"></div>
+      <div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div>
+    </div>
+    <div class="btns"><button class="btn" data-act="yarn-save">Save</button><button class="btn sec" data-act="yarn-new">New</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
+    :'<div class="note">Press + New Yarn to add the first one.</div>';
+  return panel('Yarns',`<div class="pbody tight">
+    <div class="note">The yarns you make: the material it comes from, the customer who needs it, the quality he asks for and how the yarn is supplied. A product is a yarn plus a colour, so there is no product record to keep.</div>
+    ${table('yarns',cols,rows)}
+    <div class="toolbar"><button class="btn" data-act="yarn-new">+ New Yarn</button><span class="note">${list.length} yarn${list.length===1?'':'s'} · click a row to edit</span></div></div>
+    <div class="pbody">${form}</div>`);
 }
 /* The colours and their recipes are one section: the list, and under the
    colour he picks, its code and its dye recipe. */
@@ -1902,7 +1961,7 @@ function onClick(e){
   if(d.act==='notice-hide'){loadNotice=null;render();return}
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
-  if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
+  if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='yarns'){ui.ynew=false;ui.ysel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
@@ -1986,10 +2045,39 @@ function onClick(e){
     if(!r||!c){toast('Pick a dye or chemical first');return}
     if(!DYE_TYPES.includes(c.type)){toast('A recipe takes dyes and chemicals only');return}
     r.lines=r.lines||[];r.lines.push({id:c.id,qty:num(($('#crqty')||{}).value)||1,unit:c.unit});save();render();toast('Added '+c.name)}
-  else if(a==='yarn-add'){const v=(($('#add-productTypes')||{}).value||'').trim();
-    if(!v){toast('Type the yarn first');return}
-    if(DB.productTypes.some(x=>rkey(x)===rkey(v))){toast('That yarn is already in the list');return}
-    DB.productTypes.push(v);save();render();toast('Added '+v)}
+  else if(a==='yarn-new'){ui.ynew=true;ui.ysel=undefined;render()}
+  else if(a==='yarn-save'){
+    const isNew=!!ui.ynew;
+    const old=isNew?'':((DB.productTypes||[])[ui.ysel]||'');
+    const name=(($('#y-name')||{}).value||'').trim();
+    if(!name){toast('Type the yarn name first');return}
+    if((DB.productTypes||[]).some(n=>rkey(n)===rkey(name)&&(!old||rkey(n)!==rkey(old)))){toast('That yarn is already in the list');return}
+    if(isNew)DB.productTypes.push(name);
+    else if(rkey(name)!==rkey(old)){
+      const i=DB.productTypes.findIndex(n=>rkey(n)===rkey(old));
+      if(i>=0)DB.productTypes[i]=name;
+      (DB.items||[]).forEach(it=>{if(it.ptype&&rkey(it.ptype)===rkey(old))it.ptype=name});
+      (DB.orders||[]).forEach(o=>{if(o.yarn&&rkey(o.yarn)===rkey(old))o.yarn=name});
+      (DB.recipes||[]).forEach(r=>{if(r.ptype&&rkey(r.ptype)===rkey(old))r.ptype=name});
+      const prev=yarnInfo(old,false);if(prev)prev.name=name;
+    }
+    const inf=yarnInfo(name,true);
+    inf.material=(($('#y-material')||{}).value||'').trim();
+    inf.customer=(($('#y-customer')||{}).value||'');
+    inf.specs=(($('#y-specs')||{}).value||'');
+    inf.supply=(($('#y-supply')||{}).value||'').trim();
+    inf.notes=(($('#y-notes')||{}).value||'');
+    ui.ynew=false;ui.ysel=DB.productTypes.findIndex(n=>rkey(n)===rkey(name));
+    save();render();toast('Saved '+name)}
+  else if(a==='yarn-del'){const name=(DB.productTypes||[])[ui.ysel];if(!name)return;
+    const inItems=(DB.items||[]).filter(it=>it.ptype&&rkey(it.ptype)===rkey(name)).length;
+    const inOrders=(DB.orders||[]).filter(o=>o.yarn&&rkey(o.yarn)===rkey(name)).length;
+    if(inItems||inOrders){
+      popup('Yarn still in use',name+' is used by '+(inItems?inItems+' item(s)':'')+(inItems&&inOrders?' and ':'')+(inOrders?inOrders+' order(s)':'')+'. Change those first, then delete the yarn.');
+      return}
+    DB.productTypes=(DB.productTypes||[]).filter(n=>rkey(n)!==rkey(name));
+    DB.yarnInfo=(DB.yarnInfo||[]).filter(x=>rkey(x.name)!==rkey(name));
+    ui.ysel=0;save();render();toast('Deleted '+name)}
   else if(a==='colour-rename'){const old=activeColour();if(!old)return;
     const v=(($('#rename-colour')||{}).value||'').trim();
     if(!v){toast('Type the colour name first');return}
@@ -2204,4 +2292,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-                           </html>
+</html>
