@@ -1157,9 +1157,11 @@ function viewOrders(){
     {k:'status',label:'Status'}];
   const tabs=`<div class="tabs">${OTYPES.map(t=>`<button data-ofilter="${t}" class="${filt===t?'on':''}">${t} ${t==='All'?DB.orders.filter(o=>o.type!=='Purchase Order').length:DB.orders.filter(o=>o.type===TYPEOF[t]).length}</button>`).join('')}</div>`;
   const newMenu=`<div class="toolbar"><span class="lbl">New</span>${['Quote','Invoice','Work Order'].map(t=>`<button class="btn sec" data-newo="${t}">+ ${t}</button>`).join('')}<span class="note">${rows.length} shown</span></div>`;
+  /* A purchase order opened on the Purchasing tab must not follow him here. */
+  const curOrd=(cur&&cur.type!=='Purchase Order')?cur:null;
   const left=`<section class="panel"><div class="phead">Orders</div>${tabs}<div class="pbody tight">${table('orders',cols,rows)}${newMenu}</div></section>`;
   return `<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section>
-    <div class="cols orders"><div class="c1">${left}</div><div class="c2">${cur?orderDetail(cur,sel==='new'):panel('Order Details','<div class="empty">Select an order or press New</div>')}</div></div>`;
+    <div class="cols orders"><div class="c1">${left}</div><div class="c2">${curOrd?orderDetail(curOrd,sel==='new'):panel('Order Details','<div class="empty">Select an order or press New</div>')}</div></div>`;
 }
 function printOrder(o,skip){
   const s=DB.settings,p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
@@ -1492,11 +1494,11 @@ function orderDetail(o,isNew){
               ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}
               ${isPO?fld('Supplier','supplier',o.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),req:1,full:1})
                     :fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1,full:1})}
-              ${fld('Yarn','yarn',o.yarn,{opts:DB.productTypes,blank:1,add:addListButton('productTypes','yarn')})}
+              ${isPO?'':`${fld('Yarn','yarn',o.yarn,{opts:DB.productTypes,blank:1,add:addListButton('productTypes','yarn')})}
               ${fld('Shade / Colour','shade',o.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
               <div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(o.shade,false)?((colourRecipe(o.shade,false).code||'')+' — '+colourRecipe(o.shade,false).shade):'choose the colour first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               ${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}
-              ${fld('Cone Length','coneLength',o.coneLength)}
+              ${fld('Cone Length','coneLength',o.coneLength)}`}
             </div>
           </div>
           <div class="docmeta">
@@ -1504,10 +1506,10 @@ function orderDetail(o,isNew){
             ${meta('Date',fmtD(o.date))}
             ${meta('Due date',fmtD(o.due))}
             ${meta('Status',o.status)}
-            ${meta('Shade',o.shade||'')}
+            ${isPO?'':`${meta('Shade',o.shade||'')}
             ${meta('Recipe',o.recipe||'')}
             ${meta('Machine',o.machine||'')}
-            ${meta('Cone length',o.coneLength||'')}
+            ${meta('Cone length',o.coneLength||'')}`}
             ${o.type==='Invoice'?meta('Paid date',(o.payments&&o.payments.length)?fmtD(o.payments[o.payments.length-1].date):''):''}
           </div>
         </div>
@@ -1515,7 +1517,7 @@ function orderDetail(o,isNew){
           <tbody>${lines||`<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
         <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
-          <span class="note">${(o.lines||[]).length} lines · the yarn above plus the colour is the product</span></div>
+          <span class="note">${(o.lines||[]).length} lines · ${isPO?'the materials being bought':'the yarn above plus the colour is the product'}</span></div>
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
         </div>
