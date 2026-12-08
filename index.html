@@ -1688,7 +1688,7 @@ function viewSuppliers(){
     ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
     <div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>
       <button class="btn sec" data-act="sup-po">+ Purchase Order</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>
-    <div class="h2">What he buys from them</div>
+    <div class="h2">Supplied Products</div>
     <div class="scroll"><table><thead><tr><th>Material</th><th>Type</th><th class="num">On hand</th><th></th><th>Last bought</th><th></th></tr></thead><tbody>${itemRows||'<tr><td colspan="6" style="text-align:center;padding:12px">No material is linked to this supplier yet</td></tr>'}</tbody></table></div>
     ${linkRow}
     <div class="note">These are the materials he buys from this supplier, and a purchase order for this supplier offers only these. Add or remove them here or by setting an item's supplier on Stock. The planning purchase list uses the supplier and lead days from here. This supplier's ${itsPOs.length} purchase order${itsPOs.length===1?'':'s'} are on the Purchase orders tab.</div></div></section>`
