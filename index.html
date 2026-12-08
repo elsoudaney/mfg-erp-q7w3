@@ -1567,7 +1567,6 @@ function orderDetail(o,isNew){
             ${o.type==='Quote'&&!isNew?'<button class="btn sec" data-act="to-wo">Make Work Order</button>':''}
             ${(o.type==='Work Order'||o.type==='Quote')&&!isNew?'<button class="btn sec" data-act="to-inv">Make Invoice</button>':''}
             <button class="btn sec" data-act="order-print">Print</button>
-            <button class="btn sec" data-act="order-pdf">Save As PDF</button>
           </div></div></div>
         ${o.type==='Invoice'&&!isNew?`<div class="panel" style="container-type:normal"><div class="phead">Payment</div><div class="pbody">
           <div class="form">
@@ -2027,7 +2026,6 @@ function onClick(e){
   else if(a==='te-add'){const p=ui.draft.people;const h=num($('#tehours').value);if(!h){toast('Enter hours');return}
     (DB.timeEntries=DB.timeEntries||[]).push({id:uid('t'),emp:p.id,date:$('#tedate').value,order:$('#teorder').value,hours:h,notes:$('#tenotes').value});save();render();toast('Time entry added')}
   else if(a==='print'){window.print()}
-  else if(a==='order-pdf'){printOrder(ui.draft.orders)}
   else if(a==='order-email'){const o=ui.draft.orders;const p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
     const to=p&&p.email?p.email:'';location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(o.type+' '+o.num+' from '+DB.settings.company)}
   else if(a==='wo-schedule'||a==='wo-release'||a==='wo-start'||a==='wo-stepdone'){const o=ui.draft.orders;
@@ -2310,4 +2308,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-</html>
+       </html>
