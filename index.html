@@ -1142,19 +1142,21 @@ function moveStep(o,st,wc,day){
   return st;
 }
 /* ---------- Orders ---------- */
-const OTYPES=['All','Quotes','Invoices','Work Orders','Purchases'];
+/* Purchase orders live on the Purchasing tab now, so the Orders tab carries
+   only what he sells: quotes, work orders and invoices. */
+const OTYPES=['All','Quotes','Invoices','Work Orders'];
 const TYPEOF={Quotes:'Quote',Invoices:'Invoice','Work Orders':'Work Order','Purchases':'Purchase Order'};
 function viewOrders(){
   const filt=ui.ofilter||'All',sel=ui.sel.orders,cur=ui.draft.orders;
   const want=TYPEOF[filt];
-  const rows=DB.orders.filter(o=>(!want||o.type===want)&&(!ui.pstage||pipelineStage(o)===ui.pstage));
+  const rows=DB.orders.filter(o=>o.type!=='Purchase Order'&&(!want||o.type===want)&&(!ui.pstage||pipelineStage(o)===ui.pstage));
   const cols=[{k:'num',label:'Order #',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
     {k:'type',label:'Type',nosearch:1},{k:'party',label:'Customer/Supplier',get:partyName},
     {k:'stage',label:'Stage',get:pipelineStage,html:o=>esc(stageShort(o))},
     {k:'next',label:'Next step',get:nextStepText,html:o=>`<span title="${esc(nextStepText(o))}">${esc(nextStepShort(o))}</span>`},
     {k:'status',label:'Status'}];
-  const tabs=`<div class="tabs">${OTYPES.map(t=>`<button data-ofilter="${t}" class="${filt===t?'on':''}">${t} ${t==='All'?DB.orders.length:DB.orders.filter(o=>o.type===TYPEOF[t]).length}</button>`).join('')}</div>`;
-  const newMenu=`<div class="toolbar"><span class="lbl">New</span>${['Quote','Invoice','Work Order','Purchase Order'].map(t=>`<button class="btn sec" data-newo="${t}">+ ${t}</button>`).join('')}<span class="note">${rows.length} shown</span></div>`;
+  const tabs=`<div class="tabs">${OTYPES.map(t=>`<button data-ofilter="${t}" class="${filt===t?'on':''}">${t} ${t==='All'?DB.orders.filter(o=>o.type!=='Purchase Order').length:DB.orders.filter(o=>o.type===TYPEOF[t]).length}</button>`).join('')}</div>`;
+  const newMenu=`<div class="toolbar"><span class="lbl">New</span>${['Quote','Invoice','Work Order'].map(t=>`<button class="btn sec" data-newo="${t}">+ ${t}</button>`).join('')}<span class="note">${rows.length} shown</span></div>`;
   const left=`<section class="panel"><div class="phead">Orders</div>${tabs}<div class="pbody tight">${table('orders',cols,rows)}${newMenu}</div></section>`;
   return `<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section>
     <div class="cols orders"><div class="c1">${left}</div><div class="c2">${cur?orderDetail(cur,sel==='new'):panel('Order Details','<div class="empty">Select an order or press New</div>')}</div></div>`;
@@ -1698,8 +1700,13 @@ function purchaseOrdersBox(){
     <div class="kpi"><b>${open.length}</b><span>Open purchase orders</span></div>
     <div class="kpi"><b>${late.length}</b><span>Past their due date</span></div>
     <div class="kpi"><b>${pos.filter(o=>o.status==='Received').length}</b><span>Received</span></div></div>`;
-  return panel('Purchase orders',`<div class="pbody tight">${kpis}${table('pos',cols,pos)}
+  const left=panel('Purchase orders',`<div class="pbody tight">${table('pos',cols,pos)}
     <div class="toolbar"><button class="btn" data-act="po-new">+ New Purchase Order</button><span class="note">${pos.length} purchase order${pos.length===1?'':'s'} · click a row to open it</span></div></div>`);
+  const cur=ui.draft.orders;
+  const right=(cur&&cur.type==='Purchase Order')
+    ?orderDetail(cur,ui.sel.orders==='new')
+    :panel('Purchase order','<div class="empty">Select a purchase order or press New</div>');
+  return `${kpis}<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
 
 /* ================= QMS: quality management =================
@@ -1875,6 +1882,7 @@ const D=()=>ui.draft.stock;
    record on QMS, or the party record on the other tabs. */
 const DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock
   :(ui.tab==='QMS'?((ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs)
+  :(ui.tab==='Suppliers'&&ui.stab==='Purchase orders')?ui.draft.orders
   :ui.draft[ui.tab.toLowerCase()]);
 function onClick(e){
   const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
@@ -1884,7 +1892,7 @@ function onClick(e){
   if(d.act==='notice-hide'){loadNotice=null;render();return}
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
-  if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='pos'){pick('orders',rid);ui.tab='Orders';render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
+  if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
@@ -1902,7 +1910,7 @@ function onClick(e){
   if(d.cpick!==undefined){ui.csel=+d.cpick;render();return}
   if(d.stab){ui.stab=d.stab;render();return}
   if(d.qtab){ui.qtab=d.qtab;ui.sel.qmsTests=null;ui.sel.ncrs=null;ui.draft.qmsTests=null;ui.draft.ncrs=null;render();return}
-  if(d.openorder){pick('orders',d.openorder);ui.tab='Orders';render();return}
+  if(d.openorder){pick('orders',d.openorder);ui.tab='Suppliers';ui.stab='Purchase orders';render();return}
   if(d.ofilter){ui.ofilter=d.ofilter;render();return}
   if(d.newo){ui.tab='Orders';ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);render();return}
   if(d.week){ui.weekOff=(ui.weekOff||0)+Number(d.week);render();return}
@@ -1945,7 +1953,8 @@ function onClick(e){
     toast(a==='wo-schedule'?'Rescheduled from '+fmtD(o.date):a==='wo-stepdone'?'Step done':'Status set to '+o.status)}
   else if(a==='te-new'){['tedate','tehours','tenotes'].forEach(i=>{const el=$('#'+i);if(el)el.value=''});const sel=$('#teorder');if(sel)sel.value='';toast('New time entry')}
   else if(a==='te-del'){if(!ui.tesel){toast('Click a time entry first');return}if(!confirm('Delete this time entry?'))return;DB.timeEntries=(DB.timeEntries||[]).filter(t=>t.id!==ui.tesel);ui.tesel=null;save();render()}
-  else if(a==='order-prev'||a==='order-next'){const list=DB.orders.filter(o=>{const want=TYPEOF[ui.ofilter||'All'];return !want||o.type===want});
+  else if(a==='order-prev'||a==='order-next'){const inPO=ui.tab==='Suppliers';
+    const list=DB.orders.filter(o=>{if(inPO)return o.type==='Purchase Order';const want=TYPEOF[ui.ofilter||'All'];return o.type!=='Purchase Order'&&(!want||o.type===want)});
     const i=list.findIndex(o=>o.id===ui.draft.orders.id);const j=a==='order-prev'?i-1:i+1;
     if(j<0||j>=list.length){toast('No more orders');return}
     pick('orders',list[j].id);render()}
@@ -2055,10 +2064,11 @@ function onClick(e){
     const o=blankOrder('Purchase Order');o.supplier=s.id;o.status='On order';
     o.due=ymd(addWorkDays(new Date(today()+'T00:00:00'),num(s.leadDays)||7));
     o.notes='Raised from the supplier record';
-    DB.orders.push(o);save();pick('orders',o.id);ui.tab='Orders';render();toast('Purchase order '+o.num+' created')}
+    ui.sel.orders='new';ui.draft.orders=o;ui.tab='Suppliers';ui.stab='Purchase orders';
+    render();toast('Fill the order, then Save')}
   else if(a==='po-new'){const o=blankOrder('Purchase Order');o.status='On order';
     o.due=ymd(addWorkDays(new Date(today()+'T00:00:00'),7));
-    DB.orders.push(o);save();pick('orders',o.id);ui.tab='Orders';render();toast('Purchase order '+o.num+' created')}
+    ui.sel.orders='new';ui.draft.orders=o;ui.stab='Purchase orders';render();toast('Fill the order, then Save')}
   else if(a==='party-new'){const k=ui.tab.toLowerCase();ui.sel[k]='new';ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:'',notes:''};render()}
   else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
     if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
