@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1119">
+<title>Manufacturing ERP</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+:root{--bg:#0e1621;--panel:#18212f;--panel2:#1d2837;--line:#2b3849;--amber:#f2a91b;--amber-d:#c8871a;
+--cream:#fdf7ea;--cream2:#f8eed9;--cream-line:#e6d5b2;--ink:#131b26;--text:#e9eff8;--muted:#9db0c7;--red:#c93a30;--green:#2f8f4e}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-text-size-adjust:100%;min-height:100vh}
+#app{display:flex;flex-direction:column;min-height:100vh}
+.topbar{position:relative;display:flex;align-items:center;justify-content:center;height:60px;padding:0 14px;background:#0b1119;border-bottom:2px solid var(--amber-d)}
+.topbar .co{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .title{font-size:19px;font-weight:800;letter-spacing:.22em;color:#fff;text-transform:uppercase}
+.topbar .badge{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:var(--amber);color:#1a1206;font-size:10px;font-weight:800;letter-spacing:.07em;padding:5px 9px;border-radius:4px;text-transform:uppercase;white-space:nowrap}
+.body{display:flex;flex:1;min-height:0}
+.rail{width:82px;flex:0 0 82px;background:#0b1119;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px;padding:8px 6px;overflow-y:auto}
+.rail button{appearance:none;border:0;background:transparent;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px;border-radius:9px;font-size:9.5px;font-weight:700;font-family:inherit}
+.rail button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rail button:hover{background:#16202d;color:#dfe8f4}
+.rail button.on{background:var(--amber);color:#15100a}
+main{flex:1;min-width:0;padding:14px;display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.phead{background:var(--amber);color:#1a1206;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:7px 10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbody{padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.pbody.tight{padding:0;gap:0}
+.cols{display:flex;gap:12px;align-items:flex-start}
+.c1{flex:1.2 1 0;min-width:0}.c2{flex:1 1 0;min-width:0}.c3{flex:0 0 280px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
+.toolbar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:8px 10px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.toolbar .lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase}
+.toolbar select,.toolbar input{background:var(--cream);color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:5px 7px;font-size:12.5px;font-family:inherit;min-width:0}
+.toolbar input{flex:1 1 110px}
+.clr{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:5px;width:26px;height:26px;cursor:pointer}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-height:520px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--cream);color:var(--ink)}
+thead th{background:var(--amber);color:#1a1206;text-align:left;font-size:11px;font-weight:800;padding:7px 9px;white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;border-right:1px solid #d99b16}
+thead th .ar{opacity:.5;font-size:9px;margin-left:3px}thead th.sorted .ar{opacity:1}
+tbody td{padding:6px 9px;border-bottom:1px solid var(--cream-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+tbody tr:nth-child(even){background:var(--cream2)}tbody tr{cursor:pointer}tbody tr:hover{background:#f4dcaa}
+tbody tr.sel{background:#f6c453;font-weight:700}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.empty{padding:20px;text-align:center;color:var(--muted);background:var(--panel)}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:10.5px;font-weight:800;letter-spacing:.04em}
+.t-OK{background:#d8f0df;color:#17633a}.t-MADE{background:#d6e6fa;color:#1c4f8c}.t-SHORT{background:#fadcd9;color:#a1271e}.t-EXPIRING{background:#fbe6bb;color:#8a5a00}
+.btn{appearance:none;border:0;background:var(--amber);color:#1a1206;font-weight:800;font-size:12px;padding:7px 14px;border-radius:6px;cursor:pointer;font-family:inherit}
+.btn.sec{background:#2b3849;color:var(--text)}.btn.del{background:#7d2620;color:#fff}.btn:hover{filter:brightness(1.1)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:2px;background:var(--panel2);padding:6px 8px 0;border-bottom:1px solid var(--line)}
+.tabs button{appearance:none;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:12px;padding:8px 12px;border-radius:6px 6px 0 0;cursor:pointer;font-family:inherit}
+.tabs button.on{background:var(--amber);color:#1a1206}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
+.form .full{grid-column:1/-1}
+.fld label{display:block;font-size:10.5px;font-weight:800;color:var(--amber);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.fld input,.fld select,.fld textarea{width:100%;background:var(--cream);color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:7px 8px;font-size:13px;font-family:inherit}
+.fld textarea{min-height:60px;resize:vertical}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.kpi b{display:block;font-size:17px;color:#fff}.kpi span{font-size:10px;color:var(--amber);font-weight:800;text-transform:uppercase}
+.h2{color:var(--amber);font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--amber-d);padding-bottom:4px}
+.row2{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.row2.tot{font-weight:800;color:var(--amber);border-bottom:0;font-size:14px}
+.pic{height:110px;border:1px dashed var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;overflow:hidden;background:#0f1824}
+.pic img{max-width:100%;max-height:100%}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;margin-right:6px;border:1px solid #0006}
+.note{color:var(--muted);font-size:12px;line-height:1.5}
+.ph{text-align:center;padding:50px 20px}.ph h2{color:var(--amber);letter-spacing:.12em;text-transform:uppercase}
+.mini{display:flex;gap:6px}.mini input,.mini select{flex:1;min-width:0;background:var(--cream);border:1px solid #c3ae86;border-radius:5px;padding:5px;font-size:12.5px}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#f2a91b;color:#1a1206;font-weight:800;padding:8px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+@media(max-width:860px){
+.topbar{height:54px}.topbar .co{display:none}.topbar{justify-content:flex-start}.topbar .title{font-size:12px;letter-spacing:.1em}.topbar .badge{font-size:8px;padding:4px 6px;right:8px}
+.body{flex-direction:column}
+.rail{width:100%;flex:0 0 auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:5px}
+.rail button{flex:0 0 58px}
+main{padding:10px}.cols{flex-direction:column}.c1,.c2,.c3{flex:1 1 auto;width:100%}
+.form{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script>
+const KEY='mfgerp.v1';
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=p=>p+Math.random().toString(36).slice(2,8);
+const money=n=>'$'+(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
+
+function seed(){
+  const wc=[['Kitting',8,'#3b82f6'],['Assembly',16,'#22a559'],['Cable Management',8,'#8b5cf6'],['OS Install',8,'#f97316'],['Burn-in Test',48,'#14b8a6'],['QC & Packing',8,'#8a94a3']].map(a=>({id:uid('w'),name:a[0],hours:a[1],color:a[2]}));
+  const W=n=>wc.find(x=>x.name===n).id;
+  const sup=['Northwind Components','Summit Graphics Supply','Riverbend Storage & Power','Ironleaf Case Works','Bluebox Packaging','Clearpath Software Licensing'];
+  const supInfo=[['Dana Whitfield','(616) 555-0111','sales@northwind.example'],['Priya Nandi','(616) 555-0122','orders@summit.example'],['Hank Oduya','(616) 555-0133','hello@riverbend.example'],['Mira Salter','(616) 555-0144','cases@ironleaf.example'],['Jon Pruitt','(616) 555-0155','pack@bluebox.example'],['Elise Carrow','(616) 555-0166','keys@clearpath.example']];
+  const suppliers=sup.map((n,i)=>({id:uid('s'),name:n,contact:supInfo[i][0],phone:supInfo[i][1],email:supInfo[i][2],address:'',terms:'Net 30',notes:''}));
+  const S=n=>suppliers.find(x=>x.name.startsWith(n)).id;
+  const cust=[['Northgate Architects','Rachel Lim','(616) 555-0201'],['Ledgerline Accounting','Omar Haddad','(616) 555-0202'],['Maple Ridge School Lab','Carol Benitez','(616) 555-0203'],['Pixel Forge Design Studio','Theo Park','(616) 555-0204'],['Harbor Sports Club','Gina Ortiz','(616) 555-0205'],['Respawn Gaming Cafe','Jamal Reed','(616) 555-0206'],['Bayview Video Co','Sofia Marsh','(616) 555-0207'],['Tech Park Properties','Ian Fogel','(616) 555-0208'],['Granite Mutual Insurance','Nora Keene','(616) 555-0209']];
+  const customers=cust.map(c=>({id:uid('c'),name:c[0],contact:c[1],phone:c[2],email:c[0].toLowerCase().replace(/[^a-z]/g,'').slice(0,12)+'@client.example',address:'',terms:'Net 15',notes:''}));
+  const raw=[['16-Core CPU','CPU',389,'Northwind',6,2],['8-Core CPU','CPU',214,'Northwind',8,2],['B-series motherboard','Motherboard',139,'Northwind',14,4],['16GB RAM kit','Memory',42,'Northwind',20,6],['32GB RAM kit','Memory',79,'Northwind',16,6],['1TB SSD','Storage',58,'Riverbend',18,6],['2TB SSD','Storage',104,'Riverbend',12,4],['650W PSU','Power',62,'Riverbend',10,4],['850W PSU','Power',97,'Riverbend',7,4],['Mid-tower case','Case',71.5,'Ironleaf',9,4],['Compact case','Case',58,'Ironleaf',3,4],['CPU cooler','Cooling',36,'Northwind',22,8],['Thermal paste','Cooling',4.25,'Northwind',40,10],['Wi-Fi card','Networking',19.9,'Northwind',15,5],['Cables kit','Cables',12.5,'Summit',25,8],['Foam insert set','Packaging',6.4,'Bluebox',20,8],['Shipping box (small)','Packaging',3.1,'Bluebox',24,10],['Shipping box (tower)','Packaging',5.6,'Bluebox',18,8],['OS licence key','Software',14,'Clearpath',30,10],['Pro GPU','GPU',649,'Summit',2,1],['Gaming GPU','GPU',408,'Summit',5,2]];
+  const items=raw.map((r,i)=>({id:uid('i'),name:r[0],code:'RM-'+(101+i),desc:'',type:'Raw material',cat:r[1],unit:'each',cost:r[2],price:0,open:r[4],reorder:r[5],supplier:S(r[3]),expiry:'',notes:'',pic:'',bom:[],routing:[]}));
+  items.find(x=>x.name==='OS licence key').expiry='2026-11-04';
+  const I=n=>items.find(x=>x.name===n).id;
+  const mk=(name,code,price,open,cat,bom,rt)=>items.push({id:uid('i'),name,code,desc:'',type:'Finished good',cat,unit:'each',cost:0,price,open,reorder:1,supplier:'',expiry:'',notes:'',pic:'',bom:bom.map(b=>({id:I(b[0]),qty:b[1]})),routing:rt.map(r=>({wc:W(r[0]),hours:r[1]}))});
+  const std=(a,b,c,d,e,f)=>[['Kitting',a],['Assembly',b],['Cable Management',c],['OS Install',d],['Burn-in Test',e],['QC & Packing',f]];
+  mk('Compact Mini PC','FG-201',899,4,'Desktop',[['8-Core CPU',1],['B-series motherboard',1],['16GB RAM kit',1],['1TB SSD',1],['650W PSU',1],['Compact case',1],['CPU cooler',1],['Thermal paste',1],['Wi-Fi card',1],['Cables kit',1],['Foam insert set',1],['Shipping box (small)',1],['OS licence key',1]],std(.25,1,.5,.5,2,.5));
+  mk('Gaming PC','FG-202',2199,2,'Desktop',[['16-Core CPU',1],['B-series motherboard',1],['32GB RAM kit',1],['2TB SSD',1],['850W PSU',1],['Mid-tower case',1],['CPU cooler',1],['Thermal paste',1],['Wi-Fi card',1],['Cables kit',1],['Foam insert set',1],['Shipping box (tower)',1],['OS licence key',1],['Gaming GPU',1]],std(.25,1.5,.75,.5,4,.5));
+  mk('Creator Workstation','FG-203',3999,1,'Workstation',[['16-Core CPU',1],['B-series motherboard',1],['32GB RAM kit',2],['2TB SSD',2],['850W PSU',1],['Mid-tower case',1],['CPU cooler',1],['Thermal paste',1],['Wi-Fi card',1],['Cables kit',1],['Foam insert set',1],['Shipping box (tower)',1],['OS licence key',1],['Pro GPU',1]],std(.5,2,1,.75,8,.75));
+  mk('Office PC','FG-204',749,5,'Desktop',[['8-Core CPU',1],['B-series motherboard',1],['16GB RAM kit',1],['1TB SSD',1],['650W PSU',1],['Mid-tower case',1],['CPU cooler',1],['Thermal paste',1],['Cables kit',1],['Shipping box (tower)',1],['OS licence key',1]],std(.25,1,.5,.5,1,.5));
+  const emp=[['Marco','Kitting & stores','Kitting',22],['Dev','PC assembler','Assembly',26],['Tomas','PC assembler','Assembly',24],['Ana','Cable technician','Cable Management',23],['Kofi','Imaging technician','OS Install',25],['Lena','QC & packing','QC & Packing',21],['Ray','Shop lead','Assembly',32],['Ivy','Office & sales','',28]].map(e=>({id:uid('e'),name:e[0],role:e[1],wc:e[2]?W(e[2]):'',rate:e[3]}));
+  return {v:1,
+    settings:{company:'Copperline PC Works',address:'412 Foundry Lane, Grand Rapids, MI 49503',phone:'(616) 555-0140',email:'orders@copperlinepc.example',labourRate:25,overheadPct:30,useTax:'Yes',taxName:'Sales Tax',taxPct:8,planWeeks:8,ordersFolder:'Orders',paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-10-21',picFolder:'Pictures'},
+    workCenters:wc,itemTypes:['Raw material','Finished good'],categories:['CPU','Motherboard','Memory','Storage','Power','Case','Cooling','Networking','Cables','Packaging','Software','GPU','Desktop','Workstation'],
+    units:['each','kit','set','box','hour'],moneyCats:['Sales','Materials','Wages','Rent','Utilities','Shipping','Software','Other'],payMethods:['Cash','Check','Card','Bank transfer'],roles:['Owner','Shop lead','PC assembler','Cable technician','Imaging technician','QC & packing','Kitting & stores','Office & sales'],
+    items,customers,suppliers,employees:emp};
+}
+let DB;
+function load(){try{const j=localStorage.getItem(KEY);if(j){DB=JSON.parse(j);return}}catch(e){}DB=seed();save()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('Storage full')}}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
+const byId=(arr,id)=>arr.find(x=>x.id===id);
+function itemCost(it,seen=[]){
+  const s=DB.settings;
+  let mat=0;(it.bom||[]).forEach(b=>{const c=byId(DB.items,b.id);if(c&&!seen.includes(c.id))mat+=num(b.qty)*(c.type==='Finished good'?itemCost(c,seen.concat(it.id)).cost:num(c.cost))});
+  const hrs=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
+  const lab=hrs*num(s.labourRate),ovh=lab*num(s.overheadPct)/100;
+  return {mat,hrs,lab,ovh,cost:mat+lab+ovh};
+}
+function isMade(it){return it.type==='Finished good'||(it.bom&&it.bom.length)}
+function unitCost(it){return isMade(it)?itemCost(it).cost:num(it.cost)}
+function status(it){
+  if(num(it.open)<num(it.reorder))return 'SHORT';
+  if(it.expiry){const a=new Date(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:Date.now()),d=(new Date(it.expiry)-a)/864e5;if(d<=30)return 'EXPIRING'}
+  return isMade(it)?'MADE':'OK';
+}
+const ICON={
+Floor:'<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+Orders:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+Pipeline:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',
+Planning:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+Stock:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+Suppliers:'<path d="M2 7h12v10H2zM14 10h5l3 3v4h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+Customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 5a3 3 0 010 6M22 20c0-3-2-5-4-5.5"/>',
+Ledger:'<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2z"/><path d="M9 8h7M9 12h7M9 16h4"/>',
+People:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>',
+Reports:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
+const TABS=['Floor','Orders','Pipeline','Planning','Stock','Suppliers','Customers','Ledger','People','Reports','Admin'];
+const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{}};
+function table(id,cols,rows,opts={}){
+  const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
+  let r=rows.filter(x=>!q||(qf==='*'?cols:cols.filter(c=>c.k===qf)).some(c=>String(c.get?c.get(x):x[c.k]).toLowerCase().includes(q)));
+  const s=ui.sort[id];
+  if(s){const c=cols.find(c=>c.k===s.k);const g=x=>c.get?c.get(x):x[c.k];r=r.slice().sort((a,b)=>{let A=g(a),B=g(b);const d=c.num?num(A)-num(B):String(A).localeCompare(String(B));return s.d*d})}
+  const tb=`<div class="toolbar"><span class="lbl">Search By</span><select data-qf="${id}"><option value="*">All</option>${cols.map(c=>`<option value="${c.k}"${qf===c.k?' selected':''}>${esc(c.label)}</option>`).join('')}</select><input data-q="${id}" placeholder="Search" value="${esc(ui.q[id]||'')}"><button class="clr" data-clr="${id}" title="Clear">✕</button></div>`;
+  const th=cols.map(c=>`<th class="${c.num?'num':''}${s&&s.k===c.k?' sorted':''}" data-sort="${id}|${c.k}">${esc(c.label)}<span class="ar">${s&&s.k===c.k?(s.d>0?'▲':'▼'):'▲▼'}</span></th>`).join('');
+  const body=r.map(x=>`<tr data-row="${id}|${x.id}" class="${ui.sel[id]===x.id?'sel':''}">${cols.map(c=>{const v=c.get?c.get(x):x[c.k];return `<td class="${c.num?'num':''}">${c.html?c.html(x):esc(c.fmt?c.fmt(v):v)}</td>`}).join('')}</tr>`).join('');
+  return `${tb}<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length}" style="text-align:center;padding:16px">No matches</td></tr>`}</tbody></table></div>`;
+}
+function fld(label,name,val,o={}){
+  let inp;
+  if(o.opts)inp=`<select data-f="${name}">${o.blank?'<option value=""></option>':''}${o.opts.map(x=>{const v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;return `<option value="${esc(v)}"${v===val?' selected':''}>${esc(l)}</option>`}).join('')}</select>`;
+  else if(o.area)inp=`<textarea data-f="${name}">${esc(val)}</textarea>`;
+  else inp=`<input data-f="${name}" type="${o.type||'text'}" ${o.step?'step="'+o.step+'"':''} value="${esc(val)}">`;
+  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
+}
+const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${esc(t)}</div>${b}</section>`;
+
+/* ---------- Stock ---------- */
+function viewStock(){
+  const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
+  const cols=[{k:'name',label:'Item'},{k:'code',label:'Code'},{k:'type',label:'Type'},{k:'cat',label:'Category'},{k:'open',label:'On Hand',num:1},{k:'cost',label:'Cost',num:1,get:unitCost,fmt:money},{k:'price',label:'Price',num:1,fmt:v=>num(v)?money(v):''},{k:'st',label:'Status',get:status,html:x=>`<span class="tag t-${status(x)}">${status(x)}</span>`}];
+  const left=panel('Stock Items',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
+}
+function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:'each',cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',bom:[],routing:[]}}
+function itemDetail(it,isNew){
+  const t=ui.itab;
+  const tabs=`<div class="tabs">${['Details','Bill of Materials','Routing'].map(x=>`<button data-itab="${x}" class="${t===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button><button class="btn sec" data-act="item-new">New</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
+  let body;
+  if(t==='Details'){
+    body=`<div class="form">${fld('Item Name','name',it.name,{req:1})}${fld('Item Code','code',it.code)}${fld('Description','desc',it.desc,{full:1})}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1})}${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}${fld('Unit','unit',it.unit,{opts:DB.units})}${fld('Unit Cost','cost',it.cost,{type:'number',step:'0.01'})}${fld('Price','price',it.price,{type:'number',step:'0.01'})}${fld('Opening Stock','open',it.open,{type:'number'})}${fld('Reorder Point','reorder',it.reorder,{type:'number'})}${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
+  }else if(t==='Bill of Materials'){
+    const mats=DB.items.filter(x=>x.id!==it.id);
+    body=`<div class="note">Components used to make one ${esc(it.name||'unit')}.</div><div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty</th><th class="num">Unit Cost</th><th class="num">Line</th><th></th></tr></thead><tbody>${it.bom.map((b,i)=>{const c=byId(DB.items,b.id);const uc=c?unitCost(c):0;return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:60px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td class="num">${money(uc)}</td><td class="num">${money(uc*num(b.qty))}</td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div><div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
+  }else{
+    body=`<div class="note">Work centre steps and hours per unit.</div><div class="scroll"><table><thead><tr><th>Work Centre</th><th class="num">Hours / Unit</th><th></th></tr></thead><tbody>${it.routing.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td><span class="sw" style="background:${w?w.color:'#888'}"></span>${esc(w?w.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div><div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="rt-add">Add</button></div>`;
+  }
+  const c=itemCost(it),st=isNew?null:status(it),s=DB.settings;
+  const side=`<div class="h2">${esc(it.name||'New item')}</div><div class="note">${esc([it.code,it.type,it.cat].filter(Boolean).join(' – '))}</div>${isMade(it)?'<div class="note">Made here: Bill of Materials + Routing tabs</div>':''}${st?`<div><span class="tag t-${st}">${st}</span></div>`:''}<div class="kpis"><div class="kpi"><b>${num(it.open)}</b><span>On hand</span></div><div class="kpi"><b>${money(unitCost(it))}</b><span>Cost</span></div><div class="kpi"><b>${num(it.price)?money(it.price):'—'}</b><span>Price</span></div></div><div class="pic">${it.pic?`<img src="${it.pic}">`:'No picture'}</div><div class="btns"><button class="btn sec" data-act="pic-add">Add Picture</button><button class="btn sec" data-act="pic-del">Remove</button></div><div class="h2">Cost per unit</div><div class="row2"><span>Materials</span><b>${money(c.mat)}</b></div><div class="row2"><span>Labour (${c.hrs.toFixed(2)} h × ${money(s.labourRate)})</span><b>${money(c.lab)}</b></div><div class="row2"><span>Overhead (${s.overheadPct}% of labour)</span><b>${money(c.ovh)}</b></div><div class="row2 tot"><span>Cost</span><b>${money(isMade(it)?c.cost:num(it.cost))}</b></div>`;
+  return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div>${tabs}<div class="pbody">${body}${acts}<div style="border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:10px">${side}</div></div></section>`;
+}
+/* ---------- Customers / Suppliers ---------- */
+function viewParty(kind){
+  const one=kind==='customers'?'Customer':'Supplier',id=kind,sel=ui.sel[id];
+  const cur=ui.draft[id];
+  const cols=[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
+  const left=panel(one+'s',`<div class="pbody tight">${table(id,cols,DB[kind])}<div class="toolbar"><button class="btn" data-act="party-new">+ New ${one}</button><span class="note">${DB[kind].length} ${kind}</span></div></div>`);
+  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Terms','terms',cur.terms)}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div></div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
+}
+/* ---------- Admin ---------- */
+function listBox(title,key){
+  return panel(title,`<div class="pbody">${DB[key].map((v,i)=>`<div class="mini"><input data-lst="${key}|${i}" value="${esc(v)}"><button class="clr" data-lstdel="${key}|${i}">✕</button></div>`).join('')}<div class="mini"><input id="add-${key}" placeholder="Add new…"><button class="btn" data-lstadd="${key}">Add</button></div></div>`);
+}
+function viewAdmin(){
+  const s=DB.settings;
+  const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">NAME</span><span style="flex:1">HRS / DAY</span><span style="width:40px">COLOUR</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input type="color" style="width:40px;padding:0" data-wcc="${i}" value="${w.color}"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
+  const sf=[['Company Name','company'],['Address','address'],['Phone','phone'],['Email','email'],['Labour Rate ($/h)','labourRate','number'],['Overhead (% of labour)','overheadPct','number'],['Use Sales Tax','useTax','yn'],['Sales Tax Name','taxName'],['Sales Tax %','taxPct','number'],['Planning Weeks','planWeeks','number'],['Orders Folder','ordersFolder'],['Pipeline Paid Days','paidDays','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor Date','sampleAnchor','date'],['Picture Folder','picFolder']];
+  const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="reset">Reset sample data</button></div><div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
+  return `<div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Money Categories','moneyCats')}${listBox('Pay Methods','payMethods')}${listBox('Roles','roles')}</div>${set}`;
+}
+function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</div><div class="ph"><h2>${t}</h2><p class="note">Built in phase ${ph}. The tab is in place so the layout and navigation are final.</p></div></section>`}
+function viewPeople(){
+  const cols=[{k:'name',label:'Name'},{k:'role',label:'Role'},{k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},{k:'rate',label:'Rate $/h',num:1,fmt:money}];
+  return panel('People',`<div class="pbody tight">${table('people',cols,DB.employees)}</div>`)+'<div class="note">Time entries arrive in phase 3.</div>';
+}
+/* ---------- shell ---------- */
+function render(){
+  const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
+  const v={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:()=>viewSoon('Floor',2),Orders:()=>viewSoon('Orders',2),Pipeline:()=>viewSoon('Pipeline',2),Planning:()=>viewSoon('Planning',3),Ledger:()=>viewSoon('Ledger',3),Reports:()=>viewSoon('Reports',3)}[ui.tab]();
+  $('#app').innerHTML=`<header class="topbar"><div class="co">${esc(DB.settings.company)}</div><div class="title">Manufacturing ERP</div><div class="badge">Sample data · Fictional</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${t}</button>`).join('')}</nav><main>${v}</main></div>`;
+  if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
+  if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
+}
+function pick(id,rid){
+  ui.sel[id]=rid;ui.scrollTo=1;
+  const src=id==='stock'?DB.items:DB[id];
+  ui.draft[id]=JSON.parse(JSON.stringify(byId(src,rid)));
+  if(id==='stock')ui.itab='Details';
+}
+const D=()=>ui.draft.stock,DP=()=>ui.draft[ui.tab.toLowerCase()];
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel]');
+  if(!t)return;const d=t.dataset;
+  if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
+  if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
+  if(d.row){const[id,rid]=d.row.split('|');pick(id,rid);render();return}
+  if(d.clr){ui.q[d.clr]='';render();return}
+  if(d.itab){ui.itab=d.itab;render();return}
+  if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
+  if(d.rtdel!==undefined){D().routing.splice(+d.rtdel,1);render();return}
+  if(d.lstdel){const[k,i]=d.lstdel.split('|');DB[k].splice(+i,1);save();render();return}
+  if(d.lstadd){const i=$('#add-'+d.lstadd);if(i.value.trim()){DB[d.lstadd].push(i.value.trim());save();render()}return}
+  if(d.wcdel!==undefined){const w=DB.workCenters[+d.wcdel];if(DB.items.some(x=>x.routing.some(r=>r.wc===w.id))){toast('Used in a routing');return}DB.workCenters.splice(+d.wcdel,1);save();render();return}
+  const a=d.act;
+  if(a==='item-new'){ui.sel.stock='new';ui.draft.stock=blankItem();ui.itab='Details';render()}
+  else if(a==='item-save'){const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
+    ['cost','price','open','reorder'].forEach(k=>it[k]=num(it[k]));
+    if(ui.sel.stock==='new'){it.id=uid('i');if(!it.code)it.code=(isMade(it)?'FG-':'RM-')+(200+DB.items.length);DB.items.push(it);ui.sel.stock=it.id}
+    else DB.items[DB.items.findIndex(x=>x.id===it.id)]=it;
+    ui.draft.stock=JSON.parse(JSON.stringify(it));save();render();toast('Saved')}
+  else if(a==='item-del'){const it=D();if(DB.items.some(x=>x.bom.some(b=>b.id===it.id))){toast('Used in a Bill of Materials');return}
+    if(!confirm('Delete '+it.name+'?'))return;DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render()}
+  else if(a==='bom-add'){D().bom.push({id:$('#bomadd').value,qty:num($('#bomqty').value)||1});render()}
+  else if(a==='rt-add'){D().routing.push({wc:$('#rtadd').value,hours:num($('#rthrs').value)||1});render()}
+  else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);D().pic=c.toDataURL('image/jpeg',.8);render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
+  else if(a==='pic-del'){D().pic='';render()}
+  else if(a==='party-new'){const k=ui.tab.toLowerCase();ui.sel[k]='new';ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:'',notes:''};render()}
+  else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
+    if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
+    ui.draft[k]=JSON.parse(JSON.stringify(p));save();render();toast('Saved')}
+  else if(a==='party-del'){const k=ui.tab.toLowerCase(),p=DP();if(!confirm('Delete '+p.name+'?'))return;DB[k]=DB[k].filter(x=>x.id!==p.id);ui.sel[k]=null;ui.draft[k]=null;save();render()}
+  else if(a==='wc-add'){DB.workCenters.push({id:uid('w'),name:'New Work Center',hours:8,color:'#888888'});save();render()}
+  else if(a==='reset'){if(confirm('Reset all data to the sample data?')){localStorage.removeItem(KEY);load();ui.sel={};ui.draft={};render()}}
+});
+document.addEventListener('input',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
+  if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
+    if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
+    o[d.f]=t.value}
+  else if(d.bomq!==undefined)D().bom[+d.bomq].qty=num(t.value);
+  else if(d.rth!==undefined)D().routing[+d.rth].hours=num(t.value);
+  else if(d.lst){const[k,i]=d.lst.split('|');DB[k][+i]=t.value;save()}
+  else if(d.wcn!==undefined){DB.workCenters[+d.wcn].name=t.value;save()}
+  else if(d.wch!==undefined){DB.workCenters[+d.wch].hours=num(t.value);save()}
+  else if(d.wcc!==undefined){DB.workCenters[+d.wcc].color=t.value;save()}
+});
+document.addEventListener('change',e=>{
+  const d=e.target.dataset;
+  if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
+  if(d.bomq!==undefined||d.rth!==undefined||(d.f&&ui.tab==='Stock'&&['type','cost','open','reorder','price'].includes(d.f)))render();
+  if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
+  if(d.f&&d.f.startsWith('s:'))render();
+});
+load();
+const h=decodeURIComponent(location.hash.slice(1)).split('/');if(TABS.includes(h[0])){ui.tab=h[0];if(h[1]&&h[0]==='Stock'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}}
+render();
+</script>
+</body>
+</html>
