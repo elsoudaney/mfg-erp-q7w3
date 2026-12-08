@@ -76,6 +76,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .ph{text-align:center;padding:50px 20px}
 .kpis6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .kpis6 .kpi b{font-size:15px}
+.kpis6.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.repgrid.nomoney{grid-template-columns:minmax(0,1fr)}
 table.floor{background:#101a26;color:var(--text);min-width:100%}
 table.floor th{background:var(--amber);color:#1a1206;font-size:11px;padding:6px}
 table.floor td.cell{background:#14202e;border:1px solid #23303f;height:74px;vertical-align:top;padding:3px;min-width:104px;overflow:hidden}
@@ -211,6 +213,8 @@ table.floor th.dayc{min-width:104px}
 <div id="printdoc"></div>
 <div id="toast"></div>
 <script>
+/* Storage key. Keep this string stable: saved records live under it, and an app
+   upgrade must never touch them. load() only seeds when nothing is stored. */
 const KEY='mfgerp.v3';
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -263,20 +267,30 @@ function seed(){
     const it=mk(name,code,'Finished product','Dyed yarn','cone',0,open,1,'');
     it.price=price;it.recipe=recipe;it.shade=shade;
     it.bom=bom.map(b=>({id:I(b[0]),qty:b[1]}));
-    it.routing=rt.map(r=>({wc:W(r[0]),hours:r[1]}));
+    it.routing=rt.map(r=>({wc:W(r[1]),name:r[0],hours:r[2]}));
     items.push(it);
   };
-  const rt=(dye,wr,lab,wind,lub,pack)=>[['Dyeing',dye],['Wringing',wr],['Lab',lab],['Winding',wind],['Lubrication',lub],['Inspection',pack]];
+  /* Dyeing -> Lab (shade acceptance) -> Wringing & Drying -> Winding ->
+     Lab (final yarn and colour test) -> Lubrication -> Inspection & Packing.
+     The Lab work centre is used twice, as two differently named steps. */
+  const rt=(dye,shadeLab,wr,wind,finalLab,lub,pack)=>[
+    ['Dyeing','Dyeing',dye],
+    ['Lab - shade acceptance','Lab',shadeLab],
+    ['Wringing & Drying','Wringing',wr],
+    ['Winding (cones)','Winding',wind],
+    ['Lab - final yarn and colour test','Lab',finalLab],
+    ['Lubrication','Lubrication',lub],
+    ['Inspection & Packing','Inspection',pack]];
   const chem=[['Levelling agent',0.01],['Wetting agent',0.01],['Softener',0.01],['Winding lubricant',0.005]];
   mkF('Dyed polyester yarn 150D – black','FG-201',26.5,12,'RC-1042','Black',
     [['CF Polyester yarn 150D',1.25],['Disperse dye – black',0.04]].concat(chem).concat([['Paper cone – 5°57′',1],['Carton box – 12 cones',0.08]]),
-    rt(0.15,0.1,0.05,0.1,0.03,0.08));
+    rt(0.15,0.03,0.10,0.10,0.02,0.03,0.08));
   mkF('Dyed nylon yarn 100D – navy','FG-202',34,6,'RC-1051','Navy',
     [['CF Nylon yarn 100D',1.25],['Acid dye – navy',0.045]].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 12 cones',0.08]]),
-    rt(0.18,0.12,0.05,0.12,0.03,0.08));
+    rt(0.18,0.03,0.12,0.12,0.02,0.03,0.08));
   mkF('Dyed polyester yarn 300D – navy','FG-203',24,9,'RC-1063','Navy',
     [['CF Polyester yarn 300D',1.25],['Disperse dye – navy',0.04]].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 24 cones',0.04]]),
-    rt(0.14,0.1,0.05,0.09,0.03,0.07));
+    rt(0.14,0.03,0.10,0.09,0.02,0.03,0.07));
   const emp=[['Sample Operator 1','Dyeing operator','Dyeing',45],['Sample Operator 2','Dyeing operator','Dyeing',45],
     ['Sample Technician','Lab technician','Lab',60],['Sample Operator 3','Winding operator','Winding',42],
     ['Sample Operator 4','Winding operator','Winding',42],['Sample Operator 5','Packing operator','Inspection',38],
@@ -300,7 +314,7 @@ function seed(){
   return {v:3,
     settings:{company:'GLOBE for Spinning and Dyeing',address:'',phone:'',email:'',logo:'',
       currency:'EGP',labourRate:25,overheadPct:30,useTax:'No',taxName:'VAT',taxPct:14,planWeeks:8,ordersFolder:'Orders',
-      paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-12-08',picFolder:'Pictures'},
+      paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-12-08',picFolder:'Pictures',routingRev:2},
     workCenters:wc,
     itemTypes:['Raw yarn','Dye','Chemical','Packaging','Finished product'],
     categories:['CF Polyester','CF Nylon','Dyes','Chemicals','Cones','Boxes','Dyed yarn'],
@@ -403,7 +417,7 @@ function itemDetail(it,isNew){
     const tot=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
     body=`<div class="note">Steps and hours per unit, in the order the work runs (per one ${esc(it.unit||'unit')}).</div>
       <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
-      <div class="h2">Item routing steps</div><div class="scroll"><table><thead><tr><th>Work Center</th><th class="num">Hours Per Unit</th><th></th></tr></thead><tbody>${it.routing.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td><span class="sw" style="background:${w?w.color:'#888'}"></span>${esc(w?w.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
+      <div class="h2">Item routing steps</div><div class="scroll"><table><thead><tr><th>Work Center</th><th class="num">Hours Per Unit</th><th></th></tr></thead><tbody>${it.routing.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}"><span class="sw" style="background:${w?w.color:'#888'}"></span>${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
       <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`;
   }
   const c=itemCost(it),st=isNew?null:status(it),s=DB.settings;
@@ -460,7 +474,7 @@ function scheduleOrder(o){
         if(need>1e-9)d.setDate(d.getDate()+1);
       }
       const end=days.length?days[days.length-1].day:ymd(cursor);
-      steps.push({id:uid('st'),wc:r.wc,item:it.id,qty:num(l.qty),hours:num(r.hours)*num(l.qty),days,day:days.length?days[0].day:ymd(cursor),endDay:end,done:false});
+      steps.push({id:uid('st'),wc:r.wc,name:r.name||'',item:it.id,qty:num(l.qty),hours:num(r.hours)*num(l.qty),days,day:days.length?days[0].day:ymd(cursor),endDay:end,done:false});
       cursor=new Date(end);
       if(!isWork(cursor))cursor=nextWork(cursor);
     });
@@ -559,6 +573,7 @@ function printOrder(o,skip){
 /* ---------- Floor ---------- */
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const SHOW_FINANCE_KPIS=false;
 const money0=n=>(Math.round(num(n))||0).toLocaleString('en-US')+' '+cur();
 const todayStr=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
 const shortDay=d=>{const x=new Date(d);return DOW[x.getDay()]+' '+(x.getMonth()+1)+'/'+x.getDate()};
@@ -605,13 +620,13 @@ function viewFloor(){
   const rev=invs.reduce((a,o)=>a+orderTotal(o),0),cost=invs.reduce((a,o)=>a+orderCost(o),0);
   const gm=rev?Math.round((rev-cost)/rev*100):0;
   const kpi=(k,v,cap,warn)=>`<div class="kpi${warn?' warn':''}"><span class="k">${k}</span><b>${v}</b><span class="cap">${cap}</span></div>`;
-  const kpis=`<div class="kpis6">
+  const kpis=`<div class="kpis6${SHOW_FINANCE_KPIS?'':' n4'}">
     ${kpi('On-time (30 days)',dueIn.length?pct+'%':'—',dueIn.length?`${onTime} of ${dueIn.length} work orders on time`:'no work orders due in the last 30 days')}
     ${kpi('Open orders',open.length,`${money0(openVal)} to build and ship`)}
     ${kpi('In production',inProd+(inProd===1?' WO':' WOs'),`${busy} of ${DB.workCenters.length} work centers busy now`)}
     ${kpi('Material shortages',shortItems,`${shortWOs} work order${shortWOs===1?'':'s'} waits for material`,1)}
-    ${kpi('Stock value',money0(stockVal),`raw ${money0(rawVal)} · finished ${money0(finVal)}`)}
-    ${kpi('Gross margin (month)',gm+'%',`on ${money0(rev)} invoiced this month`,1)}</div>`;
+    ${SHOW_FINANCE_KPIS?kpi('Stock value',money0(stockVal),`raw ${money0(rawVal)} · finished ${money0(finVal)}`):''}
+    ${SHOW_FINANCE_KPIS?kpi('Gross margin (month)',gm+'%',`on ${money0(rev)} invoiced this month`,1):''}</div>`;
   const range=days.length?`(${mdy(days[0])} – ${mdy(days[days.length-1])})`:'';
   const barHtml=(s,day,hrs)=>{const st=floorState(s.o,s,day),it=byId(DB.items,s.item);
     return `<div class="bar ${st}" draggable="true" data-drag="${s.o.id}|${s.id}" data-bar="${s.o.id}" title="${esc(s.o.num)} · ${esc(it?it.name:'')} · ${hrs.toFixed(2)} h of ${num(s.hours).toFixed(2)} h · ${esc(s.o.status)}">${esc(s.o.num)} · ${esc(it?it.name:'')}${num(s.qty)?' ×'+num(s.qty):''}</div>`};
@@ -691,6 +706,7 @@ function viewPipeline(){
     <div class="pbody tight">${table('pipeline',cols,open)}</div></div></section>`;
 }
 /* ================= Phase 3: Planning, Ledger, People, Reports ================= */
+const SHOW_MONEY_REPORTS=false;
 const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
 /* ---------- Ledger ---------- */
 const blankLedger=()=>({id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:'',notes:''});
@@ -789,8 +805,9 @@ function viewReports(){
   const wcRows=Object.keys(byWC).map(k=>{const w=byId(DB.workCenters,k);return {name:w?w.name:'Office / other',...byWC[k]}}).sort((a,b)=>b.h-a.h);
   const wc=`<div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours</th><th class="num">Overtime</th><th class="num">Labour cost</th></tr></thead><tbody>
     ${wcRows.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.h.toFixed(1)}</td><td class="num">${x.o?x.o.toFixed(1):'–'}</td><td class="num">${money(x.cost)}</td></tr>`).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No hours this month</td></tr>'}</tbody></table></div>`;
-  return `<div class="repgrid"><div class="rg1"><section class="panel"><div class="phead">Profit &amp; loss by month (money in / out, from the Ledger)</div><div class="pbody">${pl}
-    <div class="note">Cash basis: what came in and went out of the bank each month. Categories come from Admin &gt; Money Categories; add a row here for any new one.</div></div></section></div>
+  const plPanel=`<div class="rg1"><section class="panel"><div class="phead">Profit &amp; loss by month (money in / out, from the Ledger)</div><div class="pbody">${pl}
+    <div class="note">Cash basis: what came in and went out of the bank each month. Categories come from Admin &gt; Money Categories; add a row here for any new one.</div></div></section></div>`;
+  return `<div class="repgrid${SHOW_MONEY_REPORTS?'':' nomoney'}">${SHOW_MONEY_REPORTS?plPanel:''}
     <div class="rg2"><section class="panel"><div class="phead">Monthly hours</div><div class="pbody">
       <div class="toolbar"><span class="lbl">Month</span><button class="btn sec" data-rmonth="-1">◀</button><b>${MON[+base.slice(5,7)-1]} ${base.slice(0,4)}</b><button class="btn sec" data-rmonth="1">▶</button><button class="btn sec" data-act="print">Print</button></div>
       ${hours}<div class="h2" style="margin-top:10px">Work center</div>${wc}
@@ -819,9 +836,15 @@ function viewPlanning(){
   const prods=Object.keys(perItem);
   const prodTable=`<div class="scroll"><table><thead><tr><th>Product</th>${weeks.map(w=>`<th class="num">${mdy(w)}</th>`).join('')}</tr></thead><tbody>
     ${prods.map(id=>{const it=byId(DB.items,id);return `<tr><td>${esc(it?it.name:'?')}</td>${weeks.map(w=>`<td class="num">${num(perItem[id][w])||''}</td>`).join('')}</tr>`}).join('')||'<tr><td colspan="'+(weeks.length+1)+'" style="text-align:center;padding:12px">No open work orders</td></tr>'}</tbody></table></div>`;
-  const matIds=Object.keys(demand);
-  const rows=matIds.map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0),short=0;const cells=weeks.map(w=>{bal-=num(demand[id][w]||0);if(bal<0){short+=-bal}return bal});
-    return {it,id,cells,short,need:Math.max(0,Math.ceil(short/10)*10)}});
+  const poSupply={};
+  DB.orders.filter(o=>o.type==='Purchase Order'&&o.status!=='Received').forEach(o=>{
+    const wk=[...weeks].reverse().find(x=>(o.due||'')>=x)||weeks[0];
+    (o.lines||[]).forEach(l=>{poSupply[l.item]=poSupply[l.item]||{};poSupply[l.item][wk]=(poSupply[l.item][wk]||0)+num(l.qty)})});
+  const matIds=Object.keys(demand).concat(Object.keys(poSupply).filter(id=>!demand[id]));
+  const rows=matIds.map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0);
+    const cells=weeks.map(w=>{bal+=num((poSupply[id]||{})[w]||0)-num((demand[id]||{})[w]||0);return bal});
+    const low=Math.min(0,...cells);
+    return {it,id,cells,short:-low,need:Math.max(0,Math.ceil(-low))}});
   const matTable=`<div class="scroll"><table><thead><tr><th>Material</th>${weeks.map(w=>`<th class="num">${mdy(w)}</th>`).join('')}</tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${esc(r.it?r.it.name:'?')}</td>${r.cells.map(c=>`<td class="num" style="color:${c<0?'#e2564d':'#2e9e63'};font-weight:${c<0?'800':'400'}">${Math.round(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="'+(weeks.length+1)+'" style="text-align:center;padding:12px">Nothing to plan</td></tr>'}</tbody></table></div>`;
   const buys=rows.filter(r=>r.need>0);
@@ -969,6 +992,43 @@ function viewParty(kind){
   const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
+/* ---------- Backup & restore ---------- */
+function backupJSON(){return JSON.stringify(DB,null,2)}
+function exportData(){
+  try{
+    const b=new Blob([backupJSON()],{type:'application/json'});
+    const url=URL.createObjectURL(b);
+    const a=document.createElement('a');
+    a.href=url;a.download='erp-backup-'+ymd(new Date())+'.json';
+    document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},1500);
+    toast('Backup downloaded');
+  }catch(e){toast('Could not save the backup')}
+}
+function looksLikeBackup(j){
+  return !!j&&typeof j==='object'&&!Array.isArray(j)&&
+    Array.isArray(j.items)&&Array.isArray(j.orders)&&!!j.settings;
+}
+function applyBackup(text){
+  let j;try{j=JSON.parse(text)}catch(e){toast('That file is not a backup');return false}
+  if(!looksLikeBackup(j)){toast('That file is not a backup');return false}
+  DB=j;
+  ui.sel={};ui.draft={};ui.boardWO=null;ui.tesel=null;
+  save();render();toast('Backup restored');return true;
+}
+function restoreFromFile(f){
+  if(!f){return}
+  const fr=new FileReader();
+  fr.onload=()=>{
+    const text=String(fr.result||'');
+    let j;try{j=JSON.parse(text)}catch(e){toast('That file is not a backup');return}
+    if(!looksLikeBackup(j)){toast('That file is not a backup');return}
+    if(!confirm('Restore this backup? Everything saved in this browser now is replaced.'))return;
+    applyBackup(text);
+  };
+  fr.onerror=()=>toast('Could not read that file');
+  fr.readAsText(f);
+}
 /* ---------- Admin ---------- */
 function listBox(title,key){
   return panel(title,`<div class="pbody">${DB[key].map((v,i)=>`<div class="mini"><input data-lst="${key}|${i}" value="${esc(v)}"><button class="clr" data-lstdel="${key}|${i}">✕</button></div>`).join('')}<div class="mini"><input id="add-${key}" placeholder="Add new…"><button class="btn" data-lstadd="${key}">Add</button></div></div>`);
@@ -978,7 +1038,8 @@ function viewAdmin(){
   const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="width:40px">COLOUR</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input type="color" style="width:40px;padding:0" data-wcc="${i}" value="${w.color}"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
   const sf=[['Currency','currency'],['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Labour Rate','labourRate','number'],['Overhead (% of labour)','overheadPct','number'],['Use Sales Tax?','useTax','yn'],['Sales Tax Name','taxName'],['Tax Rate','taxPct','number'],['Planning Weeks','planWeeks','number'],['Orders Folder','ordersFolder'],['Pipeline Paid Days','paidDays','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],['Picture Folder','picFolder']];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
-  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Money Categories','moneyCats')}${listBox('Pay Methods','payMethods')}${listBox('Roles','roles')}</div>${set}`;
+  const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
+  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Money Categories','moneyCats')}${listBox('Pay Methods','payMethods')}${listBox('Roles','roles')}</div>${set}${data}`;
 }
 const SOON={Floor:'Dyeing and finishing board by week: machine rows, drag-and-drop rescheduling, work order cards, KPIs.',
 Orders:'Quotes, work orders, invoices and purchase orders, with shade, Orgatex recipe, machine and cone length on every order.',
@@ -1003,7 +1064,7 @@ function pick(id,rid){
 }
 const D=()=>ui.draft.stock,DP=()=>ui.draft[ui.tab.toLowerCase()];
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel]');
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
@@ -1026,6 +1087,8 @@ document.addEventListener('click',e=>{
   if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
   if(d.tedel){DB.timeEntries=DB.timeEntries.filter(t=>t.id!==d.tedel);save();render();return}
   const a=d.act;
+  if(a==='export'){exportData();return}
+  if(a==='import'){const f=$('#restorefile');if(f)f.click();return}
   if(a==='ledger-new'){ui.tab='Ledger';ui.sel.ledger='new';ui.draft.ledger={id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:0,notes:''};render()}
   else if(a==='ledger-save'){const e=ui.draft.ledger;e.amount=num(e.amount);if(!e.amount){toast('Enter an amount');return}
     if(!e.id){e.id=uid('l');(DB.ledger=DB.ledger||[]).push(e);ui.sel.ledger=e.id}
@@ -1133,6 +1196,7 @@ document.addEventListener('input',e=>{
   else if(d.wcc!==undefined){DB.workCenters[+d.wcc].color=t.value;save()}
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
   if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&ui.tab==='Stock'&&['type','cost','open','reorder','price'].includes(d.f)))render();
@@ -1140,6 +1204,46 @@ document.addEventListener('change',e=>{
   if(d.f&&d.f.startsWith('s:'))render();
 });
 load();
+/* One-time upgrade of the sample routing: Dyeing, Lab (shade acceptance),
+   Wringing & Drying, Winding, Lab (final yarn and colour test), Lubrication,
+   Inspection & Packing. It only touches the seeded finished products
+   (FG-201..FG-203) and the seeded work orders (WO-2210..WO-2212), only while
+   Sample Mode is on, and only when their steps still match the old sequence.
+   Anything he created is left exactly as it is. */
+const ROUTING_REV=2;
+function upgradeSampleRouting(){
+  if(DB.settings.routingRev===ROUTING_REV)return false;
+  if(DB.settings.sampleMode!=='Yes')return false;
+  const wname=r=>(byId(DB.workCenters,r.wc)||{}).name||'';
+  const oldSig=['Dyeing (Quadro)','Wringing & Drying','Lab','Winding (cones)','Lubrication','Inspection & Packing'].join('|');
+  const codes=['FG-201','FG-202','FG-203'];
+  DB.items.filter(it=>codes.includes(it.code)&&(it.routing||[]).length===6&&it.routing.map(wname).join('|')===oldSig).forEach(it=>{
+    const r=it.routing,lab=num(r[2].hours);
+    const shade=Math.round(lab*0.6*100)/100,fin=Math.round((lab-shade)*100)/100;
+    it.routing=[
+      {wc:r[0].wc,name:'Dyeing',hours:num(r[0].hours)},
+      {wc:r[2].wc,name:'Lab - shade acceptance',hours:shade},
+      {wc:r[1].wc,name:'Wringing & Drying',hours:num(r[1].hours)},
+      {wc:r[3].wc,name:'Winding (cones)',hours:num(r[3].hours)},
+      {wc:r[2].wc,name:'Lab - final yarn and colour test',hours:fin},
+      {wc:r[4].wc,name:'Lubrication',hours:num(r[4].hours)},
+      {wc:r[5].wc,name:'Inspection & Packing',hours:num(r[5].hours)}
+    ];
+  });
+  const seedWO=['WO-2210','WO-2211','WO-2212'];
+  const map=[0,2,1,3,5,6];
+  DB.orders.filter(o=>seedWO.includes(o.num)&&(o.steps||[]).length===6&&o.steps.map(s=>(byId(DB.workCenters,s.wc)||{}).name||'').join('|')===oldSig).forEach(o=>{
+    const doneOld=o.steps.map(s=>!!s.done);
+    let maxDone=-1;doneOld.forEach((d,k)=>{if(d&&map[k]>maxDone)maxDone=map[k]});
+    const sc=scheduleOrder(o);
+    sc.steps.forEach((s,i)=>{s.done=i<=maxDone});
+    o.steps=sc.steps;o.due=sc.finish;
+  });
+  DB.settings.routingRev=ROUTING_REV;
+  save();
+  return true;
+}
+upgradeSampleRouting();
 (DB.orders||[]).filter(o=>o.type==='Work Order').forEach(o=>{
   if(!o.steps||!o.steps.length||!o.steps[0].days){
     const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;
@@ -1152,4 +1256,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-</html>
+  </html>
