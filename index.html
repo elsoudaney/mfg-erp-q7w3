@@ -424,7 +424,7 @@ function viewOrders(){
     {k:'party',label:'Customer / Supplier',get:partyName},
     {k:'date',label:'From',fmt:fmtD},{k:'due',label:'Due',fmt:fmtD,nosearch:1},
     {k:'status',label:'Status'},{k:'shade',label:'Shade',nosearch:1},
-    {k:'recipe',label:'Recipe',nosearch:1},{k:'notes',label:'Notes',nosearch:1},
+    {k:'recipe',label:'Recipe',nosearch:1},{k:'notes',label:'Notes'},
     {k:'tot',label:'Total',num:1,get:orderTotal,fmt:money,nosearch:1},
     {k:'bal',label:'Balance',num:1,get:balOf,fmt:money,nosearch:1}];
   const tabs=`<div class="tabs">${OTYPES.map(t=>`<button data-ofilter="${t}" class="${filt===t?'on':''}">${t}${t==='All'?'':' ('+DB.orders.filter(o=>o.type===TYPEOF[t]).length+')'}</button>`).join('')}</div>`;
