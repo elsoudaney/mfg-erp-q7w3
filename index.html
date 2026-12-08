@@ -1525,15 +1525,19 @@ function coloursBox(){
   const list=DB.colours||[];
   const cur=(ui.csel!==undefined&&list[ui.csel])?ui.csel:(list.length?0:-1);
   const shade=list[cur]||'';
-  const opts=list.map((c,i)=>{const r=colourRecipe(c,false);
-    return `<option value="${i}"${i===cur?' selected':''}>${esc(c)}${r&&r.code?' \u00b7 '+esc(r.code):''}</option>`}).join('');
-  const pick=`<div class="fld full"><label>Colour</label><div class="withadd"><select data-csel="1">${opts||'<option value="">No colours yet</option>'}</select>${addListButton('colours','')}</div></div>`;
-  const manage=shade?`<div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div>`:'';
-  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):'<div class="note">Add a colour with the + beside the list, then its recipe opens here.</div>';
-  return panel('Colours and their recipes',`<div class="pbody">
-    <div class="note">A colour carries its own code and its own dye recipe. Pick the colour, then enter the dyes and chemicals it takes.</div>
-    <div class="form">${pick}</div>${manage}
-    <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">${recipe}</div></div>`);
+  const rows=list.map((c,i)=>{const r=colourRecipe(c,false);
+    return {id:String(i),name:c,code:r?(r.code||''):'',dyes:r?(r.lines||[]).length:0,
+      products:(DB.items||[]).filter(it=>it.type==='Finished product'&&rkey(it.shade)===rkey(c)).length}});
+  const cols=[{k:'name',label:'Colour'},{k:'code',label:'Code'},
+              {k:'dyes',label:'Dyes',num:true},{k:'products',label:'Products',num:true}];
+  if(cur>=0)ui.sel.colours=String(cur);
+  const nameField=shade?`<div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div>`:'';
+  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):'<div class="note">Press + New Colour, then its recipe opens here.</div>';
+  return panel('Colours and their recipes',`<div class="pbody tight">
+    <div class="note">A colour carries its own code and its own dye recipe. Press a colour to open it, then enter the dyes and chemicals it takes.</div>
+    ${table('colours',cols,rows)}
+    <div class="toolbar"><button class="btn" data-act="colour-new">+ New Colour</button><span class="note">${list.length} colour${list.length===1?'':'s'} · click a row to edit</span></div></div>
+    <div class="pbody">${nameField}${recipe}</div>`);
 }
 function viewProducts(){
   return `<div class="cols"><div class="c1">${yarnsBox()}</div><div class="c2">${coloursBox()}</div></div>`;
@@ -1840,7 +1844,7 @@ function onClick(e){
   if(d.act==='notice-hide'){loadNotice=null;render();return}
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
-  if(d.row){let[id,rid]=d.row.split('|');if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
+  if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
@@ -1945,12 +1949,7 @@ function onClick(e){
     DB.colours=(DB.colours||[]).filter(x=>rkey(x)!==rkey(c));
     DB.recipes=(DB.recipes||[]).filter(r=>rkey(r.shade)!==rkey(c));
     ui.csel=0;save();render();toast('Deleted '+c)}
-  else if(a==='colour-add'){const v=(($('#add-colours')||{}).value||'').trim();
-    if(!v){toast('Type the colour first');return}
-    if(DB.colours.some(x=>rkey(x)===rkey(v))){toast('That colour is already in the list');return}
-    DB.colours.push(v);const r=colourRecipe(v,true);const c=(($('#add-ccode')||{}).value||'').trim();if(r&&c)r.code=c;
-    ui.csel=DB.colours.length-1;
-    save();render();toast('Added '+v+' - enter its dyes on the right')}
+  else if(a==='colour-new'){openAddChoice('colours','')}
   else if(a==='item-new'){ui.sel.stock='new';const it=blankItem();
     if(ui.tab==='Products'){it.type='Finished product';it.unit='kg';it.ptype=(DB.productTypes||[])[0]||''}
     ui.draft.stock=it;ui.itab='Details';render()}
@@ -2068,7 +2067,6 @@ document.addEventListener('change',e=>{
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
   if(d.rtwc!==undefined){D().routing[+d.rtwc].wc=e.target.value;render();return}
   if(d.bomu!==undefined){D().bom[+d.bomu].unit=e.target.value;render();return}
-  if(d.csel!==undefined){ui.csel=+e.target.value;render();return}
   if(d.crunit!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.unit=e.target.value;save();render()}return}
   if(d.crlid!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;save();render()}return}
   if(d.crlu!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;save();render()}return}
@@ -2132,4 +2130,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-         </html>
+</html>
