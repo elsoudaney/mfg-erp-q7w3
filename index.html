@@ -872,6 +872,10 @@ document.addEventListener('click',e=>{
   else if(a==='te-add'){const p=ui.draft.people;const h=num($('#tehours').value);if(!h){toast('Enter hours');return}
     (DB.timeEntries=DB.timeEntries||[]).push({id:uid('t'),emp:p.id,date:$('#tedate').value,order:$('#teorder').value,hours:h,notes:$('#tenotes').value});save();render();toast('Time entry added')}
   else if(a==='print'){window.print()}
+  else if(a==='order-prev'||a==='order-next'){const list=DB.orders.filter(o=>{const want=TYPEOF[ui.ofilter||'All'];return !want||o.type===want});
+    const i=list.findIndex(o=>o.id===ui.draft.orders.id);const j=a==='order-prev'?i-1:i+1;
+    if(j<0||j>=list.length){toast('No more orders');return}
+    pick('orders',list[j].id);render()}
   else if(a==='order-print'){printOrder(ui.draft.orders)}
   else if(a==='make-pos'){const {demand}=planningData();const rows=Object.keys(demand).map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0),short=0;
       Object.values(demand[id]).forEach(q=>{bal-=num(q);if(bal<0)short+=-bal});
