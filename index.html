@@ -23,7 +23,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-s
 .rail button:hover{background:#16202d;color:#dfe8f4}
 .rail button.on{background:var(--amber);color:#15100a}
 main{flex:1;min-width:0;padding:14px;display:flex;flex-direction:column;gap:12px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.panel{container-type:inline-size;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .phead{background:var(--amber);color:#1a1206;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:7px 10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pbody{padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .pbody.tight{padding:0;gap:0}
@@ -57,6 +57,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .fld label{display:block;font-size:10.5px;font-weight:800;color:var(--amber);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
 .fld input,.fld select,.fld textarea{width:100%;background:var(--cream);color:var(--ink);border:1px solid #c3ae86;border-radius:5px;padding:7px 8px;font-size:13px;font-family:inherit}
 .fld textarea{min-height:60px;resize:vertical}
+.fld select{text-overflow:ellipsis}
+
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .kpi{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
 .kpi b{display:block;font-size:17px;color:#fff}.kpi span{font-size:10px;color:var(--amber);font-weight:800;text-transform:uppercase}
@@ -67,10 +69,15 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .pic img{max-width:100%;max-height:100%}
 .sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;margin-right:6px;border:1px solid #0006}
 .note{color:var(--muted);font-size:12px;line-height:1.5}
+.idetail{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.idetail .dcol{flex:1 1 330px;min-width:0}
+.idetail .scol{flex:0 1 290px;min-width:230px}
+.idetail .scol{display:flex;flex-direction:column;gap:8px;background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:10px}
 .ph{text-align:center;padding:50px 20px}.ph h2{color:var(--amber);letter-spacing:.12em;text-transform:uppercase}
 .mini{display:flex;gap:6px}.mini input,.mini select{flex:1;min-width:0;background:var(--cream);border:1px solid #c3ae86;border-radius:5px;padding:5px;font-size:12.5px}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#f2a91b;color:#1a1206;font-weight:800;padding:8px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 #toast.on{opacity:1}
+@media(max-width:1000px){.idetail{grid-template-columns:1fr}}
 @media(max-width:860px){
 .topbar{height:54px}.topbar .co{display:none}.topbar{justify-content:flex-start}.topbar .title{font-size:12px;letter-spacing:.1em}.topbar .badge{font-size:8px;padding:4px 6px;right:8px}
 .body{flex-direction:column}
@@ -85,38 +92,97 @@ main{padding:10px}.cols{flex-direction:column}.c1,.c2,.c3{flex:1 1 auto;width:10
 <div id="app"></div>
 <div id="toast"></div>
 <script>
-const KEY='mfgerp.v1';
+const KEY='mfgerp.v2';
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=p=>p+Math.random().toString(36).slice(2,8);
 const money=n=>'$'+(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
 
+/* ---------------- starter data: GLOBE for Spinning and Dyeing ----------------
+   Every name and quantity below is a labelled placeholder for the factory to replace. */
 function seed(){
-  const wc=[['Kitting',8,'#3b82f6'],['Assembly',16,'#22a559'],['Cable Management',8,'#8b5cf6'],['OS Install',8,'#f97316'],['Burn-in Test',48,'#14b8a6'],['QC & Packing',8,'#8a94a3']].map(a=>({id:uid('w'),name:a[0],hours:a[1],color:a[2]}));
-  const W=n=>wc.find(x=>x.name===n).id;
-  const sup=['Northwind Components','Summit Graphics Supply','Riverbend Storage & Power','Ironleaf Case Works','Bluebox Packaging','Clearpath Software Licensing'];
-  const supInfo=[['Dana Whitfield','(616) 555-0111','sales@northwind.example'],['Priya Nandi','(616) 555-0122','orders@summit.example'],['Hank Oduya','(616) 555-0133','hello@riverbend.example'],['Mira Salter','(616) 555-0144','cases@ironleaf.example'],['Jon Pruitt','(616) 555-0155','pack@bluebox.example'],['Elise Carrow','(616) 555-0166','keys@clearpath.example']];
-  const suppliers=sup.map((n,i)=>({id:uid('s'),name:n,contact:supInfo[i][0],phone:supInfo[i][1],email:supInfo[i][2],address:'',terms:'Net 30',notes:''}));
+  const wc=[['Dyeing (Quadro)',16,'#e0453c'],['Wringing & Drying',16,'#f97316'],['Lab',8,'#8b5cf6'],
+            ['Winding (cones)',16,'#22a559'],['Lubrication',8,'#14b8a6'],['Inspection & Packing',8,'#3b82f6'],
+            ['Finished Goods',8,'#8a94a3']].map(a=>({id:uid('w'),name:a[0],hours:a[1],color:a[2]}));
+  const W=n=>wc.find(x=>x.name.startsWith(n)).id;
+  const suppliers=[
+    {name:'Sample Yarn Supplier',contact:'Contact 1',phone:'(000) 000-0001',email:'yarn@supplier.example',terms:'Net 30',leadDays:21},
+    {name:'Sample Dye & Chemical Supplier',contact:'Contact 2',phone:'(000) 000-0002',email:'dyes@supplier.example',terms:'Net 30',leadDays:14},
+    {name:'Sample Packaging Supplier',contact:'Contact 3',phone:'(000) 000-0003',email:'pack@supplier.example',terms:'Net 15',leadDays:10}
+  ].map(s=>({id:uid('s'),address:'',notes:'',...s}));
   const S=n=>suppliers.find(x=>x.name.startsWith(n)).id;
-  const cust=[['Northgate Architects','Rachel Lim','(616) 555-0201'],['Ledgerline Accounting','Omar Haddad','(616) 555-0202'],['Maple Ridge School Lab','Carol Benitez','(616) 555-0203'],['Pixel Forge Design Studio','Theo Park','(616) 555-0204'],['Harbor Sports Club','Gina Ortiz','(616) 555-0205'],['Respawn Gaming Cafe','Jamal Reed','(616) 555-0206'],['Bayview Video Co','Sofia Marsh','(616) 555-0207'],['Tech Park Properties','Ian Fogel','(616) 555-0208'],['Granite Mutual Insurance','Nora Keene','(616) 555-0209']];
-  const customers=cust.map(c=>({id:uid('c'),name:c[0],contact:c[1],phone:c[2],email:c[0].toLowerCase().replace(/[^a-z]/g,'').slice(0,12)+'@client.example',address:'',terms:'Net 15',notes:''}));
-  const raw=[['16-Core CPU','CPU',389,'Northwind',6,2],['8-Core CPU','CPU',214,'Northwind',8,2],['B-series motherboard','Motherboard',139,'Northwind',14,4],['16GB RAM kit','Memory',42,'Northwind',20,6],['32GB RAM kit','Memory',79,'Northwind',16,6],['1TB SSD','Storage',58,'Riverbend',18,6],['2TB SSD','Storage',104,'Riverbend',12,4],['650W PSU','Power',62,'Riverbend',10,4],['850W PSU','Power',97,'Riverbend',7,4],['Mid-tower case','Case',71.5,'Ironleaf',9,4],['Compact case','Case',58,'Ironleaf',3,4],['CPU cooler','Cooling',36,'Northwind',22,8],['Thermal paste','Cooling',4.25,'Northwind',40,10],['Wi-Fi card','Networking',19.9,'Northwind',15,5],['Cables kit','Cables',12.5,'Summit',25,8],['Foam insert set','Packaging',6.4,'Bluebox',20,8],['Shipping box (small)','Packaging',3.1,'Bluebox',24,10],['Shipping box (tower)','Packaging',5.6,'Bluebox',18,8],['OS licence key','Software',14,'Clearpath',30,10],['Pro GPU','GPU',649,'Summit',2,1],['Gaming GPU','GPU',408,'Summit',5,2]];
-  const items=raw.map((r,i)=>({id:uid('i'),name:r[0],code:'RM-'+(101+i),desc:'',type:'Raw material',cat:r[1],unit:'each',cost:r[2],price:0,open:r[4],reorder:r[5],supplier:S(r[3]),expiry:'',notes:'',pic:'',bom:[],routing:[]}));
-  items.find(x=>x.name==='OS licence key').expiry='2026-11-04';
-  const I=n=>items.find(x=>x.name===n).id;
-  const mk=(name,code,price,open,cat,bom,rt)=>items.push({id:uid('i'),name,code,desc:'',type:'Finished good',cat,unit:'each',cost:0,price,open,reorder:1,supplier:'',expiry:'',notes:'',pic:'',bom:bom.map(b=>({id:I(b[0]),qty:b[1]})),routing:rt.map(r=>({wc:W(r[0]),hours:r[1]}))});
-  const std=(a,b,c,d,e,f)=>[['Kitting',a],['Assembly',b],['Cable Management',c],['OS Install',d],['Burn-in Test',e],['QC & Packing',f]];
-  mk('Compact Mini PC','FG-201',899,4,'Desktop',[['8-Core CPU',1],['B-series motherboard',1],['16GB RAM kit',1],['1TB SSD',1],['650W PSU',1],['Compact case',1],['CPU cooler',1],['Thermal paste',1],['Wi-Fi card',1],['Cables kit',1],['Foam insert set',1],['Shipping box (small)',1],['OS licence key',1]],std(.25,1,.5,.5,2,.5));
-  mk('Gaming PC','FG-202',2199,2,'Desktop',[['16-Core CPU',1],['B-series motherboard',1],['32GB RAM kit',1],['2TB SSD',1],['850W PSU',1],['Mid-tower case',1],['CPU cooler',1],['Thermal paste',1],['Wi-Fi card',1],['Cables kit',1],['Foam insert set',1],['Shipping box (tower)',1],['OS licence key',1],['Gaming GPU',1]],std(.25,1.5,.75,.5,4,.5));
-  mk('Creator Workstation','FG-203',3999,1,'Workstation',[['16-Core CPU',1],['B-series motherboard',1],['32GB RAM kit',2],['2TB SSD',2],['850W PSU',1],['Mid-tower case',1],['CPU cooler',1],['Thermal paste',1],['Wi-Fi card',1],['Cables kit',1],['Foam insert set',1],['Shipping box (tower)',1],['OS licence key',1],['Pro GPU',1]],std(.5,2,1,.75,8,.75));
-  mk('Office PC','FG-204',749,5,'Desktop',[['8-Core CPU',1],['B-series motherboard',1],['16GB RAM kit',1],['1TB SSD',1],['650W PSU',1],['Mid-tower case',1],['CPU cooler',1],['Thermal paste',1],['Cables kit',1],['Shipping box (tower)',1],['OS licence key',1]],std(.25,1,.5,.5,1,.5));
-  const emp=[['Marco','Kitting & stores','Kitting',22],['Dev','PC assembler','Assembly',26],['Tomas','PC assembler','Assembly',24],['Ana','Cable technician','Cable Management',23],['Kofi','Imaging technician','OS Install',25],['Lena','QC & packing','QC & Packing',21],['Ray','Shop lead','Assembly',32],['Ivy','Office & sales','',28]].map(e=>({id:uid('e'),name:e[0],role:e[1],wc:e[2]?W(e[2]):'',rate:e[3]}));
-  return {v:1,
-    settings:{company:'Copperline PC Works',address:'412 Foundry Lane, Grand Rapids, MI 49503',phone:'(616) 555-0140',email:'orders@copperlinepc.example',labourRate:25,overheadPct:30,useTax:'Yes',taxName:'Sales Tax',taxPct:8,planWeeks:8,ordersFolder:'Orders',paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-10-21',picFolder:'Pictures'},
-    workCenters:wc,itemTypes:['Raw material','Finished good'],categories:['CPU','Motherboard','Memory','Storage','Power','Case','Cooling','Networking','Cables','Packaging','Software','GPU','Desktop','Workstation'],
-    units:['each','kit','set','box','hour'],moneyCats:['Sales','Materials','Wages','Rent','Utilities','Shipping','Software','Other'],payMethods:['Cash','Check','Card','Bank transfer'],roles:['Owner','Shop lead','PC assembler','Cable technician','Imaging technician','QC & packing','Kitting & stores','Office & sales'],
-    items,customers,suppliers,employees:emp};
+  const customers=[
+    {name:'Sample Customer 1 – Knitwear',contact:'Buyer 1',phone:'(000) 000-1001',terms:'Net 30'},
+    {name:'Sample Customer 2 – Weaving',contact:'Buyer 2',phone:'(000) 000-1002',terms:'Net 30'},
+    {name:'Sample Customer 3 – Hosiery',contact:'Buyer 3',phone:'(000) 000-1003',terms:'Net 15'}
+  ].map(c=>({id:uid('c'),email:'',address:'',notes:'',...c}));
+  const mk=(name,code,type,cat,unit,cost,open,reorder,sup,expiry)=>({id:uid('i'),name,code,desc:'',type,cat,unit,cost,price:0,open,reorder,supplier:sup?S(sup):'',expiry:expiry||'',notes:'',pic:'',recipe:'',shade:'',bom:[],routing:[]});
+  const items=[
+    mk('CF Polyester yarn 150D/48F','RM-101','Raw yarn','CF Polyester','kg',2.1,4800,2000,'Sample Yarn'),
+    mk('CF Polyester yarn 300D/96F','RM-102','Raw yarn','CF Polyester','kg',2.05,3600,1500,'Sample Yarn'),
+    mk('CF Nylon yarn 100D/24F','RM-103','Raw yarn','CF Nylon','kg',3.4,1800,800,'Sample Yarn'),
+    mk('CF Nylon yarn 210D/48F','RM-104','Raw yarn','CF Nylon','kg',3.25,1200,800,'Sample Yarn'),
+    mk('Disperse dye – black (sample)','DY-101','Dye','Dyes','kg',12,120,50,'Sample Dye'),
+    mk('Disperse dye – navy (sample)','DY-102','Dye','Dyes','kg',13.5,60,40,'Sample Dye'),
+    mk('Acid dye – navy (sample)','DY-103','Dye','Dyes','kg',14,80,40,'Sample Dye'),
+    mk('Levelling agent','CH-101','Chemical','Chemicals','kg',3.5,200,80,'Sample Dye'),
+    mk('Wetting agent','CH-102','Chemical','Chemicals','kg',3.2,150,60,'Sample Dye'),
+    mk('Sequestering agent','CH-103','Chemical','Chemicals','kg',4.1,90,40,'Sample Dye'),
+    mk('Softener','CH-104','Chemical','Chemicals','kg',4.4,100,40,'Sample Dye'),
+    mk('Winding lubricant','CH-105','Chemical','Chemicals','kg',5,60,25,'Sample Dye'),
+    mk('Paper cone – 5°57′','PK-101','Packaging','Cones','pcs',0.35,20000,8000,'Sample Packaging'),
+    mk('Paper cone – 9°15′','PK-102','Packaging','Cones','pcs',0.45,12000,5000,'Sample Packaging'),
+    mk('Carton box – 12 cones','PK-103','Packaging','Boxes','box',1.2,3000,1000,'Sample Packaging'),
+    mk('Carton box – 24 cones','PK-104','Packaging','Boxes','box',1.6,1500,600,'Sample Packaging'),
+    mk('Polybag liner','PK-105','Packaging','Boxes','box',0.1,5000,2000,'Sample Packaging')
+  ];
+  items.find(x=>x.code==='DY-102').expiry='2027-01-15';
+  const I=n=>items.find(x=>x.name.startsWith(n)).id;
+  const mkF=(name,code,price,open,recipe,shade,bom,rt)=>{
+    const it=mk(name,code,'Finished product','Dyed yarn','cone',0,open,1,'');
+    it.price=price;it.recipe=recipe;it.shade=shade;
+    it.bom=bom.map(b=>({id:I(b[0]),qty:b[1]}));
+    it.routing=rt.map(r=>({wc:W(r[0]),hours:r[1]}));
+    items.push(it);
+  };
+  const rt=(dye,wr,lab,wind,lub,pack)=>[['Dyeing',dye],['Wringing',wr],['Lab',lab],['Winding',wind],['Lubrication',lub],['Inspection',pack]];
+  const chem=[['Levelling agent',0.01],['Wetting agent',0.01],['Softener',0.01],['Winding lubricant',0.005]];
+  mkF('Dyed polyester yarn 150D – black','FG-201',26.5,12,'RC-1042','Black',
+    [['CF Polyester yarn 150D',1.25],['Disperse dye – black',0.04]].concat(chem).concat([['Paper cone – 5°57′',1],['Carton box – 12 cones',0.08]]),
+    rt(0.15,0.1,0.05,0.1,0.03,0.08));
+  mkF('Dyed nylon yarn 100D – navy','FG-202',34,6,'RC-1051','Navy',
+    [['CF Nylon yarn 100D',1.25],['Acid dye – navy',0.045]].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 12 cones',0.08]]),
+    rt(0.18,0.12,0.05,0.12,0.03,0.08));
+  mkF('Dyed polyester yarn 300D – navy','FG-203',24,9,'RC-1063','Navy',
+    [['CF Polyester yarn 300D',1.25],['Disperse dye – navy',0.04]].concat(chem).concat([['Paper cone – 9°15′',1],['Carton box – 24 cones',0.04]]),
+    rt(0.14,0.1,0.05,0.09,0.03,0.07));
+  const emp=[['Sample Operator 1','Dyeing operator','Dyeing'],['Sample Operator 2','Dyeing operator','Dyeing'],
+    ['Sample Technician','Lab technician','Lab'],['Sample Operator 3','Winding operator','Winding'],
+    ['Sample Operator 4','Winding operator','Winding'],['Sample Operator 5','Packing operator','Inspection'],
+    ['Sample Supervisor','Shift supervisor','Winding'],['Sample Clerk','Office & sales','']]
+    .map(e=>({id:uid('e'),name:e[0],role:e[1],wc:e[2]?W(e[2]):'',rate:0}));
+  const c0=customers[0].id,c1=customers[1].id;
+  const orders=[
+    {id:uid('o'),num:'Q-1041',type:'Quote',customer:c0,status:'Accepted',date:'2026-12-01',due:'2026-12-20',
+     shade:'Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[]},
+    {id:uid('o'),num:'WO-2210',type:'Work Order',customer:c0,status:'Released',date:'2026-12-02',due:'2026-12-18',
+     shade:'Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[]},
+    {id:uid('o'),num:'Q-1042',type:'Quote',customer:c1,status:'Sent',date:'2026-12-03',due:'2026-12-22',
+     shade:'Navy',recipe:'RC-1051',machine:'Quadro 2',coneLength:'1.5 kg',lines:[{item:I('Dyed nylon yarn 100D – navy'),qty:250,price:34}],payments:[]}
+  ];
+  return {v:2,
+    settings:{company:'GLOBE for Spinning and Dyeing',address:'',phone:'',email:'',logo:'',
+      labourRate:25,overheadPct:30,useTax:'No',taxName:'VAT',taxPct:14,planWeeks:8,ordersFolder:'Orders',
+      paidDays:30,dueDays:15,sampleMode:'Yes',sampleAnchor:'2026-12-08',picFolder:'Pictures'},
+    workCenters:wc,
+    itemTypes:['Raw yarn','Dye','Chemical','Packaging','Finished product'],
+    categories:['CF Polyester','CF Nylon','Dyes','Chemicals','Cones','Boxes','Dyed yarn'],
+    units:['kg','pcs','cone','box','litre'],
+    moneyCats:['Sales','Raw yarn','Dyes & chemicals','Packaging','Wages','Power','Maintenance','Shipping','Other'],
+    payMethods:['Cash','Check','Bank transfer'],
+    roles:['Dyeing operator','Lab technician','Winding operator','Packing operator','Shift supervisor','Office & sales'],
+    items,customers,suppliers,employees:emp,orders,ledger:[],timeEntries:[]};
 }
 let DB;
 function load(){try{const j=localStorage.getItem(KEY);if(j){DB=JSON.parse(j);return}}catch(e){}DB=seed();save()}
@@ -125,12 +191,12 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 const byId=(arr,id)=>arr.find(x=>x.id===id);
 function itemCost(it,seen=[]){
   const s=DB.settings;
-  let mat=0;(it.bom||[]).forEach(b=>{const c=byId(DB.items,b.id);if(c&&!seen.includes(c.id))mat+=num(b.qty)*(c.type==='Finished good'?itemCost(c,seen.concat(it.id)).cost:num(c.cost))});
+  let mat=0;(it.bom||[]).forEach(b=>{const c=byId(DB.items,b.id);if(c&&!seen.includes(c.id))mat+=num(b.qty)*(c.type==='Finished product'?itemCost(c,seen.concat(it.id)).cost:num(c.cost))});
   const hrs=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
   const lab=hrs*num(s.labourRate),ovh=lab*num(s.overheadPct)/100;
   return {mat,hrs,lab,ovh,cost:mat+lab+ovh};
 }
-function isMade(it){return it.type==='Finished good'||(it.bom&&it.bom.length)}
+function isMade(it){return it.type==='Finished product'||(it.bom&&it.bom.length>0)}
 function unitCost(it){return isMade(it)?itemCost(it).cost:num(it.cost)}
 function status(it){
   if(num(it.open)<num(it.reorder))return 'SHORT';
@@ -173,35 +239,72 @@ const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${es
 /* ---------- Stock ---------- */
 function viewStock(){
   const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
-  const cols=[{k:'name',label:'Item'},{k:'code',label:'Code'},{k:'type',label:'Type'},{k:'cat',label:'Category'},{k:'open',label:'On Hand',num:1},{k:'cost',label:'Cost',num:1,get:unitCost,fmt:money},{k:'price',label:'Price',num:1,fmt:v=>num(v)?money(v):''},{k:'st',label:'Status',get:status,html:x=>`<span class="tag t-${status(x)}">${status(x)}</span>`}];
+  const cols=[{k:'name',label:'Item'},{k:'code',label:'Code'},{k:'type',label:'Type'},{k:'cat',label:'Category'},
+    {k:'open',label:'On Hand',num:1},{k:'unit',label:'Unit'},
+    {k:'cost',label:'Cost',num:1,get:unitCost,fmt:money},{k:'price',label:'Price',num:1,fmt:v=>num(v)?money(v):''},
+    {k:'st',label:'Status',get:status,html:x=>`<span class="tag t-${status(x)}">${status(x)}</span>`}];
   const left=panel('Stock Items',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
-function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:'each',cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',bom:[],routing:[]}}
+function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:DB.units[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',bom:[],routing:[]}}
 function itemDetail(it,isNew){
   const t=ui.itab;
   const tabs=`<div class="tabs">${['Details','Bill of Materials','Routing'].map(x=>`<button data-itab="${x}" class="${t===x?'on':''}">${x}</button>`).join('')}</div>`;
   const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button><button class="btn sec" data-act="item-new">New</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
   let body;
   if(t==='Details'){
-    body=`<div class="form">${fld('Item Name','name',it.name,{req:1})}${fld('Item Code','code',it.code)}${fld('Description','desc',it.desc,{full:1})}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1})}${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}${fld('Unit','unit',it.unit,{opts:DB.units})}${fld('Unit Cost','cost',it.cost,{type:'number',step:'0.01'})}${fld('Price','price',it.price,{type:'number',step:'0.01'})}${fld('Opening Stock','open',it.open,{type:'number'})}${fld('Reorder Point','reorder',it.reorder,{type:'number'})}${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
+    body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,full:1})}
+      ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}${fld('Unit','unit',it.unit,{opts:DB.units})}${fld('Description','desc',it.desc,{full:1})}
+      ${fld('Unit Cost','cost',it.cost,{type:'number',step:'0.01'})}${fld('Price','price',it.price,{type:'number',step:'0.01'})}
+      ${fld('On Hand','open',it.open,{type:'number'})}${fld('Reorder Point','reorder',it.reorder,{type:'number'})}
+      ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}
+      ${isMade(it)?fld('Recipe No. (Orgatex)','recipe',it.recipe):fld('Shade / Colour','shade',it.shade)}
+      ${isMade(it)?fld('Shade / Colour','shade',it.shade):'<div></div>'}
+      ${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
   }else if(t==='Bill of Materials'){
-    const mats=DB.items.filter(x=>x.id!==it.id);
-    body=`<div class="note">Components used to make one ${esc(it.name||'unit')}.</div><div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty</th><th class="num">Unit Cost</th><th class="num">Line</th><th></th></tr></thead><tbody>${it.bom.map((b,i)=>{const c=byId(DB.items,b.id);const uc=c?unitCost(c):0;return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:60px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td class="num">${money(uc)}</td><td class="num">${money(uc*num(b.qty))}</td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div><div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
+    const mats=DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product');
+    body=`<div class="note">The Orgatex recipe: raw yarn, dyes and chemicals per one ${esc(it.unit||'unit')}, plus cones and boxes.</div><div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / ${esc(it.unit||'unit')}</th><th class="num">Unit Cost</th><th class="num">Line</th><th></th></tr></thead><tbody>${it.bom.map((b,i)=>{const c=byId(DB.items,b.id);const uc=c?unitCost(c):0;return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td class="num">${money(uc)}</td><td class="num">${money(uc*num(b.qty))}</td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div><div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
   }else{
-    body=`<div class="note">Work centre steps and hours per unit.</div><div class="scroll"><table><thead><tr><th>Work Centre</th><th class="num">Hours / Unit</th><th></th></tr></thead><tbody>${it.routing.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td><span class="sw" style="background:${w?w.color:'#888'}"></span>${esc(w?w.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div><div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="rt-add">Add</button></div>`;
+    body=`<div class="note">Work centre steps and hours per unit (per one ${esc(it.unit||'unit')}).</div><div class="scroll"><table><thead><tr><th>Work Centre</th><th class="num">Hours / Unit</th><th></th></tr></thead><tbody>${it.routing.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td><span class="sw" style="background:${w?w.color:'#888'}"></span>${esc(w?w.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div><div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:70px"><button class="btn" data-act="rt-add">Add</button></div>`;
   }
   const c=itemCost(it),st=isNew?null:status(it),s=DB.settings;
-  const side=`<div class="h2">${esc(it.name||'New item')}</div><div class="note">${esc([it.code,it.type,it.cat].filter(Boolean).join(' – '))}</div>${isMade(it)?'<div class="note">Made here: Bill of Materials + Routing tabs</div>':''}${st?`<div><span class="tag t-${st}">${st}</span></div>`:''}<div class="kpis"><div class="kpi"><b>${num(it.open)}</b><span>On hand</span></div><div class="kpi"><b>${money(unitCost(it))}</b><span>Cost</span></div><div class="kpi"><b>${num(it.price)?money(it.price):'—'}</b><span>Price</span></div></div><div class="pic">${it.pic?`<img src="${it.pic}">`:'No picture'}</div><div class="btns"><button class="btn sec" data-act="pic-add">Add Picture</button><button class="btn sec" data-act="pic-del">Remove</button></div><div class="h2">Cost per unit</div><div class="row2"><span>Materials</span><b>${money(c.mat)}</b></div><div class="row2"><span>Labour (${c.hrs.toFixed(2)} h × ${money(s.labourRate)})</span><b>${money(c.lab)}</b></div><div class="row2"><span>Overhead (${s.overheadPct}% of labour)</span><b>${money(c.ovh)}</b></div><div class="row2 tot"><span>Cost</span><b>${money(isMade(it)?c.cost:num(it.cost))}</b></div>`;
-  return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div>${tabs}<div class="pbody">${body}${acts}<div style="border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:10px">${side}</div></div></section>`;
+  const side=`<div class="h2">${esc(it.name||'New item')}</div><div class="note">${esc([it.code,it.type,it.cat].filter(Boolean).join(' – '))}</div>
+    ${it.recipe?`<div class="note">Recipe <b style="color:var(--amber)">${esc(it.recipe)}</b>${it.shade?' · shade '+esc(it.shade):''}</div>`:''}
+    ${isMade(it)?'<div class="note">Made here: Bill of Materials + Routing tabs</div>':''}
+    ${st?`<div><span class="tag t-${st}">${st}</span></div>`:''}
+    <div class="kpis"><div class="kpi"><b>${num(it.open)}</b><span>On hand</span></div><div class="kpi"><b>${money(unitCost(it))}</b><span>Cost</span></div><div class="kpi"><b>${num(it.price)?money(it.price):'—'}</b><span>Price</span></div></div>
+    <div class="pic">${it.pic?`<img src="${it.pic}">`:'No picture'}</div><div class="btns"><button class="btn sec" data-act="pic-add">Add Picture</button><button class="btn sec" data-act="pic-del">Remove</button></div>
+    <div class="h2">Cost per unit</div>
+    <div class="row2"><span>Materials</span><b>${money(c.mat)}</b></div>
+    <div class="row2"><span>Labour (${c.hrs.toFixed(2)} h × ${money(s.labourRate)})</span><b>${money(c.lab)}</b></div>
+    <div class="row2"><span>Overhead (${s.overheadPct}% of labour)</span><b>${money(c.ovh)}</b></div>
+    <div class="row2 tot"><span>Cost</span><b>${money(isMade(it)?c.cost:num(it.cost))}</b></div>`;
+  return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div>${tabs}<div class="pbody"><div class="idetail"><div class="dcol">${body}${acts}</div><div class="scol">${side}</div></div></div></section>`;
 }
 /* ---------- Customers / Suppliers ---------- */
+function orderTotal(o){const s=DB.settings,t=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);return t*(1+(s.useTax==='Yes'?num(s.taxPct):0)/100)}
+function partySummary(kind,p){
+  const os=DB.orders||[],pay=(DB.ledger||[]).filter(e=>e.party===p.id);
+  if(kind==='suppliers'){
+    const pos=os.filter(o=>o.type==='Purchase Order'&&o.supplier===p.id);
+    return [['Open purchase orders',pos.filter(o=>o.status!=='Received').length],
+            ['Received purchase orders',pos.filter(o=>o.status==='Received').length],
+            ['Items from this supplier',DB.items.filter(i=>i.supplier===p.id).length],
+            ['Paid to date',money(pay.filter(e=>e.dir==='Out').reduce((a,e)=>a+num(e.amount),0))],
+            ['Lead days',p.leadDays||0]];
+  }
+  const mine=os.filter(o=>o.customer===p.id&&o.type!=='Purchase Order');
+  const inv=mine.filter(o=>o.type==='Invoice'),paid=inv.reduce((a,o)=>a+(o.payments||[]).reduce((b,x)=>b+num(x.amount),0),0);
+  const tot=inv.reduce((a,o)=>a+orderTotal(o),0);
+  return [['Open orders',mine.filter(o=>o.status!=='Paid').length],['Invoices',inv.length],
+          ['Invoiced total',money(tot)],['Paid to date',money(paid)],['Balance',money(tot-paid)]];
+}
 function viewParty(kind){
-  const one=kind==='customers'?'Customer':'Supplier',id=kind,sel=ui.sel[id];
-  const cur=ui.draft[id];
+  const one=kind==='customers'?'Customer':'Supplier',id=kind,sel=ui.sel[id],cur=ui.draft[id];
   const cols=[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
   const left=panel(one+'s',`<div class="pbody tight">${table(id,cols,DB[kind])}<div class="toolbar"><button class="btn" data-act="party-new">+ New ${one}</button><span class="note">${DB[kind].length} ${kind}</span></div></div>`);
-  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Terms','terms',cur.terms)}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div></div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
+  const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
+  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button><button class="btn sec" data-act="party-new">New</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
 /* ---------- Admin ---------- */
@@ -215,7 +318,13 @@ function viewAdmin(){
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="reset">Reset sample data</button></div><div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   return `<div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Money Categories','moneyCats')}${listBox('Pay Methods','payMethods')}${listBox('Roles','roles')}</div>${set}`;
 }
-function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</div><div class="ph"><h2>${t}</h2><p class="note">Built in phase ${ph}. The tab is in place so the layout and navigation are final.</p></div></section>`}
+const SOON={Floor:'Dyeing and finishing board by week: machine rows, drag-and-drop rescheduling, work order cards, KPIs.',
+Orders:'Quotes, work orders, invoices and purchase orders, with shade, Orgatex recipe, machine and cone length on every order.',
+Pipeline:'Every order from quote to paid in one list, with counts per stage.',
+Planning:'Projected yarn, dye and chemical balances against incoming work orders, and the purchase list that creates the purchase orders.',
+Ledger:'Money in and money out with categories, references and a monthly mini P&L.',
+Reports:'Profit and loss, monthly hours by person, and hours and labour by work centre.'};
+function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</div><div class="ph"><h2>${t}</h2><p class="note">Built in phase ${ph}. ${esc(SOON[t]||'')}</p></div></section>`}
 function viewPeople(){
   const cols=[{k:'name',label:'Name'},{k:'role',label:'Role'},{k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},{k:'rate',label:'Rate $/h',num:1,fmt:money}];
   return panel('People',`<div class="pbody tight">${table('people',cols,DB.employees)}</div>`)+'<div class="note">Time entries arrive in phase 3.</div>';
@@ -224,7 +333,7 @@ function viewPeople(){
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
   const v={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:()=>viewSoon('Floor',2),Orders:()=>viewSoon('Orders',2),Pipeline:()=>viewSoon('Pipeline',2),Planning:()=>viewSoon('Planning',3),Ledger:()=>viewSoon('Ledger',3),Reports:()=>viewSoon('Reports',3)}[ui.tab]();
-  $('#app').innerHTML=`<header class="topbar"><div class="co">${esc(DB.settings.company)}</div><div class="title">Manufacturing ERP</div><div class="badge">Sample data · Fictional</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${t}</button>`).join('')}</nav><main>${v}</main></div>`;
+  $('#app').innerHTML=`<header class="topbar"><div class="co">${esc(DB.settings.company)}</div><div class="title">Manufacturing ERP</div><div class="badge">${DB.settings.sampleMode==='Yes'?'Sample data':esc(DB.settings.company)}</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${t}</button>`).join('')}</nav><main>${v}</main></div>`;
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
 }
@@ -240,7 +349,7 @@ document.addEventListener('click',e=>{
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
-  if(d.row){const[id,rid]=d.row.split('|');pick(id,rid);render();return}
+  if(d.row){const[id,rid]=d.row.split('|');pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){D().bom.splice(+d.bomdel,1);render();return}
@@ -290,7 +399,7 @@ document.addEventListener('change',e=>{
   if(d.f&&d.f.startsWith('s:'))render();
 });
 load();
-const h=decodeURIComponent(location.hash.slice(1)).split('/');if(TABS.includes(h[0])){ui.tab=h[0];if(h[1]&&h[0]==='Stock'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}}
+const h=decodeURIComponent(location.hash.slice(1)).split('/');if(TABS.includes(h[0])){ui.tab=h[0];if(h[1]&&h[0]==='Stock'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}if(TABS.includes(h[0])&&h[0]!=='Stock'){const k=h[0].toLowerCase();if(h[1]&&(k==='customers'||k==='suppliers')){const p=DB[k].find(x=>x.name===h[1]);if(p)pick(k,p.id)}}}
 render();
 </script>
 </body>
