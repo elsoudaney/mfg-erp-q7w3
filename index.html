@@ -156,7 +156,10 @@ table.doclines tbody tr:nth-child(even){background:#fdf7ea}
 @media(max-width:1000px){.docbody{flex-direction:column}.docmeta{flex:1 1 auto;width:100%}.docfoot{flex-direction:column}.docfoot .totals{flex:1 1 auto;width:100%}}
 
 
-.cols.orders .c1{flex:0 0 500px}
+.cols.orders .c1{flex:0 0 660px}
+.cols.orders thead th,.cols.orders tbody td{padding-left:7px;padding-right:7px}
+.cols.orders table{font-size:12px}
+.cols.orders tbody td:nth-child(3){max-width:150px}
 .cols.orders .c2{flex:1 1 auto}
 @media(max-width:1000px){.cols.orders .c1{flex:1 1 auto}}
 /* --- video-fidelity pass --- */
@@ -226,6 +229,7 @@ table.floor th.dayc{min-width:104px}
 .popen{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
 .pchip{background:#22334a;border:1px solid #2f4258;border-radius:5px;padding:3px 8px;font-size:10.5px;font-weight:700;cursor:pointer;color:#dfe8f4}
 .pchip:hover{background:#2b4059}
+.subdate{font-size:9.5px;color:#5f6b7a;font-weight:600;letter-spacing:.02em}
 @media(max-width:1100px){.pstrip{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:640px){.pstrip{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.pstage{padding:4px 6px}.pname{font-size:8px}.pnum{font-size:15px}.pval{font-size:9px}}
 /* --- why a delete is refused --- */
@@ -255,6 +259,9 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const LOGO='data:image/png;base64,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';
 const uid=p=>p+Math.random().toString(36).slice(2,8);
 const cur=()=>((DB&&DB.settings&&DB.settings.currency)||'EGP');
+/* Money is off across the whole interface. The stored prices, costs and rates are
+   left exactly as they are - nothing is deleted - so this can be switched back. */
+const SHOW_MONEY=false;
 const money=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+cur();
 const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
 
@@ -482,7 +489,7 @@ People:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/
 Reports:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
 Products:'<rect x="3" y="4" width="8" height="16" rx="1"/><path d="M14 7h7M14 12h7M14 17h5"/>',
 Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
-const TABS=['Floor','Orders','Planning','Stock','Products','Suppliers','Customers','Ledger','People','Reports','Admin'];
+const TABS=['Floor','Orders','Planning','Stock','Products','Suppliers','Customers','People','Reports','Admin'];
 const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,pnext:0};
 function table(id,cols,rows,opts={}){
   const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
@@ -508,7 +515,6 @@ function viewStock(){
   const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
   const cols=[{k:'name',label:'Item Name'},{k:'type',label:'Item Type'},
     {k:'open',label:'On Hand',num:1},
-    {k:'cost',label:'Cost',num:1,get:unitCost,fmt:money},
     {k:'st',label:'Status',get:status,html:x=>`<span class="tag t-${status(x)}">${status(x)}</span>`}];
   const left=panel('Stock Items',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
@@ -524,7 +530,6 @@ function itemDetail(it,isNew){
   if(t==='Details'){
     body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,full:1})}
       ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}${fld('Unit','unit',it.unit,{opts:DB.units})}${fld('Description','desc',it.desc,{full:1})}
-      ${fld('Unit Cost','cost',it.cost,{type:'number',step:'0.01'})}${fld('Price','price',it.price,{type:'number',step:'0.01'})}
       ${fld('Opening Stock','open',it.open,{type:'number'})}${fld('Reorder Point','reorder',it.reorder,{type:'number'})}
       ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}
       ${isMade(it)?fld('Recipe No. (Orgatex)','recipe',it.recipe):fld('Shade / Colour','shade',it.shade)}
@@ -532,7 +537,7 @@ function itemDetail(it,isNew){
       ${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
   }else if(t==='Bill of Materials'){
     const mats=DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product');
-    body=`<div class="note">The Orgatex recipe: raw yarn, dyes and chemicals per one ${esc(it.unit||'unit')}, plus cones and boxes.</div><div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / ${esc(it.unit||'unit')}</th><th class="num">Unit Cost</th><th class="num">Line</th><th></th></tr></thead><tbody>${(it.bom||[]).map((b,i)=>{const c=byId(DB.items,b.id);const uc=c?unitCost(c):0;return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td class="num">${money(uc)}</td><td class="num">${money(uc*num(b.qty))}</td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div><div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
+    body=`<div class="note">The Orgatex recipe: raw yarn, dyes and chemicals per one ${esc(it.unit||'unit')}, plus cones and boxes.</div><div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / ${esc(it.unit||'unit')}</th><th></th></tr></thead><tbody>${(it.bom||[]).map((b,i)=>{const c=byId(DB.items,b.id);return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div><div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
   }else{
     const tot=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
     body=`<div class="note">Steps and hours per unit, in the order the work runs (per one ${esc(it.unit||'unit')}).</div>
@@ -540,18 +545,15 @@ function itemDetail(it,isNew){
       <div class="h2">Item routing steps</div><div class="scroll"><table><thead><tr><th>Work Center</th><th class="num">Hours Per Unit</th><th></th></tr></thead><tbody>${(it.routing||[]).map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}"><span class="sw" style="background:${w?w.color:'#888'}"></span>${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
       <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`;
   }
-  const c=itemCost(it),st=isNew?null:status(it),s=DB.settings;
+  const st=isNew?null:status(it);
   const side=`<div class="h2">${esc(it.name||'New item')}</div><div class="note">${esc([it.code,it.type,it.cat].filter(Boolean).join(' – '))}</div>
     ${it.recipe?`<div class="note">Recipe <b style="color:var(--acc-t)">${esc(it.recipe)}</b>${it.shade?' · shade '+esc(it.shade):''}</div>`:''}
     ${isMade(it)?'<div class="note">Made here: Bill of Materials + Routing tabs</div>':''}
     ${st?`<div><span class="tag t-${st}">${st}</span></div>`:''}
-    <div class="kpis"><div class="kpi"><b>${num(it.open)}</b><span>On hand</span></div><div class="kpi"><b>${money(unitCost(it))}</b><span>Cost</span></div><div class="kpi"><b>${num(it.price)?money(it.price):'—'}</b><span>Price</span></div></div>
+    <div class="kpis"><div class="kpi"><b>${num(it.open)}</b><span>On hand</span></div><div class="kpi"><b>${num(it.reorder)}</b><span>Reorder point</span></div></div>
     <div class="pic">${it.pic?`<img src="${it.pic}">`:'No picture'}</div><div class="btns"><button class="btn sec" data-act="pic-add">Add Picture</button><button class="btn sec" data-act="pic-del">Remove</button></div>
-    <div class="h2">Cost per unit</div>
-    <div class="row2"><span>Materials</span><b>${money(c.mat)}</b></div>
-    <div class="row2"><span>Labour (${c.hrs.toFixed(2)} h × ${money(s.labourRate)})</span><b>${money(c.lab)}</b></div>
-    <div class="row2"><span>Overhead (${s.overheadPct}% of labour)</span><b>${money(c.ovh)}</b></div>
-    <div class="row2 tot"><span>Cost</span><b>${money(isMade(it)?c.cost:num(it.cost))}</b></div>`;
+    <div class="h2">Hours per unit</div>
+    <div class="row2 tot"><span>Stage hours</span><b>${(it.routing||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div>`;
   return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div>${tabs}<div class="pbody"><div class="idetail"><div class="dcol">${whyBox}${body}${acts}</div><div class="scol">${side}</div></div></div></section>`;
 }
 /* ================= Phase 2: Orders, Floor, Pipeline ================= */
@@ -630,49 +632,20 @@ const TYPEOF={Quotes:'Quote',Invoices:'Invoice','Work Orders':'Work Order','Purc
 function viewOrders(){
   const filt=ui.ofilter||'All',sel=ui.sel.orders,cur=ui.draft.orders;
   const want=TYPEOF[filt];
-  const rows=DB.orders.filter(o=>!want||o.type===want);
-  const cols=[{k:'num',label:'Order #'},{k:'date',label:'Order Date',fmt:fmtD,nosearch:1},
+  const rows=DB.orders.filter(o=>(!want||o.type===want)&&(!ui.pstage||pipelineStage(o)===ui.pstage));
+  const cols=[{k:'num',label:'Order #',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
     {k:'type',label:'Type',nosearch:1},{k:'party',label:'Customer/Supplier',get:partyName},
-    {k:'tot',label:'Total',num:1,get:orderTotal,fmt:money,nosearch:1},{k:'status',label:'Status'}];
+    {k:'stage',label:'Stage',get:pipelineStage,html:o=>esc(stageShort(o))},
+    {k:'next',label:'Next step',get:nextStepText,html:o=>`<span title="${esc(nextStepText(o))}">${esc(nextStepShort(o))}</span>`},
+    {k:'status',label:'Status'}];
   const tabs=`<div class="tabs">${OTYPES.map(t=>`<button data-ofilter="${t}" class="${filt===t?'on':''}">${t} ${t==='All'?DB.orders.length:DB.orders.filter(o=>o.type===TYPEOF[t]).length}</button>`).join('')}</div>`;
   const newMenu=`<div class="toolbar"><span class="lbl">New</span>${['Quote','Invoice','Work Order','Purchase Order'].map(t=>`<button class="btn sec" data-newo="${t}">+ ${t}</button>`).join('')}<span class="note">${rows.length} shown</span></div>`;
   const left=`<section class="panel"><div class="phead">Orders</div>${tabs}<div class="pbody tight">${table('orders',cols,rows)}${newMenu}</div></section>`;
   return `<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section>
     <div class="cols orders"><div class="c1">${left}</div><div class="c2">${cur?orderDetail(cur,sel==='new'):panel('Order Details','<div class="empty">Select an order or press New</div>')}</div></div>`;
 }
-function orderDetail(o,isNew){
-  const isPO=o.type==='Purchase Order',c=orderTotal(o),paid=(o.payments||[]).reduce((a,p)=>a+num(p.amount),0);
-  const statuses={Quote:['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],Invoice:['Unpaid','Part paid','Paid'],'Purchase Order':['On order','Received']}[o.type]||[];
-  const items=DB.items.filter(i=>isPO?i.type!=='Finished product':i.type==='Finished product'||i.type==='Raw yarn');
-  const lines=`<div class="scroll"><table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th><th></th></tr></thead><tbody>${(o.lines||[]).map((l,i)=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td><td class="num"><input style="width:80px" type="number" step="0.01" value="${l.price}" data-olp="${i}"></td><td class="num">${money(num(l.qty)*num(l.price))}</td><td><button class="clr" data-oldel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>'}</tbody></table></div>
-    <div class="mini"><select id="oline">${items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button></div>`;
-  const extra=`<div class="form">${fld('Shade / Colour','shade',o.shade)}${fld('Recipe No. (Orgatex)','recipe',o.recipe)}${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}${fld('Cone Length','coneLength',o.coneLength)}</div>`;
-  const pays=`<div class="h2">Payments</div>${(o.payments||[]).map((p,i)=>`<div class="row2"><span>${fmtD(p.date)} · ${esc(p.method||'')}</span><b>${money(p.amount)}</b></div>`).join('')||'<div class="note">No payments yet.</div>'}
-    <div class="mini"><input type="date" id="pdate" value="${ymd(DB.settings.sampleAnchor)}"><input type="number" id="pamt" placeholder="Amount" step="0.01"><select id="pmeth">${DB.payMethods.map(m=>`<option>${esc(m)}</option>`).join('')}</select><button class="btn" data-act="pay-add">Record</button></div>`;
-  const acts=`<div class="btns"><button class="btn" data-act="order-save">Save</button>${isNew?'':'<button class="btn sec" data-act="order-del">Delete</button>'}
-    ${o.type==='Quote'&&!isNew?'<button class="btn sec" data-act="to-wo">Make Work Order</button>':''}
-    ${(o.type==='Work Order'||o.type==='Quote')&&!isNew?'<button class="btn sec" data-act="to-inv">Make Invoice</button>':''}
-    ${o.type==='Work Order'&&!isNew?'<button class="btn sec" data-act="wo-complete">Complete</button>':''}
-    ${isNew?'':'<button class="btn sec" data-act="order-print">Print</button>'}</div>`;
-  return `<section class="panel"><div class="phead">${isNew?'New '+o.type:o.type+' '+esc(o.num)}</div><div class="pbody">
-    <div class="form">${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
-      ${isPO?fld('Supplier','supplier',o.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),req:1}):fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1})}
-      ${isPO?'<div></div>':''}
-      ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}</div>
-    ${extra}
-    <div class="h2">Lines</div>${lines}
-    ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table></div>`:''}
-    <div class="totals"><div class="row2"><span>Subtotal</span><b>${money((o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0))}</b></div>
-      <div class="row2"><span>${esc(DB.settings.taxName)} ${DB.settings.useTax==='Yes'?'('+DB.settings.taxPct+'%)':'(off)'}</span><b>${money(c-(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0))}</b></div>
-      <div class="row2 tot"><span>Total</span><b>${money(c)}</b></div>
-      <div class="row2"><span>Payments (${(o.payments||[]).length})</span><b>${money(paid)}</b></div>
-      <div class="row2 tot"><span>Balance</span><b>${money(c-paid)}</b></div></div>
-    ${pays}${acts}</div></section>`;
-}
 function printOrder(o,skip){
   const s=DB.settings,p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
-  const sub=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0),tot=orderTotal(o);
-  const paid=(o.payments||[]).reduce((a,x)=>a+num(x.amount),0);
   $('#printdoc').innerHTML=`<div class="hdr"><div>${s.logo?`<img src="${s.logo}">`:''}
       <h2 style="margin:6px 0 2px">${esc(s.company)}</h2>
       <div>${esc(s.address||'')}</div><div>${esc(s.phone||'')} ${esc(s.email||'')}</div></div>
@@ -682,13 +655,8 @@ function printOrder(o,skip){
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
       <div><b>Details</b><br>Shade: ${esc(o.shade||'')}<br>Recipe: ${esc(o.recipe||'')}<br>Machine: ${esc(o.machine||'')}<br>Cone length: ${esc(o.coneLength||'')}</div></div>
-    <table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
-      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td class="num">${money(l.price)}</td><td class="num">${money(num(l.qty)*num(l.price))}</td></tr>`}).join('')}</tbody></table>
-    <div class="tot"><div><span>Subtotal</span><span>${money(sub)}</span></div>
-      <div><span>${esc(s.taxName)}</span><span>${money(tot-sub)}</span></div>
-      <div class="b"><span>Total</span><span>${money(tot)}</span></div>
-      <div><span>Paid</span><span>${money(paid)}</span></div>
-      <div class="b"><span>Balance</span><span>${money(tot-paid)}</span></div></div>
+    <table><thead><tr><th>Item</th><th class="num">Qty</th></tr></thead>
+      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td></tr>`}).join('')}</tbody></table>
     ${o.notes?`<p style="margin-top:12px">${esc(o.notes)}</p>`:''}`;
   if(!skip)window.print();
 }
@@ -744,7 +712,7 @@ function viewFloor(){
   const kpi=(k,v,cap,warn)=>`<div class="kpi${warn?' warn':''}"><span class="k">${k}</span><b>${v}</b><span class="cap">${cap}</span></div>`;
   const kpis=`<div class="kpis6${SHOW_FINANCE_KPIS?'':' n4'}">
     ${kpi('On-time (30 days)',dueIn.length?pct+'%':'—',dueIn.length?`${onTime} of ${dueIn.length} work orders on time`:'no work orders due in the last 30 days')}
-    ${kpi('Open orders',open.length,`${money0(openVal)} to build and ship`)}
+    ${kpi('Open orders',open.length,`${open.length} to build and ship`)}
     ${kpi('In production',inProd+(inProd===1?' WO':' WOs'),`${busy} of ${DB.workCenters.length} work centers busy now`)}
     ${kpi('Material shortages',shortItems,`${shortWOs} work order${shortWOs===1?'':'s'} waits for material`,1)}
     ${SHOW_FINANCE_KPIS?kpi('Stock value',money0(stockVal),`raw ${money0(rawVal)} · finished ${money0(finVal)}`):''}
@@ -774,7 +742,7 @@ function viewFloor(){
   }).join('');
   const legend=`<div class="legend"><span><i class="lg ontrack"></i>on track</span><span><i class="lg sched"></i>scheduled</span><span><i class="lg late"></i>rush / late</span><span><i class="lg wait"></i>waiting for material</span><span><i class="lg done"></i>done</span></div>`;
   const pickWO=ui.boardWO?DB.orders.find(o=>o.id===ui.boardWO):null;
-  const card=pickWO?`<div class="wohint"><b>${esc(pickWO.num)}</b> · ${esc(partyName(pickWO))} · ${esc(pickWO.status)} · due ${fmtD(pickWO.due)} · ${(pickWO.steps||[]).length} operations · ${money(orderTotal(pickWO))}</div>`:'';
+  const card=pickWO?`<div class="wohint"><b>${esc(pickWO.num)}</b> · ${esc(partyName(pickWO))} · ${esc(pickWO.status)} · due ${fmtD(pickWO.due)} · ${(pickWO.steps||[]).length} operations</div>`:'';
   return `<section class="panel"><div class="phead">Floor</div><div class="pbody">${kpis}
     <div class="toolbar boardhead"><span class="bhtitle">Production board · work centers × days ${range}</span>
       <button class="btn sec" data-week="-1">◀ Prev</button><button class="btn sec" data-week="0">This Week</button><button class="btn sec" data-week="1">Next ▶</button>
@@ -820,68 +788,47 @@ function pipeCols(){
     {k:'val',label:'Value',num:1,get:orderTotal,fmt:money,nosearch:1},
     {k:'stage',label:'Stage',get:pipelineStage},{k:'next',label:'Next step',get:nextStepText,nosearch:1}];
 }
+function stageShort(o){
+  const st=pipelineStage(o);
+  return st==='In production'?'In prod.':st==='QC & Ship'?'QC & ship':st;
+}
+function nextStepShort(o){
+  const st=pipelineStage(o);
+  if(st==='Quoted')return 'Invoice';
+  if(st==='Ordered')return 'Release WOs';
+  if(st==='Materials'){const n=woShortList(o).length;return 'Waiting: '+n+' mat'+(n===1?'':'s')}
+  if(st==='In production'){const tot=(o.steps||[]).length,done=(o.steps||[]).filter(s=>s.done).length;return done+'/'+tot+' steps'}
+  if(st==='QC & Ship')return 'Invoice';
+  if(st==='Invoiced')return 'Collect';
+  return 'Paid';
+}
 function pipeStrip(){
   const st=pipeBuckets(),label={Paid:'Paid · last 30 days'};
-  const cards=PIPE_STAGES.map(k=>{const list=st[k]||[];const val=list.reduce((a,o)=>a+orderTotal(o),0);
-    return `<div class="pstage${ui.pstage===k?' on':''}" data-pstage="${esc(k)}" title="${esc((label[k]||k)+' · '+list.length+' orders · '+money(val))}">
-      <div class="pname">${esc(label[k]||k)}</div><div class="pnum">${list.length}</div><div class="pval">${money(val)}</div></div>`}).join('');
-  const list=ui.pstage?(st[ui.pstage]||[]).slice().sort((a,b)=>String(a.due).localeCompare(String(b.due))):null;
-  const chips=list?`<div class="popen">${list.map(o=>`<span class="pchip" data-row="orders|${o.id}">${esc(o.num)} · ${esc(partyName(o))} · ${esc(nextStepText(o))}</span>`).join('')||'<span class="note">No orders in this stage.</span>'}</div>`:'';
-  const next=ui.pnext?`<div style="margin-top:8px">${table('pipeline',pipeCols(),pipeOpenOrders())}</div>`:'';
-  return `<div class="pstrip">${cards}</div>${chips}
-    <div class="toolbar" style="background:transparent;border:0;padding:6px 0 0">
-      <button class="btn sec" data-pnext="1">${ui.pnext?'▾':'▸'} Open orders · next step (${pipeOpenOrders().length})</button>
-      <span class="note">Click a stage to list its orders · click an order to open it below</span></div>${next}`;
+  const cards=PIPE_STAGES.map(k=>{const list=st[k]||[];
+    return `<div class="pstage${ui.pstage===k?' on':''}" data-pstage="${esc(k)}" title="${esc((label[k]||k)+' · '+list.length+' orders · click to filter the orders list')}">
+      <div class="pname">${esc(label[k]||k)}</div><div class="pnum">${list.length}</div></div>`}).join('');
+  const note=ui.pstage
+    ?`<span class="note">Showing <b>${esc(ui.pstage)}</b> only <button class="btn sec" data-pstage-clear="1" style="margin-left:8px;padding:4px 10px">Show every stage</button></span>`
+    :`<span class="note">Click a stage to filter the orders list below</span>`;
+  return `<div class="pstrip">${cards}</div><div class="toolbar" style="background:transparent;border:0;padding:6px 0 0">${note}</div>`;
 }
 /* ================= Phase 3: Planning, Ledger, People, Reports ================= */
 const SHOW_MONEY_REPORTS=false;
 const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
 /* ---------- Ledger ---------- */
 const blankLedger=()=>({id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:'',notes:''});
-function viewLedger(){
-  const sel=ui.sel.ledger;
-  if(!ui.draft.ledger)ui.draft.ledger=blankLedger();
-  const cur=ui.draft.ledger;
-  const cols=[{k:'ref',label:'Reference'},
-    {k:'date',label:'Entry Date',fmt:fmtD,nosearch:1},
-    {k:'dir',label:'Direction',nosearch:1,html:e=>`<b style="color:${e.dir==='In'?'#2e9e63':'#d93a3a'}">${esc(e.dir)}</b>`},
-    {k:'cat',label:'Category'},
-    {k:'partyName',label:'Party',get:e=>e.customer||e.supplierName||''},
-    {k:'amount',label:'Amount',num:1,fmt:money,nosearch:1}];
-  const list=(DB.ledger||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
-  const left=panel('Money Entries',`<div class="pbody tight">${table('ledger',cols,list)}</div>`);
-  const form=`<section class="panel"><div class="phead">Money Entry Details</div>
-    <div class="toolbar"><button class="btn" data-act="ledger-new">+ New</button><button class="btn sec" data-act="ledger-save">Save</button>${cur.id?'<button class="btn del" data-act="ledger-del">Delete</button>':''}</div>
-    <div class="pbody"><div class="form">
-      ${fld('Entry Date','date',cur.date,{type:'date',req:1,full:1})}
-      ${fld('Direction','dir',cur.dir,{opts:['In','Out'],req:1})}${fld('Category','cat',cur.cat,{opts:DB.moneyCats,req:1})}
-      ${fld('Party','customer',cur.customer||cur.supplierName||'',{opts:DB.customers.map(c=>c.name).concat(DB.suppliers.map(s=>s.name)),blank:1})}
-      ${fld('Reference','ref',cur.ref)}
-      ${fld('Amount','amount',cur.amount,{type:'number',step:'0.01',req:1})}${fld('Method','method',cur.method,{opts:DB.payMethods})}
-      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div></div></section>`;
-  const mth=today().slice(0,7),rows=(DB.ledger||[]).filter(e=>(e.date||'').slice(0,7)===mth);
-  const inn=rows.filter(e=>e.dir==='In').reduce((a,e)=>a+num(e.amount),0),out=rows.filter(e=>e.dir==='Out').reduce((a,e)=>a+num(e.amount),0);
-  const box=`<section class="panel"><div class="phead">This Month</div><div class="pbody">
-    <div class="row2"><span>Month</span><b>${MON[+mth.slice(5,7)-1]} ${mth.slice(0,4)}</b></div>
-    <div class="row2"><span>Money in</span><b>${money(inn)}</b></div>
-    <div class="row2"><span>Money out</span><b>${money(out)}</b></div>
-    <div class="row2"><span>Net (in - out)</span><b style="color:${inn-out<0?'#d93a3a':'#2e9e63'}">${money(inn-out)}</b></div>
-    <div class="row2"><span>Entries</span><b>${rows.length}</b></div></div></section>`;
-  return `<div class="ledgrid"><div class="lg1">${left}</div><div class="lg2">${form}</div><div class="lg3">${box}</div></div>`;
-}
-/* ---------- People ---------- */
 function viewPeople(){
   const sel=ui.sel.people,cur=ui.draft.people;
   const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
     {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
-    {k:'rate',label:'Hourly Rate',num:1,fmt:money}];
+    ];
   const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}</div>`);
   const mid=cur?`<section class="panel"><div class="phead">Employee Details</div>
     <div class="toolbar"><button class="btn" data-act="person-new">+ New</button><button class="btn sec" data-act="person-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
     <div class="pbody"><div class="form">
       ${fld('Employee Name','name',cur.name,{req:1,full:1})}
       ${fld('Role','role',cur.role,{opts:DB.roles,blank:1})}${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1})}
-      ${fld('Hourly Rate','rate',cur.rate,{type:'number',step:'0.01',req:1})}${fld('Start Date','start',cur.start,{type:'date'})}
+      ${fld('Start Date','start',cur.start,{type:'date'})}
       ${fld('Phone','phone',cur.phone)}
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div></div></section>`
     :panel('Employee Details','<div class="empty">Select a person or press New</div>');
@@ -905,41 +852,26 @@ function viewReports(){
   const base=ui.rmonth||today().slice(0,7);
   const months=[];
   for(let i=5;i>=0;i--){const d=new Date(base+'-01T12:00:00');d.setMonth(d.getMonth()-i);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
-  const led=DB.ledger||[];
-  const sum=(m,cat,dir)=>led.filter(e=>(e.date||'').slice(0,7)===m&&(e.cat||'Other')===cat&&e.dir===dir).reduce((a,e)=>a+num(e.amount),0);
-  const inCats=Array.from(new Set(led.filter(e=>e.dir==='In').map(e=>e.cat||'Other'))).sort();
-  const outCats=Array.from(new Set(led.filter(e=>e.dir==='Out').map(e=>e.cat||'Other'))).sort();
-  const tIn=months.map(m=>inCats.reduce((a,c)=>a+sum(m,c,'In'),0));
-  const tOut=months.map(m=>outCats.reduce((a,c)=>a+sum(m,c,'Out'),0));
-  const row=(cat,dir)=>`<tr><td>${esc(cat)}</td>${months.map(m=>{const v=sum(m,cat,dir);return `<td class="num">${v?money(v):'–'}</td>`}).join('')}</tr>`;
-  const pl=`<div class="scroll"><table><thead><tr><th>Profit &amp; loss</th>${months.map(m=>`<th class="num">${MON[+m.slice(5,7)-1]} ${m.slice(0,4)}</th>`).join('')}</tr></thead><tbody>
-    <tr class="grp"><td colspan="7">Money in</td></tr>${inCats.map(c=>row(c,'In')).join('')}
-    <tr class="totrow"><td>Total in</td>${tIn.map(v=>`<td class="num">${money(v)}</td>`).join('')}</tr>
-    <tr class="grp"><td colspan="7">Money out</td></tr>${outCats.map(c=>row(c,'Out')).join('')}
-    <tr class="totrow"><td>Total out</td>${tOut.map(v=>`<td class="num">${money(v)}</td>`).join('')}</tr>
-    <tr class="totrow"><td>Net (in - out)</td>${months.map((m,i)=>`<td class="num" style="color:${tIn[i]-tOut[i]<0?'#d93a3a':'#2e9e63'}">${money(tIn[i]-tOut[i])}</td>`).join('')}</tr></tbody></table></div>`;
   const te=(DB.timeEntries||[]).filter(t=>(t.date||'').slice(0,7)===base);
   const wkStartOf=d=>{const x=new Date(d);const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return ymd(x)};
   const otBy={};te.forEach(t=>{const k=t.emp+'|'+wkStartOf(t.date);otBy[k]=(otBy[k]||0)+num(t.hours)});
   const otOf={};Object.keys(otBy).forEach(k=>{const emp=k.split('|')[0];otOf[emp]=(otOf[emp]||0)+Math.max(0,otBy[k]-40)});
   const byEmp={};te.forEach(t=>{byEmp[t.emp]=(byEmp[t.emp]||0)+num(t.hours)});
-  const empRows=Object.keys(byEmp).map(id=>{const e=byId(DB.employees,id);const h=byEmp[id],o=otOf[id]||0,r=num(e?e.rate:0);
-    return {name:e?e.name:'?',h,o,r,cost:h*r+o*r*0.5,wc:e?e.wc:''}}).sort((a,b)=>b.h-a.h);
-  const tH=empRows.reduce((a,x)=>a+x.h,0),tO=empRows.reduce((a,x)=>a+x.o,0),tC=empRows.reduce((a,x)=>a+x.cost,0);
-  const hours=`<div class="scroll"><table><thead><tr><th>Employee</th><th class="num">Hours</th><th class="num">Overtime</th><th class="num">Rate</th><th class="num">Labour cost</th></tr></thead><tbody>
-    ${empRows.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.h.toFixed(1)}</td><td class="num">${x.o?x.o.toFixed(1):'–'}</td><td class="num">${money(x.r)}</td><td class="num">${money(x.cost)}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No time entries this month</td></tr>'}
-    <tr class="totrow"><td>Total (${empRows.length} people)</td><td class="num">${tH.toFixed(1)}</td><td class="num">${tO?tO.toFixed(1):'–'}</td><td class="num"></td><td class="num">${money(tC)}</td></tr></tbody></table></div>`;
-  const byWC={};empRows.forEach(x=>{const k=x.wc||'';byWC[k]=byWC[k]||{h:0,o:0,cost:0};byWC[k].h+=x.h;byWC[k].o+=x.o;byWC[k].cost+=x.cost});
+  const empRows=Object.keys(byEmp).map(id=>{const e=byId(DB.employees,id);const h=byEmp[id],o=otOf[id]||0;
+    return {name:e?e.name:'?',h,o,wc:e?e.wc:''}}).sort((a,b)=>b.h-a.h);
+  const tH=empRows.reduce((a,x)=>a+x.h,0),tO=empRows.reduce((a,x)=>a+x.o,0);
+  const hours=`<div class="scroll"><table><thead><tr><th>Employee</th><th class="num">Hours</th><th class="num">Overtime</th></tr></thead><tbody>
+    ${empRows.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.h.toFixed(1)}</td><td class="num">${x.o?x.o.toFixed(1):'–'}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No time entries this month</td></tr>'}
+    <tr class="totrow"><td>Total (${empRows.length} people)</td><td class="num">${tH.toFixed(1)}</td><td class="num">${tO?tO.toFixed(1):'–'}</td></tr></tbody></table></div>`;
+  const byWC={};empRows.forEach(x=>{const k=x.wc||'';byWC[k]=byWC[k]||{h:0,o:0};byWC[k].h+=x.h;byWC[k].o+=x.o});
   const wcRows=Object.keys(byWC).map(k=>{const w=byId(DB.workCenters,k);return {name:w?w.name:'Office / other',...byWC[k]}}).sort((a,b)=>b.h-a.h);
-  const wc=`<div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours</th><th class="num">Overtime</th><th class="num">Labour cost</th></tr></thead><tbody>
-    ${wcRows.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.h.toFixed(1)}</td><td class="num">${x.o?x.o.toFixed(1):'–'}</td><td class="num">${money(x.cost)}</td></tr>`).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No hours this month</td></tr>'}</tbody></table></div>`;
-  const plPanel=`<div class="rg1"><section class="panel"><div class="phead">Profit &amp; loss by month (money in / out, from the Ledger)</div><div class="pbody">${pl}
-    <div class="note">Cash basis: what came in and went out of the bank each month. Categories come from Admin &gt; Money Categories; add a row here for any new one.</div></div></section></div>`;
-  return `<div class="repgrid reports${SHOW_MONEY_REPORTS?'':' nomoney'}">${SHOW_MONEY_REPORTS?plPanel:''}
+  const wc=`<div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours</th><th class="num">Overtime</th></tr></thead><tbody>
+    ${wcRows.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.h.toFixed(1)}</td><td class="num">${x.o?x.o.toFixed(1):'–'}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No hours this month</td></tr>'}</tbody></table></div>`;
+  return `<div class="repgrid reports nomoney">
     <div class="rg2"><section class="panel"><div class="phead">Monthly hours</div><div class="pbody">
       <div class="toolbar"><span class="lbl">Month</span><button class="btn sec" data-rmonth="-1">◀</button><b>${MON[+base.slice(5,7)-1]} ${base.slice(0,4)}</b><button class="btn sec" data-rmonth="1">▶</button><button class="btn sec" data-act="print">Print</button></div>
       ${hours}<div class="h2" style="margin-top:10px">Work center</div>${wc}
-      <div class="note">Overtime = hours over 40 in a Monday–Sunday week (the days inside the month). Labour cost = hours × rate + overtime × rate × 0.5</div></div></section></div></div>`;
+      <div class="note">Overtime = hours over 40 in a Monday–Sunday week (the days inside the month).</div></div></section></div></div>`;
 }
 /* ---------- Planning ---------- */
 function demandWeeks(){
@@ -978,11 +910,10 @@ function viewPlanning(){
   const buys=rows.filter(r=>r.need>0);
   const supOf=r=>r.it&&r.it.supplier?byId(DB.suppliers,r.it.supplier):null;
   const sups=new Set(buys.map(r=>(r.it.supplier||'')).filter(Boolean));
-  const total=buys.reduce((a,r)=>a+r.need*num(r.it.cost),0);
-  const buyTable=`<div class="scroll"><table><thead><tr><th>Material</th><th>Supplier</th><th class="num">Qty</th><th>Unit</th><th class="num">Unit cost</th><th class="num">Cost</th><th>Arrives</th></tr></thead><tbody>
+  const buyTable=`<div class="scroll"><table><thead><tr><th>Material</th><th>Supplier</th><th class="num">Qty</th><th>Unit</th><th>Arrives</th></tr></thead><tbody>
     ${buys.map(r=>{const s=supOf(r);const lead=num(s?s.leadDays:7);
-      return `<tr><td>${esc(r.it.name)}</td><td>${esc(s?s.name:'No supplier')}</td><td class="num">${r.need}</td><td>${esc(r.it.unit||'')}</td><td class="num">${money(r.it.cost)}</td><td class="num">${money(r.need*num(r.it.cost))}</td><td>${shortDay(ymd(addWorkDays(new Date(today()+'T00:00:00'),lead)))}</td></tr>`}).join('')||`<tr><td colspan="7" style="text-align:center;padding:12px">No shortages against the open work orders</td></tr>`}</tbody></table></div>`;
-  const line=buys.length?`<div class="toolbar" style="margin-top:10px"><b class="bhtitle">${sups.size} purchase order${sups.size===1?'':'s'} would cover every shortfall · ${money(total)} · ${buys.length} materials</b><button class="btn" data-act="make-pos">Create Purchase Orders</button></div>`:'';
+      return `<tr><td>${esc(r.it.name)}</td><td>${esc(s?s.name:'No supplier')}</td><td class="num">${r.need}</td><td>${esc(r.it.unit||'')}</td><td>${shortDay(ymd(addWorkDays(new Date(today()+'T00:00:00'),lead)))}</td></tr>`}).join('')||`<tr><td colspan="5" style="text-align:center;padding:12px">No shortages against the open work orders</td></tr>`}</tbody></table></div>`;
+  const line=buys.length?`<div class="toolbar" style="margin-top:10px"><b class="bhtitle">${sups.size} purchase order${sups.size===1?'':'s'} would cover every shortfall · ${buys.length} materials</b><button class="btn" data-act="make-pos">Create Purchase Orders</button></div>`:'';
   return `<section class="panel"><div class="phead">Planning</div><div class="pbody">
     <div class="plangrid"><div class="plg1"><div class="h2">Planned production by week (open work orders, units)</div>${prodTable}
       <div class="note">Green = fits the work centers' hours that week · amber = over 90% · red = over capacity (move it on the Floor, add a shift or outsource). Hours per day per work center are set on Admin.</div></div>
@@ -997,8 +928,6 @@ function orderDetail(o,isNew){
   const isPO=o.type==='Purchase Order';
   const p=isPO?byId(DB.suppliers,o.supplier):byId(DB.customers,o.customer);
   const s=DB.settings;
-  const sub=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);
-  const tot=orderTotal(o),paid=(o.payments||[]).reduce((a,x)=>a+num(x.amount),0);
   const statuses={Quote:['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],
     Invoice:['Unpaid','Part paid','Paid'],'Purchase Order':['On order','Received']}[o.type]||[];
   const items=DB.items.filter(i=>isPO?i.type!=='Finished product':i.type==='Finished product'||i.type==='Raw yarn');
@@ -1009,8 +938,6 @@ function orderDetail(o,isNew){
       <td>${esc(it?it.name:'')}</td>
       <td><input data-oldesc="${i}" value="${esc(l.desc||'')}" placeholder="Description"></td>
       <td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td>
-      <td class="num"><input style="width:80px" type="number" step="0.01" value="${l.price}" data-olp="${i}"></td>
-      <td class="num">${money(num(l.qty)*num(l.price))}</td>
       <td><button class="clr" data-oldel="${i}">✕</button></td></tr>`}).join('');
   const meta=(label,val)=>`<div class="mrow"><span>${esc(label)}</span><b>${esc(val)}</b></div>`;
   return `<section class="panel"><div class="phead">${isNew?'New '+o.type:esc(o.type)+' '+esc(o.num)}</div>
@@ -1058,20 +985,13 @@ function orderDetail(o,isNew){
             ${o.type==='Invoice'?meta('Paid date',(o.payments&&o.payments.length)?fmtD(o.payments[o.payments.length-1].date):''):''}
           </div>
         </div>
-        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Line Total</th><th></th></tr></thead>
-          <tbody>${lines||`<tr><td colspan="6" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
+        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th></th></tr></thead>
+          <tbody>${lines||`<tr><td colspan="4" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
         <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
           <span class="note">${(o.lines||[]).length} of ${(o.lines||[]).length} lines · add a line with the button</span></div>
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
-          <div class="totals">
-            <div class="row2"><span>Subtotal</span><b>${money(sub)}</b></div>
-            <div class="row2"><span>${esc(s.taxName)} ${s.useTax==='Yes'?num(s.taxPct).toFixed(2)+'%':'(off)'}</span><b>${money(tot-sub)}</b></div>
-            <div class="row2 tot"><span>Total</span><b>${money(tot)}</b></div>
-            <div class="row2"><span>Payments</span><b>${money(paid)}</b></div>
-            <div class="row2 tot"><span>Balance</span><b>${money(tot-paid)}</b></div>
-          </div>
         </div>
       </div>
       <div class="docrail">
@@ -1085,13 +1005,6 @@ function orderDetail(o,isNew){
             <button class="btn sec" data-act="order-print">Print</button>
             <button class="btn sec" data-act="order-pdf">Save As PDF</button>
           </div></div></div>
-        <div class="panel" style="container-type:normal"><div class="phead">Payment</div><div class="pbody">
-          <div class="fld"><label>Amount</label><input id="pamt" type="number" step="0.01" placeholder="0.00"></div>
-          <div class="fld"><label>Date</label><input type="date" id="pdate" value="${ymd(s.sampleMode==='Yes'?s.sampleAnchor:new Date())}"></div>
-          <div class="fld"><label>Method</label><select id="pmeth">${DB.payMethods.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
-          <button class="btn" data-act="pay-add">Record Payment</button>
-          <div class="note">Recording a payment adds a matching money-in entry to the Ledger. An invoice can be paid in parts.</div>
-        </div></div>
       </div>
     </div></section>`;
 }
@@ -1105,7 +1018,7 @@ function orderDetail(o,isNew){
 function viewProducts(){
   const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
   const cols=[{k:'code',label:'Code'},{k:'name',label:'Product'},{k:'type',label:'Type'},
-    {k:'price',label:'Price',num:1,fmt:money}];
+    ];
   const left=panel('Products',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Product</button><span class="note">${DB.items.length} products · same record as Stock</span></div></div>`);
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?productDetail(cur,sel==='new'):panel('Product','<div class="empty">Select a product or press New</div>')}</div></div>`;
 }
@@ -1115,18 +1028,17 @@ function productDetail(it,isNew){
   const form=`<div class="form">
     ${fld('Product Name','name',it.name,{req:1,full:1})}${fld('Code','code',it.code)}
     ${fld('Type','type',it.type,{opts:DB.itemTypes,req:1})}${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}
-    ${fld('Unit','unit',it.unit,{opts:DB.units})}${fld('Unit Cost','cost',it.cost,{type:'number',step:'0.01'})}
+    ${fld('Unit','unit',it.unit,{opts:DB.units})}${fld('Reorder Point','reorder',it.reorder,{type:'number'})}
     ${fld('Shade / Colour','shade',it.shade)}${fld('Recipe No. (Orgatex)','recipe',it.recipe)}
-    ${fld('Price','price',it.price,{type:'number',step:'0.01'})}${fld('Opening Stock','open',it.open,{type:'number'})}
-    ${fld('Reorder Point','reorder',it.reorder,{type:'number'})}
+    ${fld('Opening Stock','open',it.open,{type:'number'})}
     ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),blank:1})}
     ${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
 
   const bom=`<div class="h2">Bill of materials</div>
     <div class="note">The Orgatex recipe: what one ${esc(it.unit||'unit')} is made of.</div>
-    <div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / ${esc(it.unit||'unit')}</th><th class="num">Unit Cost</th><th class="num">Line</th><th></th></tr></thead><tbody>
-    ${(it.bom||[]).map((b,i)=>{const c=byId(DB.items,b.id);const uc=c?unitCost(c):0;
-      return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td class="num">${money(uc)}</td><td class="num">${money(uc*num(b.qty))}</td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}
+    <div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / ${esc(it.unit||'unit')}</th><th></th></tr></thead><tbody>
+    ${(it.bom||[]).map((b,i)=>{const c=byId(DB.items,b.id);
+      return `<tr><td>${esc(c?c.name:'?')}</td><td class="num"><input style="width:70px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td><td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No components yet</td></tr>'}
     </tbody></table></div>
     <div class="mini"><select id="bomadd">${DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add component</button></div>`;
 
@@ -1154,7 +1066,6 @@ function productDetail(it,isNew){
     ${whyBox}
     ${made?'':'<div class="note">This is a bought-in item: it has no stages of its own.</div>'}
     ${form}${bom}${stages}${pic}${acts}
-    <div class="note">Cost is built from the bill of materials and the stage hours: labour at ${money(s.labourRate)}/h plus ${s.overheadPct}% overhead.</div>
   </div></section>`;
 }
 /* ---------- Customers / Suppliers ---------- */
@@ -1166,14 +1077,12 @@ function partySummary(kind,p){
     return [['Open purchase orders',pos.filter(o=>o.status!=='Received').length],
             ['Received purchase orders',pos.filter(o=>o.status==='Received').length],
             ['Items from this supplier',DB.items.filter(i=>i.supplier===p.id).length],
-            ['Paid to date',money(pay.filter(e=>e.dir==='Out').reduce((a,e)=>a+num(e.amount),0))],
             ['Lead days',p.leadDays||0]];
   }
   const mine=os.filter(o=>o.customer===p.id&&o.type!=='Purchase Order');
-  const inv=mine.filter(o=>o.type==='Invoice'),paid=inv.reduce((a,o)=>a+(o.payments||[]).reduce((b,x)=>b+num(x.amount),0),0);
-  const tot=inv.reduce((a,o)=>a+orderTotal(o),0);
+  const inv=mine.filter(o=>o.type==='Invoice');
   return [['Open orders',mine.filter(o=>o.status!=='Paid').length],['Invoices',inv.length],
-          ['Invoiced total',money(tot)],['Paid to date',money(paid)],['Balance',money(tot-paid)]];
+          ['Quotes',mine.filter(o=>o.type==='Quote').length],['Work orders',mine.filter(o=>o.type==='Work Order').length]];
 }
 function viewParty(kind){
   const one=kind==='customers'?'Customer':'Supplier',id=kind,sel=ui.sel[id],cur=ui.draft[id];
@@ -1227,10 +1136,10 @@ function listBox(title,key){
 function viewAdmin(){
   const s=DB.settings;
   const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="width:40px">COLOUR</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input type="color" style="width:40px;padding:0" data-wcc="${i}" value="${w.color}"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
-  const sf=[['Currency','currency'],['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Labour Rate','labourRate','number'],['Overhead (% of labour)','overheadPct','number'],['Use Sales Tax?','useTax','yn'],['Sales Tax Name','taxName'],['Tax Rate','taxPct','number'],['Planning Weeks','planWeeks','number'],['Orders Folder','ordersFolder'],['Pipeline Paid Days','paidDays','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],['Picture Folder','picFolder']];
+  const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Orders Folder','ordersFolder'],['Pipeline Paid Days','paidDays','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],['Picture Folder','picFolder']];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
-  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Money Categories','moneyCats')}${listBox('Pay Methods','payMethods')}${listBox('Roles','roles')}</div>${set}${data}`;
+  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Roles','roles')}</div>${set}${data}`;
 }
 const SOON={Floor:'Dyeing and finishing board by week: machine rows, drag-and-drop rescheduling, work order cards, KPIs.',
 Orders:'Quotes, work orders, invoices and purchase orders, with shade, Orgatex recipe, machine and cone length on every order.',
@@ -1242,7 +1151,7 @@ function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</
 /* ---------- shell ---------- */
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
-  const VIEWS={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Planning:viewPlanning,Ledger:viewLedger,Reports:viewReports,Products:viewProducts};
+  const VIEWS={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:()=>viewParty('suppliers'),Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Planning:viewPlanning,Reports:viewReports,Products:viewProducts};
   /* A tab saved by an older build may no longer exist (Pipeline now lives on
      the Orders screen). Fall back instead of leaving the screen dead. */
   if(!VIEWS[ui.tab]){ui.tab='Orders';try{localStorage.setItem('mfgerp.tab','Orders')}catch(e){}}
@@ -1267,12 +1176,12 @@ function pick(id,rid){
 }
 const D=()=>ui.draft.stock,DP=()=>ui.draft[ui.tab.toLowerCase()];
 function onClick(e){
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pnext]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
   if(d.act==='notice-hide'){loadNotice=null;render();return}
-  if(d.pnext!==undefined){ui.pnext=ui.pnext?0:1;render();return}
+  if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
   if(d.row){let[id,rid]=d.row.split('|');if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
@@ -1488,4 +1397,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-</html>
+                 </html>
