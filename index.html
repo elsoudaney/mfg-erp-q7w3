@@ -234,9 +234,14 @@ table.floor th.dayc{min-width:104px}
 @media(max-width:640px){.pstrip{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.pstage{padding:4px 6px}.pname{font-size:8px}.pnum{font-size:15px}.pval{font-size:9px}}
 /* --- why a delete is refused --- */
 .blocked{background:#3a1b1a;border:1px solid #7d2620;color:#ffd7d3;border-radius:6px;padding:7px 9px;font-size:12px;line-height:1.45}
+.withadd{display:flex;gap:5px;align-items:center;width:100%}
+.withadd select{flex:1;min-width:0}
+.addbtn{flex:0 0 auto;width:26px;height:26px;line-height:1;border-radius:5px;border:1px solid #3a6a9e;background:#1c558c;color:#fff;font-size:16px;font-weight:800;cursor:pointer;padding:0}
+.addbtn:hover{background:#2a6dab}
 .popwrap{position:fixed;inset:0;background:rgba(4,8,14,.62);z-index:9000;display:flex;align-items:center;justify-content:center;padding:18px}
 .popbox{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden}
 .popbox .phead{background:#3a1b1a;color:#ffd7d3;border-bottom:1px solid #7d2620}
+.popbox.add .phead{background:var(--acc-d);color:#fff;border-bottom:1px solid var(--line)}
 .popmsg{font-size:12.5px;line-height:1.5;padding:2px 0 10px}
 .popbox .btns{justify-content:flex-end}
 .blocked b{color:#ffb3ac}
@@ -297,7 +302,9 @@ const UNIT_FAMILY_LABEL={mass:'mass',volume:'volume',count:'count',length:'lengt
 /* Older records use these spellings; they are read as the same unit. */
 const UNIT_ALIAS={pcs:'pc',piece:'pc',pieces:'pc',litre:'L',liter:'L',ltr:'L',ton:'t',tons:'t',gram:'g',grams:'g',kgs:'kg',milligram:'mg',ml:'mL',metre:'m',meter:'m'};
 const ucode=u=>{const s=String(u==null?'':u).trim();return UNIT_ALIAS[s]||UNIT_ALIAS[s.toLowerCase()]||s};
-const unitDef=u=>{const c=ucode(u);return UNIT_DEFS.find(d=>d.code===c)||{code:c||'unit',name:c||'unit',family:'count',factor:1,unknown:true}};
+const unitDef=u=>{const c=ucode(u);
+  const custom=(DB&&DB.unitDefs)?DB.unitDefs.find(d=>ucode(d.code)===c):null;
+  return custom||UNIT_DEFS.find(d=>d.code===c)||{code:c||'unit',name:c||'unit',family:'count',factor:1,unknown:true}};
 const unitFamily=u=>unitDef(u).family;
 const toBase=(n,u)=>num(n)*unitDef(u).factor;
 const fromBase=(n,u)=>num(n)/unitDef(u).factor;
@@ -359,12 +366,17 @@ function unitSelectHtml(name,val,type,attrs){
   const opt=c=>`<option value="${esc(c)}"${c===cur?' selected':''}>${esc(unitOptLabel(c))}</option>`;
   return `<select data-f="${name}"${attrs||''}>${pref.length?`<optgroup label="For ${esc(type)}">${pref.map(opt).join('')}</optgroup>`:''}${others.length?`<optgroup label="Other units">${others.map(opt).join('')}</optgroup>`:''}</select>`;
 }
+/* Every choice list in the app can be extended from where it is used: a small
+   + beside the dropdown opens a pop-up, saves the new choice into its own list
+   on the Admin tab, and picks it straight away. */
+const LIST_LABEL={itemTypes:'Item Type',categories:'Category',roles:'Role'};
+const addListButton=(key,target)=>`<button type="button" class="addbtn" data-addlist="${esc(key)}" data-addtarget="${esc(target)}" title="Add a new ${esc((LIST_LABEL[key]||key).toLowerCase())}">+</button>`;
 function unitField(label,name,val,type,full){
   const d=unitDef(val),fam=UNIT_DEFS.filter(x=>x.family===d.family),base=fam.find(x=>x.factor===1);
   const note=d.family==='count'
     ?'pc = base unit · a cone, box, carton, bag, roll or pack holds whatever you set per item below'
     :fam.map(x=>x.code+(x.factor===1?' = base':' = '+qtyFmt(x.factor)+' '+base.code)).join(' · ');
-  return `<div class="fld ${full?'full':''}"><label>${esc(label)}</label>${unitSelectHtml(name,val,type)}<div class="note" style="margin-top:4px">${esc(d.family.charAt(0).toUpperCase()+d.family.slice(1))} units: ${esc(note)}</div></div>`;
+  return `<div class="fld ${full?'full':''}"><label>${esc(label)}</label><div class="withadd">${unitSelectHtml(name,val,type)}<button type="button" class="addbtn" data-addunit="1" data-addtarget="${esc(name)}" title="Add a new unit">+</button></div><div class="note" style="margin-top:4px">${esc(d.family.charAt(0).toUpperCase()+d.family.slice(1))} units: ${esc(note)}</div></div>`;
 }
 /* Pack sizes: how many pieces one carton, box, cone, bag, roll or pack holds
    for this item. */
@@ -594,6 +606,111 @@ function noticeHtml(){
   }
   return '';
 }
+/* Add a choice to an Admin list, from the dropdown that needs it. */
+function openAddChoice(listKey,target){
+  const label=LIST_LABEL[listKey]||listKey;
+  const w=document.createElement('div');
+  w.className='popwrap';
+  w.innerHTML=`<div class="popbox add"><div class="phead">Add ${esc(label)}</div><div class="pbody">
+    <div class="fld"><label>New ${esc(label)}</label><input id="addval" autocomplete="off" placeholder="Type it here"></div>
+    <div class="note" id="adderr" style="color:#e8b341;min-height:15px"></div>
+    <div class="btns"><button class="btn" data-addsave="1">Save</button><button class="btn sec" data-popclose="1">Cancel</button></div></div></div>`;
+  document.body.appendChild(w);
+  const inp=w.querySelector('#addval'),err=w.querySelector('#adderr');
+  inp.focus();
+  const commit=()=>{
+    const v=(inp.value||'').trim();
+    if(!v){err.textContent='Type a name first';return}
+    const list=DB[listKey]||(DB[listKey]=[]);
+    if(list.some(x=>String(x).toLowerCase()===v.toLowerCase())){err.textContent='That is already in the list';return}
+    list.push(v);
+    pickValue(target,v);
+    save();render();w.remove();toast('Added '+v);
+  };
+  w.addEventListener('click',e=>{
+    if(e.target===w||e.target.hasAttribute('data-popclose')){w.remove();return}
+    if(e.target.hasAttribute('data-addsave'))commit();
+  });
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')commit();if(e.key==='Escape')w.remove()});
+}
+/* A new unit needs its family and its size, because a unit without them cannot
+   convert anything. */
+function openAddUnit(target){
+  const fams=[['mass','Mass (base kg)'],['volume','Volume (base L)'],['count','Count (base pc)'],['length','Length (base m)']];
+  const w=document.createElement('div');
+  w.className='popwrap';
+  w.innerHTML=`<div class="popbox add"><div class="phead">Add Unit</div><div class="pbody">
+    <div class="fld"><label>Unit code</label><input id="ucode2" autocomplete="off" placeholder="for example dozen"></div>
+    <div class="fld"><label>Name</label><input id="uname2" autocomplete="off" placeholder="Dozen"></div>
+    <div class="fld"><label>Family</label><select id="ufam">${fams.map(f=>`<option value="${f[0]}">${esc(f[1])}</option>`).join('')}</select></div>
+    <div class="fld"><label>One of it = how many base units</label><input id="ufactor" type="number" step="any" min="0" value="1"></div>
+    <div class="note" id="uerr" style="color:#e8b341;min-height:15px"></div>
+    <div class="btns"><button class="btn" data-addusave="1">Save</button><button class="btn sec" data-popclose="1">Cancel</button></div></div></div>`;
+  document.body.appendChild(w);
+  w.querySelector('#ucode2').focus();
+  const commit=()=>{
+    const code=(w.querySelector('#ucode2').value||'').trim();
+    const name=(w.querySelector('#uname2').value||'').trim()||code;
+    const fam=w.querySelector('#ufam').value;
+    const factor=fam==='count'?1:num(w.querySelector('#ufactor').value);
+    const err=w.querySelector('#uerr');
+    if(!code){err.textContent='Type the unit code first';return}
+    if(unitDef(code).unknown===false){err.textContent='That unit already exists';return}
+    if(fam!=='count'&&!(factor>0)){err.textContent='How many base units is one of it?';return}
+    DB.unitDefs=DB.unitDefs||[];
+    DB.unitDefs.push({code,name,family:fam,factor});
+    DB.units=DB.units||[];
+    if(!DB.units.some(u=>ucode(u)===ucode(code)))DB.units.push(code);
+    pickValue(target,code);
+    save();render();w.remove();toast('Added unit '+code);
+  };
+  w.addEventListener('click',e=>{
+    if(e.target===w||e.target.hasAttribute('data-popclose')){w.remove();return}
+    if(e.target.hasAttribute('data-addusave'))commit();
+  });
+}
+/* A work centre is a record, not a list value, but it lives on Admin too. */
+function openAddWorkCenter(target){
+  const w=document.createElement('div');
+  w.className='popwrap';
+  w.innerHTML=`<div class="popbox add"><div class="phead">Add Work Center</div><div class="pbody">
+    <div class="fld"><label>Work center name</label><input id="wcname" autocomplete="off" placeholder="for example Twisting"></div>
+    <div class="fld"><label>Hours per day</label><input id="wchours" type="number" step="any" min="1" value="8"></div>
+    <div class="note" id="wcerr" style="color:#e8b341;min-height:15px"></div>
+    <div class="btns"><button class="btn" data-addwcsave="1">Save</button><button class="btn sec" data-popclose="1">Cancel</button></div></div></div>`;
+  document.body.appendChild(w);
+  w.querySelector('#wcname').focus();
+  const commit=()=>{
+    const nm=(w.querySelector('#wcname').value||'').trim();
+    const hrs=num(w.querySelector('#wchours').value)||8;
+    const err=w.querySelector('#wcerr');
+    if(!nm){err.textContent='Type the work center name';return}
+    if(DB.workCenters.some(x=>String(x.name).toLowerCase()===nm.toLowerCase())){err.textContent='That work center already exists';return}
+    const wc={id:uid('w'),name:nm,hours:hrs,color:'#8a94a3'};
+    DB.workCenters.push(wc);
+    pickValue(target,wc.id);
+    save();render();w.remove();toast('Added '+nm+' to Admin');
+  };
+  w.addEventListener('click',e=>{
+    if(e.target===w||e.target.hasAttribute('data-popclose')){w.remove();return}
+    if(e.target.hasAttribute('data-addwcsave'))commit();
+  });
+}
+/* One click handler for every + beside a dropdown. */
+document.addEventListener('click',e=>{
+  const b=e.target&&e.target.closest?e.target.closest('.addbtn'):null;
+  if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  const t=b.getAttribute('data-addtarget');
+  if(b.hasAttribute('data-addlist'))openAddChoice(b.getAttribute('data-addlist'),t);
+  else if(b.hasAttribute('data-addunit'))openAddUnit(t);
+  else if(b.hasAttribute('data-addwc'))openAddWorkCenter(t);
+},true);
+/* Put the new choice straight into whatever record is open. */
+function pickValue(target,val){
+  if(!target)return;
+  Object.keys(ui.draft||{}).forEach(k=>{const d=ui.draft[k];if(d&&typeof d==='object'&&target in d)d[target]=val});
+}
 /* A short pop-up for the one moment it is needed: when a delete is refused. */
 function popup(title,msg){
   const w=document.createElement('div');
@@ -665,7 +782,8 @@ function fld(label,name,val,o={}){
   if(o.opts)inp=`<select data-f="${name}">${o.blank?'<option value=""></option>':''}${o.opts.map(x=>{const v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;return `<option value="${esc(v)}"${v===val?' selected':''}>${esc(l)}</option>`}).join('')}</select>`;
   else if(o.area)inp=`<textarea data-f="${name}">${esc(val)}</textarea>`;
   else inp=`<input data-f="${name}" type="${o.type||'text'}" ${o.step?'step="'+o.step+'"':''} value="${esc(val)}">`;
-  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
+  const body=o.add?`<div class="withadd">${inp}${o.add}</div>`:inp;
+  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${body}</div>`;
 }
 const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${esc(t)}</div>${b}</section>`;
 
@@ -686,8 +804,8 @@ function itemDetail(it,isNew){
   const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button><button class="btn sec" data-act="item-new">New</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
   let body;
   if(t==='Details'){
-    body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,full:1})}
-      ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}${unitField('Unit','unit',it.unit,it.type)}${fld('Description','desc',it.desc,{full:1})}
+    body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,full:1,add:addListButton('itemTypes','type')})}
+      ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}${unitField('Unit','unit',it.unit,it.type)}${fld('Description','desc',it.desc,{full:1})}
       ${fld('Opening Stock ('+ucode(it.unit)+')','open',it.open,{type:'number'})}${fld('Reorder Point ('+ucode(it.unit)+')','reorder',it.reorder,{type:'number'})}
       ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}
       ${isMade(it)?fld('Recipe No. (Orgatex)','recipe',it.recipe):fld('Shade / Colour','shade',it.shade)}
@@ -986,7 +1104,7 @@ function viewPeople(){
     <div class="toolbar"><button class="btn" data-act="person-new">+ New</button><button class="btn sec" data-act="person-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
     <div class="pbody"><div class="form">
       ${fld('Employee Name','name',cur.name,{req:1,full:1})}
-      ${fld('Role','role',cur.role,{opts:DB.roles,blank:1})}${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1})}
+      ${fld('Role','role',cur.role,{opts:DB.roles,blank:1,add:addListButton('roles','role')})}${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1,add:`<button type="button" class="addbtn" data-addwc="1" data-addtarget="wc" title="Add a new work center">+</button>`})}
       ${fld('Start Date','start',cur.start,{type:'date'})}
       ${fld('Phone','phone',cur.phone)}
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div></div></section>`
@@ -1193,7 +1311,7 @@ function productDetail(it,isNew){
   const made=isMade(it);
   const form=`<div class="form">
     ${fld('Product Name','name',it.name,{req:1,full:1})}${fld('Code','code',it.code)}
-    ${fld('Type','type',it.type,{opts:DB.itemTypes,req:1})}${fld('Category','cat',it.cat,{opts:DB.categories,blank:1})}
+    ${fld('Type','type',it.type,{opts:DB.itemTypes,req:1,add:addListButton('itemTypes','type')})}${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}
     ${unitField('Unit','unit',it.unit,it.type)}${fld('Reorder Point ('+ucode(it.unit)+')','reorder',it.reorder,{type:'number'})}
     ${fld('Shade / Colour','shade',it.shade)}${fld('Recipe No. (Orgatex)','recipe',it.recipe)}
     ${fld('Opening Stock ('+ucode(it.unit)+')','open',it.open,{type:'number'})}
@@ -1332,7 +1450,7 @@ function render(){
 }
 function pick(id,rid){
   ui.sel[id]=rid;ui.scrollTo=1;
-  const src=id==='stock'?DB.items:DB[id];
+  const src=id==='stock'?DB.items:(id==='people'?DB.employees:DB[id]);
   ui.draft[id]=JSON.parse(JSON.stringify(byId(src,rid)));
   if(id==='stock')ui.itab='Details';
 }
