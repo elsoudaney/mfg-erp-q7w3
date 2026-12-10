@@ -1156,19 +1156,17 @@ function syncSOLines(o){
 /* Sales orders saved with a lines table get their header quantity and unit from
    that line, so the new document opens filled in. */
 function migrateSOHeader(){
-  if(!DB||!DB.settings||DB.settings.soHeaderRev>=2)return false;
-  DB.settings.soHeaderRev=2;
+  if(!DB||!DB.settings||DB.settings.soHeaderRev>=3)return false;
+  DB.settings.soHeaderRev=3;
   let did=false;
   (DB.orders||[]).forEach(o=>{
     if(!o||o.type!=='Sales Order')return;
-    if(!o.qty||o.qty===''){
-      const ls=o.lines||[];
-      const q=ls.reduce((a,x)=>a+num(x.qty),0);
-      if(q>0){o.qty=q;did=true}
-      const it0=ls[0]?byId(DB.items,ls[0].item):null;
-      if(!o.unit)o.unit=(ls[0]&&ls[0].unit)||(it0&&it0.unit)||'kg';
-      if(!o.yarn)o.yarn=(ls[0]&&ls[0].yarn)||(it0&&it0.ptype)||'';
-    }
+    const ls=o.lines||[];
+    const it0=ls[0]?byId(DB.items,ls[0].item):null;
+    if(!o.qty){const q=ls.reduce((a,x)=>a+num(x.qty),0);if(q>0){o.qty=q;did=true}}
+    if(!o.unit)o.unit=(ls[0]&&ls[0].unit)||(it0&&it0.unit)||'kg';
+    if(!o.yarn)o.yarn=(ls[0]&&ls[0].yarn)||(it0&&it0.ptype)||'';
+    if(!o.shade&&it0&&it0.shade)o.shade=it0.shade;
   });
   return did;
 }
