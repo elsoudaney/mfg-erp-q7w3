@@ -203,6 +203,7 @@ table.floor th:first-child{position:sticky;left:0;z-index:4;width:150px;min-widt
 table.floor th.loadh,table.floor td.loadc{position:sticky;right:0;z-index:3;background:#182430;width:56px;min-width:56px}
 table.floor thead th.loadh{background:var(--acc-d);color:#fff}
 table.floor th.dayc{min-width:104px}
+.floor.ordb td.wcc,.floor.ordb th:first-child{width:210px;min-width:210px;max-width:210px;white-space:normal;line-height:1.25}
 @media(max-width:1100px){.stages{grid-template-columns:repeat(4,minmax(0,1fr))}.ledgrid,.peoplegrid,.repgrid,.plangrid{grid-template-columns:1fr}}
 
 /* Reports screen only: its own two-tone dark blue. Everything else in the app
@@ -1343,7 +1344,7 @@ function viewFloor(){
     <div class="toolbar boardhead"><span class="bhtitle">${weekHeading(days)}</span>
       <button class="btn sec" data-week="-1">◀ Prev</button><button class="btn${off===0?'':' sec'}" data-week="0" aria-pressed="${off===0?'true':'false'}" title="${off===0?'Showing this week':'Jump back to this week'}">This Week</button><button class="btn sec" data-week="1">Next ▶</button>
       <button class="btn sec" data-boardwo="1">Open Work Order</button></div>
-    <div class="scroll"><table class="floor"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
+    <div class="scroll"><table class="floor ordb"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
     ${legend}${card}
     <div class="note">Click a bar to see its work order here · drag it to another day or work center to move it · Open Work Order shows it on Production &gt; Orders</div></div></section>`;
 }
@@ -1460,7 +1461,7 @@ function viewOrderBoard(kind){
   return `<section class="panel"><div class="phead">${isSO?'Sales orders board':'Purchase orders board'}</div><div class="pbody">${kpis}
     <div class="toolbar boardhead"><span class="bhtitle">${weekHeading(days)}</span>
       <button class="btn sec" data-bweek="-1" data-bk="${kind}">◀ Prev</button><button class="btn${off===0?'':' sec'}" data-bweek="0" data-bk="${kind}" aria-pressed="${off===0?'true':'false'}" title="${off===0?'Showing this week':'Jump back to this week'}">This Week</button><button class="btn sec" data-bweek="1" data-bk="${kind}">Next ▶</button></div>
-    <div class="scroll"><table class="floor"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
+    <div class="scroll"><table class="floor ordb"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
     ${legend}${card}
     <div class="note">Click a bar to see the ${isSO?'sales order':'purchase order'} below · drag it to another day to move ${isSO?'its due date':'its expected date'}</div></div></section>`;
 }
