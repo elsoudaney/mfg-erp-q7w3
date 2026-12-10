@@ -1051,11 +1051,11 @@ Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 
 /* Floor, Orders and Planning are sub-tabs of Production now. A tab saved by an
    older build is folded into the right sub-tab instead of leaving a dead screen. */
 const SUB_TAB={Floor:'Floor',Orders:'Orders',Planning:'Planning',Pipeline:'Orders'};
-const TABS=['Production','Stock','Products','Suppliers','Customers','People','Reports','QMS','Admin'];
+const TABS=['Products','Customers','Production','Suppliers','Stock','QMS','People','Reports','Admin'];
 /* The tab's record stays 'Suppliers' (saved screens and links use it); the
    name on the rail is what he reads. */
 const TAB_LABEL={Suppliers:'Purchasing',Customers:'Sales'};
-const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,ptab:null,pnext:0};
+const ui={tab:'Products',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,ptab:null,pnext:0};
 function table(id,cols,rows,opts={}){
   const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
   let r=rows.filter(x=>!q||(qf==='*'?cols:cols.filter(c=>c.k===qf)).some(c=>String(c.get?c.get(x):x[c.k]).toLowerCase().includes(q)));
@@ -2448,4 +2448,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-                                                                                                                                                           </html>
+            </html>
