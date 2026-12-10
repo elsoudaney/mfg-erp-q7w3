@@ -268,11 +268,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
    dark header. Embedded so the app stays one file and works offline. */
 const LOGO='data:image/png;base64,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';
 const uid=p=>p+Math.random().toString(36).slice(2,8);
-const cur=()=>((DB&&DB.settings&&DB.settings.currency)||'EGP');
 /* Money is off across the whole interface. The stored prices, costs and rates are
    left exactly as they are - nothing is deleted - so this can be switched back. */
-const SHOW_MONEY=false;
-const money=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+cur();
 const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
 
 /* ---------------- units of measure ----------------
@@ -298,7 +295,6 @@ const UNIT_DEFS=[
   {code:'cm',  name:'Centimetre', family:'length',factor:0.01},
   {code:'mm',  name:'Millimetre', family:'length',factor:0.001}
 ];
-const UNIT_FAMILY_LABEL={mass:'mass',volume:'volume',count:'count',length:'length'};
 /* Older records use these spellings; they are read as the same unit. */
 const UNIT_ALIAS={pcs:'pc',piece:'pc',pieces:'pc',litre:'L',liter:'L',ltr:'L',ton:'t',tons:'t',gram:'g',grams:'g',kgs:'kg',milligram:'mg',ml:'mL',metre:'m',meter:'m'};
 const ucode=u=>{const s=String(u==null?'':u).trim();return UNIT_ALIAS[s]||UNIT_ALIAS[s.toLowerCase()]||s};
@@ -306,8 +302,6 @@ const unitDef=u=>{const c=ucode(u);
   const custom=(DB&&DB.unitDefs)?DB.unitDefs.find(d=>ucode(d.code)===c):null;
   return custom||UNIT_DEFS.find(d=>d.code===c)||{code:c||'unit',name:c||'unit',family:'count',factor:1,unknown:true}};
 const unitFamily=u=>unitDef(u).family;
-const toBase=(n,u)=>num(n)*unitDef(u).factor;
-const fromBase=(n,u)=>num(n)/unitDef(u).factor;
 const sameFamily=(a,b)=>unitFamily(a)===unitFamily(b);
 /* a quantity expressed in another unit, or null when the families differ */
 /* How many pieces one of a count unit holds for THIS item. A carton is 12 or
@@ -437,7 +431,6 @@ function shadesList(){
 }
 /* The type of product he makes, for example "CF Polyester 140/3". Older records
    stored the stock item instead, so the item's name stands in for it. */
-const ptypeOf=it=>it?(it.ptype||((it.material&&byId(DB.items,it.material))||{}).name||''):'';
 /* A colour owns its dye recipe: Black (G11001) has one recipe, and every
    product dyed black takes it. Nothing picks a recipe separately. */
 function nextColourCode(){
@@ -578,7 +571,6 @@ function seed(){
     ['Lab - final yarn and colour test','Lab',finalLab],
     ['Inspection & Packing','Inspection',pack]];
   /* written in grams, while the chemicals are stocked in kilograms */
-  const chem=[['Levelling agent',10000,'mg'],['Wetting agent',10000,'mg'],['Softener',10000,'mg'],['Winding lubricant',5000,'mg']];
   /* the lubricant is applied at winding, so it stays on the product and does
      not follow the colour; the dye and its auxiliaries follow the colour. */
   const lub=[['Winding lubricant',5000,'mg']];
@@ -1013,15 +1005,7 @@ function popup(title,msg){
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
 const byId=(arr,id)=>arr.find(x=>x.id===id);
-function itemCost(it,seen=[]){
-  const s=DB.settings;
-  let mat=0;allBomLines(it).forEach(b=>{const c=byId(DB.items,b.id);if(c&&!seen.includes(c.id))mat+=num(b.qty)*(c.type==='Finished product'?itemCost(c,seen.concat(it.id)).cost:num(c.cost))});
-  const hrs=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
-  const lab=hrs*num(s.labourRate),ovh=lab*num(s.overheadPct)/100;
-  return {mat,hrs,lab,ovh,cost:mat+lab+ovh};
-}
 function isMade(it){return it.type==='Finished product'||(it.bom&&it.bom.length>0)}
-function unitCost(it){return isMade(it)?itemCost(it).cost:num(it.cost)}
 function status(it){
   if(num(it.open)<num(it.reorder))return 'SHORT';
   if(it.expiry){const a=new Date(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:Date.now()),d=(new Date(it.expiry)-a)/864e5;if(d<=30)return 'EXPIRING'}
@@ -1143,7 +1127,6 @@ function addWorkDays(d,n){let x=new Date(d),c=0;while(c<n){x.setDate(x.getDate()
 const ymd=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const fmtD=d=>{if(!d)return'';const x=new Date(d);return String(x.getMonth()+1).padStart(2,'0')+'/'+String(x.getDate()).padStart(2,'0')+'/'+x.getFullYear()};
 const partyName=o=>{const p=o.customer?byId(DB.customers,o.customer):o.supplier?byId(DB.suppliers,o.supplier):null;return p?p.name:''};
-const balOf=o=>orderTotal(o)-(o.payments||[]).reduce((a,p)=>a+num(p.amount),0);
 function nextNum(type){
   const pre={'Sales Order':'SO-','Work Order':'WO-','Purchase Order':'PO-'}[type];
   const nums=DB.orders.filter(o=>o.num.startsWith(pre)).map(o=>num(o.num.replace(/\D/g,'')));
@@ -1155,7 +1138,6 @@ function blankOrder(type){
     status:type==='Sales Order'?'Draft':type==='Purchase Order'?'On order':'Released',date:ymd(d.sampleMode==='Yes'?d.sampleAnchor:new Date()),
     due:ymd(addWorkDays(d.sampleMode==='Yes'?d.sampleAnchor:new Date(),num(d.dueDays))),shade:'',recipe:'',machine:'',coneLength:'',notes:'',lines:[],payments:[],steps:[]};
 }
-function orderCost(o){return (o.lines||[]).reduce((a,l)=>{const it=byId(DB.items,l.item);return a+num(l.qty)*(it?unitCost(it):0)},0)}
 function scheduleOrder(o){
   const caps={};
   const capOf=(wc,date)=>{caps[wc]=caps[wc]||{};if(caps[wc][date]===undefined){const w=byId(DB.workCenters,wc);caps[wc][date]=num(w?w.hours:8)||8}return caps[wc][date]};
@@ -1183,7 +1165,6 @@ function scheduleOrder(o){
   });
   return {steps,finish:steps.length?steps[steps.length-1].endDay:ymd(o.date)};
 }
-function makeSteps(o){return scheduleOrder(o).steps}
 function hoursOn(s,day){const d=(s.days||[]).find(x=>x.day===day);return d?d.hours:0}
 function onDay(s,day){return (s.days||[]).some(x=>x.day===day)}
 function stepState(o,s,day){
@@ -1209,7 +1190,6 @@ function moveStep(o,st,wc,day){
 /* ---------- Orders ---------- */
 /* Purchase orders live on the Purchasing tab and sales documents on Sales, so
    the Orders tab carries only the work orders: the production side. */
-const OTYPES=['All','Work Orders'];
 const TYPEOF={'Work Orders':'Work Order','Purchases':'Purchase Order'};
 function viewOrders(){
   const sel=ui.sel.orders,cur=ui.draft.orders;
@@ -1248,7 +1228,6 @@ function printOrder(o,skip){
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const SHOW_FINANCE_KPIS=false;
-const money0=n=>(Math.round(num(n))||0).toLocaleString('en-US')+' '+cur();
 const todayStr=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
 const shortDay=d=>{const x=new Date(d);return DOW[x.getDay()]+' '+(x.getMonth()+1)+'/'+x.getDate()};
 const mdy=d=>{const x=new Date(d);return MON[x.getMonth()]+' '+x.getDate()};
@@ -1278,7 +1257,6 @@ function viewFloor(){
   const todayS=todayStr();
   const steps=[];DB.orders.filter(o=>o.type==='Work Order').forEach(o=>(o.steps||[]).forEach(s=>steps.push({...s,o})));
   const wos=DB.orders.filter(o=>o.type==='Work Order'),open=wos.filter(o=>o.status!=='Done');
-  const openVal=open.reduce((a,o)=>a+orderTotal(o),0);
   const cut=shiftDays(todayS,-30),dueIn=wos.filter(o=>o.due>=cut&&o.due<=todayS);
   const onTime=dueIn.filter(o=>o.status==='Done').length;
   const pct=dueIn.length?Math.round(onTime/dueIn.length*100):100;
@@ -1351,10 +1329,6 @@ function pipeBuckets(){
   const st={};orders.forEach(o=>{const k=pipelineStage(o);(st[k]=st[k]||[]).push(o)});
   return st;
 }
-function pipeOpenOrders(){
-  return DB.orders.filter(o=>o.type!=='Purchase Order'&&pipelineStage(o)!=='Done')
-    .slice().sort((a,b)=>String(a.due).localeCompare(String(b.due)));
-}
 function stageShort(o){
   const st=pipelineStage(o);
   return st==='In production'?'In prod.':st;
@@ -1378,10 +1352,8 @@ function pipeStrip(){
   return `<div class="pstrip">${cards}</div><div class="toolbar" style="background:transparent;border:0;padding:6px 0 0">${note}</div>`;
 }
 /* ================= Phase 3: Planning, Ledger, People, Reports ================= */
-const SHOW_MONEY_REPORTS=false;
 const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
 /* ---------- Ledger ---------- */
-const blankLedger=()=>({id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:'',notes:''});
 function viewPeople(){
   const sel=ui.sel.people,cur=ui.draft.people;
   const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
@@ -1642,48 +1614,6 @@ function coloursBox(){
 function viewProducts(){
   return `<div class="cols"><div class="c1">${yarnsBox()}</div><div class="c2">${coloursBox()}</div></div>`;
 }
-function productDetail(it,isNew){
-  const s=DB.settings;
-  const made=isMade(it);
-  const form=`<div class="form">
-    ${fld('Product Name','name',it.name,{req:1,full:1})}${fld('Code','code',it.code)}
-    ${fld('Product Type','ptype',it.ptype,{opts:DB.productTypes,blank:1,req:1,add:addListButton('productTypes','ptype')})}${fld('Colour','shade',it.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
-    ${unitField('Unit','unit',it.unit,it.type)}${fld('Reorder Point ('+ucode(it.unit)+')','reorder',it.reorder,{type:'number'})}
-    ${fld('Opening Stock ('+ucode(it.unit)+')','open',it.open,{type:'number'})}
-    ${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),blank:1})}
-    ${fld('Notes','notes',it.notes,{area:1,full:1})}
-    ${packFieldsHtml(it)}</div>`;
-
-  const bom=`${recipeBlockHtml(it)}
-    <div class="h2">This product's own components</div>
-    <div class="note">What one ${esc(ucode(it.unit))} takes beyond the colour: the material itself, cones, boxes, and anything that does not follow the shade.</div>
-    ${bomTableHtml(it)}
-    <div class="mini"><select id="bomadd">${DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add component</button></div>`;
-
-  const stages=`<div class="h2">Production stages, in order</div>
-    <div class="note">The work order steps are generated in this order, so moving a row changes the schedule. Hours are per one ${esc(ucode(it.unit))}.</div>
-    <div class="scroll"><table><thead><tr><th style="width:34px">#</th><th>Stage</th><th class="num">Hours per unit</th><th style="width:96px"></th><th style="width:34px"></th></tr></thead><tbody>
-    ${(it.routing||[]).map((r,i)=>{const w=byId(DB.workCenters,r.wc);
-      return `<tr><td class="num">${i+1}</td>
-        <td><select data-rtwc="${i}" style="width:100%">${DB.workCenters.map(x=>`<option value="${x.id}"${x.id===r.wc?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
-        ${r.name?`<div class="note" style="margin:2px 0 0">${esc(r.name)}</div>`:''}</td>
-        <td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td>
-        <td><button class="btn sec" data-rtup="${i}" title="Move up"${i===0?' disabled':''}>▲</button> <button class="btn sec" data-rtdn="${i}" title="Move down"${i===(it.routing||[]).length-1?' disabled':''}>▼</button></td>
-        <td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:12px">No stages yet</td></tr>'}
-    </tbody></table></div>
-    <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add stage</button><button class="btn sec" data-act="rt-newstage">+ New stage</button></div>
-    <div class="note">A stage you create here is added to the work centre list in Admin, with hours per day, so the two stay linked.</div>
-    <div class="row2 tot"><span>Total hours per unit</span><b>${(it.routing||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div>`;
-
-
-  const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
-  const pic=`<div class="h2">Picture</div><div class="btns"><button class="btn sec" data-act="pic-add">Browse</button><button class="btn sec" data-act="pic-del">Remove</button></div>${it.pic?`<div class="pic"><img src="${it.pic}"></div>`:'<div class="note">No picture</div>'}`;
-
-  return `<section class="panel"><div class="phead">${isNew?'New product':esc(it.name||'Product')}</div><div class="pbody">
-    ${made?'':'<div class="note">This is a bought-in item: it has no stages of its own.</div>'}
-    ${form}${bom}${stages}${pic}${acts}
-  </div></section>`;
-}
 /* ================= The dye recipe belongs to the colour =================
    He works the other way round from a bill of materials: the colour is the
    foundation (Black, G11001) and it carries one recipe. A product is a yarn
@@ -1693,7 +1623,6 @@ function productDetail(it,isNew){
 const DYE_TYPES=['Dye','Chemical'];
 function dyeItems(){return (DB.items||[]).filter(x=>DYE_TYPES.includes(x.type)).sort((a,b)=>a.name.localeCompare(b.name))}
 function productsInColour(shade){return (DB.items||[]).filter(it=>it.type==='Finished product'&&rkey(it.shade)===rkey(shade))}
-function productsUsing(r){return r?productsInColour(r.shade):[]}
 function colourRecipeHtml(it){
   if(!it||!it.shade)return `<div class="h2">Dye recipe</div><div class="note">Choose the colour: the colour carries its own recipe, so the dyes come with it.</div>`;
   const r=colourRecipe(it.shade,true);
@@ -1723,7 +1652,6 @@ const recipeBlockHtml=it=>colourRecipeHtml(it);
    Everything about buying: the suppliers, their terms and lead time, the
    purchase orders each one has, the materials he buys from them and what each
    material costs and when it last arrived. */
-function poTotals(o){return (o.lines||[]).reduce((a,l)=>a+num(l.qty),0)}
 function viewSuppliers(){
   const tab=ui.stab||'Suppliers data';
   const tabs=`<div class="tabs">${['Suppliers data','Purchase orders'].map(x=>`<button data-stab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
@@ -1847,7 +1775,6 @@ function viewQMS(){
   return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and anything that fails becomes a non-conformity with an owner and an action. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 /* ---------- Customers / Suppliers ---------- */
-function orderTotal(o){const s=DB.settings,t=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);return t*(1+(s.useTax==='Yes'?num(s.taxPct):0)/100)}
 function partySummary(kind,p){
   const os=DB.orders||[],pay=(DB.ledger||[]).filter(e=>e.party===p.id);
   if(kind==='suppliers'){
@@ -2034,18 +1961,11 @@ function listBox(title,key){
 function viewAdmin(){
   const s=DB.settings;
   const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="width:40px">COLOUR</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input type="color" style="width:40px;padding:0" data-wcc="${i}" value="${w.color}"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
-  const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Orders Folder','ordersFolder'],['Pipeline Paid Days','paidDays','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],['Picture Folder','picFolder']];
+  const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
   return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Roles','roles')}</div>${set}${data}`;
 }
-const SOON={Floor:'Dyeing and finishing board by week: machine rows, drag-and-drop rescheduling, work order cards, KPIs.',
-Orders:'Work orders, with shade, Orgatex recipe, machine and cone length on every order.',
-Pipeline:'Every sales order and work order from new to done in one list, with counts per stage.',
-Planning:'Projected yarn, dye and chemical balances against incoming work orders, and the purchase list that creates the purchase orders.',
-Ledger:'Money in and money out with categories, references and a monthly mini P&L.',
-Reports:'Profit and loss, monthly hours by person, and hours and labour by work centre.'};
-function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</div><div class="ph"><h2>${t}</h2><p class="note">Built in phase ${ph}. ${esc(SOON[t]||'')}</p></div></section>`}
 /* ---------- shell ---------- */
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
@@ -2124,12 +2044,9 @@ function onClick(e){
     const inSteps=DB.orders.filter(o=>(o.steps||[]).some(st=>st.wc===w.id));
     if(inRt.length||inSteps.length){popup('Delete is blocked','Cannot delete '+w.name+': used in '+inRt.length+' routing'+(inRt.length===1?'':'s')+(inSteps.length?' and '+inSteps.length+' work order'+(inSteps.length===1?'':'s'):''));return}
     DB.workCenters.splice(+d.wcdel,1);save();render();return}
-  if(d.cpick!==undefined){ui.csel=+d.cpick;render();return}
   if(d.stab){ui.stab=d.stab;render();return}
   if(d.qtab){ui.qtab=d.qtab;ui.sel.qmsTests=null;ui.sel.ncrs=null;ui.draft.qmsTests=null;ui.draft.ncrs=null;render();return}
   if(d.sstab){ui.sstab=d.sstab;render();return}
-  if(d.openorder){pick('orders',d.openorder);ui.tab='Suppliers';ui.stab='Purchase orders';render();return}
-  if(d.ofilter){ui.ofilter=d.ofilter;render();return}
   if(d.newo){ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);
     if(d.newo==='Sales Order'){ui.tab='Customers';ui.sstab='Sales Orders'}
     else{ui.tab='Production';ui.ptab='Orders'}
@@ -2141,7 +2058,6 @@ function onClick(e){
   if(d.tesel){ui.tesel=d.tesel;render();return}
   if(d.oldel!==undefined){const o=ui.draft.orders;o.lines.splice(+d.oldel,1);commitOrder();render();return}
   if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
-  if(d.tedel){DB.timeEntries=DB.timeEntries.filter(t=>t.id!==d.tedel);save();render();return}
   const a=d.act;
   if(a==='reload'){location.reload();return}
   if(a==='export'){exportData();return}
@@ -2193,7 +2109,6 @@ function onClick(e){
       o.notes='Created from the planning purchase list';
       DB.orders.push(o);n++});
     save();render();toast(n+' purchase order'+(n>1?'s':'')+' created')}
-  if(a==='recipe-create'){const it=D();if(!it.shade){toast('Choose the colour first');return}colourRecipe(it.shade,true);save();render();toast('Recipe created for '+it.shade)}
   else if(a==='cr-add'){const r=colourRecipe(activeColour(),true);const c=byId(DB.items,($('#critem')||{}).value);
     if(!r||!c){toast('Pick a dye or chemical first');return}
     if(!DYE_TYPES.includes(c.type)){toast('A recipe takes dyes and chemicals only');return}
@@ -2367,11 +2282,10 @@ document.addEventListener('input',e=>{
     o[d.f]=t.value}
   else if(d.rmonth!==undefined){ui.rmonth=t.value;render();return}
   else if(d.olq!==undefined){ui.draft.orders.lines[+d.olq].qty=num(t.value);return}
-  else if(d.olp!==undefined){ui.draft.orders.lines[+d.olp].price=num(t.value);return}
+  else if(d.oldesc!==undefined){ui.draft.orders.lines[+d.oldesc].desc=t.value;return}
   else if(d.bomq!==undefined)D().bom[+d.bomq].qty=num(t.value);
   else if(d.crcode!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.code=t.value;save()}}
   else if(d.crlq!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlq]){r.lines[+d.crlq].qty=num(t.value);save()}}
-  else if(d.ccode!==undefined){const r=colourRecipe(DB.colours[+d.ccode],true);if(r){r.code=t.value;save()}}
   else if(d.pack!==undefined){const o=D();o.pack=o.pack||{};const v=num(t.value);if(v>0)o.pack[d.pack]=v;else delete o.pack[d.pack]}
   else if(d.rth!==undefined)D().routing[+d.rth].hours=num(t.value);
   else if(d.lst){const[k,i]=d.lst.split('|');DB[k][+i]=t.value;save()}
@@ -2473,4 +2387,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-                                                                                    </html>
+   </html>
