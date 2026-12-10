@@ -2052,7 +2052,6 @@ function salesOrdersBox(){
   const all=(DB.orders||[]).filter(o=>o.type==='Sales Order');
   const rows=filt?all.filter(o=>pipelineStage(o)===filt):all;
   const cols=[{k:'num',label:'No',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
-    {k:'type',label:'Type'},
     {k:'party',label:'Customer',get:salesPartyOf},
     {k:'stage',label:'Stage',get:pipelineStage},
     {k:'due',label:'Due',get:o=>shortDay(o.due),nosearch:1},
