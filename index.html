@@ -338,10 +338,10 @@ const uq=(n,u)=>qtyFmt(n)+' '+unitDef(u).code;
    one click away. */
 const TYPE_UNITS={
   'Raw yarn':['t','kg','g'],
-  'Dye':['g','mg','kg'],
-  'Chemical':['g','mg','kg','L','mL'],
-  'Packaging':['cone','carton','box','bag','roll','pack','pc'],
-  'Finished product':['kg','t','cone','carton','pc']
+  'Dye':['kg','g','mg'],
+  'Chemical':['kg','g','L','mL'],
+  'Packaging':['cone','box','carton','bag','roll','pack','pc'],
+  'Finished product':['kg','cone','carton','pc']
 };
 function unitOptLabel(c){
   const d=unitDef(c);
@@ -353,11 +353,14 @@ function unitOptLabel(c){
 }
 function unitSelectHtml(name,val,type,attrs){
   const cur=ucode(val);
+  /* Each field offers only the units that belong to it: the item type's own
+     family. A record that already holds another unit keeps showing it, so no
+     stored value is ever blanked by the shorter list. */
   const pref=(TYPE_UNITS[type]||[]).filter(c=>!unitDef(c).unknown);
-  const all=UNIT_DEFS.map(d=>d.code).concat(((DB&&DB.units)||[]).map(ucode)).filter((v,i,a)=>a.indexOf(v)===i);
-  const others=all.filter(c=>pref.indexOf(c)<0);
+  const list=pref.length?pref.slice():UNIT_DEFS.map(d=>d.code);
+  if(cur&&list.indexOf(cur)<0)list.push(cur);
   const opt=c=>`<option value="${esc(c)}"${c===cur?' selected':''}>${esc(unitOptLabel(c))}</option>`;
-  return `<select data-f="${name}"${attrs||''}>${pref.length?`<optgroup label="For ${esc(type)}">${pref.map(opt).join('')}</optgroup>`:''}${others.length?`<optgroup label="Other units">${others.map(opt).join('')}</optgroup>`:''}</select>`;
+  return `<select data-f="${name}"${attrs||''}>${list.map(opt).join('')}</select>`;
 }
 /* Every choice list in the app can be extended from where it is used: a small
    + beside the dropdown opens a pop-up, saves the new choice into its own list
@@ -1511,7 +1514,7 @@ function orderDetail(o,isNew){
   /* The row under the lines table. A sales order picks the yarn, the colour,
      the quantity and its unit there and presses Add Item; a purchase order
      and a work order keep their own row. */
-  const soRow=`<div class="mini" style="margin-top:6px"><select id="oline">${(DB.productTypes||[]).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select><select id="olshade"><option value=""></option>${shadesList().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:80px" title="Required quantity"><select id="olunit">${unitCodes().map(u=>`<option value="${esc(u)}"${u==='kg'?' selected':''}>${esc(u)}</option>`).join('')}</select><button class="btn" data-act="line-add">Add Item</button>\n          <span class="note">${(o.lines||[]).length} lines · the yarn and the colour together are the product</span></div>`;
+  const soRow=`<div class="mini" style="margin-top:6px"><select id="oline">${(DB.productTypes||[]).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select><select id="olshade"><option value=""></option>${shadesList().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:80px" title="Required quantity"><select id="olunit"><option value="kg" selected>kg</option></select><button class="btn" data-act="line-add">Add Item</button>\n          <span class="note">${(o.lines||[]).length} lines · the yarn and the colour together are the product</span></div>`;
   const otherRow=`        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
           <span class="note">${(o.lines||[]).length} lines · ${isPO?(poSup?'the materials he buys from '+esc(poSup.name):'choose the supplier first, then its materials can be added'):'the yarn above plus the colour is the product'}</span></div>`;
   const lineRow=o.type==='Sales Order'?soRow:otherRow;
@@ -1597,18 +1600,17 @@ function yarnsBox(){
   const name=isNew?'':(list[cur]||'');
   const rows=list.map((n,i)=>{const inf=yarnInfo(n,false)||{};
     const c=inf.customer?byId(DB.customers,inf.customer):null;
-    return {id:String(i),name:n,material:inf.material||'',customer:c?c.name:'',supply:inf.supply||''}});
+    return {id:String(i),name:n,material:inf.material||'',customer:c?c.name:''}});
   const cols=[{k:'name',label:'Yarn'},{k:'material',label:'Material'},
-              {k:'customer',label:'Customer'},{k:'supply',label:'Supply method'}];
+              {k:'customer',label:'Customer'}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
-  const inf=isNew?{name:'',material:'',customer:'',specs:'',supply:'',notes:''}:(name?yarnInfo(name,true):null);
+  const inf=isNew?{name:'',material:'',customer:'',specs:'',notes:''}:(name?yarnInfo(name,true):null);
   const form=inf?`<div class="h2">${isNew?'New yarn':esc(name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
       <div class="fld"><label>Material used</label><input id="y-material" value="${esc(inf.material||'')}" placeholder="polyester FDY, nylon 6…"></div>
       <div class="fld"><label>Customer who needs it</label><select id="y-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${inf.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="fld full"><label>Quality specifications the customer asks for</label><textarea id="y-specs" placeholder="denier and filaments, tenacity, elongation, oil pick-up, shrinkage…">${esc(inf.specs||'')}</textarea></div>
-      <div class="fld full"><label>Supply method</label><input id="y-supply" value="${esc(inf.supply||'')}" placeholder="customer supplied, bought from a supplier, from stock…"></div>
       <div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div>
     </div>
     <div class="btns"><button class="btn" data-act="yarn-save">Save</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
@@ -1629,7 +1631,7 @@ function coloursBox(){
     return {id:String(i),name:c,code:r?(r.code||''):'',customer:cu?cu.name:'',custCode:r?(r.custCode||''):'',dyes:r?(r.lines||[]).length:0,
       products:(DB.items||[]).filter(it=>it.type==='Finished product'&&rkey(it.shade)===rkey(c)).length}});
   const cols=[{k:'name',label:'Colour'},{k:'code',label:'Code'},{k:'customer',label:'Customer'},
-              {k:'custCode',label:'Customer Code'},{k:'dyes',label:'Dyes',num:true},{k:'products',label:'Products',num:true}];
+              {k:'custCode',label:'Customer Code'}];
   if(cur>=0)ui.sel.colours=String(cur);
   const nameField=shade?`<div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div>`:'';
   const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):'<div class="note">Press + New Colour, then its recipe opens here.</div>';
@@ -1661,21 +1663,21 @@ function colourRecipeHtml(it){
     const q=num(l.qty)*per,conv=c?convQty(q,cu,c.unit,c):null;
     return `<tr><td><select data-crlid="${i}" style="width:100%">${dyes.map(x=>`<option value="${x.id}"${x.id===l.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
       <td class="num"><input style="width:80px" type="number" step="any" value="${l.qty}" data-crlq="${i}"></td>
-      <td><select data-crlu="${i}">${unitCodes().map(u=>`<option value="${u}"${u===(l.unit||'')?' selected':''}>${esc(u)}</option>`).join('')}</select></td>
+      <td><select data-crlu="${i}">${(function(){const list=['g','mg'];const cu=ucode(l.unit||'');if(cu&&list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(l.unit||'')?' selected':''}>${esc(u)}</option>`).join('')}</select></td>
       <td class="num">${conv===null?(c?'set the pack size':''):esc(uq(conv,c.unit))}</td>
       <td class="num">${esc(qtyFmt(q))}</td>
       <td><button class="clr" data-crlinedel="${i}">✕</button></td></tr>`}).join('');
   const used=productsInColour(r.shade);
   return `<div class="h2" style="margin-top:2px">Dye recipe — ${esc(r.shade)}${r.code?' ('+esc(r.code)+')':''}</div>
-    <div class="note">The colour carries the recipe. Every product dyed <b style="color:var(--acc-t)">${esc(r.shade)}</b> takes these quantities whichever yarn it is made from: change it once here and all ${used.length} product${used.length===1?'':'s'} in this colour follow. Only dyes and chemicals go in a recipe; the yarn, cones and boxes are the product's own components, below.</div>
     <div class="form" style="margin-top:10px"><div class="fld"><label>Colour code *</label><input data-crcode="1" value="${esc(r.code||'')}" placeholder="for example G11001"></div>
       <div class="fld"><label>Customer</label><select data-crcust="1"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${r.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Customer Code</label><input data-crcustcode="1" value="${esc(r.custCode||'')}" placeholder="the code this customer uses for the colour"></div>
-      <div class="fld"><label>Quantities are per 1</label><select data-crunit="1">${['kg','g','t','L'].map(u=>`<option value="${u}"${u===(r.unit||'kg')?' selected':''}>${esc(u)}</option>`).join('')}</select></div></div>
+      <div class="fld"><label>Quantities are per 1</label><select data-crunit="1">${(function(){const list=['kg'];const cu=ucode(r.unit||'kg');if(list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(r.unit||'kg')?' selected':''}>${esc(u)}</option>`).join('')}</select></div></div>
     <div class="scroll"><table><thead><tr><th>Dye or chemical</th><th class="num">Qty / 1 ${esc(r.unit||'kg')}</th><th>Unit</th><th class="num">In stock unit</th><th class="num">Per 1 ${esc(pu)}</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="6" style="text-align:center;padding:12px">No dyes yet - add the first one below</td></tr>'}</tbody></table></div>
     <div class="mini"><select id="critem">${dyes.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input id="crqty" type="number" value="1" step="any" style="max-width:80px"><button class="btn" data-act="cr-add">Add dye or chemical</button></div>
     ${per!==1?`<div class="note">One ${esc(pu)} of this product takes ${esc(qtyFmt(per))} ${esc(r.unit||'kg')} of yarn, so its dye line is the recipe × ${esc(qtyFmt(per))} (last column).</div>`:''}
-    <div class="h2">Products in this colour</div>${used.length?used.map(x=>`<div class="row2"><span>${esc(x.name)}</span><b>${esc(x.code||'')}</b></div>`).join(''):'<div class="note">No product uses this colour yet.</div>'}`;
+    <div class="h2">Products in this colour</div>${used.length?used.map(x=>`<div class="row2"><span>${esc(x.name)}</span><b>${esc(x.code||'')}</b></div>`).join(''):'<div class="note">No product uses this colour yet.</div>'}
+    <div class="note" style="margin-top:12px">The colour carries the recipe. Every product dyed <b style="color:var(--acc-t)">${esc(r.shade)}</b> takes these quantities whichever yarn it is made from: change it once here and all ${used.length} product${used.length===1?'':'s'} in this colour follow. Only dyes and chemicals go in a recipe; the yarn, cones and boxes are the product's own components, above.</div>`;
 }
 const recipeBlockHtml=it=>colourRecipeHtml(it);
 /* ================= Purchasing (the Suppliers tab) =================
@@ -2164,7 +2166,7 @@ function onClick(e){
     inf.material=(($('#y-material')||{}).value||'').trim();
     inf.customer=(($('#y-customer')||{}).value||'');
     inf.specs=(($('#y-specs')||{}).value||'');
-    inf.supply=(($('#y-supply')||{}).value||'').trim();
+    if($('#y-supply'))inf.supply=(($('#y-supply')||{}).value||'').trim();
     inf.notes=(($('#y-notes')||{}).value||'');
     ui.ynew=false;ui.ysel=DB.productTypes.findIndex(n=>rkey(n)===rkey(name));
     save();render();toast('Saved '+name)}
@@ -2444,4 +2446,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-     </html>
+         </html>
