@@ -90,6 +90,15 @@ table.floor td.wcc{width:150px;min-width:150px;max-width:150px;position:sticky;l
 .card.ontrack{background:#1c3d2a;border-left-color:#2e9e63}
 .card.late{background:#4a1d1b;border-left-color:#e0453c}
 .card.wait{background:#2d2748;border-left-color:#8b7ad8}
+table.floor.ordb td.bspan{padding:0;background:#14202e;border:1px solid #23303f;vertical-align:top}
+.bgrid{display:grid;grid-auto-rows:22px;gap:3px 4px;min-height:74px;padding:3px 3px 3px 0;background-image:linear-gradient(to right,#23303f 1px,transparent 1px);background-size:calc(100%/7) 100%}
+.bgrid .card{margin:0;height:20px;display:flex;align-items:center;gap:3px;overflow:hidden;white-space:nowrap;padding:0 5px;font-size:10.5px}
+.bgrid .card.cutl{border-top-left-radius:0;border-bottom-left-radius:0}
+.bgrid .card.cutr{border-top-right-radius:0;border-bottom-right-radius:0}
+.bgrid .card .cut{opacity:.75;font-size:8px;line-height:1}
+.bgrid .card .grip{margin-left:auto;cursor:ew-resize;opacity:.7;font-size:12px;padding:0 2px}
+.bgrid .card .grip:hover{opacity:1}
+.bgrid .card small{font-weight:500;color:#c8d6e6}
 .legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-left:auto;flex-wrap:wrap}
 .legend .lg{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .lg.sched{background:#3b82f6}.lg.late{background:#e0453c}.lg.wait{background:#8b7ad8}.lg.done{background:#22a559}
@@ -1455,12 +1464,38 @@ function viewOrderBoard(kind){
   const barHtml=o=>`<div class="card ${isSO?soBoardState(o,todayS):poBoardState(o,todayS)}" draggable="true" data-drag="${kind}:${o.id}" data-${kind}board="${o.id}" title="${esc(o.num)} · ${esc(o.status)} · ${isSO?'due':'expected'} ${fmtD(o.due)}">${esc(o.num)}<small> · ${(o.lines||[]).length} ln</small></div>`;
   const head=`<tr><th>${isSO?'Customer':'Supplier'}</th>${days.map(d=>`<th class="dayc">${shortDay(d)}</th>`).join('')}<th class="loadh">Open</th></tr>`;
   const rows=withOrders.map(p=>{
-    const cells=days.map(d=>{
-      const set=all.filter(o=>pid(o)===p.id&&o.due===d);
-      return `<td class="cell" data-bdrop="${d}">${set.map(barHtml).join('')}</td>`;
-    }).join('');
     const n=all.filter(o=>pid(o)===p.id&&!isDone(o)&&o.status!=='Declined').length;
-    return `<tr><td class="wcc">${esc(p.name)}</td>${cells}<td class="loadc">${n}</td></tr>`;
+    if(!isSO){
+      const cells=days.map(d=>{
+        const set=all.filter(o=>pid(o)===p.id&&o.due===d);
+        return `<td class="cell" data-bdrop="${d}">${set.map(barHtml).join('')}</td>`;
+      }).join('');
+      return `<tr><td class="wcc">${esc(p.name)}</td>${cells}<td class="loadc">${n}</td></tr>`;
+    }
+    const first=days[0],last=days[days.length-1];
+    const vis=[];
+    all.filter(o=>pid(o)===p.id).forEach(o=>{
+      const s=(o.date&&o.due)?o.date:o.due,en=o.due;
+      if(!s||!en)return;
+      if(en<first||s>last)return;
+      vis.push({o,s,en});
+    });
+    vis.sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:0);
+    const laneEnds=[];
+    vis.forEach(v=>{
+      let i=laneEnds.findIndex(x=>x<v.s);
+      if(i<0){i=laneEnds.length;laneEnds.push(v.en)}else laneEnds[i]=v.en;
+      v.lane=i;
+      v.si=days.findIndex(d=>d>=v.s);
+      v.ei=days.length-1-days.slice().reverse().findIndex(d=>d<=v.en);
+      v.cutL=v.s<first;v.cutR=v.en>last;
+    });
+    const bars=vis.map(v=>{
+      const st=soBoardState(v.o,todayS);
+      const ttl=`${v.o.num} · ${v.o.status} · ${fmtD(v.s)} to ${fmtD(v.en)}`;
+      return `<div class="card ${st}${v.cutL?' cutl':''}${v.cutR?' cutr':''}" style="grid-column:${v.si+1}/span ${Math.max(1,v.ei-v.si+1)};grid-row:${v.lane+1}" draggable="true" data-drag="${kind}:${v.o.id}:whole" data-${kind}board="${v.o.id}" title="${esc(ttl)}">${v.cutL?'<span class="cut">\u25c0</span>':''}${esc(v.o.num)}<small> · ${(v.o.lines||[]).length} ln</small><span class="grip" draggable="true" data-drag="${kind}:${v.o.id}:end" title="Drag to change the due date">\u21e5</span>${v.cutR?'<span class="cut">\u25b6</span>':''}</div>`;
+    }).join('');
+    return `<tr><td class="wcc">${esc(p.name)}</td><td class="bspan" colspan="${days.length}"><div class="bgrid" style="grid-template-columns:repeat(${days.length},1fr)" data-bdropgrid="${days.join(',')}">${bars}</div></td><td class="loadc">${n}</td></tr>`;
   }).join('')||`<tr><td colspan="${days.length+2}" style="text-align:center;padding:16px">No ${isSO?'sales orders':'purchase orders'} yet</td></tr>`;
   const legend=isSO
     ?`<div class="legend"><span><i class="lg sched"></i>sent</span><span><i class="lg wait"></i>draft</span><span><i class="lg ontrack"></i>accepted</span><span><i class="lg late"></i>late / declined</span></div>`
@@ -1473,7 +1508,7 @@ function viewOrderBoard(kind){
       <button class="btn sec" data-bweek="-1" data-bk="${kind}">◀ Prev</button><button class="btn${off===0?'':' sec'}" data-bweek="0" data-bk="${kind}" aria-pressed="${off===0?'true':'false'}" title="${off===0?'Showing this week':'Jump back to this week'}">This Week</button><button class="btn sec" data-bweek="1" data-bk="${kind}">Next ▶</button></div>
     <div class="scroll"><table class="floor ordb"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
     ${legend}${card}
-    <div class="note">Click a bar to see the ${isSO?'sales order':'purchase order'} below · drag it to another day to move ${isSO?'its due date':'its expected date'}</div></div></section>`;
+    <div class="note">Click a bar to see the ${isSO?'sales order':'purchase order'} below · ${isSO?'drag a bar to move it, or drag its right end to change only the due date':'drag it to another day to move its expected date'}</div></div></section>`;
 }
 /* ================= Phase 3: Planning, Ledger, People, Reports ================= */
 const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
@@ -1998,7 +2033,6 @@ function salesOrdersBox(){
     ${table('sales',cols,rows)}
     <div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Sales Order">+ Sales Order</button>
       ${filt?`<button class="btn sec" data-pstage-clear="1">Clear the stage filter</button>`:''}<span class="note">${rows.length} shown${filt?' · stage: '+esc(filt):''}</span></div>
-    <div class="note">What the customer buys: the sales order, with the yarn, colour and cone length on it. Click a row and the document opens here, with its Next step box. Work orders are the production side and live on the Orders tab; a sales order becomes a work order with "Make Work Order" on the document.</div>
   </div></section>`;
   const right=curSale?orderDetail(curSale,sel==='new'):panel('Sales Document','<div class="empty">Select a sales order, or press + Sales Order</div>');
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
@@ -2501,6 +2535,25 @@ document.addEventListener('dragstart',e=>{const t=e.target.closest('[data-drag]'
 document.addEventListener('dragover',e=>{const c=e.target.closest('[data-drop],[data-bdrop]');if(c&&ui.dragging){e.preventDefault();c.classList.add('over')}});
 document.addEventListener('dragleave',e=>{const c=e.target.closest('[data-drop],[data-bdrop]');if(c)c.classList.remove('over')});
 document.addEventListener('drop',e=>{
+  const bg=e.target.closest('[data-bdropgrid]');
+  if(bg&&ui.dragging&&/^(so|po):/.test(ui.dragging)){
+    e.preventDefault();
+    const mk=ui.dragging.split(':')[0],moid=ui.dragging.split(':')[1],mmode=ui.dragging.split(':')[2]||'end';
+    const o=DB.orders.find(x=>x.id===moid);
+    const dd=(bg.dataset.bdropgrid||'').split(',').filter(Boolean);
+    if(o&&dd.length){
+      const r=bg.getBoundingClientRect(),w=r.width/dd.length;
+      let i=Math.floor((e.clientX-r.left)/w);i=Math.max(0,Math.min(dd.length-1,i));
+      const target=dd[i];
+      if(mmode==='whole'&&o.date&&o.due){
+        const t=new Date(target+'T00:00:00'),d1=new Date(o.due+'T00:00:00');
+        const delta=Math.round((t-d1)/86400000);
+        o.date=shiftDays(o.date,delta);o.due=shiftDays(o.due,delta);
+        save();toast('Moved to '+fmtD(o.date)+' \u2013 '+fmtD(o.due));
+      }else{o.due=target;save();toast((mk==='so'?'Due date moved to ':'Expected date moved to ')+fmtD(o.due));}
+    }
+    ui.dragging=null;render();return;
+  }
   const bd=e.target.closest('[data-bdrop]');
   if(bd&&ui.dragging&&/^(so|po):/.test(ui.dragging)){
     e.preventDefault();bd.classList.remove('over');
