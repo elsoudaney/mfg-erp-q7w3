@@ -2033,6 +2033,7 @@ const D=()=>ui.draft.stock;
 function commitStock(){const it=ui.draft.stock;if(it&&it.id){const i=DB.items.findIndex(x=>x.id===it.id);if(i>=0)DB.items[i]=it;save();return true}return false}
 function commitOrder(){const o=ui.draft.orders;if(o&&o.id){const i=DB.orders.findIndex(x=>x.id===o.id);if(i>=0)DB.orders[i]=o;save();return true}return false}
 const DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock
+  :(ui.tab==='Customers'&&(ui.sstab||'Customers')==='Sales Orders')?ui.draft.orders
   :(ui.tab==='Customers'&&(ui.sstab||'Customers')==='VOC')?ui.draft.voc
   :(ui.tab==='QMS'?((ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs)
   :(ui.tab==='Suppliers'&&ui.stab==='Purchase orders')?ui.draft.orders
@@ -2439,4 +2440,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-                                                  </html>
+     </html>
