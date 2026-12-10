@@ -96,6 +96,13 @@ table.floor td.wcc{width:150px;min-width:150px;max-width:150px;position:sticky;l
 .totals{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 @media(max-width:860px){.kpis6{grid-template-columns:repeat(2,minmax(0,1fr))}}.ph h2{color:var(--acc-t);letter-spacing:.12em;text-transform:uppercase}
 .mini{display:flex;gap:6px;flex-wrap:wrap}
+.doclines td.acts{white-space:nowrap;text-align:right}
+.doclines .ic{background:#eef4fb;border:1px solid #8fb0cf;border-radius:5px;color:#12395f;font-weight:800;cursor:pointer;padding:2px 7px;margin-right:4px;font-size:12px;font-family:inherit}
+.doclines .ic:hover{background:#dce8f6}
+.doclines tr.addrow td{background:#f4f8fd;border-top:2px solid #8fb0cf}
+.doclines .pairpicks{display:flex;gap:4px;flex-wrap:wrap}
+.doclines .pairpicks select{min-width:110px}
+.doclines tr.editing td{background:#f7fbff}
 @media(max-width:720px){.mini{flex-wrap:wrap}.doc .mini>select,.doc .mini>input,.mini>select,.mini>input{flex:1 1 44%;min-width:120px}.mini>.btn{flex:1 1 100%}}.mini input,.mini select{flex:1;min-width:0;background:var(--cream);border:1px solid #8fb0cf;border-radius:5px;padding:5px;font-size:12.5px}
 #printdoc{display:none;background:#fff;color:#000;padding:18px;font-size:12px}
 #printdoc .ph{background:var(--acc-d);color:#fff;padding:10px;text-align:center;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
@@ -1222,8 +1229,8 @@ function printOrder(o,skip){
      recipe, no machine and no line picker. */
   if(o.type==='Sales Order'){
     const rows=(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);
-      return `<tr><td>${esc(it?it.name:'')}</td><td>${esc(l.desc||'')}</td><td class="num">${num(l.qty)}</td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td></tr>`}).join('')
-      ||`<tr><td colspan="4" style="text-align:center;padding:12px">No lines yet</td></tr>`;
+      return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td><td>${esc(l.cone||o.coneLength||'')}</td><td>${esc(l.desc||'')}</td></tr>`}).join('')
+      ||`<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>`;
     const cell=(k,v)=>`<td style="width:50%;padding:4px 6px;vertical-align:top"><span style="color:#6b6b6b;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase">${esc(k)}</span><br><b>${esc(v||'')}</b></td>`;
     $('#printdoc').innerHTML=`<div class="hdr"><div>${s.logo?`<img src="${s.logo}">`:''}
         <h2 style="margin:6px 0 2px">${esc(s.company)}</h2>
@@ -1235,7 +1242,7 @@ function printOrder(o,skip){
         <tr>${cell('Date',fmtD(o.date))}${cell('Due',fmtD(o.due))}</tr>
         <tr>${cell('Customer',p?p.name:'')}${cell('Cone length',o.coneLength)}</tr>
       </tbody></table>
-      <table><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th></tr></thead><tbody>${rows}</tbody></table>
+      <table><thead><tr><th>Item Name</th><th class="num">Qty</th><th>Unit</th><th>Cone length</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>
       ${o.notes?`<div style="margin-top:12px"><b>Notes</b><br>${esc(o.notes)}</div>`:''}`;
     if(!skip)window.print();
     return;
@@ -1601,22 +1608,45 @@ function orderDetail(o,isNew){
   const poSup=isPO?byId(DB.suppliers,o.supplier):null;
   const items=isPO?DB.items.filter(i=>i.type!=='Finished product'&&poSup&&i.supplier===poSup.id):(DB.productTypes||[]).slice();
   const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER'}[o.type]||o.type;
+  const unitOpts=l=>{const it=byId(DB.items,l.item);const u=ucode(l.unit||(it?it.unit:'kg'));const list=['kg','g','mg','pc'];if(u&&list.indexOf(u)<0)list.push(u);return list};
+  const editing=ui.editLine;
   const lines=(o.lines||[]).map((l,i)=>{
     const it=byId(DB.items,l.item);
-    return `<tr>
-      <td>${esc(it?it.name:'')}</td>
-      <td><input data-oldesc="${i}" value="${esc(l.desc||'')}" placeholder="Description"></td>
+    const nm=esc(it?it.name:(l.yarn||''));
+    if(editing===i){
+      return `<tr class="editing">
+      <td>${nm}</td>
       <td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td>
-      <td>${esc(ucode(l.unit||(it?it.unit:'pc')))}</td>
+      <td><select data-olu="${i}">${unitOpts(l).map(u=>`<option value="${esc(u)}"${u===ucode(l.unit||(it?it.unit:''))?' selected':''}>${esc(u)}</option>`).join('')}</select></td>
       <td>${conePick(l.cone||o.coneLength||'',`data-olcone="${i}"`)}</td>
-      <td><button class="clr" data-oldel="${i}">✕</button></td></tr>`}).join('');
-  /* The row under the lines table. A sales order picks the yarn, the colour,
-     the quantity and its unit there and presses Add Item; a purchase order
-     and a work order keep their own row. */
-  const soRow=`<div class="mini" style="margin-top:6px"><select id="oline">${(DB.productTypes||[]).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select><select id="olshade"><option value=""></option>${shadesList().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:80px" title="Required quantity"><select id="olunit"><option value="kg" selected>kg</option></select><span class="lbl">Cone length</span>${conePick(o.coneLength||'','id="olcone"')}<button class="btn" data-act="line-add">Add Item</button></div>`;
-  const otherRow=`        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
-          <span class="note">${(o.lines||[]).length} lines · ${isPO?(poSup?'the materials he buys from '+esc(poSup.name):'choose the supplier first, then its materials can be added'):'the yarn above plus the colour is the product'}</span></div>`;
-  const lineRow=o.type==='Sales Order'?soRow:otherRow;
+      <td><input data-oldesc="${i}" value="${esc(l.desc||'')}" placeholder="Description"></td>
+      <td class="acts"><button class="ic" data-olok="${i}" title="Save this line">✓</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button></td></tr>`;
+    }
+    return `<tr>
+      <td>${nm}</td>
+      <td class="num">${esc(qtyFmt(num(l.qty)))}</td>
+      <td>${esc(ucode(l.unit||(it?it.unit:'pc')))}</td>
+      <td>${esc(l.cone||o.coneLength||'')}</td>
+      <td>${esc(l.desc||'')}</td>
+      <td class="acts"><button class="ic" data-oledit="${i}" title="Edit line">✎</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button></td></tr>`;
+  }).join('');
+  /* The add row is the last row of the same table: the yarn and the colour in
+     the Item Name cell, then quantity, unit, cone length and description, with
+     the + in the actions cell. Enter anywhere in the row adds the line. */
+  const addCells=o.type==='Sales Order'
+    ? `<td><div class="pairpicks"><select id="oline">${(DB.productTypes||[]).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select><select id="olshade"><option value=""></option>${shadesList().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div></td>
+      <td class="num"><input id="olqty" type="number" value="1" step="any" style="width:70px" title="Required quantity"></td>
+      <td><select id="olunit"><option value="kg" selected>kg</option></select></td>
+      <td>${conePick(o.coneLength||'','id="olcone"')}</td>
+      <td><input id="oldescnew" placeholder="Description"></td>
+      <td class="acts"><button class="btn" data-act="line-add" title="Add this line">+</button></td>`
+    : `<td><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select></td>
+      <td class="num"><input id="olqty" type="number" value="1" step="any" style="width:70px"></td>
+      <td>${isPO?'<span class="note">from the item</span>':'—'}</td>
+      <td>—</td>
+      <td><input id="oldescnew" placeholder="Description"></td>
+      <td class="acts"><button class="btn" data-act="line-add" title="Add this line">+</button></td>`;
+  const addRow=`<tr class="addrow" data-addrow="1">${addCells}</tr>`;
   const meta=(label,val)=>`<div class="mrow"><span>${esc(label)}</span><b>${esc(val)}</b></div>`;
   return `<section class="panel"><div class="phead">${isNew?'New '+o.type:esc(o.type)+' '+esc(o.num)}</div>
     <div class="toolbar">
@@ -1664,10 +1694,9 @@ function orderDetail(o,isNew){
             ${meta('Machine',o.machine||'')}
             ${meta('Cone length',o.coneLength||'')}`}</div>`}
         </div>
-        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th>Cone length</th><th></th></tr></thead>
-          <tbody>${lines||`<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
+        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th class="num">Qty</th><th>Unit</th><th>Cone length</th><th>Description</th><th></th></tr></thead>
+          <tbody>${lines}${addRow}</tbody></table></div>
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
-        ${lineRow}
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
         </div>
@@ -2224,7 +2253,9 @@ function onClick(e){
   if(d.boardwo!==undefined){if(ui.boardWO){pick('orders',ui.boardWO);ui.tab='Production';ui.ptab='Orders';render()}else toast('Click a bar on the board first');return}
   if(d.rmonth){const b=(ui.rmonth||today()).slice(0,7);const x=new Date(b+'-01T12:00:00');x.setMonth(x.getMonth()+Number(d.rmonth));ui.rmonth=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');render();return}
   if(d.tesel){ui.tesel=d.tesel;render();return}
-  if(d.oldel!==undefined){const o=ui.draft.orders;o.lines.splice(+d.oldel,1);commitOrder();render();return}
+  if(d.oldel!==undefined){const o=ui.draft.orders;o.lines.splice(+d.oldel,1);ui.editLine=null;commitOrder();render();return}
+  if(d.oledit!==undefined){ui.editLine=+d.oledit;render();return}
+  if(d.olok!==undefined){ui.editLine=null;commitOrder();render();return}
   if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
   const a=d.act;
   if(a==='board-open'){const o=DB.orders.find(x=>x.id===ui.boardPick);if(!o)return;
@@ -2368,15 +2399,15 @@ function onClick(e){
   else if(a==='line-add'){const o=ui.draft.orders;const v=($('#oline')||{}).value||'';
     if(o.type==='Purchase Order'){const it=byId(DB.items,v);
       if(!it){toast('Link a material to this supplier first');return}
-      o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||num(it.cost)||0});commitOrder();render();return}
+      o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,desc:($('#oldescnew')||{}).value||'',price:num(it.price)||num(it.cost)||0});ui.editLine=null;commitOrder();render();return}
     if(o.type==='Sales Order'){
       const sh=($('#olshade')||{}).value||'';
       if(!sh){toast('Choose the colour first');return}
       const it=pairItem(v,sh,true);
       if(!it){toast('Choose the yarn first');return}
       const un=($('#olunit')||{}).value||it.unit||'kg';
-      const cn=($('#olcone')||{}).value||'';
-      o.lines.push({item:it.id,yarn:v,shade:sh,qty:num($('#olqty').value)||1,unit:un,cone:cn,price:num(it.price)||0});commitOrder();render();return}
+      const cn=($('#olcone')||{}).value||'',ds=($('#oldescnew')||{}).value||'';
+      o.lines.push({item:it.id,yarn:v,shade:sh,qty:num($('#olqty').value)||1,unit:un,cone:cn,desc:ds,price:num(it.price)||0});ui.editLine=null;commitOrder();render();return}
     if(!o.shade){toast('Choose the colour first');return}
     const it=pairItem(v,o.shade,true);
     if(!it){toast('Choose the yarn first');return}
@@ -2487,6 +2518,14 @@ document.addEventListener('input',e=>{
   else if(d.wcn!==undefined){DB.workCenters[+d.wcn].name=t.value;save()}
   else if(d.wch!==undefined){DB.workCenters[+d.wch].hours=num(t.value);save()}
 });
+/* Enter in the add row adds the line, the same as pressing +. */
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  const t=e.target;
+  if(!t||!t.closest||!t.closest('[data-addrow]'))return;
+  const b=document.querySelector('[data-addrow] [data-act="line-add"]');
+  if(b){e.preventDefault();b.click()}
+});
 document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
@@ -2500,6 +2539,7 @@ document.addEventListener('change',e=>{
   if((d.f==='customer'||d.f==='supplier')&&ui.draft.orders){ui.draft.orders[d.f]=e.target.value;render();return}
   if(d.f==='shade'&&ui.tab==='Production'&&(ui.ptab||'Floor')==='Orders'){const r=colourRecipe(e.target.value,false);if(ui.draft.orders)ui.draft.orders.recipe=r?(r.code||''):'';render();return}
   if(d.pack!==undefined){render();return}
+  if(d.olu!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olu]){o.lines[+d.olu].unit=e.target.value;commitOrder();render()}return}
   if(d.olcone!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olcone]){o.lines[+d.olcone].cone=e.target.value;commitOrder();render()}return}
   if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade','ptype'].includes(d.f)))render();
   if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
