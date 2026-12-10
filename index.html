@@ -1759,7 +1759,7 @@ function orderDetail(o,isNew){
           <div class="docleft">
             <div class="h2">${isPO?'Supplier':'Bill to'}</div>
             ${o.type==='Work Order'
-              ? `<input value="${esc(p?p.name:'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="The customer is changed on the sales order"><div class="note" style="margin-top:4px">${soSrc?'Comes from sales order '+esc(soSrc.num):'This work order is not linked to a sales order'}</div>`
+              ? `<div class="docparty" title="The customer is changed on the sales order">${esc(p?p.name:'—')}</div><div class="note" style="margin-top:4px">${soSrc?'Comes from sales order '+esc(soSrc.num):'This work order is not linked to a sales order'}</div>`
               : `<select class="docparty docpick" data-f="${isPO?'supplier':'customer'}" title="${isPO?'Supplier':'Customer'}">
               <option value="">— choose ${isPO?'supplier':'customer'} —</option>
               ${(isPO?DB.suppliers:DB.customers).map(x=>`<option value="${esc(x.id)}"${x.id===(isPO?o.supplier:o.customer)?' selected':''}>${esc(x.name)}</option>`).join('')}
