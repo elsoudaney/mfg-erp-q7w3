@@ -112,6 +112,7 @@ table.floor.ordb td.bspan{padding:0;background:#14202e;border:1px solid #23303f;
 .doclines .pairpicks{display:flex;gap:4px;flex-wrap:wrap}
 .doclines .pairpicks select{min-width:110px}
 .doclines tr.editing td{background:#f7fbff}
+@media(max-width:760px){.doclines td.acts,.doclines th:last-child{position:sticky;right:0;z-index:3;background:#fff;box-shadow:-7px 0 7px -7px rgba(0,0,0,.35)}.doclines tr.addrow td.acts{background:#f4f8fd}.doclines tr.editing td.acts{background:#f7fbff}.doclines th:last-child{background:var(--acc)}.doclines select{max-width:112px}.doclines td:nth-child(1),.doclines td:nth-child(2){min-width:92px}}
 @media(max-width:720px){.doclines{min-width:0;width:100%}.doclines th,.doclines td{padding:4px 4px;font-size:10.5px}.doclines select,.doclines input{width:100%;min-width:0;max-width:none;box-sizing:border-box}.doclines .pairpicks{display:block}.doclines .pairpicks select{width:100%;min-width:0;margin-bottom:3px}.doclines td.acts{text-align:right}}
 @media(max-width:720px){.mini{flex-wrap:wrap}.doc .mini>select,.doc .mini>input,.mini>select,.mini>input{flex:1 1 44%;min-width:120px}.mini>.btn{flex:1 1 100%}}.mini input,.mini select{flex:1;min-width:0;background:var(--cream);border:1px solid #8fb0cf;border-radius:5px;padding:5px;font-size:12.5px}
 #printdoc{display:none;background:#fff;color:#000;padding:18px;font-size:12px}
@@ -1238,9 +1239,9 @@ function printOrder(o,skip){
      block, the header fields, the lines and the notes. No summary box, no
      recipe, no machine and no line picker. */
   if(o.type==='Sales Order'){
-    const rows=(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);
-      return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||o.coneLength||'')}</td><td>${esc(l.desc||'')}</td></tr>`}).join('')
-      ||`<tr><td colspan="4" style="text-align:center;padding:12px">No lines yet</td></tr>`;
+    const rows=(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);const yc=lineYC(l);
+      return `<tr><td>${esc(yc.y)}</td><td>${esc(yc.c)}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||o.coneLength||'')}</td><td>${esc(l.desc||'')}</td></tr>`}).join('')
+      ||`<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>`;
     const cell=(k,v)=>`<td style="width:50%;padding:4px 6px;vertical-align:top"><span style="color:#6b6b6b;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase">${esc(k)}</span><br><b>${esc(v||'')}</b></td>`;
     $('#printdoc').innerHTML=`<div class="hdr"><div>${s.logo?`<img src="${s.logo}">`:''}
         <h2 style="margin:6px 0 2px">${esc(s.company)}</h2>
@@ -1252,7 +1253,7 @@ function printOrder(o,skip){
         <tr>${cell('Date',fmtD(o.date))}${cell('Due',fmtD(o.due))}</tr>
         <tr>${cell('Customer',p?p.name:'')}${cell('Cone length',o.coneLength)}</tr>
       </tbody></table>
-      <table><thead><tr><th>Item Name</th><th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>
+      <table><thead><tr><th>Yarn</th><th>Colour</th><th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>
       ${o.notes?`<div style="margin-top:12px"><b>Notes</b><br>${esc(o.notes)}</div>`:''}`;
     if(!skip)window.print();
     return;
@@ -1634,13 +1635,41 @@ function viewPlanning(){
    Next run: drop the old orderDetail from e.js and load this file before d.js. */
 /* The cone length is chosen per line now, from its own Admin list. A value
    that is not in the list is still shown, so nothing already stored is lost. */
+/* A dropdown that always offers the stored value, even when the list no
+   longer holds it, so an old line never loses what it says. */
+function pickWith(attrs,list,val){
+  const ls=(list||[]).slice();
+  if(val&&!ls.some(x=>rkey(x)===rkey(val)))ls.push(val);
+  return `<select ${attrs||''}><option value=""></option>${ls.map(v=>`<option value="${esc(v)}"${rkey(v)===rkey(val)?' selected':''}>${esc(v)}</option>`).join('')}</select>`;
+}
 function conePick(val,attrs){
   const list=(DB.coneLengths||[]).slice();
   if(val&&!list.some(x=>x===val))list.push(val);
   const lab=v=>{if(!v)return '—';return /^[0-9]+(\.[0-9]+)?$/.test(String(v))?v+' m':String(v)};
   return `<select ${attrs||''}>${['',...list].map(v=>`<option value="${esc(v)}"${v===val?' selected':''}>${esc(lab(v))}</option>`).join('')}</select>`;
 }
-function orderDetail(o,isNew){
+function lineYC(l){
+  const it=byId(DB.items,l.item);
+  const full=String(l.name||(it?it.name:'')||'');
+  let y=String(l.yarn||'').trim(), c=String(l.shade||'').trim();
+  if(!y&&!c&&full){
+    const parts=full.split(' \u00b7 ');
+    if(parts.length>1){y=parts[0].trim();c=parts.slice(1).join(' \u00b7 ').trim()}
+    else{
+      const yarns=(DB.productTypes||[]).filter(t=>t&&full.indexOf(t)===0).sort((a,b)=>b.length-a.length);
+      const cols=shadesList().filter(n=>n&&(full===n||full.indexOf(n)>=0)).sort((a,b)=>b.length-a.length);
+      const hitY=yarns[0];
+      const rest=hitY?full.slice(hitY.length).replace(/^[\s\u00b7\-\u2013]+/,''):'';
+      const hitC=cols.find(n=>n===rest)||cols.find(n=>n===full);
+      if(hitY&&hitC){y=hitY;c=hitC}
+      else if(hitY){y=hitY;c=rest}
+      else{y=full;c=''}
+    }
+  }
+  if(!y&&full)y=full;
+  return {y,c};
+}
+function lineDetail(o,isNew){
   const isPO=o.type==='Purchase Order';
   const p=isPO?byId(DB.suppliers,o.supplier):byId(DB.customers,o.customer);
   const s=DB.settings;
@@ -1652,19 +1681,25 @@ function orderDetail(o,isNew){
   const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER'}[o.type]||o.type;
   const unitOpts=l=>{const it=byId(DB.items,l.item);const u=ucode(l.unit||(it?it.unit:'kg'));const list=['kg','g','mg','pc'];if(u&&list.indexOf(u)<0)list.push(u);return list};
   const editing=ui.editLine;
+  const soLine=o.type==='Sales Order';
   const lines=(o.lines||[]).map((l,i)=>{
     const it=byId(DB.items,l.item);
     const nm=esc(it?it.name:(l.yarn||''));
+    const yc=lineYC(l);
+    const nameCells=soLine?`<td>${esc(yc.y)}</td><td>${esc(yc.c)}</td>`:`<td>${nm}</td>`;
     if(editing===i){
+      const pickCells=soLine
+        ?`<td>${pickWith('data-olyarn="'+i+'"',DB.productTypes||[],yc.y)}</td><td>${pickWith('data-olshade="'+i+'"',shadesList(),yc.c)}</td>`
+        :`<td>${nm}</td>`;
       return `<tr class="editing">
-      <td>${nm}</td>
+      ${pickCells}
       <td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td>
       <td>${conePick(l.cone||o.coneLength||'',`data-olcone="${i}"`)}</td>
       <td><input data-oldesc="${i}" value="${esc(l.desc||'')}" placeholder="Description"></td>
       <td class="acts"><button class="ic" data-olok="${i}" title="Save this line">✓</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button></td></tr>`;
     }
     return `<tr>
-      <td>${nm}</td>
+      ${nameCells}
       <td class="num">${esc(qtyFmt(num(l.qty)))}</td>
       <td>${esc(l.cone||o.coneLength||'')}</td>
       <td>${esc(l.desc||'')}</td>
@@ -1674,7 +1709,8 @@ function orderDetail(o,isNew){
      the Item Name cell, then quantity, unit, cone length and description, with
      the + in the actions cell. Enter anywhere in the row adds the line. */
   const addCells=o.type==='Sales Order'
-    ? `<td><div class="pairpicks"><select id="oline">${(DB.productTypes||[]).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select><select id="olshade"><option value=""></option>${shadesList().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div></td>
+    ? `<td><select id="oline"><option value=""></option>${(DB.productTypes||[]).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></td>
+      <td><select id="olshade"><option value=""></option>${shadesList().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></td>
       <td class="num"><input id="olqty" type="number" value="1" step="any" style="width:70px" title="Number of cones"></td>
       <td>${conePick('','id="olcone"')}</td>
       <td><input id="oldescnew" placeholder="Description"></td>
@@ -1732,7 +1768,7 @@ function orderDetail(o,isNew){
             ${meta('Machine',o.machine||'')}
             ${meta('Cone length',o.coneLength||'')}`}</div>`}
         </div>
-        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th><th></th></tr></thead>
+        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':'<th>Item Name</th>'}<th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
         <div class="docfoot">
@@ -2607,6 +2643,8 @@ document.addEventListener('change',e=>{
   if(d.pack!==undefined){render();return}
   if(d.olu!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olu]){o.lines[+d.olu].unit=e.target.value;commitOrder();render()}return}
   if(d.olcone!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olcone]){o.lines[+d.olcone].cone=e.target.value;commitOrder();render()}return}
+  if(d.olyarn!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olyarn]){const l=o.lines[+d.olyarn];l.yarn=e.target.value;const p=pairItem(l.yarn,l.shade,false);if(p)l.item=p.id;commitOrder();render()}return}
+  if(d.olshade!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olshade]){const l=o.lines[+d.olshade];l.shade=e.target.value;const p=pairItem(l.yarn,l.shade,false);if(p)l.item=p.id;commitOrder();render()}return}
   if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade','ptype'].includes(d.f)))render();
   if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
   if(d.f&&d.f.startsWith('s:'))render();
