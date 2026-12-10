@@ -1759,7 +1759,7 @@ function orderDetail(o,isNew){
           <div class="docleft">
             <div class="h2">${isPO?'Supplier':'Bill to'}</div>
             ${o.type==='Work Order'
-              ? `<div class="docparty" title="The customer is changed on the sales order">${esc(p?p.name:'—')}</div><div class="note" style="margin-top:4px">${soSrc?'Comes from sales order '+esc(soSrc.num):'This work order is not linked to a sales order'}</div>`
+              ? `<div class="docparty" title="The customer is changed on the sales order">${esc(p?p.name:'—')}</div>`
               : `<select class="docparty docpick" data-f="${isPO?'supplier':'customer'}" title="${isPO?'Supplier':'Customer'}">
               <option value="">— choose ${isPO?'supplier':'customer'} —</option>
               ${(isPO?DB.suppliers:DB.customers).map(x=>`<option value="${esc(x.id)}"${x.id===(isPO?o.supplier:o.customer)?' selected':''}>${esc(x.name)}</option>`).join('')}
@@ -1773,7 +1773,8 @@ function orderDetail(o,isNew){
                 :fld('Due','due',o.due,{type:'date'})}
               ${isPO?'':`${o.type==='Sales Order'?'':`<div class="fld"><label>Colour (comes from the lines)</label><input value="${esc(orderShade(o)||'no colour on the lines yet')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               <div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(orderShade(o),false)?((colourRecipe(orderShade(o),false).code||'')+' — '+colourRecipe(orderShade(o),false).shade):'set the colour on a line first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
-              ${fld('Machine','machine',o.machine,{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}`}
+              ${fld('Machine','machine',o.machine,{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}
+              <div class="fld"><label>Sales order</label><input value="${soSrc?esc(soSrc.num)+(o.fromLine?' \u00b7 line '+o.fromLine:''):'—'}" readonly tabindex="-1" ${soSrc?`data-openso="${esc(o.fromSales)}" title="Open the sales order"`:'title="This work order is not linked to a sales order"'} style="background:var(--bg2);${soSrc?'cursor:pointer;color:var(--acc-t);font-weight:800':'cursor:default'}"></div>`}
 `}
             </div>
           </div>
@@ -1787,7 +1788,7 @@ function orderDetail(o,isNew){
         <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':'<th>Item Name</th>'}<th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th><th>Due</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td><td>${esc(fmtD(w.due))}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
-        ${o.fromSales?`<div class="note">Made from sales order <b data-openso="${esc(o.fromSales)}" style="cursor:pointer;color:var(--acc-t)" title="Open the sales order">${esc((byId(DB.orders,o.fromSales)||{}).num||'')}</b>${o.fromLine?', line '+o.fromLine:''}. Press the number to open it.</div>`:''}
+
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr${s.done?' style="opacity:.75"':''}><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td></tr>`}).join('')}</tbody></table></div>`:''}
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
