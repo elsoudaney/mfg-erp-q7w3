@@ -613,7 +613,7 @@ function seed(){
     .map(e=>({id:uid('e'),name:e[0],role:e[1],wc:e[2]?W(e[2]):'',rate:e[3],start:'',phone:'',notes:''}));
   const c0=customers[0].id,c1=customers[1].id;
   const orders=[
-    {id:uid('o'),num:'Q-1041',type:'Quote',customer:c0,status:'Accepted',date:'2026-12-01',due:'2026-12-24',
+    {id:uid('o'),num:'SO-1041',type:'Sales Order',customer:c0,status:'Accepted',date:'2026-12-01',due:'2026-12-24',
      shade:'Carbon Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder order',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[]},
     {id:uid('o'),num:'WO-2210',type:'Work Order',customer:c0,status:'In progress',date:'2026-12-06',due:'2026-12-24',
      shade:'Carbon Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder work order',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[]},
@@ -621,9 +621,7 @@ function seed(){
      shade:'Navy',recipe:'RC-1051',machine:'Quadro 2',coneLength:'1.5 kg',notes:'Placeholder work order',lines:[{item:I('Dyed nylon yarn 100D – navy'),qty:250,price:34}],payments:[]},
     {id:uid('o'),num:'WO-2212',type:'Work Order',customer:customers[2].id,status:'Released',date:'2026-12-09',due:'2026-12-30',
      shade:'Navy',recipe:'RC-1063',machine:'Any available',coneLength:'1.0 kg',notes:'Placeholder work order',lines:[{item:I('Dyed polyester yarn 300D – navy'),qty:180,price:24}],payments:[]},
-    {id:uid('o'),num:'INV-1001',type:'Invoice',customer:c0,status:'Paid',date:'2026-12-03',due:'2026-12-18',
-     shade:'Carbon Black',recipe:'RC-1042',machine:'Quadro 1',coneLength:'1.2 kg',notes:'Placeholder invoice',lines:[{item:I('Dyed polyester yarn 150D – black'),qty:400,price:26.5}],payments:[{date:'2026-12-05',amount:10600,method:'Bank transfer'}]},
-    {id:uid('o'),num:'Q-1042',type:'Quote',customer:c1,status:'Sent',date:'2026-12-03',due:'2026-12-22',
+    {id:uid('o'),num:'SO-1042',type:'Sales Order',customer:c1,status:'Sent',date:'2026-12-03',due:'2026-12-22',
      shade:'Navy',recipe:'RC-1051',machine:'Quadro 2',coneLength:'1.5 kg',notes:'',lines:[{item:I('Dyed nylon yarn 100D – navy'),qty:250,price:34}],payments:[]}
   ];
   return {v:3,
@@ -642,16 +640,15 @@ function seed(){
       {id:uid('q'),date:'2026-12-06',kind:'Incoming yarn',ref:'PO-1000',ptype:'CF Polyester 150D/48F',shade:'',checks:'Linear density, tenacity, oil pick-up',result:'Pass',by:'Lab technician',notes:'Sample lot'},
       {id:uid('q'),date:'2026-12-07',kind:'Dye lot',ref:'WO-2210',ptype:'CF Polyester 150D/48F',shade:'Carbon Black',checks:'Shade against the approved standard, dye uptake',result:'Pass',by:'Lab technician',notes:'Shade accepted on the first dip'},
       {id:uid('q'),date:'2026-12-08',kind:'Final yarn',ref:'WO-2211',ptype:'CF Nylon 100D/24F',shade:'Navy',checks:'Shade, evenness, cone build',result:'Hold',by:'Lab technician',notes:'Second cone from the lot was lighter'},
-      {id:uid('q'),date:'2026-12-08',kind:'Customer return',ref:'INV-1001',ptype:'CF Polyester 150D/48F',shade:'Carbon Black',checks:'Shade and count against the order',result:'Fail',by:'Shift supervisor',notes:'One carton off shade'}
+      {id:uid('q'),date:'2026-12-08',kind:'Customer return',ref:'SO-1041',ptype:'CF Polyester 150D/48F',shade:'Carbon Black',checks:'Shade and count against the order',result:'Fail',by:'Shift supervisor',notes:'One carton off shade'}
     ],
     ncrs:[
       {id:uid('n'),date:'2026-12-08',source:'Lab',ref:'WO-2211',severity:'Major',status:'Under review',desc:'Navy lot came out lighter than the approved standard on the second cone',action:'Re-check the dye recipe for Navy and the yarn lot',closed:'',by:'Lab technician'},
-      {id:uid('n'),date:'2026-12-08',source:'Customer',ref:'INV-1001',severity:'Critical',status:'Open',desc:'One carton of black yarn rejected by the customer for shade',action:'Quarantine the carton and re-dye or replace',closed:'',by:'Office & sales'}
+      {id:uid('n'),date:'2026-12-08',source:'Customer',ref:'SO-1041',severity:'Critical',status:'Open',desc:'One carton of black yarn rejected by the customer for shade',action:'Quarantine the carton and re-dye or replace',closed:'',by:'Office & sales'}
     ],
     colours:['Carbon Black','Tomato Red','Navy','White','Grey'],
     productTypes:['CF Polyester 140/3','CF Polyester 150D/48F','CF Nylon 100D/24F','CF Polyester 300D/96F'],
-    ledger:[{id:uid('l'),date:'2026-12-05',dir:'In',cat:'Sales',customer:'Sample Customer 1 – Knitwear',supplierName:'',ref:'INV-1001',amount:10600,method:'Bank transfer',notes:'Payment on invoice'},
-            {id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Raw yarn',customer:'',supplierName:'Sample Yarn Supplier',ref:'PO-1000',amount:4200,method:'Bank transfer',notes:'Yarn purchase'},
+    ledger:[{id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Raw yarn',customer:'',supplierName:'Sample Yarn Supplier',ref:'PO-1000',amount:4200,method:'Bank transfer',notes:'Yarn purchase'},
             {id:uid('l'),date:'2026-12-04',dir:'Out',cat:'Dyes & chemicals',customer:'',supplierName:'Sample Dye & Chemical Supplier',ref:'PO-1000',amount:1150,method:'Bank transfer',notes:'Dyes and chemicals'}],
     timeEntries:[{emp:emp[0].id,date:'2026-12-06',order:'',hours:8,notes:'Dyeing run'},
                  {emp:emp[0].id,date:'2026-12-07',order:'',hours:8,notes:'Dyeing run'},
@@ -682,7 +679,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();return;
+      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -691,7 +688,7 @@ function load(){
       DB=seed();save();return;
     }
   }
-  DB=seed();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();save();
+  DB=seed();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -699,6 +696,24 @@ function load(){
    the product uses, so the product's totals do not change by a milligram. */
 /* Ratings were dropped from VOC on his instruction (Dec 10). Clear any that
    an earlier build stored so nothing stray is left in saved data. */
+/* Invoices are gone from the app on his instruction (Dec 10): nothing is
+   invoiced any more, and what was a quote is a Sales Order. Saved data from
+   before this keeps working - invoices are dropped, quotes become sales
+   orders and take the SO- numbers. */
+function migrateSalesDocs(){
+  if(!DB||!Array.isArray(DB.orders))return false;
+  let did=false;
+  const kept=[];
+  DB.orders.forEach(o=>{
+    if(!o)return;
+    if(o.type==='Invoice'){did=true;return}
+    if(o.type==='Quote'){o.type='Sales Order';did=true}
+    if(o.type==='Sales Order'&&/^Q-\d/.test(o.num||'')){o.num='SO-'+String(o.num).slice(2);did=true}
+    kept.push(o);
+  });
+  if(kept.length!==DB.orders.length)DB.orders=kept;
+  return did;
+}
 function migrateVOC(){
   if(!DB||!DB.settings)return false;
   let did=false;
@@ -785,11 +800,11 @@ function migrateQMS(){
     {id:uid('q'),date:'2026-12-06',kind:'Incoming yarn',ref:'PO-1000',ptype:'CF Polyester 150D/48F',shade:'',checks:'Linear density, tenacity, oil pick-up',result:'Pass',by:'Lab technician',notes:'Sample lot'},
     {id:uid('q'),date:'2026-12-07',kind:'Dye lot',ref:'WO-2210',ptype:'CF Polyester 150D/48F',shade:'Carbon Black',checks:'Shade against the approved standard, dye uptake',result:'Pass',by:'Lab technician',notes:'Shade accepted on the first dip'},
     {id:uid('q'),date:'2026-12-08',kind:'Final yarn',ref:'WO-2211',ptype:'CF Nylon 100D/24F',shade:'Navy',checks:'Shade, evenness, cone build',result:'Hold',by:'Lab technician',notes:'Second cone from the lot was lighter'},
-    {id:uid('q'),date:'2026-12-08',kind:'Customer return',ref:'INV-1001',ptype:'CF Polyester 150D/48F',shade:'Carbon Black',checks:'Shade and count against the order',result:'Fail',by:'Shift supervisor',notes:'One carton off shade'}
+    {id:uid('q'),date:'2026-12-08',kind:'Customer return',ref:'SO-1041',ptype:'CF Polyester 150D/48F',shade:'Carbon Black',checks:'Shade and count against the order',result:'Fail',by:'Shift supervisor',notes:'One carton off shade'}
   ];
   if(DB.ncrs===undefined)DB.ncrs=[
     {id:uid('n'),date:'2026-12-08',source:'Lab',ref:'WO-2211',severity:'Major',status:'Under review',desc:'Navy lot came out lighter than the approved standard on the second cone',action:'Re-check the dye recipe for Navy and the yarn lot',closed:'',by:'Lab technician'},
-    {id:uid('n'),date:'2026-12-08',source:'Customer',ref:'INV-1001',severity:'Critical',status:'Open',desc:'One carton of black yarn rejected by the customer for shade',action:'Quarantine the carton and re-dye or replace',closed:'',by:'Office & sales'}
+    {id:uid('n'),date:'2026-12-08',source:'Customer',ref:'SO-1041',severity:'Critical',status:'Open',desc:'One carton of black yarn rejected by the customer for shade',action:'Quarantine the carton and re-dye or replace',closed:'',by:'Office & sales'}
   ];
   return true;
 }
@@ -1130,14 +1145,14 @@ const fmtD=d=>{if(!d)return'';const x=new Date(d);return String(x.getMonth()+1).
 const partyName=o=>{const p=o.customer?byId(DB.customers,o.customer):o.supplier?byId(DB.suppliers,o.supplier):null;return p?p.name:''};
 const balOf=o=>orderTotal(o)-(o.payments||[]).reduce((a,p)=>a+num(p.amount),0);
 function nextNum(type){
-  const pre={Quote:'Q-',Invoice:'INV-','Work Order':'WO-','Purchase Order':'PO-'}[type];
+  const pre={'Sales Order':'SO-','Work Order':'WO-','Purchase Order':'PO-'}[type];
   const nums=DB.orders.filter(o=>o.num.startsWith(pre)).map(o=>num(o.num.replace(/\D/g,'')));
   return pre+(Math.max(1000,...nums)+1);
 }
 function blankOrder(type){
   const c=DB.customers[0],s=DB.suppliers[0],d=DB.settings;
   return {id:'',num:nextNum(type),type,customer:type==='Purchase Order'?'':(c?c.id:''),supplier:type==='Purchase Order'?(s?s.id:''):'',
-    status:type==='Quote'?'Draft':type==='Purchase Order'?'On order':'Released',date:ymd(d.sampleMode==='Yes'?d.sampleAnchor:new Date()),
+    status:type==='Sales Order'?'Draft':type==='Purchase Order'?'On order':'Released',date:ymd(d.sampleMode==='Yes'?d.sampleAnchor:new Date()),
     due:ymd(addWorkDays(d.sampleMode==='Yes'?d.sampleAnchor:new Date(),num(d.dueDays))),shade:'',recipe:'',machine:'',coneLength:'',notes:'',lines:[],payments:[],steps:[]};
 }
 function orderCost(o){return (o.lines||[]).reduce((a,l)=>{const it=byId(DB.items,l.item);return a+num(l.qty)*(it?unitCost(it):0)},0)}
@@ -1192,14 +1207,14 @@ function moveStep(o,st,wc,day){
   return st;
 }
 /* ---------- Orders ---------- */
-/* Purchase orders live on the Purchasing tab now, so the Orders tab carries
-   only what he sells: quotes, work orders and invoices. */
-const OTYPES=['All','Quotes','Invoices','Work Orders'];
-const TYPEOF={Quotes:'Quote',Invoices:'Invoice','Work Orders':'Work Order','Purchases':'Purchase Order'};
+/* Purchase orders live on the Purchasing tab and sales documents on Sales, so
+   the Orders tab carries only the work orders: the production side. */
+const OTYPES=['All','Work Orders'];
+const TYPEOF={'Work Orders':'Work Order','Purchases':'Purchase Order'};
 function viewOrders(){
   const sel=ui.sel.orders,cur=ui.draft.orders;
-  /* Sales orders (quotes and invoices) moved to Sales. This tab is the
-     production side: the work orders, and the document they open in. */
+  /* Sales orders moved to Sales. This tab is the production side: the work
+     orders, and the document they open in. */
   const rows=DB.orders.filter(o=>o.type==='Work Order');
   const cols=[{k:'num',label:'Order #',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
     {k:'type',label:'Type',nosearch:1},{k:'party',label:'Customer/Supplier',get:partyName},
@@ -1210,7 +1225,7 @@ function viewOrders(){
   /* A purchase order opened on the Purchasing tab must not follow him here. */
   const curOrd=(cur&&cur.type==='Work Order')?cur:null;
   const left=`<section class="panel"><div class="phead">Work Orders</div><div class="pbody tight">${table('orders',cols,rows)}${newMenu}
-    <div class="note">The production side of every order. Quotes and invoices are on the Sales tab; a quote becomes a work order with "Make Work Order" on the quote.</div></div></section>`;
+    <div class="note">The production side of every order. Sales orders are on the Sales tab; a sales order becomes a work order with "Make Work Order" on it.</div></div></section>`;
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${curOrd?orderDetail(curOrd,sel==='new'):panel('Order Details','<div class="empty">Select a work order, or press + Work Order</div>')}</div></div>`;
 }
 function printOrder(o,skip){
@@ -1271,21 +1286,13 @@ function viewFloor(){
   const busy=DB.workCenters.filter(w=>steps.some(s=>{if(s.wc!==w.id||!onDay(s,todayS))return false;const st=stepState(s.o,s,todayS);return st!=='wait'&&st!=='done'})).length;
   const shortWOs=open.filter(o=>woShortList(o).length).length;
   const shortItems=DB.items.filter(i=>status(i)==='SHORT').length;
-  const stockVal=DB.items.reduce((a,i)=>a+num(i.open)*unitCost(i),0);
-  const rawVal=DB.items.filter(i=>i.type!=='Finished product').reduce((a,i)=>a+num(i.open)*unitCost(i),0);
-  const finVal=stockVal-rawVal;
-  const mth=todayS.slice(0,7);
-  const invs=DB.orders.filter(o=>o.type==='Invoice'&&(o.date||'').slice(0,7)===mth);
-  const rev=invs.reduce((a,o)=>a+orderTotal(o),0),cost=invs.reduce((a,o)=>a+orderCost(o),0);
-  const gm=rev?Math.round((rev-cost)/rev*100):0;
   const kpi=(k,v,cap,warn)=>`<div class="kpi${warn?' warn':''}"><span class="k">${k}</span><b>${v}</b><span class="cap">${cap}</span></div>`;
   const kpis=`<div class="kpis6${SHOW_FINANCE_KPIS?'':' n4'}">
     ${kpi('On-time (30 days)',dueIn.length?pct+'%':'—',dueIn.length?`${onTime} of ${dueIn.length} work orders on time`:'no work orders due in the last 30 days')}
     ${kpi('Open orders',open.length,`${open.length} to build and ship`)}
     ${kpi('In production',inProd+(inProd===1?' WO':' WOs'),`${busy} of ${DB.workCenters.length} work centers busy now`)}
     ${kpi('Material shortages',shortItems,`${shortWOs} work order${shortWOs===1?'':'s'} waits for material`,1)}
-    ${SHOW_FINANCE_KPIS?kpi('Stock value',money0(stockVal),`raw ${money0(rawVal)} · finished ${money0(finVal)}`):''}
-    ${SHOW_FINANCE_KPIS?kpi('Gross margin (month)',gm+'%',`on ${money0(rev)} invoiced this month`,1):''}</div>`;
+    </div>`;
   const range=days.length?`(${mdy(days[0])} – ${mdy(days[days.length-1])})`:'';
   const barHtml=(s,day,hrs)=>{const st=floorState(s.o,s,day),it=byId(DB.items,s.item);
     return `<div class="bar ${st}" draggable="true" data-drag="${s.o.id}|${s.id}" data-bar="${s.o.id}" title="${esc(s.o.num)} · ${esc(it?it.name:'')} · ${hrs.toFixed(2)} h of ${num(s.hours).toFixed(2)} h · ${esc(s.o.status)}">${esc(s.o.num)} · ${esc(it?it.name:'')}${num(s.qty)?' ×'+num(s.qty):''}</div>`};
@@ -1322,57 +1329,46 @@ function viewFloor(){
 }
 /* ---------- Pipeline ---------- */
 function pipelineStage(o){
-  if(o.type==='Quote')return o.status==='Accepted'?'Ordered':'Quoted';
+  if(o.type==='Sales Order')return o.status==='Accepted'?'Ordered':'New';
   if(o.type==='Work Order'){
     if(woShortList(o).length)return 'Materials';
-    if(o.status==='Done')return 'QC & Ship';
+    if(o.status==='Done')return 'Done';
     return 'In production';
   }
-  if(o.type==='Invoice'){return balOf(o)<=0?'Paid':'Invoiced'}
   return 'Ordered';
 }
 function nextStepText(o){
   const st=pipelineStage(o);
-  if(st==='Quoted')return 'Make the invoice';
+  if(st==='New')return 'Accept it, then make the work order';
   if(st==='Ordered')return 'Release the work orders';
   if(st==='Materials'){const sh=woShortList(o);return `Waiting for ${sh.length} material${sh.length===1?'':'s'} (${sh[0]?sh[0].name:''}${sh.length>1?' +'+(sh.length-1):''})`}
   if(st==='In production'){const tot=(o.steps||[]).length,done=(o.steps||[]).filter(s=>s.done).length;return `${done} of ${tot} work orders done`}
-  if(st==='QC & Ship')return 'Make the invoice';
-  if(st==='Invoiced')return 'Collect payment';
-  return 'Paid';
+  return 'Nothing left on it';
 }
-const PIPE_STAGES=['Quoted','Ordered','Materials','In production','QC & Ship','Invoiced','Paid'];
+const PIPE_STAGES=['New','Ordered','Materials','In production','Done'];
 function pipeBuckets(){
   const orders=DB.orders.filter(o=>o.type!=='Purchase Order');
   const st={};orders.forEach(o=>{const k=pipelineStage(o);(st[k]=st[k]||[]).push(o)});
   return st;
 }
 function pipeOpenOrders(){
-  return DB.orders.filter(o=>o.type!=='Purchase Order'&&pipelineStage(o)!=='Paid')
+  return DB.orders.filter(o=>o.type!=='Purchase Order'&&pipelineStage(o)!=='Done')
     .slice().sort((a,b)=>String(a.due).localeCompare(String(b.due)));
-}
-function pipeCols(){
-  return [{k:'num',label:'Order'},{k:'party',label:'Customer',get:partyName},
-    {k:'due',label:'Due',get:o=>shortDay(o.due),nosearch:1},
-    {k:'val',label:'Value',num:1,get:orderTotal,fmt:money,nosearch:1},
-    {k:'stage',label:'Stage',get:pipelineStage},{k:'next',label:'Next step',get:nextStepText,nosearch:1}];
 }
 function stageShort(o){
   const st=pipelineStage(o);
-  return st==='In production'?'In prod.':st==='QC & Ship'?'QC & ship':st;
+  return st==='In production'?'In prod.':st;
 }
 function nextStepShort(o){
   const st=pipelineStage(o);
-  if(st==='Quoted')return 'Invoice';
+  if(st==='New')return 'Accept';
   if(st==='Ordered')return 'Release WOs';
   if(st==='Materials'){const n=woShortList(o).length;return 'Waiting: '+n+' mat'+(n===1?'':'s')}
   if(st==='In production'){const tot=(o.steps||[]).length,done=(o.steps||[]).filter(s=>s.done).length;return done+'/'+tot+' steps'}
-  if(st==='QC & Ship')return 'Invoice';
-  if(st==='Invoiced')return 'Collect';
-  return 'Paid';
+  return 'Done';
 }
 function pipeStrip(){
-  const st=pipeBuckets(),label={Paid:'Paid · last 30 days'};
+  const st=pipeBuckets(),label={};
   const cards=PIPE_STAGES.map(k=>{const list=st[k]||[];
     return `<div class="pstage${ui.pstage===k?' on':''}" data-pstage="${esc(k)}" title="${esc((label[k]||k)+' · '+list.length+' orders · click to filter the orders list')}">
       <div class="pname">${esc(label[k]||k)}</div><div class="pnum">${list.length}</div></div>`}).join('');
@@ -1503,12 +1499,12 @@ function orderDetail(o,isNew){
   const isPO=o.type==='Purchase Order';
   const p=isPO?byId(DB.suppliers,o.supplier):byId(DB.customers,o.customer);
   const s=DB.settings;
-  const statuses={Quote:['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],
-    Invoice:['Unpaid','Part paid','Paid'],'Purchase Order':['On order','Received']}[o.type]||[];
+  const statuses={'Sales Order':['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],
+    'Purchase Order':['On order','Received']}[o.type]||[];
   /* A purchase order offers only what he buys from the supplier he chose. */
   const poSup=isPO?byId(DB.suppliers,o.supplier):null;
   const items=isPO?DB.items.filter(i=>i.type!=='Finished product'&&poSup&&i.supplier===poSup.id):(DB.productTypes||[]).slice();
-  const title={Quote:'QUOTE','Work Order':'WORK ORDER',Invoice:'INVOICE','Purchase Order':'PURCHASE ORDER'}[o.type]||o.type;
+  const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER'}[o.type]||o.type;
   const lines=(o.lines||[]).map((l,i)=>{
     const it=byId(DB.items,l.item);
     return `<tr>
@@ -1562,7 +1558,6 @@ function orderDetail(o,isNew){
             ${meta('Recipe',o.recipe||'')}
             ${meta('Machine',o.machine||'')}
             ${meta('Cone length',o.coneLength||'')}`}
-            ${o.type==='Invoice'?meta('Paid date',(o.payments&&o.payments.length)?fmtD(o.payments[o.payments.length-1].date):''):''}
           </div>
         </div>
         <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th></th></tr></thead>
@@ -1580,23 +1575,9 @@ function orderDetail(o,isNew){
             ${isNew?'':'<button class="btn sec" data-act="order-email">Email</button>'}
             ${o.type==='Work Order'&&!isNew?'<button class="btn sec" data-act="wo-schedule">Schedule</button><button class="btn sec" data-act="wo-release">Release</button><button class="btn sec" data-act="wo-start">Start</button><button class="btn sec" data-act="wo-stepdone">Step Done</button>':''}
             ${o.type==='Work Order'&&!isNew?'<button class="btn sec" data-act="wo-complete">Complete</button>':''}
-            ${o.type==='Quote'&&!isNew?'<button class="btn sec" data-act="to-wo">Make Work Order</button>':''}
-            ${(o.type==='Work Order'||o.type==='Quote')&&!isNew?'<button class="btn sec" data-act="to-inv">Make Invoice</button>':''}
+            ${o.type==='Sales Order'&&!isNew?'<button class="btn sec" data-act="to-wo">Make Work Order</button>':''}
             <button class="btn sec" data-act="order-print">Print</button>
           </div></div></div>
-        ${o.type==='Invoice'&&!isNew?`<div class="panel" style="container-type:normal"><div class="phead">Payment</div><div class="pbody">
-          <div class="form">
-            <div class="fld"><label>Amount</label><input id="pamt" type="number" step="any" placeholder="0"></div>
-            <div class="fld"><label>Date</label><input id="pdate" type="date" value="${today()}"></div>
-            <div class="fld"><label>Method</label><select id="pmeth">${(DB.payMethods||['Cash','Bank transfer','Cheque']).map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
-          </div>
-          <button class="btn" data-act="pay-add">Record Payment</button>
-          <div class="note">Record what the customer has paid against this invoice. The status becomes Part paid or Paid by itself.</div>
-          <div class="h2">Payments (${(o.payments||[]).length})</div>
-          <div class="scroll"><table><thead><tr><th>Date</th><th>Method</th><th class="num">Amount</th></tr></thead><tbody>
-            ${(o.payments||[]).map(x=>`<tr><td>${fmtD(x.date)}</td><td>${esc(x.method||'')}</td><td class="num">${num(x.amount).toLocaleString('en-US')}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;padding:10px">Nothing recorded yet</td></tr>'}
-          </tbody></table></div>
-        </div></div>`:''}
       </div>
     </div></section>`;
 }
@@ -1877,9 +1858,9 @@ function partySummary(kind,p){
             ['Lead days',p.leadDays||0]];
   }
   const mine=os.filter(o=>o.customer===p.id&&o.type!=='Purchase Order');
-  const inv=mine.filter(o=>o.type==='Invoice');
-  return [['Open orders',mine.filter(o=>o.status!=='Paid').length],['Invoices',inv.length],
-          ['Quotes',mine.filter(o=>o.type==='Quote').length],['Work orders',mine.filter(o=>o.type==='Work Order').length]];
+  const sos=mine.filter(o=>o.type==='Sales Order'),wos=mine.filter(o=>o.type==='Work Order');
+  return [['Sales orders',sos.length],['Sales orders accepted',sos.filter(o=>o.status==='Accepted').length],
+          ['Work orders',wos.length],['Work orders open',wos.filter(o=>o.status!=='Done').length]];
 }
 /* ---------- Sales: customers, the sales documents and the voice of the customer ---------- */
 function salesPartyOf(o){return o?partyName(o):''}
@@ -1887,12 +1868,12 @@ function salesCustomerOfNcr(r){
   const o=(DB.orders||[]).find(x=>x.num&&r.ref&&x.num.toLowerCase()===String(r.ref).trim().toLowerCase());
   return o?salesPartyOf(o):'';
 }
-/* A quote or an invoice opens here, on the same screen, in its own document
-   panel. Nothing jumps him to Production for a sales document: the work order
-   he makes from it is the only thing that lives on the production side. */
+/* A sales order opens here, on the same screen, in its own document panel.
+   Nothing jumps him to Production for a sales document: the work order he
+   makes from it is the only thing that lives on the production side. */
 function salesOrdersBox(){
   const filt=ui.pstage||null;
-  const all=(DB.orders||[]).filter(o=>o.type==='Quote'||o.type==='Invoice');
+  const all=(DB.orders||[]).filter(o=>o.type==='Sales Order');
   const rows=filt?all.filter(o=>pipelineStage(o)===filt):all;
   const cols=[{k:'num',label:'No',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
     {k:'type',label:'Type'},
@@ -1902,19 +1883,19 @@ function salesOrdersBox(){
     {k:'status',label:'Status'}];
   const sel=ui.sel.orders,cur=ui.draft.orders;
   /* A work order opened on the production tab must not follow him here. */
-  const curSale=(cur&&(cur.type==='Quote'||cur.type==='Invoice'))?cur:null;
+  const curSale=(cur&&cur.type==='Sales Order')?cur:null;
   const left=`<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section>
   <section class="panel"><div class="phead">Sales Orders</div><div class="pbody tight">
     <div class="kpis" style="margin-bottom:8px">
-      <div class="kpi"><b>${all.filter(o=>o.type==='Quote').length}</b><span>Quotes</span></div>
-      <div class="kpi"><b>${all.filter(o=>o.type==='Invoice').length}</b><span>Invoices</span></div>
-      <div class="kpi"><b>${all.filter(o=>o.type==='Invoice'&&o.status!=='Paid').length}</b><span>Invoices not paid</span></div></div>
+      <div class="kpi"><b>${all.length}</b><span>Sales orders</span></div>
+      <div class="kpi"><b>${all.filter(o=>o.status==='Accepted').length}</b><span>Accepted</span></div>
+      <div class="kpi"><b>${all.filter(o=>o.status!=='Accepted'&&o.status!=='Declined').length}</b><span>Still open</span></div></div>
     ${table('sales',cols,rows)}
-    <div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Quote">+ Quote</button><button class="btn sec" data-newo="Invoice">+ Invoice</button>
+    <div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Sales Order">+ Sales Order</button>
       ${filt?`<button class="btn sec" data-pstage-clear="1">Clear the stage filter</button>`:''}<span class="note">${rows.length} shown${filt?' · stage: '+esc(filt):''}</span></div>
-    <div class="note">What the customer buys: the quote he is given and the invoice he is sent, with the yarn, colour, recipe, machine and cone length on each. Click a row and the document opens here, with its Next step box. Work orders are the production side and live on the Orders tab; a quote becomes a work order with "Make Work Order" on the document.</div>
+    <div class="note">What the customer buys: the sales order, with the yarn, colour, recipe, machine and cone length on it. Click a row and the document opens here, with its Next step box. Work orders are the production side and live on the Orders tab; a sales order becomes a work order with "Make Work Order" on the document.</div>
   </div></section>`;
-  const right=curSale?orderDetail(curSale,sel==='new'):panel('Sales Document','<div class="empty">Select a quote or an invoice, or press + Quote / + Invoice</div>');
+  const right=curSale?orderDetail(curSale,sel==='new'):panel('Sales Document','<div class="empty">Select a sales order, or press + Sales Order</div>');
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
 /* VOC: what the customer reported - the customer complaints. A complaint is
@@ -2059,8 +2040,8 @@ function viewAdmin(){
   return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Roles','roles')}</div>${set}${data}`;
 }
 const SOON={Floor:'Dyeing and finishing board by week: machine rows, drag-and-drop rescheduling, work order cards, KPIs.',
-Orders:'Quotes, work orders, invoices and purchase orders, with shade, Orgatex recipe, machine and cone length on every order.',
-Pipeline:'Every order from quote to paid in one list, with counts per stage.',
+Orders:'Work orders, with shade, Orgatex recipe, machine and cone length on every order.',
+Pipeline:'Every sales order and work order from new to done in one list, with counts per stage.',
 Planning:'Projected yarn, dye and chemical balances against incoming work orders, and the purchase list that creates the purchase orders.',
 Ledger:'Money in and money out with categories, references and a monthly mini P&L.',
 Reports:'Profit and loss, monthly hours by person, and hours and labour by work centre.'};
@@ -2150,7 +2131,7 @@ function onClick(e){
   if(d.openorder){pick('orders',d.openorder);ui.tab='Suppliers';ui.stab='Purchase orders';render();return}
   if(d.ofilter){ui.ofilter=d.ofilter;render();return}
   if(d.newo){ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);
-    if(d.newo==='Quote'||d.newo==='Invoice'){ui.tab='Sales';ui.sstab='Sales Orders'}
+    if(d.newo==='Sales Order'){ui.tab='Sales';ui.sstab='Sales Orders'}
     else{ui.tab='Production';ui.ptab='Orders'}
     render();return}
   if(d.week){ui.weekOff=(ui.weekOff||0)+Number(d.week);render();return}
@@ -2194,7 +2175,7 @@ function onClick(e){
   else if(a==='te-del'){if(!ui.tesel){toast('Click a time entry first');return}if(!confirm('Delete this time entry?'))return;DB.timeEntries=(DB.timeEntries||[]).filter(t=>t.id!==ui.tesel);ui.tesel=null;save();render()}
   else if(a==='order-prev'||a==='order-next'){const inPO=ui.tab==='Suppliers',inSales=ui.tab==='Sales';
     const list=DB.orders.filter(o=>{if(inPO)return o.type==='Purchase Order';
-      if(inSales)return o.type==='Quote'||o.type==='Invoice';
+      if(inSales)return o.type==='Sales Order';
       const want=TYPEOF[ui.ofilter||'All'];return o.type!=='Purchase Order'&&(!want||o.type===want)});
     const i=list.findIndex(o=>o.id===ui.draft.orders.id);const j=a==='order-prev'?i-1:i+1;
     if(j<0||j>=list.length){toast('No more orders');return}
@@ -2309,14 +2290,7 @@ function onClick(e){
   else if(a==='order-del'){const o=ui.draft.orders;if(!confirm('Delete '+o.num+'?'))return;DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render()}
   else if(a==='to-wo'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;DB.orders.push(w);
     q.status='Accepted';DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Production';ui.ptab='Orders';render();toast('Work order '+w.num+' created')}
-  else if(a==='to-inv'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Invoice';w.num=nextNum('Invoice');w.status='Unpaid';w.payments=[];w.steps=[];DB.orders.push(w);
-    save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Sales';ui.sstab='Sales Orders';render();toast('Invoice '+w.num+' created')}
   else if(a==='wo-complete'){const o=ui.draft.orders;(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
-  else if(a==='pay-add'){const o=ui.draft.orders;const amt=num($('#pamt').value);if(!amt){toast('Enter an amount');return}
-    o.payments=o.payments||[];o.payments.push({date:$('#pdate').value,amount:amt,method:$('#pmeth').value});
-    if(o.type==='Invoice'){const bal=balOf(o);o.status=bal<=0.005?'Paid':(bal<orderTotal(o)?'Part paid':'Unpaid');
-      const c=byId(DB.customers,o.customer);DB.ledger.push({id:uid('l'),date:$('#pdate').value,dir:'In',cat:'Sales',party:o.customer,ref:o.num,amount:amt,method:$('#pmeth').value,notes:'Payment on invoice',customer:c?c.name:''})}
-    DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Payment recorded')}
   else if(a==='voc-new'){ui.sel.voc='new';
     ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',desc:'',action:'',closed:'',by:''};render()}
   else if(a==='voc-save'){const v=ui.draft.voc;if(!v)return;
@@ -2499,4 +2473,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-                </html>
+       </html>
