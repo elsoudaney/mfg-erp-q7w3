@@ -1209,6 +1209,30 @@ function viewOrders(){
 }
 function printOrder(o,skip){
   const s=DB.settings,p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
+  /* The printed sales order carries exactly what the screen shows: the party
+     block, the header fields, the lines and the notes. No summary box, no
+     recipe, no machine and no line picker. */
+  if(o.type==='Sales Order'){
+    const rows=(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);
+      return `<tr><td>${esc(it?it.name:'')}</td><td>${esc(l.desc||'')}</td><td class="num">${num(l.qty)}</td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td></tr>`}).join('')
+      ||`<tr><td colspan="4" style="text-align:center;padding:12px">No lines yet</td></tr>`;
+    const cell=(k,v)=>`<td style="width:50%;padding:4px 6px;vertical-align:top"><span style="color:#6b6b6b;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase">${esc(k)}</span><br><b>${esc(v||'')}</b></td>`;
+    $('#printdoc').innerHTML=`<div class="hdr"><div>${s.logo?`<img src="${s.logo}">`:''}
+        <h2 style="margin:6px 0 2px">${esc(s.company)}</h2>
+        <div>${esc(s.address||'')}</div><div>${esc(s.phone||'')} ${esc(s.email||'')}</div></div>
+      <div style="text-align:right"><div style="font-size:16px;font-weight:800;letter-spacing:.06em">SALES ORDER</div></div></div>
+      <div style="margin:0 0 10px"><b>BILL TO</b><br><b>${esc(p?p.name:'')}</b><br>${esc(p&&p.contact?p.contact:'')}${p&&p.phone?'<br>'+esc(p.phone):''}${p&&p.address?'<br>'+esc(p.address):''}</div>
+      <table style="margin-bottom:12px"><tbody>
+        <tr>${cell('Order No.',o.num)}${cell('Status',o.status)}</tr>
+        <tr>${cell('Date',fmtD(o.date))}${cell('Due',fmtD(o.due))}</tr>
+        <tr>${cell('Customer',p?p.name:'')}${cell('Yarn',o.yarn)}</tr>
+        <tr>${cell('Shade / Colour',o.shade)}${cell('Cone length',o.coneLength)}</tr>
+      </tbody></table>
+      <table><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th></tr></thead><tbody>${rows}</tbody></table>
+      ${o.notes?`<div style="margin-top:12px"><b>Notes</b><br>${esc(o.notes)}</div>`:''}`;
+    if(!skip)window.print();
+    return;
+  }
   $('#printdoc').innerHTML=`<div class="hdr"><div>${s.logo?`<img src="${s.logo}">`:''}
       <h2 style="margin:6px 0 2px">${esc(s.company)}</h2>
       <div>${esc(s.address||'')}</div><div>${esc(s.phone||'')} ${esc(s.email||'')}</div></div>
@@ -1217,7 +1241,7 @@ function printOrder(o,skip){
     <div class="ph">${esc(o.type)} ${esc(o.num)}</div>
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
-      <div><b>Details</b><br>Shade: ${esc(o.shade||'')}${o.type==='Sales Order'?'':`<br>Recipe: ${esc(o.recipe||'')}<br>Machine: ${esc(o.machine||'')}`}<br>Cone length: ${esc(o.coneLength||'')}</div></div>
+      <div><b>Details</b><br>Shade: ${esc(o.shade||'')}<br>Recipe: ${esc(o.recipe||'')}<br>Machine: ${esc(o.machine||'')}<br>Cone length: ${esc(o.coneLength||'')}</div></div>
     <table><thead><tr><th>Item</th><th class="num">Qty</th></tr></thead>
       <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td></tr>`}).join('')}</tbody></table>
     ${o.notes?`<p style="margin-top:12px">${esc(o.notes)}</p>`:''}`;
@@ -2308,6 +2332,15 @@ document.addEventListener('change',e=>{
   if(d.f&&d.f.startsWith('s:'))render();
 });
 load();
+/* Ctrl+P on an open order prints that order's sheet, not a blank page: the
+   print stylesheet shows only #printdoc, so fill it first when it is empty. */
+window.addEventListener('beforeprint',()=>{
+  const pd=document.getElementById('printdoc');
+  if(!pd||pd.innerHTML.trim())return;
+  const sel=ui.sel.orders;
+  const o=sel&&sel!=='new'?DB.orders.find(x=>x.id===sel):null;
+  if(o)printOrder(o,true);
+});
 /* The sample people and customers were seeded with no start date and no email,
    so those two columns came up empty on every sample row. Fill them once, and
    only for the sample records; anything he enters himself is left alone. */
@@ -2394,4 +2427,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-       </html>
+   </html>
