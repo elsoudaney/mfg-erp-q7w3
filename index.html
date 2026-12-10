@@ -1246,6 +1246,7 @@ function printOrder(o,skip){
         <tr>${cell('Order No.',o.num)}${cell('Status',o.status)}</tr>
         <tr>${cell('Date',fmtD(o.date))}${cell('Due',fmtD(o.due))}</tr>
         <tr>${cell('Customer',p?p.name:'')}${cell('Cone length',o.coneLength)}</tr>
+        <tr><td colspan="2" style="padding:4px 6px;vertical-align:top"><span style="color:#6b6b6b;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase">Edits carried into work orders</span><br><b>${num(o.editCount)||0}</b></td></tr>
       </tbody></table>
       <table><thead><tr><th>Yarn</th><th>Colour</th><th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>
       ${o.notes?`<div style="margin-top:12px"><b>Notes</b><br>${esc(o.notes)}</div>`:''}`;
@@ -1260,7 +1261,7 @@ function printOrder(o,skip){
     <div class="ph">${esc(o.type)} ${esc(o.num)}</div>
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
-      <div><b>Details</b><br>Colour: ${esc(orderShade(o))}<br>Recipe: ${esc((colourRecipe(orderShade(o),false)||{}).code||'')}${(colourRecipe(orderShade(o),false)||{}).shade?' \u2014 '+esc(colourRecipe(orderShade(o),false).shade):''}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.fromLine?', line '+o.fromLine:''):''}${o.fromSales?'<br>Edits carried: '+(num(o.syncCount)||0):''}</div></div>
+      <div><b>Details</b><br>Colour: ${esc(orderShade(o))}<br>Recipe: ${esc((colourRecipe(orderShade(o),false)||{}).code||'')}${(colourRecipe(orderShade(o),false)||{}).shade?' \u2014 '+esc(colourRecipe(orderShade(o),false).shade):''}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.fromLine?', line '+o.fromLine:''):''}${o.fromSales?'<br>Edits carried: '+linkedEditCount(o):''}</div></div>
     <table><thead><tr><th>Item</th><th class="num">Qty (cones)</th><th>Cone length (m)</th></tr></thead>
       <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('')}</tbody></table>
     ${(o.steps||[]).length?`<div style="margin-top:12px"><b>Operations</b></div><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`:''}
@@ -1668,10 +1669,21 @@ function syncFromSales(so){
     if(before===after)return;
     w.lines=[next];w.customer=so.customer;w.date=so.date;w.shade=next.shade;w.yarn=next.yarn;
     const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;
-    w.syncCount=(num(w.syncCount)||0)+1;
     moved++;
   });
+  /* One edit is one edit: the counter lives on the sales order, and every work
+     order linked to it shows that same number. */
+  if(moved){
+    so.editCount=(num(so.editCount)||0)+1;
+    (DB.orders||[]).forEach(w=>{if(w.type==='Work Order'&&w.fromSales===so.id)w.syncCount=so.editCount;});
+  }
   return moved;
+}
+/* The count a work order shows is its sales order's count. If that sales order
+   is gone, the work order keeps the last number it was given. */
+function linkedEditCount(o){
+  const so=o&&o.fromSales?byId(DB.orders,o.fromSales):null;
+  return so?(num(so.editCount)||0):(num(o&&o.syncCount)||0);
 }
 function lineYC(l){
   const it=byId(DB.items,l.item);
@@ -1757,7 +1769,7 @@ function orderDetail(o,isNew){
       <button class="btn" data-act="order-save">Save</button>
       ${isNew?'':'<button class="btn del" data-act="order-del">Delete</button>'}
       <button class="btn sec" data-act="order-prev">◀ Prev</button><button class="btn sec" data-act="order-next">Next ▶</button>
-      <span class="note" style="margin-left:auto;display:flex;gap:8px;align-items:center">${o.type==='Work Order'&&o.fromSales?`<span class="tag" title="Edits carried into this work order from its sales order">Edits ${num(o.syncCount)||0}</span>`:''}<span>${esc(o.num)}</span></span></div>
+      <span class="note" style="margin-left:auto;display:flex;gap:8px;align-items:center">${o.type==='Sales Order'?`<span class="tag" title="Edits on this sales order that were carried into its work orders">Edits ${num(o.editCount)||0}</span>`:''}${o.type==='Work Order'&&o.fromSales?`<span class="tag" title="Edits on the sales order this work order is linked to">Edits ${linkedEditCount(o)}</span>`:''}<span>${esc(o.num)}</span></span></div>
     <div class="pbody">
       <div class="doc">
         <div class="dochead">
@@ -2782,7 +2794,7 @@ function onClick(e){
       const w=JSON.parse(JSON.stringify(q));
       w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];
       w.lines=[JSON.parse(JSON.stringify(l))];w.lines[0].unit='';w.lines[0].wo='';
-      w.fromSales=q.id;w.fromLine=idx+1;w.syncCount=0;
+      w.fromSales=q.id;w.fromLine=idx+1;w.syncCount=num(q.editCount)||0;
       w.shade=l.shade||q.shade||'';w.yarn=l.yarn||q.yarn||'';
       const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;
       DB.orders.push(w);l.wo=w.id;made.push(w.num);
