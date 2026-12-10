@@ -1270,9 +1270,10 @@ function printOrder(o,skip){
     <div class="ph">${esc(o.type)} ${esc(o.num)}</div>
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
-      <div><b>Details</b><br>Shade: ${esc(orderShade(o))}<br>Recipe: ${esc(o.recipe||'')}<br>Machine: ${esc(o.machine||'')}<br>Cone length: ${esc(o.coneLength||'')}</div></div>
-    <table><thead><tr><th>Item</th><th class="num">Qty</th></tr></thead>
-      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td></tr>`}).join('')}</tbody></table>
+      <div><b>Details</b><br>Colour: ${esc(orderShade(o))}<br>Recipe: ${esc((colourRecipe(orderShade(o),false)||{}).code||'')}${(colourRecipe(orderShade(o),false)||{}).shade?' \u2014 '+esc(colourRecipe(orderShade(o),false).shade):''}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.fromLine?', line '+o.fromLine:''):''}</div></div>
+    <table><thead><tr><th>Item</th><th class="num">Qty (cones)</th><th>Cone length (m)</th></tr></thead>
+      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('')}</tbody></table>
+    ${(o.steps||[]).length?`<div style="margin-top:12px"><b>Operations</b></div><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`:''}
     ${o.notes?`<p style="margin-top:12px">${esc(o.notes)}</p>`:''}`;
   if(!skip)window.print();
 }
@@ -1718,7 +1719,7 @@ function orderDetail(o,isNew){
   /* The add row is the last row of the same table: the yarn and the colour in
      the Item Name cell, then quantity, unit, cone length and description, with
      the + in the actions cell. Enter anywhere in the row adds the line. */
-  const addCells=o.type==='Sales Order'
+  const addCells=o.type!=='Purchase Order'
     ? `<td><select id="oline"><option value=""></option>${(DB.productTypes||[]).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></td>
       <td><select id="olshade"><option value=""></option>${shadesList().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></td>
       <td class="num"><input id="olqty" type="number" value="" step="any" style="width:70px" title="Number of cones"></td>
@@ -1760,7 +1761,9 @@ function orderDetail(o,isNew){
             <div class="docsmall">${esc(p&&p.contact?p.contact:'')} ${esc(p&&p.phone?p.phone:'')}</div>
             <div class="form" style="margin-top:10px">
               ${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
-              ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}
+              ${fld('Date','date',o.date,{type:'date'})}${o.type==='Work Order'
+                ?`<div class="fld"><label>Due (last scheduled day)</label><input value="${esc(fmtD(o.due)||'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Comes from the operations below"></div>`
+                :fld('Due','due',o.due,{type:'date'})}
               ${isPO?'':`${o.type==='Sales Order'?'':`<div class="fld"><label>Colour (comes from the lines)</label><input value="${esc(orderShade(o)||'no colour on the lines yet')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               <div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(orderShade(o),false)?((colourRecipe(orderShade(o),false).code||'')+' — '+colourRecipe(orderShade(o),false).shade):'set the colour on a line first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               ${fld('Machine','machine',o.machine,{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}`}
@@ -1772,16 +1775,13 @@ function orderDetail(o,isNew){
             ${meta('Date',fmtD(o.date))}
             ${meta('Due date',fmtD(o.due))}
             ${meta('Status',o.status)}
-            ${isPO?'':`${meta('Shade',orderShade(o))}
-            ${meta('Recipe',o.recipe||'')}
-            ${meta('Machine',o.machine||'')}
-            ${meta('Cone length',o.coneLength||'')}`}</div>`}
+            </div>`}
         </div>
         <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':'<th>Item Name</th>'}<th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th><th>Due</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td><td>${esc(fmtD(w.due))}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
-        ${o.fromSales?`<div class="note">Made from sales order ${esc((byId(DB.orders,o.fromSales)||{}).num||'')}${o.fromLine?', line '+o.fromLine:''}.</div>`:''}
-        ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
+        ${o.fromSales?`<div class="note">Made from sales order <b data-openso="${esc(o.fromSales)}" style="cursor:pointer;color:var(--acc-t)" title="Open the sales order">${esc((byId(DB.orders,o.fromSales)||{}).num||'')}</b>${o.fromLine?', line '+o.fromLine:''}. Press the number to open it.</div>`:''}
+        ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr${s.done?' style="opacity:.75"':''}><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td></tr>`}).join('')}</tbody></table></div>`:''}
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
         </div>
@@ -1790,8 +1790,11 @@ function orderDetail(o,isNew){
         <div class="panel" style="container-type:normal"><div class="phead">Next step</div><div class="pbody">
           <div class="btns" style="flex-direction:column">
             ${isNew?'':'<button class="btn sec" data-act="order-email">Email</button>'}
-            ${o.type==='Work Order'&&!isNew?'<button class="btn sec" data-act="wo-schedule">Schedule</button><button class="btn sec" data-act="wo-release">Release</button><button class="btn sec" data-act="wo-start">Start</button><button class="btn sec" data-act="wo-stepdone">Step Done</button>':''}
-            ${o.type==='Work Order'&&!isNew?'<button class="btn sec" data-act="wo-complete">Complete</button>':''}
+            ${o.type==='Work Order'&&!isNew?`<button class="btn sec" data-act="wo-schedule">Schedule</button>
+              <button class="btn sec" data-act="wo-release"${['Released','In progress','Done'].includes(o.status)?' disabled':''}>Release</button>
+              <button class="btn sec" data-act="wo-start"${['In progress','Done'].includes(o.status)?' disabled':''}>Start</button>
+              <button class="btn sec" data-act="wo-stepdone"${(o.steps||[]).length&&o.status!=='Done'?'':' disabled'}>Step Done</button>
+              <button class="btn sec" data-act="wo-complete"${o.status==='Done'?' disabled':''}>Complete</button>`:''}
             ${o.type==='Sales Order'&&!isNew?'<button class="btn sec" data-act="to-wo">Make Work Order</button>':''}
             <button class="btn sec" data-act="order-print">Print</button>
           </div></div></div>
@@ -2475,7 +2478,7 @@ function viewProduction(){
   return tabs+viewFloor();
 }
 function onClick(e){
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-soboard],[data-poboard],[data-bweek],[data-bdrop]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso]');
   if(!t)return;const d=t.dataset;
   if(d.tab){guardThen(()=>{ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render()});return}
   if(d.ptab){guardThen(()=>{ui.ptab=d.ptab;render()});return}
@@ -2521,6 +2524,7 @@ function onClick(e){
   if(d.week!==undefined){const w=Number(d.week);ui.weekOff=w===0?0:(ui.weekOff||0)+w;render();return}
   if(d.bweek!==undefined){const k=d.bk||'so',w=Number(d.bweek);ui.bweek=ui.bweek||{so:0,po:0};ui.bweek[k]=w===0?0:(ui.bweek[k]||0)+w;render();return}
   if(d.openorder){pick('orders',d.openorder);ui.tab='Production';ui.ptab='Orders';render();return}
+  if(d.openso){pick('orders',d.openso);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
   if(d.soboard!==undefined||d.poboard!==undefined){ui.boardPick=d.soboard!==undefined?d.soboard:d.poboard;render();return}
   if(d.bar){ui.boardWO=d.bar;render();return}
   if(d.boardwo!==undefined){if(ui.boardWO){pick('orders',ui.boardWO);ui.tab='Production';ui.ptab='Orders';render()}else toast('Click a bar on the board first');return}
@@ -2699,7 +2703,7 @@ function onClick(e){
     if(o.type==='Purchase Order'){const it=byId(DB.items,v);
       if(!it){toast('Link a material to this supplier first');return}
       o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,desc:($('#oldescnew')||{}).value||'',price:num(it.price)||num(it.cost)||0});ui.editLine=null;commitOrder();render();return}
-    if(o.type==='Sales Order'){
+    if(o.type!=='Purchase Order'){
       const sh=($('#olshade')||{}).value||'';
       if(!sh){toast('Choose the colour first');return}
       const it=pairItem(v,sh,true);
@@ -2709,10 +2713,7 @@ function onClick(e){
       if(!(qn>0)){toast('Enter how many cones');return}
       if(!cn){toast('Choose the cone length for this line');return}
       o.lines.push({item:it.id,yarn:v,shade:sh,qty:qn,unit:'',cone:cn,desc:ds,price:num(it.price)||0});ui.editLine=null;commitOrder();render();return}
-    if(!o.shade){toast('Choose the colour first');return}
-    const it=pairItem(v,o.shade,true);
-    if(!it){toast('Choose the yarn first');return}
-    o.lines.push({item:it.id,yarn:v,shade:o.shade,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||0});commitOrder();render()}
+    toast('Choose the yarn and the colour of the line');return}
   else if(a==='order-save'){const o=ui.draft.orders;
     const isPOs=o.type==='Purchase Order';
     if(!(isPOs?o.supplier:o.customer)){toast(isPOs?'Choose the supplier before saving':'Choose the customer before saving');return}
@@ -2729,7 +2730,7 @@ function onClick(e){
       ['num','status','yarn','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
       if(o.type==='Work Order')o.shade=orderShade(o);
       const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
-      if(o.type==='Work Order'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
+      if(o.type==='Work Order'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(o.status==='Done')(o.steps||[]).forEach(st=>st.done=true)}
       if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
       ui.draft.orders=JSON.parse(JSON.stringify(o));save();clearDirty();render();toast('Saved');
     };
