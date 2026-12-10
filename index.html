@@ -1032,6 +1032,7 @@ function deleteBlockers(it){
   return why;
 }
 const ICON={
+Production:'<path d="M3 21V9l6 3V9l6 3V4h3l3 3v14z"/><path d="M7 17h2M12 17h2M17 17h2"/>',
 Floor:'<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
 Orders:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
 Pipeline:'<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',
@@ -1046,11 +1047,14 @@ Products:'<rect x="3" y="4" width="8" height="16" rx="1"/><path d="M14 7h7M14 12
 Recipes:'<path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5"/><circle cx="9" cy="14" r="2"/><path d="M11 14h6"/>',
 QMS:'<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
 Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
-const TABS=['Floor','Orders','Planning','Stock','Products','Suppliers','Customers','People','Reports','QMS','Admin'];
+/* Floor, Orders and Planning are sub-tabs of Production now. A tab saved by an
+   older build is folded into the right sub-tab instead of leaving a dead screen. */
+const SUB_TAB={Floor:'Floor',Orders:'Orders',Planning:'Planning',Pipeline:'Orders'};
+const TABS=['Production','Stock','Products','Suppliers','Customers','People','Reports','QMS','Admin'];
 /* The tab's record stays 'Suppliers' (saved screens and links use it); the
    name on the rail is what he reads. */
 const TAB_LABEL={Suppliers:'Purchasing',Customers:'Sales'};
-const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,pnext:0};
+const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,ptab:null,pnext:0};
 function table(id,cols,rows,opts={}){
   const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
   let r=rows.filter(x=>!q||(qf==='*'?cols:cols.filter(c=>c.k===qf)).some(c=>String(c.get?c.get(x):x[c.k]).toLowerCase().includes(q)));
@@ -2056,11 +2060,12 @@ function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</
 /* ---------- shell ---------- */
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
-  const VIEWS={Stock:viewStock,Customers:viewSales,Suppliers:viewSuppliers,QMS:viewQMS,Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Planning:viewPlanning,Reports:viewReports,Products:viewProducts};
+  const VIEWS={Stock:viewStock,Customers:viewSales,Suppliers:viewSuppliers,QMS:viewQMS,Admin:viewAdmin,People:viewPeople,Production:viewProduction,Reports:viewReports,Products:viewProducts};
   /* A tab saved by an older build may no longer exist (Pipeline now lives on
      the Orders screen). Fall back instead of leaving the screen dead. */
   if(ui.tab==='Recipes')ui.tab='Products';
-  if(!VIEWS[ui.tab]){ui.tab='Orders';try{localStorage.setItem('mfgerp.tab','Orders')}catch(e){}}
+  if(SUB_TAB[ui.tab]){ui.ptab=SUB_TAB[ui.tab];ui.tab='Production';try{localStorage.setItem('mfgerp.tab','Production')}catch(e){}}
+  if(!VIEWS[ui.tab]){ui.tab='Production';ui.ptab=ui.ptab||'Floor';try{localStorage.setItem('mfgerp.tab','Production')}catch(e){}}
   let v;
   try{v=VIEWS[ui.tab]();}
   catch(err){
@@ -2094,19 +2099,28 @@ const DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock
   :(ui.tab==='Customers'&&(ui.sstab||'Customers')==='VOC')?ui.draft.voc
   :(ui.tab==='QMS'?((ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs)
   :(ui.tab==='Suppliers'&&ui.stab==='Purchase orders')?ui.draft.orders
+  :(ui.tab==='Production'&&(ui.ptab||'Floor')==='Orders')?ui.draft.orders
   :ui.draft[ui.tab.toLowerCase()]);
+function viewProduction(){
+  const tab=ui.ptab||'Floor';
+  const tabs=`<div class="tabs">${['Floor','Orders','Planning'].map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  if(tab==='Orders')return tabs+viewOrders();
+  if(tab==='Planning')return tabs+viewPlanning();
+  return tabs+viewFloor();
+}
 function onClick(e){
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
+  if(d.ptab){ui.ptab=d.ptab;render();return}
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
   if(d.act==='notice-hide'){loadNotice=null;render();return}
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
   if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='yarns'){ui.ynew=false;ui.ysel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}
-    if(id==='sales'){pick('orders',rid);ui.tab='Orders';render();return}
+    if(id==='sales'){pick('orders',rid);ui.tab='Production';ui.ptab='Orders';render();return}
     if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
-      ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
+      ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Production';ui.ptab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){const it=D();it.bom.splice(+d.bomdel,1);commitStock();render();return}
@@ -2127,10 +2141,10 @@ function onClick(e){
   if(d.sstab){ui.sstab=d.sstab;render();return}
   if(d.openorder){pick('orders',d.openorder);ui.tab='Suppliers';ui.stab='Purchase orders';render();return}
   if(d.ofilter){ui.ofilter=d.ofilter;render();return}
-  if(d.newo){ui.tab='Orders';ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);render();return}
+  if(d.newo){ui.tab='Production';ui.ptab='Orders';ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);render();return}
   if(d.week){ui.weekOff=(ui.weekOff||0)+Number(d.week);render();return}
   if(d.bar){ui.boardWO=d.bar;render();return}
-  if(d.boardwo!==undefined){if(ui.boardWO){pick('orders',ui.boardWO);ui.tab='Orders';render()}else toast('Click a bar on the board first');return}
+  if(d.boardwo!==undefined){if(ui.boardWO){pick('orders',ui.boardWO);ui.tab='Production';ui.ptab='Orders';render()}else toast('Click a bar on the board first');return}
   if(d.rmonth){const b=(ui.rmonth||today()).slice(0,7);const x=new Date(b+'-01T12:00:00');x.setMonth(x.getMonth()+Number(d.rmonth));ui.rmonth=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');render();return}
   if(d.tesel){ui.tesel=d.tesel;render();return}
   if(d.oldel!==undefined){const o=ui.draft.orders;o.lines.splice(+d.oldel,1);commitOrder();render();return}
@@ -2281,9 +2295,9 @@ function onClick(e){
     ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Saved')}
   else if(a==='order-del'){const o=ui.draft.orders;if(!confirm('Delete '+o.num+'?'))return;DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render()}
   else if(a==='to-wo'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;DB.orders.push(w);
-    q.status='Accepted';DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Orders';render();toast('Work order '+w.num+' created')}
+    q.status='Accepted';DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Production';ui.ptab='Orders';render();toast('Work order '+w.num+' created')}
   else if(a==='to-inv'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));w.id=uid('o');w.type='Invoice';w.num=nextNum('Invoice');w.status='Unpaid';w.payments=[];w.steps=[];DB.orders.push(w);
-    save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Orders';render();toast('Invoice '+w.num+' created')}
+    save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Production';ui.ptab='Orders';render();toast('Invoice '+w.num+' created')}
   else if(a==='wo-complete'){const o=ui.draft.orders;(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
   else if(a==='pay-add'){const o=ui.draft.orders;const amt=num($('#pamt').value);if(!amt){toast('Enter an amount');return}
     o.payments=o.payments||[];o.payments.push({date:$('#pdate').value,amount:amt,method:$('#pmeth').value});
@@ -2388,7 +2402,7 @@ document.addEventListener('change',e=>{
   if(d.crlid!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;save();render()}return}
   if(d.crlu!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;save();render()}return}
   if(d.f==='supplier'&&ui.tab==='Suppliers'&&ui.stab==='Purchase orders'){render();return}
-  if(d.f==='shade'&&ui.tab==='Orders'){const r=colourRecipe(e.target.value,false);if(ui.draft.orders)ui.draft.orders.recipe=r?(r.code||''):'';render();return}
+  if(d.f==='shade'&&ui.tab==='Production'&&(ui.ptab||'Floor')==='Orders'){const r=colourRecipe(e.target.value,false);if(ui.draft.orders)ui.draft.orders.recipe=r?(r.code||''):'';render();return}
   if(d.pack!==undefined){render();return}
   if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade','ptype'].includes(d.f)))render();
   if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
@@ -2467,9 +2481,9 @@ upgradeSampleRouting();
   }
 });
 save();
-const h=decodeURIComponent(location.hash.slice(1)).split('/');if(h[0]==='Pipeline')h[0]='Orders';if(TABS.includes(h[0])){ui.tab=h[0];if(h[1]&&h[0]==='Stock'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}if(h[0]==='Orders'&&h[1]){const o=DB.orders.find(x=>x.num===h[1]);if(o){ui.tab='Orders';pick('orders',o.id);if(h[2]==='print'){document.body.classList.add('pv');setTimeout(()=>{printOrder(o,true)},50)}}}
-if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCase();if(h[1]&&(k==='customers'||k==='suppliers')){const p=DB[k].find(x=>x.name===h[1]);if(p)pick(k,p.id)}}}
+const h=decodeURIComponent(location.hash.slice(1)).split('/');if(SUB_TAB[h[0]]){ui.ptab=SUB_TAB[h[0]];h[0]='Production'}if(TABS.includes(h[0])){ui.tab=h[0];if(h[1]&&h[0]==='Stock'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}if(h[0]==='Production'&&h[1]&&(ui.ptab||'Floor')==='Orders'){const o=DB.orders.find(x=>x.num===h[1]);if(o){pick('orders',o.id);if(h[2]==='print'){document.body.classList.add('pv');setTimeout(()=>{printOrder(o,true)},50)}}}}
+if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();const p=DB[k].find(x=>x.name===h[1]);if(p)pick(k,p.id)}
 render();
 </script>
 </body>
-          </html>
+   </html>
