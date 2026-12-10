@@ -1625,10 +1625,10 @@ function coloursBox(){
   const list=DB.colours||[];
   const cur=(ui.csel!==undefined&&list[ui.csel])?ui.csel:(list.length?0:-1);
   const shade=list[cur]||'';
-  const rows=list.map((c,i)=>{const r=colourRecipe(c,false);
-    return {id:String(i),name:c,code:r?(r.code||''):'',dyes:r?(r.lines||[]).length:0,
+  const rows=list.map((c,i)=>{const r=colourRecipe(c,false);const cu=r&&r.customer?byId(DB.customers,r.customer):null;
+    return {id:String(i),name:c,code:r?(r.code||''):'',customer:cu?cu.name:'',dyes:r?(r.lines||[]).length:0,
       products:(DB.items||[]).filter(it=>it.type==='Finished product'&&rkey(it.shade)===rkey(c)).length}});
-  const cols=[{k:'name',label:'Colour'},{k:'code',label:'Code'},
+  const cols=[{k:'name',label:'Colour'},{k:'code',label:'Code'},{k:'customer',label:'Customer Code'},
               {k:'dyes',label:'Dyes',num:true},{k:'products',label:'Products',num:true}];
   if(cur>=0)ui.sel.colours=String(cur);
   const nameField=shade?`<div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div>`:'';
@@ -1669,6 +1669,7 @@ function colourRecipeHtml(it){
   return `<div class="h2" style="margin-top:2px">Dye recipe — ${esc(r.shade)}${r.code?' ('+esc(r.code)+')':''}</div>
     <div class="note">The colour carries the recipe. Every product dyed <b style="color:var(--acc-t)">${esc(r.shade)}</b> takes these quantities whichever yarn it is made from: change it once here and all ${used.length} product${used.length===1?'':'s'} in this colour follow. Only dyes and chemicals go in a recipe; the yarn, cones and boxes are the product's own components, below.</div>
     <div class="form" style="margin-top:10px"><div class="fld"><label>Colour code *</label><input data-crcode="1" value="${esc(r.code||'')}" placeholder="for example G11001"></div>
+      <div class="fld"><label>Customer Code</label><select data-crcust="1"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${r.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Quantities are per 1</label><select data-crunit="1">${['kg','g','t','L'].map(u=>`<option value="${u}"${u===(r.unit||'kg')?' selected':''}>${esc(u)}</option>`).join('')}</select></div></div>
     <div class="scroll"><table><thead><tr><th>Dye or chemical</th><th class="num">Qty / 1 ${esc(r.unit||'kg')}</th><th>Unit</th><th class="num">In stock unit</th><th class="num">Per 1 ${esc(pu)}</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="6" style="text-align:center;padding:12px">No dyes yet - add the first one below</td></tr>'}</tbody></table></div>
     <div class="mini"><select id="critem">${dyes.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input id="crqty" type="number" value="1" step="any" style="max-width:80px"><button class="btn" data-act="cr-add">Add dye or chemical</button></div>
@@ -2321,6 +2322,7 @@ document.addEventListener('input',e=>{
   else if(d.oldesc!==undefined){ui.draft.orders.lines[+d.oldesc].desc=t.value;return}
   else if(d.bomq!==undefined)D().bom[+d.bomq].qty=num(t.value);
   else if(d.crcode!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.code=t.value;save()}}
+  else if(d.crcust!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.customer=t.value;save();render()}}
   else if(d.crlq!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlq]){r.lines[+d.crlq].qty=num(t.value);save()}}
   else if(d.pack!==undefined){const o=D();o.pack=o.pack||{};const v=num(t.value);if(v>0)o.pack[d.pack]=v;else delete o.pack[d.pack]}
   else if(d.rth!==undefined)D().routing[+d.rth].hours=num(t.value);
