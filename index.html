@@ -1217,7 +1217,7 @@ function printOrder(o,skip){
     <div class="ph">${esc(o.type)} ${esc(o.num)}</div>
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
-      <div><b>Details</b><br>Shade: ${esc(o.shade||'')}<br>Recipe: ${esc(o.recipe||'')}<br>Machine: ${esc(o.machine||'')}<br>Cone length: ${esc(o.coneLength||'')}</div></div>
+      <div><b>Details</b><br>Shade: ${esc(o.shade||'')}${o.type==='Sales Order'?'':`<br>Recipe: ${esc(o.recipe||'')}<br>Machine: ${esc(o.machine||'')}`}<br>Cone length: ${esc(o.coneLength||'')}</div></div>
     <table><thead><tr><th>Item</th><th class="num">Qty</th></tr></thead>
       <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td></tr>`}).join('')}</tbody></table>
     ${o.notes?`<p style="margin-top:12px">${esc(o.notes)}</p>`:''}`;
@@ -1516,8 +1516,8 @@ function orderDetail(o,isNew){
                     :fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1,full:1})}
               ${isPO?'':`${fld('Yarn','yarn',o.yarn,{opts:DB.productTypes,blank:1,add:addListButton('productTypes','yarn')})}
               ${fld('Shade / Colour','shade',o.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
-              <div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(o.shade,false)?((colourRecipe(o.shade,false).code||'')+' — '+colourRecipe(o.shade,false).shade):'choose the colour first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
-              ${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}
+              ${o.type==='Sales Order'?'':`<div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(o.shade,false)?((colourRecipe(o.shade,false).code||'')+' — '+colourRecipe(o.shade,false).shade):'choose the colour first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
+              ${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}`}
               ${fld('Cone Length','coneLength',o.coneLength)}`}
             </div>
           </div>
@@ -2394,4 +2394,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-       </html>
+         </html>
