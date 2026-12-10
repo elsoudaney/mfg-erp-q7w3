@@ -1509,6 +1509,13 @@ function orderDetail(o,isNew){
       <td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td>
       <td>${esc(ucode(l.unit||(it?it.unit:'pc')))}</td>
       <td><button class="clr" data-oldel="${i}">✕</button></td></tr>`}).join('');
+  /* The row under the lines table. A sales order picks the yarn, the colour,
+     the quantity and its unit there and presses Add Item; a purchase order
+     and a work order keep their own row. */
+  const soRow=`<div class="mini" style="margin-top:6px"><select id="oline">${(DB.productTypes||[]).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select><select id="olshade"><option value=""></option>${shadesList().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select><input id="olqty" type="number" value="1" step="any" style="max-width:80px" title="Required quantity"><select id="olunit">${unitCodes().map(u=>`<option value="${esc(u)}"${u==='kg'?' selected':''}>${esc(u)}</option>`).join('')}</select><button class="btn" data-act="line-add">Add Item</button>\n          <span class="note">${(o.lines||[]).length} lines · the yarn and the colour together are the product</span></div>`;
+  const otherRow=`        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
+          <span class="note">${(o.lines||[]).length} lines · ${isPO?(poSup?'the materials he buys from '+esc(poSup.name):'choose the supplier first, then its materials can be added'):'the yarn above plus the colour is the product'}</span></div>`;
+  const lineRow=o.type==='Sales Order'?soRow:otherRow;
   const meta=(label,val)=>`<div class="mrow"><span>${esc(label)}</span><b>${esc(val)}</b></div>`;
   return `<section class="panel"><div class="phead">${isNew?'New '+o.type:esc(o.type)+' '+esc(o.num)}</div>
     <div class="toolbar">
@@ -1538,8 +1545,8 @@ function orderDetail(o,isNew){
               ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}
               ${isPO?fld('Supplier','supplier',o.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),req:1,full:1})
                     :fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1,full:1})}
-              ${isPO?'':`${fld('Yarn','yarn',o.yarn,{opts:DB.productTypes,blank:1,add:addListButton('productTypes','yarn')})}
-              ${fld('Shade / Colour','shade',o.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
+              ${isPO?'':`${o.type==='Sales Order'?'':`${fld('Yarn','yarn',o.yarn,{opts:DB.productTypes,blank:1,add:addListButton('productTypes','yarn')})}
+              ${fld('Shade / Colour','shade',o.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}`}
               ${o.type==='Sales Order'?'':`<div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(o.shade,false)?((colourRecipe(o.shade,false).code||'')+' — '+colourRecipe(o.shade,false).shade):'choose the colour first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               ${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}`}
               ${fld('Cone Length','coneLength',o.coneLength)}`}
@@ -1558,8 +1565,7 @@ function orderDetail(o,isNew){
         <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th></th></tr></thead>
           <tbody>${lines||`<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
-        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
-          <span class="note">${(o.lines||[]).length} lines · ${isPO?(poSup?'the materials he buys from '+esc(poSup.name):'choose the supplier first, then its materials can be added'):'the yarn above plus the colour is the product'}</span></div>
+        ${lineRow}
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
         </div>
@@ -2215,6 +2221,13 @@ function onClick(e){
     if(o.type==='Purchase Order'){const it=byId(DB.items,v);
       if(!it){toast('Link a material to this supplier first');return}
       o.lines.push({item:it.id,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||num(it.cost)||0});commitOrder();render();return}
+    if(o.type==='Sales Order'){
+      const sh=($('#olshade')||{}).value||'';
+      if(!sh){toast('Choose the colour first');return}
+      const it=pairItem(v,sh,true);
+      if(!it){toast('Choose the yarn first');return}
+      const un=($('#olunit')||{}).value||it.unit||'kg';
+      o.lines.push({item:it.id,yarn:v,shade:sh,qty:num($('#olqty').value)||1,unit:un,price:num(it.price)||0});commitOrder();render();return}
     if(!o.shade){toast('Choose the colour first');return}
     const it=pairItem(v,o.shade,true);
     if(!it){toast('Choose the yarn first');return}
@@ -2427,4 +2440,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-   </html>
+</html>
