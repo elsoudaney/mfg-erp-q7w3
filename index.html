@@ -2309,6 +2309,16 @@ document.addEventListener('change',e=>{
   if(d.f&&d.f.startsWith('s:'))render();
 });
 load();
+/* The sample people and customers were seeded with no start date and no email,
+   so those two columns came up empty on every sample row. Fill them once, and
+   only for the sample records; anything he enters himself is left alone. */
+if(DB.settings.sampleMode==='Yes'){
+  const SAMP_START=['2023-02-01','2023-02-01','2024-06-15','2022-09-01','2022-09-01','2023-11-05','2021-04-01','2024-01-10'];
+  let filled=false;
+  (DB.employees||[]).forEach((e,i)=>{if(!e.start&&/^Sample /.test(e.name)){e.start=SAMP_START[i%SAMP_START.length];filled=true}});
+  (DB.customers||[]).forEach((c,i)=>{if(!c.email&&/^Sample /.test(c.name)){c.email='buyer'+(i+1)+'@example.com';filled=true}});
+  if(filled)save();
+}
 /* One-time upgrade of the sample routing: Dyeing, Lab (shade acceptance),
    Wringing & Drying, Winding, Lab (final yarn and colour test), Lubrication,
    Inspection & Packing. It only touches the seeded finished products
@@ -2385,4 +2395,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-   </html>
+       </html>
