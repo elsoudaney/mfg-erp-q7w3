@@ -1641,7 +1641,7 @@ function orderDetail(o,isNew){
   const addCells=o.type==='Sales Order'
     ? `<td><div class="pairpicks"><select id="oline">${(DB.productTypes||[]).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select><select id="olshade"><option value=""></option>${shadesList().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></div></td>
       <td class="num"><input id="olqty" type="number" value="1" step="any" style="width:70px" title="Number of cones"></td>
-      <td>${conePick(o.coneLength||'','id="olcone"')}</td>
+      <td>${conePick('','id="olcone"')}</td>
       <td><input id="oldescnew" placeholder="Description"></td>
       <td class="acts"><button class="btn" data-act="line-add" title="Add this line">+</button></td>`
     : `<td><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select></td>
@@ -2172,7 +2172,7 @@ function viewAdmin(){
   const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
-  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Cone Lengths','coneLengths','Cone length is metres of thread per cone: type a number, for example 5000, and the order shows it as 5000 m. Old entries that read like 1.2 kg are kept as they are and stay selectable.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}</div>${set}${data}`;
+  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Cone Lengths','coneLengths','Cone length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}</div>${set}${data}`;
 }
 /* ---------- shell ---------- */
 function render(){
@@ -2568,19 +2568,17 @@ window.addEventListener('beforeprint',()=>{
   const o=sel&&sel!=='new'?DB.orders.find(x=>x.id===sel):null;
   if(o)printOrder(o,true);
 });
-/* Cone lengths became a list and a per-line value. The list starts from every
-   cone length already used anywhere in the app, and an order that still holds
-   the old header cone length hands it to its lines instead of losing it. */
+/* Cone length is metres of thread per cone now, in multiples of 1000, so the
+   Admin list is rebuilt once with 1000 to 20000 metres. Old weight entries are
+   dropped from the list only: a line that already holds one keeps showing it
+   until he edits that line, and nothing stored is blanked. */
 (function(){
   DB.coneLengths=DB.coneLengths||[];
-  let added=false;
-  const add=v=>{const s=String(v||'').trim();if(s&&!DB.coneLengths.some(x=>String(x).toLowerCase()===s.toLowerCase())){DB.coneLengths.push(s);added=true}};
-  (DB.orders||[]).forEach(o=>{add(o.coneLength);(o.lines||[]).forEach(l=>{
-    add(l.cone);
-    if(!l.cone&&o.coneLength&&o.type==='Sales Order'){l.cone=o.coneLength;added=true}
-  })});
-  if(!DB.coneLengths.length){['1.2 kg','1.5 kg','2 kg'].forEach(v=>DB.coneLengths.push(v));added=true}
-  if(added)save();
+  if(DB.settings.coneMetres!==true){
+    DB.coneLengths=[];
+    for(let m=1000;m<=20000;m+=1000)DB.coneLengths.push(String(m));
+    DB.settings.coneMetres=true;save();
+  }
 })();
 /* Yarn categories are their own list now, not the item categories. Any yarn
    that already carries a category keeps it: the value is copied into the new
