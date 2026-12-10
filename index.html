@@ -648,11 +648,6 @@ function seed(){
       {id:uid('n'),date:'2026-12-08',source:'Lab',ref:'WO-2211',severity:'Major',status:'Under review',desc:'Navy lot came out lighter than the approved standard on the second cone',action:'Re-check the dye recipe for Navy and the yarn lot',closed:'',by:'Lab technician'},
       {id:uid('n'),date:'2026-12-08',source:'Customer',ref:'INV-1001',severity:'Critical',status:'Open',desc:'One carton of black yarn rejected by the customer for shade',action:'Quarantine the carton and re-dye or replace',closed:'',by:'Office & sales'}
     ],
-    vocRatings:[
-      {id:uid('v'),date:'2026-12-06',customer:'',ref:'INV-1001',score:4,area:'Overall',notes:'Sample evaluation: shade and packing accepted, delivery a day late',by:'Office & sales'},
-      {id:uid('v'),date:'2026-12-07',customer:'',ref:'WO-2210',score:5,area:'Quality',notes:'Sample evaluation: yarn count and evenness as agreed',by:'Lab technician'},
-      {id:uid('v'),date:'2026-12-08',customer:'',ref:'',score:3,area:'Delivery',notes:'Sample evaluation: asked for shorter lead times on repeat orders',by:'Office & sales'}
-    ],
     colours:['Carbon Black','Tomato Red','Navy','White','Grey'],
     productTypes:['CF Polyester 140/3','CF Polyester 150D/48F','CF Nylon 100D/24F','CF Polyester 300D/96F'],
     ledger:[{id:uid('l'),date:'2026-12-05',dir:'In',cat:'Sales',customer:'Sample Customer 1 – Knitwear',supplierName:'',ref:'INV-1001',amount:10600,method:'Bank transfer',notes:'Payment on invoice'},
@@ -702,23 +697,14 @@ function load(){
 /* Saved data from before recipes keeps its numbers: each product's dye lines
    move into the recipe for its material and colour, divided by the material
    the product uses, so the product's totals do not change by a milligram. */
-/* Customer ratings and evaluations live beside the complaints in the VOC
-   register. Data saved before the Sales screen has none, so the list starts
-   empty - or, on the sample data, with the three sample evaluations. */
+/* Ratings were dropped from VOC on his instruction (Dec 10). Clear any that
+   an earlier build stored so nothing stray is left in saved data. */
 function migrateVOC(){
   if(!DB||!DB.settings)return false;
-  if(!Array.isArray(DB.vocRatings))DB.vocRatings=[];
-  if(DB.settings.vocRev>=1)return false;
-  if(DB.settings.sampleMode==='Yes'&&!DB.vocRatings.length){
-    const at=DB.settings.sampleAnchor||'2026-12-08';
-    DB.vocRatings=[
-      {id:uid('v'),date:'2026-12-06',customer:'',ref:'INV-1001',score:4,area:'Overall',notes:'Sample evaluation: shade and packing accepted, delivery a day late',by:'Office & sales'},
-      {id:uid('v'),date:'2026-12-07',customer:'',ref:'WO-2210',score:5,area:'Quality',notes:'Sample evaluation: yarn count and evenness as agreed',by:'Lab technician'},
-      {id:uid('v'),date:'2026-12-08',customer:'',ref:'',score:3,area:'Delivery',notes:'Sample evaluation: asked for shorter lead times on repeat orders',by:'Office & sales'}
-    ];
-  }
-  DB.settings.vocRev=1;
-  return true;
+  let did=false;
+  if('vocRatings' in DB){delete DB.vocRatings;did=true}
+  if(!(DB.settings.vocRev>=2)){DB.settings.vocRev=2;did=true}
+  return did;
 }
 function migrateRecipes(){
   if(!DB||!DB.settings||DB.settings.recipeRev>=1)return false;
@@ -1919,43 +1905,29 @@ function salesOrdersBox(){
     <div class="note">What the customer buys: the quote he is given and the invoice he is sent, with the yarn, colour, recipe, machine and cone length on each. Click a row to open it. Work orders are the production side and live on the Orders tab; a quote becomes a work order with "Make Work Order" on the document.</div>
   </div></section>`;
 }
-/* VOC: what the customer reported - complaints and the evaluations he gives
-   them. A complaint is the same record as a customer non-conformity on QMS
-   (found at: Customer), so it is entered once and seen from both sides. */
-const VOC_AREAS=['Overall','Quality','Delivery','Service','Price'];
+/* VOC: what the customer reported - the customer complaints. A complaint is
+   the same record as a customer non-conformity on QMS (found at: Customer), so
+   it is entered once and seen from both sides. */
 function vocCustomerOf(r){
   if(r&&r.customer){const c=byId(DB.customers,r.customer);if(c)return c.name}
   return salesCustomerOfNcr(r);
 }
 function vocRows(){
-  const cs=(DB.ncrs||[]).filter(r=>r.source==='Customer').map(r=>({id:'ncr:'+r.id,kind:'Complaint',
-    date:r.date||'',customer:vocCustomerOf(r),ref:r.ref||'',mark:r.severity||'',status:r.status||'',desc:r.desc||''}));
-  const rs=(DB.vocRatings||[]).map(r=>({id:'rating:'+r.id,kind:'Rating',
-    date:r.date||'',customer:vocCustomerOf(r),ref:r.ref||'',mark:r.score?num(r.score)+'/5':'',status:r.area||'',desc:r.notes||''}));
-  return cs.concat(rs).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  return (DB.ncrs||[]).filter(r=>r.source==='Customer').map(r=>({id:'ncr:'+r.id,kind:'Complaint',
+    date:r.date||'',customer:vocCustomerOf(r),ref:r.ref||'',mark:r.severity||'',status:r.status||'',desc:r.desc||''}))
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
 function vocBox(){
   const rows=vocRows();
   const cols=[{k:'date',label:'Date',get:r=>shortDay(r.date),nosearch:1},
-    {k:'kind',label:'Type'},{k:'customer',label:'Customer'},{k:'ref',label:'Reference'},
-    {k:'mark',label:'Severity / Score'},{k:'status',label:'Status'},{k:'desc',label:'What the customer said'}];
-  const cur=ui.draft.voc,sel=ui.sel.voc,kind=ui.vocKind||'Complaint';
+    {k:'customer',label:'Customer'},{k:'ref',label:'Reference'},
+    {k:'mark',label:'Severity'},{k:'status',label:'Status'},{k:'desc',label:'What the customer said'}];
+  const cur=ui.draft.voc,sel=ui.sel.voc;
   const left=panel('Voice of the Customer',`<div class="pbody tight">${table('voc',cols,rows)}
-    <div class="toolbar"><button class="btn" data-act="voc-new">+ New Complaint</button><button class="btn sec" data-act="voc-rate">+ New Rating</button>
-      <span class="note">${rows.length} entries · ${rows.filter(r=>r.kind==='Complaint'&&r.status!=='Closed').length} complaints open · click a row to open it</span></div></div>`);
+    <div class="toolbar"><button class="btn" data-act="voc-new">+ New Complaint</button>
+      <span class="note">${rows.length} complaints · ${rows.filter(r=>r.status!=='Closed').length} open · click a row to open it</span></div></div>`);
   let body;
-  if(cur&&kind==='Rating'){
-    body=`<section class="panel"><div class="phead">${sel==='new'?'New customer rating':'Customer rating'}</div><div class="pbody"><div class="form">
-      ${fld('Date','date',cur.date,{type:'date'})}
-      ${fld('Customer','customer',cur.customer,{opts:DB.customers.map(c=>[c.id,c.name]),blank:1,full:1})}
-      ${fld('Reference','ref',cur.ref)}
-      ${fld('Score (1 to 5)','score',String(num(cur.score)||5),{opts:['5','4','3','2','1']})}
-      ${fld('What was evaluated','area',cur.area,{opts:VOC_AREAS})}
-      ${fld('Notes','notes',cur.notes,{area:1,full:1})}
-      ${fld('Evaluated by','by',cur.by,{opts:DB.roles,blank:1})}</div>
-      <div class="btns"><button class="btn" data-act="voc-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="voc-del">Delete</button>'}</div>
-      <div class="note">An evaluation of the customer: what he thinks of the quality, the delivery, the service or the price. Kept beside the complaints so the whole customer file is in one place.</div></div></section>`;
-  }else if(cur){
+  if(cur){
     body=`<section class="panel"><div class="phead">${sel==='new'?'New complaint':esc(cur.severity||'Complaint')+' · '+fmtD(cur.date)}</div><div class="pbody"><div class="form">
       ${fld('Date','date',cur.date,{type:'date'})}
       ${fld('Customer','customer',cur.customer,{opts:DB.customers.map(c=>[c.id,c.name]),blank:1,full:1})}
@@ -1968,7 +1940,7 @@ function vocBox(){
       ${fld('Handled by','by',cur.by,{opts:DB.roles,blank:1})}</div>
       <div class="btns"><button class="btn" data-act="voc-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="voc-del">Delete</button>'}</div>
       <div class="note">The same record appears on QMS under Non-conformities, found at: Customer. Close it here or there, it is one record.</div></div></section>`;
-  }else body=panel('Voice of the Customer','<div class="empty">Select an entry, or press + New Complaint or + New Rating</div>');
+  }else body=panel('Voice of the Customer','<div class="empty">Select a complaint, or press + New Complaint</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 function viewSales(){
@@ -2133,9 +2105,8 @@ function onClick(e){
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
   if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='yarns'){ui.ynew=false;ui.ysel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}
     if(id==='sales'){pick('orders',rid);ui.tab='Orders';render();return}
-    if(id==='voc'){const[kk,vv]=String(rid).split(':');ui.vocKind=kk==='rating'?'Rating':'Complaint';ui.sel.voc=rid;
-      const src=ui.vocKind==='Rating'?(DB.vocRatings||[]):(DB.ncrs||[]);
-      ui.draft.voc=JSON.parse(JSON.stringify(byId(src,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
+    if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
+      ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){const it=D();it.bom.splice(+d.bomdel,1);commitStock();render();return}
@@ -2319,22 +2290,16 @@ function onClick(e){
     if(o.type==='Invoice'){const bal=balOf(o);o.status=bal<=0.005?'Paid':(bal<orderTotal(o)?'Part paid':'Unpaid');
       const c=byId(DB.customers,o.customer);DB.ledger.push({id:uid('l'),date:$('#pdate').value,dir:'In',cat:'Sales',party:o.customer,ref:o.num,amount:amt,method:$('#pmeth').value,notes:'Payment on invoice',customer:c?c.name:''})}
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Payment recorded')}
-  else if(a==='voc-new'){ui.vocKind='Complaint';ui.sel.voc='new';
+  else if(a==='voc-new'){ui.sel.voc='new';
     ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',desc:'',action:'',closed:'',by:''};render()}
-  else if(a==='voc-rate'){ui.vocKind='Rating';ui.sel.voc='new';
-    ui.draft.voc={id:'',date:today(),customer:'',ref:'',score:'5',area:'Overall',notes:'',by:''};render()}
   else if(a==='voc-save'){const v=ui.draft.voc;if(!v)return;
-    if(ui.vocKind==='Rating'){v.score=num(v.score)||5;
-      if(!v.id||ui.sel.voc==='new'){v.id=uid('v');DB.vocRatings.push(v);ui.sel.voc='rating:'+v.id}
-      else DB.vocRatings[DB.vocRatings.findIndex(x=>x.id===v.id)]=v;
-    }else{v.source='Customer';
-      if(!v.desc||!String(v.desc).trim()){toast('Write what the customer said');return}
-      if(!v.id||ui.sel.voc==='new'){v.id=uid('n');DB.ncrs.push(v);ui.sel.voc='ncr:'+v.id}
-      else DB.ncrs[DB.ncrs.findIndex(x=>x.id===v.id)]=v;}
+    v.source='Customer';
+    if(!v.desc||!String(v.desc).trim()){toast('Write what the customer said');return}
+    if(!v.id||ui.sel.voc==='new'){v.id=uid('n');DB.ncrs.push(v);ui.sel.voc='ncr:'+v.id}
+    else DB.ncrs[DB.ncrs.findIndex(x=>x.id===v.id)]=v;
     save();ui.draft.voc=JSON.parse(JSON.stringify(v));render();toast('Saved')}
   else if(a==='voc-del'){const v=ui.draft.voc;if(!v||!v.id)return;
-    if(ui.vocKind==='Rating')DB.vocRatings=(DB.vocRatings||[]).filter(x=>x.id!==v.id);
-    else DB.ncrs=(DB.ncrs||[]).filter(x=>x.id!==v.id);
+    DB.ncrs=(DB.ncrs||[]).filter(x=>x.id!==v.id);
     ui.sel.voc=null;ui.draft.voc=null;save();render();toast('Deleted')}
   else if(a==='qms-new'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs';
     ui.sel[k]='new';
@@ -2507,4 +2472,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-</html>
+          </html>
