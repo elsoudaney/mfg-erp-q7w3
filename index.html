@@ -182,7 +182,6 @@ table.doclines tbody tr:nth-child(even){background:var(--band)}
 .cols.orders table{font-size:12px}
 .cols.orders tbody td:nth-child(3){max-width:150px}
 .cols.orders .c2{flex:1 1 auto}
-#pipePanel{width:75%}
 @media(max-width:1000px){.cols.orders .c1{flex:1 1 auto}}
 /* --- video-fidelity pass --- */
 .kpis6 .kpi{text-align:left;padding:8px 10px}
@@ -244,7 +243,7 @@ table.floor th.dayc{min-width:104px}
 
 /* --- Pipeline strip on top of the Orders screen --- */
 .pstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.pstage{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:5px 8px;cursor:pointer;min-width:0}
+.pstage{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:5px 8px;cursor:pointer;min-width:0;width:75%}
 .pstage:hover{border-color:var(--acc)}
 .pstage.on{border-color:var(--acc-t);background:#16283c}
 .pname{font-size:8.5px;letter-spacing:.06em;color:#9fb0c4;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2060,7 +2059,7 @@ function salesOrdersBox(){
   const sel=ui.sel.orders,cur=ui.draft.orders;
   /* A work order opened on the production tab must not follow him here. */
   const curSale=(cur&&cur.type==='Sales Order')?cur:null;
-  const left=`<section class="panel" id="pipePanel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section>
+  const left=`<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section>
   <section class="panel"><div class="phead">Sales Orders</div><div class="pbody tight">
     <div class="kpis" style="margin-bottom:8px">
       <div class="kpi"><b>${all.length}</b><span>Sales orders</span></div>
