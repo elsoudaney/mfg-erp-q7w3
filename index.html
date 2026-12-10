@@ -69,7 +69,6 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .row2.tot{font-weight:800;color:var(--acc-t);border-bottom:0;font-size:14px}
 .pic{height:110px;border:1px dashed var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;overflow:hidden;background:#0f1824}
 .pic img{max-width:100%;max-height:100%}
-.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:middle;margin-right:6px;border:1px solid #0006}
 .note{color:var(--muted);font-size:12px;line-height:1.5}
 .idetail{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
 .idetail .dcol{flex:1 1 330px;min-width:0}
@@ -1106,7 +1105,7 @@ function itemDetail(it,isNew){
     const tot=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
     body=`<div class="note">Steps and hours per unit, in the order the work runs (per one ${esc(it.unit||'unit')}).</div>
       <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
-      <div class="h2">Item routing steps</div><div class="scroll"><table><thead><tr><th>Work Center</th><th class="num">Hours Per Unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${(it.routing||[]).map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}"><span class="sw" style="background:${w?w.color:'#888'}"></span>${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===(it.routing||[]).length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
+      <div class="h2">Item routing steps</div><div class="scroll"><table><thead><tr><th>Work Center</th><th class="num">Hours Per Unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${(it.routing||[]).map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}">${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===(it.routing||[]).length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
       <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`;
   }
   const st=isNew?null:status(it);
@@ -1292,7 +1291,7 @@ function viewFloor(){
     }
     const hrs=steps.filter(s=>s.wc===w.id).reduce((a,s)=>a+days.reduce((b,d)=>b+hoursOn(s,d),0),0);
     const cap=days.length*(num(w.hours)||8),load=cap?Math.round(hrs/cap*100):0;
-    return `<tr><td class="wcc"><span class="sw" style="background:${w.color}"></span>${esc(w.name)}</td>${cells}<td class="loadc">${load}%</td></tr>`;
+    return `<tr><td class="wcc">${esc(w.name)}</td>${cells}<td class="loadc">${load}%</td></tr>`;
   }).join('');
   const legend=`<div class="legend"><span><i class="lg ontrack"></i>on track</span><span><i class="lg sched"></i>scheduled</span><span><i class="lg late"></i>rush / late</span><span><i class="lg wait"></i>waiting for material</span><span><i class="lg done"></i>done</span></div>`;
   const pickWO=ui.boardWO?DB.orders.find(o=>o.id===ui.boardWO):null;
@@ -1358,6 +1357,7 @@ function viewPeople(){
   const sel=ui.sel.people,cur=ui.draft.people;
   const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
     {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
+    {k:'start',label:'Start Date',fmt:fmtD},
     ];
   const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${DB.employees.length} people · click a row to edit</span></div></div>`);
   const mid=cur?`<section class="panel"><div class="phead">Employee Details</div>
@@ -1744,7 +1744,7 @@ function viewQMS(){
   const sel=ui.sel[key],cur=ui.draft[key];
   const tabs=`<div class="tabs">${['Tests','Non-conformities'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   const cols=isT
-    ? [{k:'date',label:'Date',fmt:fmtD},{k:'kind',label:'Test'},{k:'ref',label:'Reference'},{k:'shade',label:'Colour'},
+    ? [{k:'date',label:'Date',fmt:fmtD},{k:'kind',label:'Test'},{k:'ref',label:'Reference'},{k:'checks',label:'What was checked'},{k:'shade',label:'Colour'},
        {k:'result',label:'Result',html:x=>`<span class="tag t-${x.result==='Pass'?'OK':x.result==='Hold'?'EXPIRING':'SHORT'}">${esc(x.result||'')}</span>`}]
     : [{k:'date',label:'Date',fmt:fmtD},{k:'source',label:'Found at'},{k:'ref',label:'Reference'},
        {k:'severity',label:'Severity'},{k:'status',label:'Status'}];
@@ -1960,7 +1960,7 @@ function listBox(title,key){
 }
 function viewAdmin(){
   const s=DB.settings;
-  const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="width:40px">COLOUR</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input type="color" style="width:40px;padding:0" data-wcc="${i}" value="${w.color}"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
+  const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
   const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
@@ -2291,7 +2291,6 @@ document.addEventListener('input',e=>{
   else if(d.lst){const[k,i]=d.lst.split('|');DB[k][+i]=t.value;save()}
   else if(d.wcn!==undefined){DB.workCenters[+d.wcn].name=t.value;save()}
   else if(d.wch!==undefined){DB.workCenters[+d.wch].hours=num(t.value);save()}
-  else if(d.wcc!==undefined){DB.workCenters[+d.wcc].color=t.value;save()}
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
@@ -2310,7 +2309,6 @@ document.addEventListener('change',e=>{
   if(d.f&&d.f.startsWith('s:'))render();
 });
 load();
-DB.workCenters.forEach(w=>{if(String(w.color).toLowerCase()==='#f97316')w.color='#5b8ec9'});
 /* One-time upgrade of the sample routing: Dyeing, Lab (shade acceptance),
    Wringing & Drying, Winding, Lab (final yarn and colour test), Lubrication,
    Inspection & Packing. It only touches the seeded finished products
