@@ -2643,8 +2643,8 @@ document.addEventListener('change',e=>{
   if(d.pack!==undefined){render();return}
   if(d.olu!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olu]){o.lines[+d.olu].unit=e.target.value;commitOrder();render()}return}
   if(d.olcone!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olcone]){o.lines[+d.olcone].cone=e.target.value;commitOrder();render()}return}
-  if(d.olyarn!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olyarn]){const l=o.lines[+d.olyarn];l.yarn=e.target.value;const p=pairItem(l.yarn,l.shade,false);if(p)l.item=p.id;commitOrder();render()}return}
-  if(d.olshade!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olshade]){const l=o.lines[+d.olshade];l.shade=e.target.value;const p=pairItem(l.yarn,l.shade,false);if(p)l.item=p.id;commitOrder();render()}return}
+  if(d.olyarn!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olyarn]){const l=o.lines[+d.olyarn];l.yarn=e.target.value;const p=pairItem(l.yarn,l.shade,true);if(p)l.item=p.id;commitOrder();render()}return}
+  if(d.olshade!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olshade]){const l=o.lines[+d.olshade];l.shade=e.target.value;const p=pairItem(l.yarn,l.shade,true);if(p)l.item=p.id;commitOrder();render()}return}
   if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade','ptype'].includes(d.f)))render();
   if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
   if(d.f&&d.f.startsWith('s:'))render();
