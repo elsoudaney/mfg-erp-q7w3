@@ -1222,7 +1222,7 @@ function viewOrders(){
      orders, and the document they open in. */
   const rows=DB.orders.filter(o=>o.type==='Work Order');
   const cols=[{k:'num',label:'Order #',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
-    {k:'party',label:'Customer/Supplier',get:partyName},
+    {k:'party',label:'Customer',get:partyName},
     {k:'stage',label:'Stage',get:pipelineStage,html:o=>esc(stageShort(o))},
     {k:'next',label:'Next step',get:nextStepText,html:o=>`<span title="${esc(nextStepText(o))}">${esc(nextStepShort(o))}</span>`},
     {k:'status',label:'Status'}];
