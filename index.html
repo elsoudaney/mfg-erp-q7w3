@@ -2165,7 +2165,7 @@ document.addEventListener('input',e=>{
   ask(want==='Yes'?'Switch every screen to the sample date?':'Go back to the real date?',
     want==='Yes'
       ?'The dates on the screens move to the sample anchor ('+fmtD(DB.settings.sampleAnchor||today())+') and new orders are dated from there. Orders already saved keep their own dates.'
-      :'The screens show the real date again ('+fmtD(today())+'). Orders already saved keep their own dates.',
+      :'The screens show the real date again ('+fmtD(ymd(new Date()))+'). Orders already saved keep their own dates.',
     want==='Yes'?'Use the sample date':'Use today',
     ()=>{DB.settings.sampleMode=want;save();render();toast(want==='Yes'?'Sample date on':'Back to today')},
     {safe:true,cancel:'Leave it as it is'});
