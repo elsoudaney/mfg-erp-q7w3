@@ -1669,7 +1669,7 @@ function lineYC(l){
   if(!y&&full)y=full;
   return {y,c};
 }
-function lineDetail(o,isNew){
+function orderDetail(o,isNew){
   const isPO=o.type==='Purchase Order';
   const p=isPO?byId(DB.suppliers,o.supplier):byId(DB.customers,o.customer);
   const s=DB.settings;
