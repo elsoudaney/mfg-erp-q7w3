@@ -87,6 +87,7 @@ table.floor td.wcc{width:150px;min-width:150px;max-width:150px;position:sticky;l
 .card{background:#22334a;border-left:3px solid #3b82f6;border-radius:5px;padding:3px 5px;margin-bottom:3px;font-size:10.5px;font-weight:700;line-height:1.25;cursor:grab;color:#fff}
 .card small{font-weight:500;color:#c8d6e6}
 .card.done{background:#1c3d2a;border-left-color:#22a559}
+.card.ontrack{background:#1c3d2a;border-left-color:#2e9e63}
 .card.late{background:#4a1d1b;border-left-color:#e0453c}
 .card.wait{background:#2d2748;border-left-color:#8b7ad8}
 .legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-left:auto;flex-wrap:wrap}
@@ -180,6 +181,7 @@ table.floor td.loadc{background:#182430;color:#c8d6e6;text-align:right;font-weig
 .bar.wait{background:#8b7ad8;color:#fff}
 .bar.done{background:#6b7b8c}
 .lg.ontrack{background:#2e9e63}
+.lg.grey{background:#6b7b8c}
 .legend{justify-content:flex-start;margin:8px 0 4px}
 .wohint{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;margin:4px 0}
 .stages{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:8px 0 12px}
@@ -1334,7 +1336,7 @@ function viewFloor(){
     const cap=days.length*(num(w.hours)||8),load=cap?Math.round(hrs/cap*100):0;
     return `<tr><td class="wcc">${esc(w.name)}</td>${cells}<td class="loadc">${load}%</td></tr>`;
   }).join('');
-  const legend=`<div class="legend"><span><i class="lg ontrack"></i>on track</span><span><i class="lg sched"></i>scheduled</span><span><i class="lg late"></i>rush / late</span><span><i class="lg wait"></i>waiting for material</span><span><i class="lg done"></i>done</span></div>`;
+  const legend=`<div class="legend"><span><i class="lg ontrack"></i>on track</span><span><i class="lg sched"></i>scheduled</span><span><i class="lg late"></i>rush / late</span><span><i class="lg wait"></i>waiting for material</span><span><i class="lg grey"></i>done</span></div>`;
   const pickWO=ui.boardWO?DB.orders.find(o=>o.id===ui.boardWO):null;
   const card=pickWO?`<div class="wohint"><b>${esc(pickWO.num)}</b> · ${esc(partyName(pickWO))} · ${esc(pickWO.status)} · due ${fmtD(pickWO.due)} · ${(pickWO.steps||[]).length} operations</div>`:'';
   return `<section class="panel"><div class="phead">Floor</div><div class="pbody">${kpis}
@@ -1404,7 +1406,7 @@ function boardWeekDays(off){
 }
 function soBoardState(o,todayS){
   if(o.status==='Declined')return 'late';
-  if(o.status==='Accepted')return 'done';
+  if(o.status==='Accepted')return 'ontrack';
   if(o.due&&o.due<todayS)return 'late';
   if(o.status==='Draft')return 'wait';
   return '';
@@ -2564,4 +2566,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-     </html>
+   </html>
