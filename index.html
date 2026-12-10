@@ -138,6 +138,7 @@ main{padding:10px}.cols{flex-direction:column}.c1,.c2,.c3{flex:1 1 auto;width:10
 .docbody{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin:12px 0}
 .docleft{flex:1 1 auto;min-width:0}
 .docparty{font-weight:800;font-size:14px}
+.docpick{font-family:inherit;font-weight:800;font-size:14px;color:var(--text);background:var(--bg2);border:1px solid #2f4a66;border-radius:6px;padding:4px 6px;max-width:100%;margin:2px 0 4px;cursor:pointer}
 .docmeta{flex:0 0 220px;display:flex;flex-direction:column;gap:2px}
 .mrow{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px dotted #a8c2dc;padding:3px 0}
 .mrow span{color:#6b7381}
@@ -1628,14 +1629,15 @@ function orderDetail(o,isNew){
         <div class="docbody">
           <div class="docleft">
             <div class="h2">${isPO?'Supplier':'Bill to'}</div>
-            <div class="docparty">${esc(p?p.name:'')}</div>
+            <select class="docparty docpick" data-f="${isPO?'supplier':'customer'}" title="${isPO?'Supplier':'Customer'}">
+              <option value="">— choose ${isPO?'supplier':'customer'} —</option>
+              ${(isPO?DB.suppliers:DB.customers).map(x=>`<option value="${esc(x.id)}"${x.id===(isPO?o.supplier:o.customer)?' selected':''}>${esc(x.name)}</option>`).join('')}
+            </select>
             <div class="docsmall">${esc(p&&p.address?p.address:'')}</div>
             <div class="docsmall">${esc(p&&p.contact?p.contact:'')} ${esc(p&&p.phone?p.phone:'')}</div>
             <div class="form" style="margin-top:10px">
               ${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
               ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}
-              ${isPO?fld('Supplier','supplier',o.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),req:1,full:1})
-                    :fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1,full:1})}
               ${isPO?'':`${o.type==='Sales Order'?'':`${fld('Yarn','yarn',o.yarn,{opts:DB.productTypes,blank:1,add:addListButton('productTypes','yarn')})}
               ${fld('Shade / Colour','shade',o.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}`}
               ${o.type==='Sales Order'?'':`<div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(o.shade,false)?((colourRecipe(o.shade,false).code||'')+' — '+colourRecipe(o.shade,false).shade):'choose the colour first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
@@ -2453,6 +2455,7 @@ document.addEventListener('change',e=>{
   if(d.crlid!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;save();render()}return}
   if(d.crlu!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;save();render()}return}
   if(d.f==='supplier'&&ui.tab==='Suppliers'&&ui.stab==='Purchase orders'){render();return}
+  if((d.f==='customer'||d.f==='supplier')&&ui.draft.orders){render();return}
   if(d.f==='shade'&&ui.tab==='Production'&&(ui.ptab||'Floor')==='Orders'){const r=colourRecipe(e.target.value,false);if(ui.draft.orders)ui.draft.orders.recipe=r?(r.code||''):'';render();return}
   if(d.pack!==undefined){render();return}
   if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade','ptype'].includes(d.f)))render();
