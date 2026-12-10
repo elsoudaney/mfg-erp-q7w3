@@ -1775,6 +1775,8 @@ function orderDetail(o,isNew){
         </div>
         <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':'<th>Item Name</th>'}<th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
+        ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th><th>Due</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td><td>${esc(fmtD(w.due))}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
+        ${o.fromSales?`<div class="note">Made from sales order ${esc((byId(DB.orders,o.fromSales)||{}).num||'')}${o.fromLine?', line '+o.fromLine:''}.</div>`:''}
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
@@ -2336,6 +2338,7 @@ function onClick(e){
     render();return}
   if(d.week!==undefined){const w=Number(d.week);ui.weekOff=w===0?0:(ui.weekOff||0)+w;render();return}
   if(d.bweek!==undefined){const k=d.bk||'so',w=Number(d.bweek);ui.bweek=ui.bweek||{so:0,po:0};ui.bweek[k]=w===0?0:(ui.bweek[k]||0)+w;render();return}
+  if(d.openorder){pick('orders',d.openorder);ui.tab='Production';ui.ptab='Orders';render();return}
   if(d.soboard!==undefined||d.poboard!==undefined){ui.boardPick=d.soboard!==undefined?d.soboard:d.poboard;render();return}
   if(d.bar){ui.boardWO=d.bar;render();return}
   if(d.boardwo!==undefined){if(ui.boardWO){pick('orders',ui.boardWO);ui.tab='Production';ui.ptab='Orders';render()}else toast('Click a bar on the board first');return}
@@ -2517,8 +2520,28 @@ function onClick(e){
     if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
     ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Saved')}
   else if(a==='order-del'){const o=ui.draft.orders;if(!confirm('Delete '+o.num+'?'))return;DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render()}
-  else if(a==='to-wo'){const q=ui.draft.orders;const w=JSON.parse(JSON.stringify(q));(w.lines||[]).forEach(l=>{l.unit=''});w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;DB.orders.push(w);
-    q.status='Accepted';DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Production';ui.ptab='Orders';render();toast('Work order '+w.num+' created')}
+  else if(a==='to-wo'){const q=ui.draft.orders;
+    /* One work order per sales line: each line is its own job on the floor, so
+       each one gets its own number, its own schedule and its own due date. A
+       line that already has a work order is skipped, so pressing this again
+       after adding a line makes only the missing one. */
+    const qlines=q.lines||[];
+    if(!qlines.length){toast('Add at least one line first');return}
+    const made=[];
+    qlines.forEach((l,idx)=>{
+      if(l.wo&&DB.orders.some(x=>x.id===l.wo))return;
+      const w=JSON.parse(JSON.stringify(q));
+      w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];
+      w.lines=[JSON.parse(JSON.stringify(l))];w.lines[0].unit='';w.lines[0].wo='';
+      w.fromSales=q.id;w.fromLine=idx+1;
+      w.shade=l.shade||q.shade||'';w.yarn=l.yarn||q.yarn||'';
+      const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;
+      DB.orders.push(w);l.wo=w.id;made.push(w.num);
+    });
+    q.status='Accepted';
+    DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;
+    save();ui.sel.orders=q.id;ui.draft.orders=JSON.parse(JSON.stringify(q));render();
+    toast(made.length?made.length+' work order'+(made.length===1?'':'s')+' made: '+made.join(', '):'Every line already has a work order')}
   else if(a==='wo-complete'){const o=ui.draft.orders;(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
   else if(a==='voc-new'){ui.sel.voc='new';
     ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',rating:'',desc:'',action:'',closed:'',by:''};render()}
