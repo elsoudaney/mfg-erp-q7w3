@@ -2163,7 +2163,7 @@ function restoreFromFile(f){
   fr.readAsText(f);
 }
 /* ---------- Admin ---------- */
-function listBox(title,key){
+function listBox(title,key,note){
   return panel(title,`<div class="pbody">${DB[key].map((v,i)=>`<div class="mini"><input data-lst="${key}|${i}" value="${esc(v)}"><button class="clr" data-lstdel="${key}|${i}">✕</button></div>`).join('')}<div class="mini"><input id="add-${key}" placeholder="Add new…"><button class="btn" data-lstadd="${key}">Add</button></div>${note?`<div class="note">${note}</div>`:''}</div>`);
 }
 function viewAdmin(){
