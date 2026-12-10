@@ -2107,9 +2107,9 @@ function onClick(e){
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
   if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='yarns'){ui.ynew=false;ui.ysel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}
-    if(id==='sales'){pick('orders',rid);ui.tab='Sales';ui.sstab='Sales Orders';render();return}
+    if(id==='sales'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
     if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
-      ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Sales';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
+      ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){const it=D();it.bom.splice(+d.bomdel,1);commitStock();render();return}
@@ -2131,7 +2131,7 @@ function onClick(e){
   if(d.openorder){pick('orders',d.openorder);ui.tab='Suppliers';ui.stab='Purchase orders';render();return}
   if(d.ofilter){ui.ofilter=d.ofilter;render();return}
   if(d.newo){ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);
-    if(d.newo==='Sales Order'){ui.tab='Sales';ui.sstab='Sales Orders'}
+    if(d.newo==='Sales Order'){ui.tab='Customers';ui.sstab='Sales Orders'}
     else{ui.tab='Production';ui.ptab='Orders'}
     render();return}
   if(d.week){ui.weekOff=(ui.weekOff||0)+Number(d.week);render();return}
@@ -2173,7 +2173,7 @@ function onClick(e){
     toast(a==='wo-schedule'?'Rescheduled from '+fmtD(o.date):a==='wo-stepdone'?'Step done':'Status set to '+o.status)}
   else if(a==='te-new'){['tedate','tehours','tenotes'].forEach(i=>{const el=$('#'+i);if(el)el.value=''});const sel=$('#teorder');if(sel)sel.value='';toast('New time entry')}
   else if(a==='te-del'){if(!ui.tesel){toast('Click a time entry first');return}if(!confirm('Delete this time entry?'))return;DB.timeEntries=(DB.timeEntries||[]).filter(t=>t.id!==ui.tesel);ui.tesel=null;save();render()}
-  else if(a==='order-prev'||a==='order-next'){const inPO=ui.tab==='Suppliers',inSales=ui.tab==='Sales';
+  else if(a==='order-prev'||a==='order-next'){const inPO=ui.tab==='Suppliers',inSales=ui.tab==='Customers';
     const list=DB.orders.filter(o=>{if(inPO)return o.type==='Purchase Order';
       if(inSales)return o.type==='Sales Order';
       const want=TYPEOF[ui.ofilter||'All'];return o.type!=='Purchase Order'&&(!want||o.type===want)});
@@ -2473,4 +2473,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-       </html>
+                                                                                    </html>
