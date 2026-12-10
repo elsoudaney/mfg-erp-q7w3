@@ -648,6 +648,11 @@ function seed(){
       {id:uid('n'),date:'2026-12-08',source:'Lab',ref:'WO-2211',severity:'Major',status:'Under review',desc:'Navy lot came out lighter than the approved standard on the second cone',action:'Re-check the dye recipe for Navy and the yarn lot',closed:'',by:'Lab technician'},
       {id:uid('n'),date:'2026-12-08',source:'Customer',ref:'INV-1001',severity:'Critical',status:'Open',desc:'One carton of black yarn rejected by the customer for shade',action:'Quarantine the carton and re-dye or replace',closed:'',by:'Office & sales'}
     ],
+    vocRatings:[
+      {id:uid('v'),date:'2026-12-06',customer:'',ref:'INV-1001',score:4,area:'Overall',notes:'Sample evaluation: shade and packing accepted, delivery a day late',by:'Office & sales'},
+      {id:uid('v'),date:'2026-12-07',customer:'',ref:'WO-2210',score:5,area:'Quality',notes:'Sample evaluation: yarn count and evenness as agreed',by:'Lab technician'},
+      {id:uid('v'),date:'2026-12-08',customer:'',ref:'',score:3,area:'Delivery',notes:'Sample evaluation: asked for shorter lead times on repeat orders',by:'Office & sales'}
+    ],
     colours:['Carbon Black','Tomato Red','Navy','White','Grey'],
     productTypes:['CF Polyester 140/3','CF Polyester 150D/48F','CF Nylon 100D/24F','CF Polyester 300D/96F'],
     ledger:[{id:uid('l'),date:'2026-12-05',dir:'In',cat:'Sales',customer:'Sample Customer 1 – Knitwear',supplierName:'',ref:'INV-1001',amount:10600,method:'Bank transfer',notes:'Payment on invoice'},
@@ -682,7 +687,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();return;
+      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -691,12 +696,30 @@ function load(){
       DB=seed();save();return;
     }
   }
-  DB=seed();migrateQMS();migratePOs();migrateYarnInfo();save();
+  DB=seed();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
    move into the recipe for its material and colour, divided by the material
    the product uses, so the product's totals do not change by a milligram. */
+/* Customer ratings and evaluations live beside the complaints in the VOC
+   register. Data saved before the Sales screen has none, so the list starts
+   empty - or, on the sample data, with the three sample evaluations. */
+function migrateVOC(){
+  if(!DB||!DB.settings)return false;
+  if(!Array.isArray(DB.vocRatings))DB.vocRatings=[];
+  if(DB.settings.vocRev>=1)return false;
+  if(DB.settings.sampleMode==='Yes'&&!DB.vocRatings.length){
+    const at=DB.settings.sampleAnchor||'2026-12-08';
+    DB.vocRatings=[
+      {id:uid('v'),date:'2026-12-06',customer:'',ref:'INV-1001',score:4,area:'Overall',notes:'Sample evaluation: shade and packing accepted, delivery a day late',by:'Office & sales'},
+      {id:uid('v'),date:'2026-12-07',customer:'',ref:'WO-2210',score:5,area:'Quality',notes:'Sample evaluation: yarn count and evenness as agreed',by:'Lab technician'},
+      {id:uid('v'),date:'2026-12-08',customer:'',ref:'',score:3,area:'Delivery',notes:'Sample evaluation: asked for shorter lead times on repeat orders',by:'Office & sales'}
+    ];
+  }
+  DB.settings.vocRev=1;
+  return true;
+}
 function migrateRecipes(){
   if(!DB||!DB.settings||DB.settings.recipeRev>=1)return false;
   DB.recipes=DB.recipes||[];DB.colours=DB.colours||[];
@@ -1040,7 +1063,7 @@ Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 
 const TABS=['Floor','Orders','Planning','Stock','Products','Suppliers','Customers','People','Reports','QMS','Admin'];
 /* The tab's record stays 'Suppliers' (saved screens and links use it); the
    name on the rail is what he reads. */
-const TAB_LABEL={Suppliers:'Purchasing'};
+const TAB_LABEL={Suppliers:'Purchasing',Customers:'Sales'};
 const ui={tab:localStorage.getItem('mfgerp.tab')||'Stock',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,pnext:0};
 function table(id,cols,rows,opts={}){
   const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
@@ -1184,21 +1207,21 @@ function moveStep(o,st,wc,day){
 const OTYPES=['All','Quotes','Invoices','Work Orders'];
 const TYPEOF={Quotes:'Quote',Invoices:'Invoice','Work Orders':'Work Order','Purchases':'Purchase Order'};
 function viewOrders(){
-  const filt=ui.ofilter||'All',sel=ui.sel.orders,cur=ui.draft.orders;
-  const want=TYPEOF[filt];
-  const rows=DB.orders.filter(o=>o.type!=='Purchase Order'&&(!want||o.type===want)&&(!ui.pstage||pipelineStage(o)===ui.pstage));
+  const sel=ui.sel.orders,cur=ui.draft.orders;
+  /* Sales orders (quotes and invoices) moved to Sales. This tab is the
+     production side: the work orders, and the document they open in. */
+  const rows=DB.orders.filter(o=>o.type==='Work Order');
   const cols=[{k:'num',label:'Order #',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
     {k:'type',label:'Type',nosearch:1},{k:'party',label:'Customer/Supplier',get:partyName},
     {k:'stage',label:'Stage',get:pipelineStage,html:o=>esc(stageShort(o))},
     {k:'next',label:'Next step',get:nextStepText,html:o=>`<span title="${esc(nextStepText(o))}">${esc(nextStepShort(o))}</span>`},
     {k:'status',label:'Status'}];
-  const tabs=`<div class="tabs">${OTYPES.map(t=>`<button data-ofilter="${t}" class="${filt===t?'on':''}">${t} ${t==='All'?DB.orders.filter(o=>o.type!=='Purchase Order').length:DB.orders.filter(o=>o.type===TYPEOF[t]).length}</button>`).join('')}</div>`;
-  const newMenu=`<div class="toolbar"><span class="lbl">New</span>${['Quote','Invoice','Work Order'].map(t=>`<button class="btn sec" data-newo="${t}">+ ${t}</button>`).join('')}<span class="note">${rows.length} shown</span></div>`;
+  const newMenu=`<div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Work Order">+ Work Order</button><span class="note">${rows.length} work orders · click a row to open it</span></div>`;
   /* A purchase order opened on the Purchasing tab must not follow him here. */
   const curOrd=(cur&&cur.type!=='Purchase Order')?cur:null;
-  const left=`<section class="panel"><div class="phead">Orders</div>${tabs}<div class="pbody tight">${table('orders',cols,rows)}${newMenu}</div></section>`;
-  return `<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section>
-    <div class="cols orders"><div class="c1">${left}</div><div class="c2">${curOrd?orderDetail(curOrd,sel==='new'):panel('Order Details','<div class="empty">Select an order or press New</div>')}</div></div>`;
+  const left=`<section class="panel"><div class="phead">Work Orders</div><div class="pbody tight">${table('orders',cols,rows)}${newMenu}
+    <div class="note">The production side of every order. Quotes and invoices are on the Sales tab; a quote becomes a work order with "Make Work Order" on the quote.</div></div></section>`;
+  return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${curOrd?orderDetail(curOrd,sel==='new'):panel('Order Details','<div class="empty">Select a work order, or press + Work Order</div>')}</div></div>`;
 }
 function printOrder(o,skip){
   const s=DB.settings,p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
@@ -1868,6 +1891,93 @@ function partySummary(kind,p){
   return [['Open orders',mine.filter(o=>o.status!=='Paid').length],['Invoices',inv.length],
           ['Quotes',mine.filter(o=>o.type==='Quote').length],['Work orders',mine.filter(o=>o.type==='Work Order').length]];
 }
+/* ---------- Sales: customers, the sales documents and the voice of the customer ---------- */
+function salesPartyOf(o){return o?partyName(o):''}
+function salesCustomerOfNcr(r){
+  const o=(DB.orders||[]).find(x=>x.num&&r.ref&&x.num.toLowerCase()===String(r.ref).trim().toLowerCase());
+  return o?salesPartyOf(o):'';
+}
+function salesOrdersBox(){
+  const filt=ui.pstage||null;
+  const all=(DB.orders||[]).filter(o=>o.type==='Quote'||o.type==='Invoice');
+  const rows=filt?all.filter(o=>pipelineStage(o)===filt):all;
+  const cols=[{k:'num',label:'No',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
+    {k:'type',label:'Type'},
+    {k:'party',label:'Customer',get:salesPartyOf},
+    {k:'stage',label:'Stage',get:pipelineStage},
+    {k:'due',label:'Due',get:o=>shortDay(o.due),nosearch:1},
+    {k:'status',label:'Status'}];
+  return `<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section>
+  <div class="cols one"><section class="panel"><div class="phead">Sales Orders</div><div class="pbody tight">
+    <div class="kpis" style="margin-bottom:8px">
+      <div class="kpi"><b>${all.filter(o=>o.type==='Quote').length}</b><span>Quotes</span></div>
+      <div class="kpi"><b>${all.filter(o=>o.type==='Invoice').length}</b><span>Invoices</span></div>
+      <div class="kpi"><b>${all.filter(o=>o.type==='Invoice'&&o.status!=='Paid').length}</b><span>Invoices not paid</span></div></div>
+    ${table('sales',cols,rows)}
+    <div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Quote">+ Quote</button><button class="btn sec" data-newo="Invoice">+ Invoice</button>
+      ${filt?`<button class="btn sec" data-pstage-clear="1">Clear the stage filter</button>`:''}<span class="note">${rows.length} shown${filt?' · stage: '+esc(filt):''}</span></div>
+    <div class="note">What the customer buys: the quote he is given and the invoice he is sent, with the yarn, colour, recipe, machine and cone length on each. Click a row to open it. Work orders are the production side and live on the Orders tab; a quote becomes a work order with "Make Work Order" on the document.</div>
+  </div></section></div>`;
+}
+/* VOC: what the customer reported - complaints and the evaluations he gives
+   them. A complaint is the same record as a customer non-conformity on QMS
+   (found at: Customer), so it is entered once and seen from both sides. */
+const VOC_AREAS=['Overall','Quality','Delivery','Service','Price'];
+function vocCustomerOf(r){
+  if(r&&r.customer){const c=byId(DB.customers,r.customer);if(c)return c.name}
+  return salesCustomerOfNcr(r);
+}
+function vocRows(){
+  const cs=(DB.ncrs||[]).filter(r=>r.source==='Customer').map(r=>({id:'ncr:'+r.id,kind:'Complaint',
+    date:r.date||'',customer:vocCustomerOf(r),ref:r.ref||'',mark:r.severity||'',status:r.status||'',desc:r.desc||''}));
+  const rs=(DB.vocRatings||[]).map(r=>({id:'rating:'+r.id,kind:'Rating',
+    date:r.date||'',customer:vocCustomerOf(r),ref:r.ref||'',mark:r.score?num(r.score)+'/5':'',status:r.area||'',desc:r.notes||''}));
+  return cs.concat(rs).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+}
+function vocBox(){
+  const rows=vocRows();
+  const cols=[{k:'date',label:'Date',get:r=>shortDay(r.date),nosearch:1},
+    {k:'kind',label:'Type'},{k:'customer',label:'Customer'},{k:'ref',label:'Reference'},
+    {k:'mark',label:'Severity / Score'},{k:'status',label:'Status'},{k:'desc',label:'What the customer said'}];
+  const cur=ui.draft.voc,sel=ui.sel.voc,kind=ui.vocKind||'Complaint';
+  const left=panel('Voice of the Customer',`<div class="pbody tight">${table('voc',cols,rows)}
+    <div class="toolbar"><button class="btn" data-act="voc-new">+ New Complaint</button><button class="btn sec" data-act="voc-rate">+ New Rating</button>
+      <span class="note">${rows.length} entries · ${rows.filter(r=>r.kind==='Complaint'&&r.status!=='Closed').length} complaints open · click a row to open it</span></div></div>`);
+  let body;
+  if(cur&&kind==='Rating'){
+    body=`<section class="panel"><div class="phead">${sel==='new'?'New customer rating':'Customer rating'}</div><div class="pbody"><div class="form">
+      ${fld('Date','date',cur.date,{type:'date'})}
+      ${fld('Customer','customer',cur.customer,{opts:DB.customers.map(c=>[c.id,c.name]),blank:1,full:1})}
+      ${fld('Reference','ref',cur.ref)}
+      ${fld('Score (1 to 5)','score',String(num(cur.score)||5),{opts:['5','4','3','2','1']})}
+      ${fld('What was evaluated','area',cur.area,{opts:VOC_AREAS})}
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}
+      ${fld('Evaluated by','by',cur.by,{opts:DB.roles,blank:1})}</div>
+      <div class="btns"><button class="btn" data-act="voc-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="voc-del">Delete</button>'}</div>
+      <div class="note">An evaluation of the customer: what he thinks of the quality, the delivery, the service or the price. Kept beside the complaints so the whole customer file is in one place.</div></div></section>`;
+  }else if(cur){
+    body=`<section class="panel"><div class="phead">${sel==='new'?'New complaint':esc(cur.severity||'Complaint')+' · '+fmtD(cur.date)}</div><div class="pbody"><div class="form">
+      ${fld('Date','date',cur.date,{type:'date'})}
+      ${fld('Customer','customer',cur.customer,{opts:DB.customers.map(c=>[c.id,c.name]),blank:1,full:1})}
+      ${fld('Reference','ref',cur.ref)}
+      ${fld('Severity','severity',cur.severity,{opts:['Critical','Major','Minor']})}
+      ${fld('Status','status',cur.status,{opts:['Open','Under review','Closed']})}
+      ${fld('What the customer said','desc',cur.desc,{area:1,full:1})}
+      ${fld('Action taken','action',cur.action,{area:1,full:1})}
+      ${fld('Closed on','closed',cur.closed,{type:'date'})}
+      ${fld('Handled by','by',cur.by,{opts:DB.roles,blank:1})}</div>
+      <div class="btns"><button class="btn" data-act="voc-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="voc-del">Delete</button>'}</div>
+      <div class="note">The same record appears on QMS under Non-conformities, found at: Customer. Close it here or there, it is one record.</div></div></section>`;
+  }else body=panel('Voice of the Customer','<div class="empty">Select an entry, or press + New Complaint or + New Rating</div>');
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+}
+function viewSales(){
+  const tab=ui.sstab||'Customers';
+  const tabs=`<div class="tabs">${['Customers','Sales Orders','VOC'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  if(tab==='Sales Orders')return tabs+salesOrdersBox();
+  if(tab==='VOC')return tabs+vocBox();
+  return tabs+viewParty('customers');
+}
 function viewParty(kind){
   const one=kind==='customers'?'Customer':'Supplier',id=kind,sel=ui.sel[id],cur=ui.draft[id];
   const cols=[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
@@ -1974,7 +2084,7 @@ function viewSoon(t,ph){return `<section class="panel"><div class="phead">${t}</
 /* ---------- shell ---------- */
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
-  const VIEWS={Stock:viewStock,Customers:()=>viewParty('customers'),Suppliers:viewSuppliers,QMS:viewQMS,Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Planning:viewPlanning,Reports:viewReports,Products:viewProducts};
+  const VIEWS={Stock:viewStock,Customers:viewSales,Suppliers:viewSuppliers,QMS:viewQMS,Admin:viewAdmin,People:viewPeople,Floor:viewFloor,Orders:viewOrders,Planning:viewPlanning,Reports:viewReports,Products:viewProducts};
   /* A tab saved by an older build may no longer exist (Pipeline now lives on
      the Orders screen). Fall back instead of leaving the screen dead. */
   if(ui.tab==='Recipes')ui.tab='Products';
@@ -2009,18 +2119,23 @@ const D=()=>ui.draft.stock;
 function commitStock(){const it=ui.draft.stock;if(it&&it.id){const i=DB.items.findIndex(x=>x.id===it.id);if(i>=0)DB.items[i]=it;save();return true}return false}
 function commitOrder(){const o=ui.draft.orders;if(o&&o.id){const i=DB.orders.findIndex(x=>x.id===o.id);if(i>=0)DB.orders[i]=o;save();return true}return false}
 const DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock
+  :(ui.tab==='Customers'&&(ui.sstab||'Customers')==='VOC')?ui.draft.voc
   :(ui.tab==='QMS'?((ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs)
   :(ui.tab==='Suppliers'&&ui.stab==='Purchase orders')?ui.draft.orders
   :ui.draft[ui.tab.toLowerCase()]);
 function onClick(e){
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
   if(d.act==='notice-hide'){loadNotice=null;render();return}
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
-  if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='yarns'){ui.ynew=false;ui.ysel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
+  if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='yarns'){ui.ynew=false;ui.ysel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}
+    if(id==='sales'){pick('orders',rid);ui.tab='Orders';render();return}
+    if(id==='voc'){const[kk,vv]=String(rid).split(':');ui.vocKind=kk==='rating'?'Rating':'Complaint';ui.sel.voc=rid;
+      const src=ui.vocKind==='Rating'?(DB.vocRatings||[]):(DB.ncrs||[]);
+      ui.draft.voc=JSON.parse(JSON.stringify(byId(src,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){const it=D();it.bom.splice(+d.bomdel,1);commitStock();render();return}
@@ -2038,6 +2153,7 @@ function onClick(e){
   if(d.cpick!==undefined){ui.csel=+d.cpick;render();return}
   if(d.stab){ui.stab=d.stab;render();return}
   if(d.qtab){ui.qtab=d.qtab;ui.sel.qmsTests=null;ui.sel.ncrs=null;ui.draft.qmsTests=null;ui.draft.ncrs=null;render();return}
+  if(d.sstab){ui.sstab=d.sstab;render();return}
   if(d.openorder){pick('orders',d.openorder);ui.tab='Suppliers';ui.stab='Purchase orders';render();return}
   if(d.ofilter){ui.ofilter=d.ofilter;render();return}
   if(d.newo){ui.tab='Orders';ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);render();return}
@@ -2203,6 +2319,23 @@ function onClick(e){
     if(o.type==='Invoice'){const bal=balOf(o);o.status=bal<=0.005?'Paid':(bal<orderTotal(o)?'Part paid':'Unpaid');
       const c=byId(DB.customers,o.customer);DB.ledger.push({id:uid('l'),date:$('#pdate').value,dir:'In',cat:'Sales',party:o.customer,ref:o.num,amount:amt,method:$('#pmeth').value,notes:'Payment on invoice',customer:c?c.name:''})}
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Payment recorded')}
+  else if(a==='voc-new'){ui.vocKind='Complaint';ui.sel.voc='new';
+    ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',desc:'',action:'',closed:'',by:''};render()}
+  else if(a==='voc-rate'){ui.vocKind='Rating';ui.sel.voc='new';
+    ui.draft.voc={id:'',date:today(),customer:'',ref:'',score:'5',area:'Overall',notes:'',by:''};render()}
+  else if(a==='voc-save'){const v=ui.draft.voc;if(!v)return;
+    if(ui.vocKind==='Rating'){v.score=num(v.score)||5;
+      if(!v.id||ui.sel.voc==='new'){v.id=uid('v');DB.vocRatings.push(v);ui.sel.voc='rating:'+v.id}
+      else DB.vocRatings[DB.vocRatings.findIndex(x=>x.id===v.id)]=v;
+    }else{v.source='Customer';
+      if(!v.desc||!String(v.desc).trim()){toast('Write what the customer said');return}
+      if(!v.id||ui.sel.voc==='new'){v.id=uid('n');DB.ncrs.push(v);ui.sel.voc='ncr:'+v.id}
+      else DB.ncrs[DB.ncrs.findIndex(x=>x.id===v.id)]=v;}
+    save();ui.draft.voc=JSON.parse(JSON.stringify(v));render();toast('Saved')}
+  else if(a==='voc-del'){const v=ui.draft.voc;if(!v||!v.id)return;
+    if(ui.vocKind==='Rating')DB.vocRatings=(DB.vocRatings||[]).filter(x=>x.id!==v.id);
+    else DB.ncrs=(DB.ncrs||[]).filter(x=>x.id!==v.id);
+    ui.sel.voc=null;ui.draft.voc=null;save();render();toast('Deleted')}
   else if(a==='qms-new'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs';
     ui.sel[k]='new';
     ui.draft[k]=(k==='qmsTests')
@@ -2374,4 +2507,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-</html>
+          </html>
