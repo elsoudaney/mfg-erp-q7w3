@@ -2640,9 +2640,12 @@ function onClick(e){
     if(inItems||inOrders){
       popup('Yarn still in use',name+' is used by '+(inItems?inItems+' item(s)':'')+(inItems&&inOrders?' and ':'')+(inOrders?inOrders+' order(s)':'')+'. Change those first, then delete the yarn.');
       return}
-    DB.productTypes=(DB.productTypes||[]).filter(n=>rkey(n)!==rkey(name));
-    DB.yarnInfo=(DB.yarnInfo||[]).filter(x=>rkey(x.name)!==rkey(name));
-    ui.ysel=0;save();render();toast('Deleted '+name)}
+    const snap=snapDB();
+    ask('Delete the yarn "'+name+'"?','It comes off the yarn list with its material, its category and its notes. Nothing points at it any more.','Delete it',()=>{
+      DB.productTypes=(DB.productTypes||[]).filter(n=>rkey(n)!==rkey(name));
+      DB.yarnInfo=(DB.yarnInfo||[]).filter(x=>rkey(x.name)!==rkey(name));
+      ui.ysel=undefined;save();render();undoBar('"'+name+'" deleted',snap);
+    },{cancel:'Keep it'})}
   else if(a==='colour-rename'){const old=activeColour();if(!old)return;
     const v=(($('#rename-colour')||{}).value||'').trim();
     if(!v){toast('Type the colour name first');return}
@@ -2659,9 +2662,12 @@ function onClick(e){
     if(usedOrders||usedItems){
       popup('Colour still in use',c+' is used by '+(usedOrders?usedOrders+' work order(s)':'')+(usedOrders&&usedItems?' and ':'')+(usedItems?usedItems+' product(s)':'')+'. Change those first, then delete the colour.');
       return}
-    DB.colours=(DB.colours||[]).filter(x=>rkey(x)!==rkey(c));
-    DB.recipes=(DB.recipes||[]).filter(r=>rkey(r.shade)!==rkey(c));
-    ui.csel=0;save();render();toast('Deleted '+c)}
+    const snap=snapDB();
+    ask('Delete the colour "'+c+'"?','It comes off the colour list with its code and its dye recipe. Nothing points at it any more.','Delete it',()=>{
+      DB.colours=(DB.colours||[]).filter(x=>rkey(x)!==rkey(c));
+      DB.recipes=(DB.recipes||[]).filter(r=>rkey(r.shade)!==rkey(c));
+      ui.csel=undefined;save();render();undoBar('"'+c+'" deleted',snap);
+    },{cancel:'Keep it'})}
   else if(a==='colour-new'){openAddChoice('colours','')}
   else if(a==='item-new'){ui.sel.stock='new';const it=blankItem();
     if(ui.tab==='Products'){it.type='Finished product';it.unit='kg';it.ptype=(DB.productTypes||[])[0]||''}
