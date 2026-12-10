@@ -8,6 +8,43 @@
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
+/* Phone-width window: below 640px the app stacks into one column and the page
+   stops scrolling sideways. Above 640px the arrangement is fixed. */
+@media(max-width:640px){
+#app{min-width:0}
+#printdoc{min-width:0}
+.topbar{height:54px;justify-content:center;padding:0 6px}
+.topbar .co{left:8px;gap:0;max-width:none}
+.topbar .co .brand{height:19px}
+.topbar .co span{display:none}
+.topbar .title{font-size:11px;letter-spacing:.06em}
+.topbar .badge{font-size:8px;padding:4px 6px;right:8px}
+.body{flex-direction:column}
+.rail{width:100%;flex:0 0 auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:5px}
+.rail button{flex:0 0 58px}
+main{padding:10px}
+.cols{flex-direction:column}
+.c1,.c2,.c3{flex:1 1 auto;width:100%}
+.cols.orders .c1{flex:1 1 auto}
+.form{grid-template-columns:1fr}
+.docbody{flex-direction:column}
+.docmeta{flex:1 1 auto;width:100%}
+.docfoot{flex-direction:column}
+.docfoot .totals{flex:1 1 auto;width:100%}
+.idetail{grid-template-columns:1fr}
+.kpis6{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stages{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ledgrid,.peoplegrid,.repgrid,.plangrid{grid-template-columns:1fr}
+.doclines{min-width:0;width:100%}
+.doclines th,.doclines td{padding:4px 4px;font-size:10.5px}
+.doclines select,.doclines input{width:100%;min-width:0;max-width:none;box-sizing:border-box}
+.doclines .pairpicks{display:block}
+.doclines .pairpicks select{width:100%;min-width:0;margin-bottom:3px}
+.doclines td.acts{text-align:right}
+.mini{flex-wrap:wrap}
+.mini>select,.mini>input{flex:1 1 44%;min-width:120px}
+.mini>.btn{flex:1 1 100%}
+}
 /* Fixed layout: the app keeps one arrangement at every window width and the page scrolls sideways. */
 #app{min-width:1180px}
 :root{--bg:#0e1621;--panel:#18212f;--panel2:#1d2837;--line:#2b3849;--acc:#1c558c;--acc-d:#12395f;--acc-t:#6aa9e6;--amber:#1c558c;--amber-d:#12395f;
