@@ -1521,6 +1521,15 @@ function orderDetail(o,isNew){
               ${fld('Cone Length','coneLength',o.coneLength)}`}
             </div>
           </div>
+          ${o.type==='Sales Order'?'':`          <div class="docmeta">
+            ${meta(o.type==='Purchase Order'?'Order No.':o.type+' No.',o.num)}
+            ${meta('Date',fmtD(o.date))}
+            ${meta('Due date',fmtD(o.due))}
+            ${meta('Status',o.status)}
+            ${isPO?'':`${meta('Shade',o.shade||'')}
+            ${meta('Recipe',o.recipe||'')}
+            ${meta('Machine',o.machine||'')}
+            ${meta('Cone length',o.coneLength||'')}`}</div>`}
         </div>
         <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th></th></tr></thead>
           <tbody>${lines||`<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
@@ -2385,4 +2394,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-</html>
+       </html>
