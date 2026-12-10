@@ -1600,9 +1600,9 @@ function yarnsBox(){
   const name=isNew?'':(list[cur]||'');
   const rows=list.map((n,i)=>{const inf=yarnInfo(n,false)||{};
     const c=inf.customer?byId(DB.customers,inf.customer):null;
-    return {id:String(i),name:n,material:inf.material||'',customer:c?c.name:''}});
+    return {id:String(i),name:n,material:inf.material||'',customer:c?c.name:'',category:inf.cat||''}});
   const cols=[{k:'name',label:'Yarn'},{k:'material',label:'Material'},
-              {k:'customer',label:'Customer'}];
+              {k:'customer',label:'Customer'},{k:'category',label:'Category'}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
   const inf=isNew?{name:'',material:'',customer:'',specs:'',notes:''}:(name?yarnInfo(name,true):null);
   const form=inf?`<div class="h2">${isNew?'New yarn':esc(name)}</div>
@@ -1610,6 +1610,7 @@ function yarnsBox(){
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
       <div class="fld"><label>Material used</label><input id="y-material" value="${esc(inf.material||'')}" placeholder="polyester FDY, nylon 6…"></div>
       <div class="fld"><label>Customer who needs it</label><select id="y-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${inf.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Category</label><div class="withadd"><select id="y-cat"><option value=""></option>${(DB.categories||[]).map(c=>`<option value="${esc(c)}"${inf.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>${addListButton('categories','cat')}</div></div>
       <div class="fld full"><label>Quality specifications the customer asks for</label><textarea id="y-specs" placeholder="denier and filaments, tenacity, elongation, oil pick-up, shrinkage…">${esc(inf.specs||'')}</textarea></div>
       <div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div>
     </div>
@@ -2165,6 +2166,7 @@ function onClick(e){
     const inf=yarnInfo(name,true);
     inf.material=(($('#y-material')||{}).value||'').trim();
     inf.customer=(($('#y-customer')||{}).value||'');
+    inf.cat=(($('#y-cat')||{}).value||'');
     inf.specs=(($('#y-specs')||{}).value||'');
     if($('#y-supply'))inf.supply=(($('#y-supply')||{}).value||'').trim();
     inf.notes=(($('#y-notes')||{}).value||'');
@@ -2446,4 +2448,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-         </html>
+                                                                                                                                                           </html>
