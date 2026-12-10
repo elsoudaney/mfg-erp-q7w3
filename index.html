@@ -1376,6 +1376,77 @@ function pipeStrip(){
     :`<span class="note">Click a stage to filter the orders list below</span>`;
   return `<div class="pstrip">${cards}</div><div class="toolbar" style="background:transparent;border:0;padding:6px 0 0">${note}</div>`;
 }
+
+/* ---------- Sales and purchasing boards ----------
+   The Floor board's shape, used to follow orders instead of operations: the
+   rows are the customers (sales) or the suppliers (purchasing), the columns
+   are the days of the week, and each order sits on its due date. Dragging a
+   bar to another day moves that date. */
+function boardWeekDays(off){
+  const start=weekStart(off),days=[];
+  for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);if(d.getDay()!==5)days.push(ymd(d))}
+  return days;
+}
+function soBoardState(o,todayS){
+  if(o.status==='Declined')return 'late';
+  if(o.status==='Accepted')return 'done';
+  if(o.due&&o.due<todayS)return 'late';
+  if(o.status==='Draft')return 'wait';
+  return '';
+}
+function poBoardState(o,todayS){
+  if(o.status==='Received')return 'done';
+  if(o.due&&o.due<todayS)return 'late';
+  return '';
+}
+function viewOrderBoard(kind){
+  const isSO=kind==='so';
+  const type=isSO?'Sales Order':'Purchase Order';
+  ui.bweek=ui.bweek||{so:0,po:0};
+  const off=ui.bweek[kind]||0,days=boardWeekDays(off),todayS=todayStr();
+  const all=DB.orders.filter(o=>o.type===type);
+  const isDone=o=>isSO?o.status==='Accepted':o.status==='Received';
+  const open=all.filter(o=>!isDone(o)&&o.status!=='Declined');
+  const inWeek=open.filter(o=>days.indexOf(o.due)>=0);
+  const late=open.filter(o=>o.due&&o.due<todayS);
+  const cut=shiftDays(todayS,-30);
+  const dueIn=all.filter(o=>o.due>=cut&&o.due<=todayS);
+  const doneIn=dueIn.filter(isDone).length;
+  const pct=dueIn.length?Math.round(doneIn/dueIn.length*100):100;
+  const kpi=(k,v,cap,warn)=>`<div class="kpi${warn?' warn':''}"><span class="k">${k}</span><b>${v}</b><span class="cap">${cap}</span></div>`;
+  const range=days.length?`(${mdy(days[0])} – ${mdy(days[days.length-1])})`:'';
+  const kpis=`<div class="kpis6 n4">
+    ${kpi(isSO?'On-time (30 days)':'Received on time (30 days)',dueIn.length?pct+'%':'—',dueIn.length?`${doneIn} of ${dueIn.length} ${isSO?'sales orders':'purchase orders'} on time`:`no ${isSO?'sales orders':'purchase orders'} due in the last 30 days`)}
+    ${kpi(isSO?'Open sales orders':'Open purchase orders',open.length,`${open.length} still open`)}
+    ${kpi(isSO?'Due this week':'Arriving this week',inWeek.length,`${inWeek.length} in this week`)}
+    ${kpi('Late',late.length,`${late.length} past ${isSO?'its due date':'its expected date'}`,late.length?1:0)}
+  </div>`;
+  const parties=isSO?DB.customers:DB.suppliers;
+  const pid=o=>isSO?o.customer:o.supplier;
+  const withOrders=parties.filter(p=>all.some(o=>pid(o)===p.id));
+  const barHtml=o=>`<div class="card ${isSO?soBoardState(o,todayS):poBoardState(o,todayS)}" draggable="true" data-drag="${kind}:${o.id}" data-${kind}board="${o.id}" title="${esc(o.num)} · ${esc(o.status)} · ${isSO?'due':'expected'} ${fmtD(o.due)}">${esc(o.num)}<small> · ${(o.lines||[]).length} ln</small></div>`;
+  const head=`<tr><th>${isSO?'Customer':'Supplier'}</th>${days.map(d=>`<th class="dayc">${shortDay(d)}</th>`).join('')}<th class="loadh">Open</th></tr>`;
+  const rows=withOrders.map(p=>{
+    const cells=days.map(d=>{
+      const set=all.filter(o=>pid(o)===p.id&&o.due===d);
+      return `<td class="cell" data-bdrop="${d}">${set.map(barHtml).join('')}</td>`;
+    }).join('');
+    const n=all.filter(o=>pid(o)===p.id&&!isDone(o)&&o.status!=='Declined').length;
+    return `<tr><td class="wcc">${esc(p.name)}</td>${cells}<td class="loadc">${n}</td></tr>`;
+  }).join('')||`<tr><td colspan="${days.length+2}" style="text-align:center;padding:16px">No ${isSO?'sales orders':'purchase orders'} yet</td></tr>`;
+  const legend=isSO
+    ?`<div class="legend"><span><i class="lg sched"></i>sent</span><span><i class="lg wait"></i>draft</span><span><i class="lg ontrack"></i>accepted</span><span><i class="lg late"></i>late / declined</span></div>`
+    :`<div class="legend"><span><i class="lg sched"></i>on order</span><span><i class="lg done"></i>received</span><span><i class="lg late"></i>late</span></div>`;
+  const picked=ui.boardPick?DB.orders.find(o=>o.id===ui.boardPick):null;
+  const card=picked&&picked.type===type?`<div class="wohint"><b>${esc(picked.num)}</b> · ${esc(partyName(picked))} · ${esc(picked.status)} · ${isSO?'due':'expected'} ${fmtD(picked.due)} · ${(picked.lines||[]).length} line${(picked.lines||[]).length===1?'':'s'}
+    <button class="btn sec" style="margin-left:10px" data-act="board-open">Open ${isSO?'Sales Order':'Purchase Order'}</button></div>`:'';
+  return `<section class="panel"><div class="phead">${isSO?'Sales orders board':'Purchase orders board'}</div><div class="pbody">${kpis}
+    <div class="toolbar boardhead"><span class="bhtitle">${isSO?'Sales orders':'Purchase orders'} · ${isSO?'customers':'suppliers'} × days ${range}</span>
+      <button class="btn sec" data-bweek="-1" data-bk="${kind}">◀ Prev</button><button class="btn${off===0?'':' sec'}" data-bweek="0" data-bk="${kind}" aria-pressed="${off===0?'true':'false'}" title="${off===0?'Showing this week':'Jump back to this week'}">This Week</button><button class="btn sec" data-bweek="1" data-bk="${kind}">Next ▶</button></div>
+    <div class="scroll"><table class="floor"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
+    ${legend}${card}
+    <div class="note">Click a bar to see the ${isSO?'sales order':'purchase order'} below · drag it to another day to move ${isSO?'its due date':'its expected date'}</div></div></section>`;
+}
 /* ================= Phase 3: Planning, Ledger, People, Reports ================= */
 const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
 /* ---------- Ledger ---------- */
@@ -1686,8 +1757,9 @@ const recipeBlockHtml=it=>colourRecipeHtml(it);
    purchase orders each one has, the materials he buys from them and what each
    material costs and when it last arrived. */
 function viewSuppliers(){
-  const tab=ui.stab||'Suppliers data';
-  const tabs=`<div class="tabs">${['Suppliers data','Purchase orders'].map(x=>`<button data-stab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tab=ui.stab||'Board';
+  const tabs=`<div class="tabs">${['Board','Suppliers data','Purchase orders'].map(x=>`<button data-stab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  if(tab==='Board')return tabs+viewOrderBoard('po');
   if(tab==='Purchase orders')return tabs+purchaseOrdersBox();
   const sel=ui.sel.suppliers,cur=ui.draft.suppliers;
   const cols=[{k:'name',label:'Supplier'},{k:'contact',label:'Contact'},
@@ -1897,8 +1969,9 @@ function vocBox(){
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 function viewSales(){
-  const tab=ui.sstab||'Customers';
-  const tabs=`<div class="tabs">${['Customers','Sales Orders','VOC'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tab=ui.sstab||'Board';
+  const tabs=`<div class="tabs">${['Board','Customers','Sales Orders','VOC'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  if(tab==='Board')return tabs+viewOrderBoard('so');
   if(tab==='Sales Orders')return tabs+salesOrdersBox();
   if(tab==='VOC')return tabs+vocBox();
   return tabs+viewParty('customers');
@@ -2052,7 +2125,7 @@ function viewProduction(){
   return tabs+viewFloor();
 }
 function onClick(e){
-  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-soboard],[data-poboard],[data-bweek],[data-bdrop]');
   if(!t)return;const d=t.dataset;
   if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
   if(d.ptab){ui.ptab=d.ptab;render();return}
@@ -2086,6 +2159,8 @@ function onClick(e){
     else{ui.tab='Production';ui.ptab='Orders'}
     render();return}
   if(d.week!==undefined){const w=Number(d.week);ui.weekOff=w===0?0:(ui.weekOff||0)+w;render();return}
+  if(d.bweek!==undefined){const k=d.bk||'so',w=Number(d.bweek);ui.bweek=ui.bweek||{so:0,po:0};ui.bweek[k]=w===0?0:(ui.bweek[k]||0)+w;render();return}
+  if(d.soboard!==undefined||d.poboard!==undefined){ui.boardPick=d.soboard!==undefined?d.soboard:d.poboard;render();return}
   if(d.bar){ui.boardWO=d.bar;render();return}
   if(d.boardwo!==undefined){if(ui.boardWO){pick('orders',ui.boardWO);ui.tab='Production';ui.ptab='Orders';render()}else toast('Click a bar on the board first');return}
   if(d.rmonth){const b=(ui.rmonth||today()).slice(0,7);const x=new Date(b+'-01T12:00:00');x.setMonth(x.getMonth()+Number(d.rmonth));ui.rmonth=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');render();return}
@@ -2093,6 +2168,12 @@ function onClick(e){
   if(d.oldel!==undefined){const o=ui.draft.orders;o.lines.splice(+d.oldel,1);commitOrder();render();return}
   if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
   const a=d.act;
+  if(a==='board-open'){const o=DB.orders.find(x=>x.id===ui.boardPick);if(!o)return;
+    pick('orders',o.id);
+    if(o.type==='Sales Order'){ui.tab='Customers';ui.sstab='Sales Orders'}
+    else if(o.type==='Purchase Order'){ui.tab='Suppliers';ui.stab='Purchase orders'}
+    else{ui.tab='Production';ui.ptab='Orders'}
+    render();return}
   if(a==='reload'){location.reload();return}
   if(a==='export'){exportData();return}
   if(a==='import'){const f=$('#restorefile');if(f)f.click();return}
@@ -2311,9 +2392,17 @@ function onClick(e){
 }
 document.addEventListener('click',e=>{try{onClick(e)}catch(err){console.error('click',err);try{toast('Action failed: '+((err&&err.message)||err))}catch(x){}}});
 document.addEventListener('dragstart',e=>{const t=e.target.closest('[data-drag]');if(t){ui.dragging=t.dataset.drag;e.dataTransfer.effectAllowed='move'}});
-document.addEventListener('dragover',e=>{const c=e.target.closest('[data-drop]');if(c&&ui.dragging){e.preventDefault();c.classList.add('over')}});
-document.addEventListener('dragleave',e=>{const c=e.target.closest('[data-drop]');if(c)c.classList.remove('over')});
-document.addEventListener('drop',e=>{const c=e.target.closest('[data-drop]');if(!c||!ui.dragging)return;e.preventDefault();c.classList.remove('over');
+document.addEventListener('dragover',e=>{const c=e.target.closest('[data-drop],[data-bdrop]');if(c&&ui.dragging){e.preventDefault();c.classList.add('over')}});
+document.addEventListener('dragleave',e=>{const c=e.target.closest('[data-drop],[data-bdrop]');if(c)c.classList.remove('over')});
+document.addEventListener('drop',e=>{
+  const bd=e.target.closest('[data-bdrop]');
+  if(bd&&ui.dragging&&/^(so|po):/.test(ui.dragging)){
+    e.preventDefault();bd.classList.remove('over');
+    const[kk,oid]=ui.dragging.split(':');const o=DB.orders.find(x=>x.id===oid);
+    if(o&&bd.dataset.bdrop){o.due=bd.dataset.bdrop;save();toast((kk==='so'?'Due date moved to ':'Expected date moved to ')+fmtD(o.due));}
+    ui.dragging=null;render();return;
+  }
+  const c=e.target.closest('[data-drop]');if(!c||!ui.dragging)return;e.preventDefault();c.classList.remove('over');
   const[wc,day]=c.dataset.drop.split('|');const[oid,sid]=ui.dragging.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);
   if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));ui.dragging=null;save();toast('Rescheduled');render()}});
 document.addEventListener('input',e=>{
@@ -2460,4 +2549,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-   </html>
+     </html>
