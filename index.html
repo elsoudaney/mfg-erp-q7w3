@@ -1682,7 +1682,11 @@ function lineYC(l){
 }
 function orderDetail(o,isNew){
   const isPO=o.type==='Purchase Order';
-  const p=isPO?byId(DB.suppliers,o.supplier):byId(DB.customers,o.customer);
+  /* A work order's customer is the sales order's customer: the sales order is
+     the only place it is changed, so the two can never disagree. */
+  const soSrc=o.fromSales?byId(DB.orders,o.fromSales):null;
+  const custId=(o.type==='Work Order'&&soSrc)?soSrc.customer:o.customer;
+  const p=isPO?byId(DB.suppliers,o.supplier):byId(DB.customers,custId);
   const s=DB.settings;
   const statuses={'Sales Order':['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],
     'Purchase Order':['On order','Received']}[o.type]||[];
@@ -1698,7 +1702,7 @@ function orderDetail(o,isNew){
     const nm=esc(it?it.name:(l.yarn||''));
     const yc=lineYC(l);
     const nameCells=soLine?`<td>${esc(yc.y)}</td><td>${esc(yc.c)}</td>`:`<td>${nm}</td>`;
-    if(editing===i){
+    if(editing===i&&o.type!=='Work Order'){
       const pickCells=soLine
         ?`<td>${pickWith('data-olyarn="'+i+'"',DB.productTypes||[],yc.y)}</td><td>${pickWith('data-olshade="'+i+'"',shadesList(),yc.c)}</td>`
         :`<td>${nm}</td>`;
@@ -1714,7 +1718,7 @@ function orderDetail(o,isNew){
       <td class="num">${esc(qtyFmt(num(l.qty)))}</td>
       <td>${esc(l.cone||o.coneLength||'')}</td>
       <td>${esc(l.desc||'')}</td>
-      <td class="acts"><button class="ic" data-oledit="${i}" title="Edit line">✎</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button></td></tr>`;
+      <td class="acts">${o.type==='Work Order'?'':`<button class="ic" data-oledit="${i}" title="Edit line">✎</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button>`}</td></tr>`;
   }).join('');
   /* The add row is the last row of the same table: the yarn and the colour in
      the Item Name cell, then quantity, unit, cone length and description, with
@@ -1731,7 +1735,8 @@ function orderDetail(o,isNew){
       <td>—</td>
       <td><input id="oldescnew" placeholder="Description"></td>
       <td class="acts"><button class="btn" data-act="line-add" title="Add this line">+</button></td>`;
-  const addRow=`<tr class="addrow" data-addrow="1">${addCells}</tr>`;
+  /* A work order carries the lines it was made from and nothing else. */
+  const addRow=o.type==='Work Order'?'':`<tr class="addrow" data-addrow="1">${addCells}</tr>`;
   const meta=(label,val)=>`<div class="mrow"><span>${esc(label)}</span><b>${esc(val)}</b></div>`;
   return `<section class="panel"><div class="phead">${isNew?'New '+o.type:esc(o.type)+' '+esc(o.num)}</div>
     <div class="toolbar">
@@ -1753,10 +1758,12 @@ function orderDetail(o,isNew){
         <div class="docbody">
           <div class="docleft">
             <div class="h2">${isPO?'Supplier':'Bill to'}</div>
-            <select class="docparty docpick" data-f="${isPO?'supplier':'customer'}" title="${isPO?'Supplier':'Customer'}">
+            ${o.type==='Work Order'
+              ? `<input value="${esc(p?p.name:'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="The customer is changed on the sales order"><div class="note" style="margin-top:4px">${soSrc?'Comes from sales order '+esc(soSrc.num):'This work order is not linked to a sales order'}</div>`
+              : `<select class="docparty docpick" data-f="${isPO?'supplier':'customer'}" title="${isPO?'Supplier':'Customer'}">
               <option value="">— choose ${isPO?'supplier':'customer'} —</option>
               ${(isPO?DB.suppliers:DB.customers).map(x=>`<option value="${esc(x.id)}"${x.id===(isPO?o.supplier:o.customer)?' selected':''}>${esc(x.name)}</option>`).join('')}
-            </select>
+            </select>`}
             <div class="docsmall">${esc(p&&p.address?p.address:'')}</div>
             <div class="docsmall">${esc(p&&p.contact?p.contact:'')} ${esc(p&&p.phone?p.phone:'')}</div>
             <div class="form" style="margin-top:10px">
@@ -1770,7 +1777,7 @@ function orderDetail(o,isNew){
 `}
             </div>
           </div>
-          ${o.type==='Sales Order'?'':`          <div class="docmeta">
+          ${(o.type==='Sales Order'||o.type==='Work Order')?'':`          <div class="docmeta">
             ${meta(o.type==='Purchase Order'?'Order No.':o.type+' No.',o.num)}
             ${meta('Date',fmtD(o.date))}
             ${meta('Due date',fmtD(o.due))}
@@ -2730,7 +2737,7 @@ function onClick(e){
       ['num','status','yarn','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
       if(o.type==='Work Order')o.shade=orderShade(o);
       const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
-      if(o.type==='Work Order'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(o.status==='Done')(o.steps||[]).forEach(st=>st.done=true)}
+      if(o.type==='Work Order'){const src=o.fromSales?byId(DB.orders,o.fromSales):null;if(src&&src.customer)o.customer=src.customer;const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(o.status==='Done')(o.steps||[]).forEach(st=>st.done=true)}
       if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
       ui.draft.orders=JSON.parse(JSON.stringify(o));save();clearDirty();render();toast('Saved');
     };
