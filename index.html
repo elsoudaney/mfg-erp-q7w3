@@ -1980,14 +1980,14 @@ function vocCustomerOf(r){
 }
 function vocRows(){
   return (DB.ncrs||[]).filter(r=>r.source==='Customer').map(r=>({id:'ncr:'+r.id,kind:'Complaint',
-    date:r.date||'',customer:vocCustomerOf(r),ref:r.ref||'',mark:r.severity||'',status:r.status||'',desc:r.desc||''}))
+    date:r.date||'',customer:vocCustomerOf(r),ref:r.ref||'',mark:r.severity||'',status:r.status||'',rating:r.rating||'',desc:r.desc||''}))
     .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
 function vocBox(){
   const rows=vocRows();
   const cols=[{k:'date',label:'Date',get:r=>shortDay(r.date),nosearch:1},
     {k:'customer',label:'Customer'},{k:'ref',label:'Reference'},
-    {k:'mark',label:'Severity'},{k:'status',label:'Status'},{k:'desc',label:'What the customer said'}];
+    {k:'mark',label:'Severity'},{k:'status',label:'Status'},{k:'rating',label:'Rating',num:1},{k:'desc',label:'What the customer said'}];
   const cur=ui.draft.voc,sel=ui.sel.voc;
   const left=panel('Voice of the Customer',`<div class="pbody tight">${table('voc',cols,rows)}
     <div class="toolbar"><button class="btn" data-act="voc-new">+ New Complaint</button>
@@ -2000,6 +2000,7 @@ function vocBox(){
       ${fld('Reference','ref',cur.ref)}
       ${fld('Severity','severity',cur.severity,{opts:['Critical','Major','Minor']})}
       ${fld('Status','status',cur.status,{opts:['Open','Under review','Closed']})}
+      ${fld('Rating','rating',cur.rating,{opts:['1','2','3','4','5'],blank:1})}
       ${fld('What the customer said','desc',cur.desc,{area:1,full:1})}
       ${fld('Action taken','action',cur.action,{area:1,full:1})}
       ${fld('Closed on','closed',cur.closed,{type:'date'})}
@@ -2017,9 +2018,26 @@ function viewSales(){
   if(tab==='VOC')return tabs+vocBox();
   return tabs+viewParty('customers');
 }
+/* The four customer figures. They are read from the orders and the complaints
+   every time the table draws, so they follow any change without a reset. */
+const custOrders=id=>(DB.orders||[]).filter(o=>o.type==='Sales Order'&&o.customer===id).length;
+const custQty=id=>(DB.orders||[]).filter(o=>o.type==='Sales Order'&&o.customer===id)
+  .reduce((s,o)=>s+(o.lines||[]).reduce((t,l)=>t+num(l.qty),0),0);
+const custComplaints=id=>(DB.ncrs||[]).filter(r=>r.source==='Customer'&&r.customer===id).length;
+const custRating=id=>{const rs=(DB.ncrs||[]).filter(r=>r.source==='Customer'&&r.customer===id&&num(r.rating)>0).map(r=>num(r.rating));
+  return rs.length?rs.reduce((a,b)=>a+b,0)/rs.length:null};
 function viewParty(kind){
   const one=kind==='customers'?'Customer':'Supplier',id=kind,sel=ui.sel[id],cur=ui.draft[id];
-  const cols=[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
+  /* The customer table follows the customer's record, not his contact details:
+     how many orders he places, how much he orders, how often he complains and
+     how he rates us. Contact, phone, email and terms stay on the record. */
+  const cols=kind==='customers'?[
+    {k:'name',label:'Name'},
+    {k:'ords',label:'Orders',num:1,get:c=>custOrders(c.id)},
+    {k:'qty',label:'Total qty (kg)',num:1,get:c=>custQty(c.id),html:c=>esc(qtyFmt(custQty(c.id)))},
+    {k:'cmp',label:'Complaints',num:1,get:c=>custComplaints(c.id)},
+    {k:'rate',label:'Avg rating',num:1,get:c=>custRating(c.id)===null?0:custRating(c.id),html:c=>{const r=custRating(c.id);return r===null?'—':esc(r.toFixed(1))}}
+  ]:[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
   const left=panel(one+'s',`<div class="pbody tight">${table(id,cols,DB[kind])}<div class="toolbar"><button class="btn" data-act="party-new">+ New ${one}</button><span class="note">${DB[kind].length} ${kind}</span></div></div>`);
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
   const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
@@ -2374,7 +2392,7 @@ function onClick(e){
     q.status='Accepted';DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;save();ui.sel.orders=w.id;ui.draft.orders=JSON.parse(JSON.stringify(w));ui.tab='Production';ui.ptab='Orders';render();toast('Work order '+w.num+' created')}
   else if(a==='wo-complete'){const o=ui.draft.orders;(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
   else if(a==='voc-new'){ui.sel.voc='new';
-    ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',desc:'',action:'',closed:'',by:''};render()}
+    ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',rating:'',desc:'',action:'',closed:'',by:''};render()}
   else if(a==='voc-save'){const v=ui.draft.voc;if(!v)return;
     v.source='Customer';
     if(!v.desc||!String(v.desc).trim()){toast('Write what the customer said');return}
