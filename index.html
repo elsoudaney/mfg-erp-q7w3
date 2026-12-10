@@ -365,7 +365,7 @@ function unitSelectHtml(name,val,type,attrs){
 /* Every choice list in the app can be extended from where it is used: a small
    + beside the dropdown opens a pop-up, saves the new choice into its own list
    on the Admin tab, and picks it straight away. */
-const LIST_LABEL={itemTypes:'Item Type',categories:'Category',roles:'Role',colours:'Colour',productTypes:'Product Type'};
+const LIST_LABEL={itemTypes:'Item Type',categories:'Item Category',productCats:'Product Category',roles:'Role',colours:'Colour',productTypes:'Product Type'};
 const addListButton=(key,target)=>`<button type="button" class="addbtn" data-addlist="${esc(key)}" data-addtarget="${esc(target)}" title="Add a new ${esc((LIST_LABEL[key]||key).toLowerCase())}">+</button>`;
 function unitField(label,name,val,type,full){
   const d=unitDef(val),fam=UNIT_DEFS.filter(x=>x.family===d.family),base=fam.find(x=>x.factor===1);
@@ -1610,7 +1610,7 @@ function yarnsBox(){
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
       <div class="fld"><label>Material used</label><input id="y-material" value="${esc(inf.material||'')}" placeholder="polyester FDY, nylon 6…"></div>
       <div class="fld"><label>Customer who needs it</label><select id="y-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${inf.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
-      <div class="fld"><label>Category</label><div class="withadd"><select id="y-cat"><option value=""></option>${(DB.categories||[]).map(c=>`<option value="${esc(c)}"${inf.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>${addListButton('categories','cat')}</div></div>
+      <div class="fld"><label>Category</label><div class="withadd"><select id="y-cat"><option value=""></option>${(DB.productCats||[]).map(c=>`<option value="${esc(c)}"${inf.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>${addListButton('productCats','cat')}</div></div>
       <div class="fld full"><label>Quality specifications the customer asks for</label><textarea id="y-specs" placeholder="denier and filaments, tenacity, elongation, oil pick-up, shrinkage…">${esc(inf.specs||'')}</textarea></div>
       <div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div>
     </div>
@@ -1997,7 +1997,7 @@ function viewAdmin(){
   const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number'],['Sample Mode','sampleMode','yn'],['Sample Anchor','sampleAnchor','date'],];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
-  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Units','units')}${listBox('Roles','roles')}</div>${set}${data}`;
+  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}</div>${set}${data}`;
 }
 /* ---------- shell ---------- */
 function render(){
@@ -2362,6 +2362,18 @@ window.addEventListener('beforeprint',()=>{
   const o=sel&&sel!=='new'?DB.orders.find(x=>x.id===sel):null;
   if(o)printOrder(o,true);
 });
+/* Yarn categories are their own list now, not the item categories. Any yarn
+   that already carries a category keeps it: the value is copied into the new
+   list once, so nothing shows blank and nothing is rewritten on the yarn. */
+(function(){
+  DB.productCats=DB.productCats||[];
+  let added=false;
+  (DB.yarnInfo||[]).forEach(y=>{
+    const c=(y&&y.cat)||'';
+    if(c&&!DB.productCats.some(x=>rkey(x)===rkey(c))){DB.productCats.push(c);added=true}
+  });
+  if(added)save();
+})();
 /* The sample people and customers were seeded with no start date and no email,
    so those two columns came up empty on every sample row. Fill them once, and
    only for the sample records; anything he enters himself is left alone. */
@@ -2448,4 +2460,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-            </html>
+   </html>
