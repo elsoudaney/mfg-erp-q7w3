@@ -242,8 +242,8 @@ table.floor th.dayc{min-width:104px}
 .reports .lg{background:var(--rb1)}
 
 /* --- Pipeline strip on top of the Orders screen --- */
-.pstrip{display:flex;flex-wrap:nowrap;gap:6px}
-.pstage{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:5px 8px;cursor:pointer;min-width:0;width:65px;flex:0 0 65px}
+.pstrip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.pstage{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:5px 8px;cursor:pointer;min-width:0}
 .pstage:hover{border-color:var(--acc)}
 .pstage.on{border-color:var(--acc-t);background:#16283c}
 .pname{font-size:8.5px;letter-spacing:.06em;color:#9fb0c4;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
