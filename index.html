@@ -1819,7 +1819,7 @@ function salesOrdersBox(){
     ${table('sales',cols,rows)}
     <div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Sales Order">+ Sales Order</button>
       ${filt?`<button class="btn sec" data-pstage-clear="1">Clear the stage filter</button>`:''}<span class="note">${rows.length} shown${filt?' · stage: '+esc(filt):''}</span></div>
-    <div class="note">What the customer buys: the sales order, with the yarn, colour, recipe, machine and cone length on it. Click a row and the document opens here, with its Next step box. Work orders are the production side and live on the Orders tab; a sales order becomes a work order with "Make Work Order" on the document.</div>
+    <div class="note">What the customer buys: the sales order, with the yarn, colour and cone length on it. Click a row and the document opens here, with its Next step box. Work orders are the production side and live on the Orders tab; a sales order becomes a work order with "Make Work Order" on the document.</div>
   </div></section>`;
   const right=curSale?orderDetail(curSale,sel==='new'):panel('Sales Document','<div class="empty">Select a sales order, or press + Sales Order</div>');
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
@@ -2394,4 +2394,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-         </html>
+       </html>
