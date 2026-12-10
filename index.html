@@ -1908,7 +1908,7 @@ function salesOrdersBox(){
     {k:'due',label:'Due',get:o=>shortDay(o.due),nosearch:1},
     {k:'status',label:'Status'}];
   return `<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section>
-  <div class="cols one"><section class="panel"><div class="phead">Sales Orders</div><div class="pbody tight">
+  <section class="panel"><div class="phead">Sales Orders</div><div class="pbody tight">
     <div class="kpis" style="margin-bottom:8px">
       <div class="kpi"><b>${all.filter(o=>o.type==='Quote').length}</b><span>Quotes</span></div>
       <div class="kpi"><b>${all.filter(o=>o.type==='Invoice').length}</b><span>Invoices</span></div>
@@ -1917,7 +1917,7 @@ function salesOrdersBox(){
     <div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Quote">+ Quote</button><button class="btn sec" data-newo="Invoice">+ Invoice</button>
       ${filt?`<button class="btn sec" data-pstage-clear="1">Clear the stage filter</button>`:''}<span class="note">${rows.length} shown${filt?' · stage: '+esc(filt):''}</span></div>
     <div class="note">What the customer buys: the quote he is given and the invoice he is sent, with the yarn, colour, recipe, machine and cone length on each. Click a row to open it. Work orders are the production side and live on the Orders tab; a quote becomes a work order with "Make Work Order" on the document.</div>
-  </div></section></div>`;
+  </div></section>`;
 }
 /* VOC: what the customer reported - complaints and the evaluations he gives
    them. A complaint is the same record as a customer non-conformity on QMS
@@ -2507,4 +2507,4 @@ if(TABS.includes(h[0])&&h[0]!=='Stock'&&h[0]!=='Orders'){const k=h[0].toLowerCas
 render();
 </script>
 </body>
-          </html>
+</html>
