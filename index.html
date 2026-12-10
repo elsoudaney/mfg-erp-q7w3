@@ -127,10 +127,13 @@ table.floor.ordb td.bspan{padding:0;background:#14202e;border:1px solid #23303f;
 #printdoc .tot div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #ddd}
 #printdoc .tot div.b{font-weight:800;border-bottom:0;background:var(--acc);color:#fff;padding:5px}
 body.pv{background:#fff}
-body.pv #app,body.pv #toast{display:none}
+body.pv #app,body.pv #toast,body.pv #undobar{display:none}
 body.pv #printdoc{display:block}
-@media print{body{background:#fff}#app,#toast{display:none !important}#printdoc{display:block !important;padding:0;color:#000;font-size:12px}}
+@media print{body{background:#fff}#app,#toast,#undobar{display:none !important}#printdoc{display:block !important;padding:0;color:#000;font-size:12px}}
 
+#undobar{position:fixed;bottom:58px;left:50%;transform:translateX(-50%);display:none;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px 8px 14px;box-shadow:0 12px 30px rgba(0,0,0,.5);z-index:10}
+#undobar.on{display:flex}
+#undobar .ubar-msg{font-size:12.5px;font-weight:700;color:var(--text)}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--acc);color:#fff;font-weight:800;padding:8px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 #toast.on{opacity:1}
 @media(max-width:1000px){.idetail{grid-template-columns:1fr}}
@@ -280,6 +283,7 @@ table.floor th.dayc{min-width:104px}
 <body>
 <div id="app"></div>
 <div id="printdoc"></div>
+<div id="undobar"></div>
 <div id="toast"></div>
 <script>/* Storage key. Keep this string stable: saved records live under it, and an app
    upgrade must never touch them. load() only seeds when nothing is stored. */
@@ -2030,6 +2034,170 @@ function viewQMS(){
   }
   return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and anything that fails becomes a non-conformity with an owner and an action. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
+/* ---------------------------------------------------------------------------
+   ERROR PREVENTION
+   A delete asks first, in a box that names the record and says what else it
+   touches. A cheap delete leaves an Undo bar. A form with unsaved changes asks
+   before it is abandoned. Saves refuse records that would be nonsense. The
+   Sample Mode switch asks before it rewrites the dates on every screen.
+   --------------------------------------------------------------------------- */
+
+/* The one confirmation box in the app. The action button is on the right and
+   the keep button is the focused one, so a stray Enter never deletes. */
+function ask(title,body,okLabel,onOk,opts){
+  opts=opts||{};
+  const w=document.createElement('div');
+  w.className='popwrap';
+  w.innerHTML=`<div class="popbox${opts.safe?' add':''}">
+    <div class="phead">${esc(title)}</div>
+    <div class="pbody">
+      <div class="popmsg">${esc(body)}</div>
+      <div class="btns">
+        <button class="btn sec" data-ask-no="1">${esc(opts.cancel||'Keep it')}</button>
+        <button class="btn${opts.safe?'':' del'}" data-ask-yes="1">${esc(okLabel||'Delete')}</button>
+      </div>
+    </div></div>`;
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
+  const close=()=>{document.removeEventListener('keydown',key,true);w.remove()};
+  const go=()=>{close();try{onOk&&onOk()}catch(err){toast('Action failed: '+((err&&err.message)||err))}};
+  w.addEventListener('click',e=>{
+    if(e.target===w||e.target.closest('[data-ask-no]')){close();return}
+    if(e.target.closest('[data-ask-yes]'))go();
+  });
+  document.addEventListener('keydown',key,true);
+  document.body.appendChild(w);
+  const no=w.querySelector('[data-ask-no]');if(no)no.focus();
+}
+
+/* Everything, caught before a delete so Undo can put it back. */
+function snapDB(){try{return JSON.stringify(DB)}catch(e){return null}}
+function restoreSnap(s){
+  if(!s)return false;
+  try{
+    const o=JSON.parse(s);
+    Object.keys(DB).forEach(k=>{if(!(k in o))delete DB[k]});
+    Object.assign(DB,o);save();render();return true;
+  }catch(e){return false}
+}
+function undoBar(msg,snap){
+  const el=document.getElementById('undobar');if(!el||!snap)return;
+  el.innerHTML=`<span class="ubar-msg">${esc(msg)}</span><button class="btn sec" data-undo="1">Undo</button>`;
+  el.classList.add('on');
+  clearTimeout(undoBar.t);
+  const hide=()=>{el.classList.remove('on');el.innerHTML=''};
+  undoBar.t=setTimeout(hide,9000);
+  el.querySelector('[data-undo]').addEventListener('click',()=>{if(restoreSnap(snap)){hide();toast('Put back')}});
+}
+
+/* Unsaved work. Typing in a record field marks the form dirty; Save and the
+   two commit helpers clear the mark; leaving a dirty form asks first. */
+let dirty=false;
+function markDirty(){dirty=true}
+function clearDirty(){dirty=false}
+const sameRec=(a,b)=>{
+  if(!a||!b)return false;
+  const ka=Object.keys(a).sort(),kb=Object.keys(b).sort();
+  if(ka.join('\u0001')!==kb.join('\u0001'))return false;
+  return ka.every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
+};
+/* Only nag when the open draft really differs from what is stored, so a field
+   that saves itself on change never counts as unsaved. */
+function draftDiffers(){
+  const o=ui.draft.orders;
+  if(o){
+    if(!o.id){if(o.customer||o.supplier||(o.lines||[]).length||String(o.notes||'').trim())return 'order'}
+    else{const s=(DB.orders||[]).find(x=>x.id===o.id);if(s&&!sameRec(s,o))return 'order'}
+  }
+  const st=ui.draft.stock;
+  if(st){
+    if(!st.id){if(String(st.name||'').trim()||String(st.code||'').trim())return 'stock'}
+    else{const s=(DB.items||[]).find(x=>x.id===st.id);if(s&&!sameRec(s,st))return 'stock'}
+  }
+  [['customers',DB.customers],['suppliers',DB.suppliers],['people',DB.employees]].forEach(([k,arr])=>{
+    const r=ui.draft[k];if(!r)return;
+    if(!r.id){if(String(r.name||'').trim())return k}
+    const s=(arr||[]).find(x=>x.id===r.id);if(s&&!sameRec(s,r))return k;
+  });
+  const q=(ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs;
+  if(q){
+    if(!q.id){if(String(q.desc||'').trim()||String(q.ref||'').trim()||String(q.checks||'').trim())return 'qms'}
+    else{const s=(DB.qmsTests||[]).concat(DB.ncrs||[]).find(x=>x.id===q.id);if(s&&!sameRec(s,q))return 'qms'}
+  }
+  const v=ui.draft.voc;
+  if(v){
+    if(!v.id){if(String(v.desc||'').trim())return 'voc'}
+    else{const s=(DB.ncrs||[]).find(x=>x.id===v.id);if(s&&!sameRec(s,v))return 'voc'}
+  }
+  const l=ui.draft.ledger;
+  if(l){
+    if(!l.id){if(num(l.amount))return 'ledger'}
+    else{const s=(DB.ledger||[]).find(x=>x.id===l.id);if(s&&!sameRec(s,l))return 'ledger'}
+  }
+  return null;
+}
+function guardThen(fn){
+  if(!(dirty&&draftDiffers()))return fn();
+  ask('Leave without saving?','This form has changes that are not saved. If you leave now they are gone.','Discard changes',()=>{dirty=false;fn()},{cancel:'Keep editing'});
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');
+  if(t&&/-(save|del)$/.test(t.dataset.act))clearDirty();
+},true);
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{
+  const d=(e.target&&e.target.dataset)||{};
+  if(d.f&&!String(d.f).startsWith('s:'))markDirty();
+},true));
+
+/* Sample Mode moves every date the app shows, so the switch asks first and
+   snaps back until he agrees. */
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(!t||!t.dataset||t.dataset.f!=='s:sampleMode')return;
+  const now=DB.settings.sampleMode||'No';
+  if(t.value===now)return;
+  e.stopImmediatePropagation();e.preventDefault();
+  const want=t.value;t.value=now;
+  ask(want==='Yes'?'Switch every screen to the sample date?':'Go back to the real date?',
+    want==='Yes'
+      ?'The dates on the screens move to the sample anchor ('+fmtD(DB.settings.sampleAnchor||today())+') and new orders are dated from there. Orders already saved keep their own dates.'
+      :'The screens show the real date again ('+fmtD(today())+'). Orders already saved keep their own dates.',
+    want==='Yes'?'Use the sample date':'Use today',
+    ()=>{DB.settings.sampleMode=want;save();render();toast(want==='Yes'?'Sample date on':'Back to today')},
+    {safe:true,cancel:'Leave it as it is'});
+},true);
+
+/* What a list entry is holding up, and the list's plain name, for the delete
+   check on the Admin lists. */
+function listName(k){
+  return ({machines:'Machines',coneLengths:'Cone lengths',units:'Units',itemTypes:'Item types',
+    productCats:'Product categories',payMethods:'Payment methods',moneyCats:'Money categories',
+    roles:'Roles',colours:'Colours',productTypes:'Yarns',customers:'Customers',suppliers:'Suppliers',
+    employees:'People',workCenters:'Work centres'})[k]||k;
+}
+function listUses(k,val){
+  const out=[];const v=String(val);
+  const eq=(a)=>String(a||'').trim().toLowerCase()===v.trim().toLowerCase();
+  if(k==='machines'){
+    const n=(DB.orders||[]).filter(o=>eq(o.machine)).length;
+    if(n)out.push('on '+n+' order'+(n===1?'':'s'));
+  }else if(k==='coneLengths'){
+    const n=(DB.orders||[]).filter(o=>(o.lines||[]).some(l=>eq(l.cone))).length;
+    if(n)out.push('on '+n+' order line'+(n===1?'':'s'));
+  }else if(k==='units'){
+    const n=(DB.items||[]).filter(i=>eq(i.unit)).length;
+    if(n)out.push('the unit of '+n+' stock item'+(n===1?'':'s'));
+  }else if(k==='productCats'||k==='itemTypes'){
+    const n=(DB.items||[]).filter(i=>eq(k==='productCats'?i.ptype:i.type)).length;
+    if(n)out.push('on '+n+' stock item'+(n===1?'':'s'));
+  }else if(k==='roles'){
+    const n=(DB.employees||[]).filter(p=>eq(p.role)).length;
+    if(n)out.push('the role of '+n+' person'+(n===1?'':'s'));
+  }else if(k==='payMethods'||k==='moneyCats'){
+    const n=(DB.ledger||[]).filter(x=>eq(k==='payMethods'?x.method:x.cat)).length;
+    if(n)out.push('on '+n+' ledger entr'+(n===1?'y':'ies'));
+  }
+  return out;
+}
 /* ---------- Customers / Suppliers ---------- */
 function partySummary(kind,p){
   const os=DB.orders||[],pay=(DB.ledger||[]).filter(e=>e.party===p.id);
@@ -2232,8 +2400,7 @@ function restoreFromFile(f){
     const text=String(fr.result||'');
     let j;try{j=JSON.parse(text)}catch(e){toast('That file is not a backup');return}
     const bad=validateBackup(j);if(bad){toast(bad);return}
-    if(!confirm('Restore this backup? Everything saved in this browser now is replaced.'))return;
-    applyBackup(text);
+    ask('Restore this backup?','Everything saved in this browser now is replaced by the backup file, including '+(DB.orders||[]).length+' orders and '+(DB.items||[]).length+' stock items. The current data is kept as a backup first.','Restore the backup',()=>applyBackup(text),{cancel:'Cancel'});
   };
   fr.onerror=()=>toast('Could not read that file');
   fr.readAsText(f);
@@ -2286,8 +2453,8 @@ const D=()=>ui.draft.stock;
 /* The record panels edit a copy, so a one-click structural change (a BOM line,
    a routing step, a picture, a document line) has to be written back before it
    is saved - otherwise the click is lost when the panel redraws. */
-function commitStock(){const it=ui.draft.stock;if(it&&it.id){const i=DB.items.findIndex(x=>x.id===it.id);if(i>=0)DB.items[i]=it;save();return true}return false}
-function commitOrder(){const o=ui.draft.orders;if(o&&o.id){const i=DB.orders.findIndex(x=>x.id===o.id);if(i>=0)DB.orders[i]=o;save();return true}return false}
+function commitStock(){const it=ui.draft.stock;if(it&&it.id){const i=DB.items.findIndex(x=>x.id===it.id);if(i>=0)DB.items[i]=it;save();clearDirty();return true}return false}
+function commitOrder(){const o=ui.draft.orders;if(o&&o.id){const i=DB.orders.findIndex(x=>x.id===o.id);if(i>=0)DB.orders[i]=o;save();clearDirty();return true}return false}
 const DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock
   :(ui.tab==='Customers'&&(ui.sstab||'Customers')==='Sales Orders')?ui.draft.orders
   :(ui.tab==='Customers'&&(ui.sstab||'Customers')==='VOC')?ui.draft.voc
@@ -2305,37 +2472,47 @@ function viewProduction(){
 function onClick(e){
   const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-soboard],[data-poboard],[data-bweek],[data-bdrop]');
   if(!t)return;const d=t.dataset;
-  if(d.tab){ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();return}
-  if(d.ptab){ui.ptab=d.ptab;render();return}
+  if(d.tab){guardThen(()=>{ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render()});return}
+  if(d.ptab){guardThen(()=>{ui.ptab=d.ptab;render()});return}
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
   if(d.act==='notice-hide'){loadNotice=null;render();return}
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
-  if(d.row){let[id,rid]=d.row.split('|');if(id==='colours'){ui.csel=+rid;render();return}if(id==='yarns'){ui.ynew=false;ui.ysel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}
+  if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(id==='colours'){ui.csel=+rid;render();return}if(id==='yarns'){ui.ynew=false;ui.ysel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}
     if(id==='sales'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
     if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
-      ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();return}
+      ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();});return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
-  if(d.bomdel!==undefined){const it=D();it.bom.splice(+d.bomdel,1);commitStock();render();return}
-  if(d.crlinedel!==undefined){const r=colourRecipe(activeColour(),false);if(r){r.lines.splice(+d.crlinedel,1);save();render()}return}
-  if(d.rtdel!==undefined){const it=D();it.routing.splice(+d.rtdel,1);commitStock();render();return}
+  if(d.bomdel!==undefined){const it=D();const b=it.bom[+d.bomdel];if(!b)return;const snap=snapDB();
+    ask('Remove this material?','The component '+((byId(DB.items,b.id)||{}).name||'')+' comes off the bill of materials of '+it.name+'.','Remove it',()=>{it.bom.splice(+d.bomdel,1);commitStock();render();undoBar('Component removed from '+it.name,snap)},{cancel:'Keep it'});return}
+  if(d.crlinedel!==undefined){const r=colourRecipe(activeColour(),false);if(!r)return;const ln=r.lines[+d.crlinedel];if(!ln)return;
+    const snap=snapDB();const nm=(byId(DB.items,ln.id)||{}).name||'this line';
+    ask('Remove this from the recipe?',nm+' comes out of the recipe of '+activeColour()+'.','Remove it',()=>{r.lines.splice(+d.crlinedel,1);save();render();undoBar('Recipe line removed',snap)},{cancel:'Keep it'});return}
+  if(d.rtdel!==undefined){const it=D();const r=it.routing[+d.rtdel];if(!r)return;const snap=snapDB();
+    const wc=(DB.workCenters||[]).find(w=>w.id===r.wc);
+    ask('Remove this stage?','Stage '+(+d.rtdel+1)+((wc&&wc.name)?' ('+wc.name+')':'')+' comes out of the route of '+it.name+', so it is no longer scheduled on a work order.','Remove it',()=>{it.routing.splice(+d.rtdel,1);commitStock();render();undoBar('Stage removed from '+it.name,snap)},{cancel:'Keep it'});return}
   if(d.rtup!==undefined){const i=+d.rtup,r=D().routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t;commitStock()}render();return}
   if(d.rtdn!==undefined){const i=+d.rtdn,r=D().routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t;commitStock()}render();return}
-  if(d.lstdel){const[k,i]=d.lstdel.split('|');DB[k].splice(+i,1);save();render();return}
+  if(d.lstdel){const[k,i]=d.lstdel.split('|');const v=(DB[k]||[])[+i];if(v===undefined)return;
+    const nm=String(v);const used=listUses(k,nm);const snap=snapDB();
+    if(used.length){popup('Still in use','"'+nm+'" is '+used.join(' and ')+'. Change those first, then remove it from the list.');return}
+    ask('Remove "'+nm+'"?','It comes out of the '+listName(k)+' list. Records that already hold it keep their own copy.','Remove it',()=>{
+      DB[k].splice(+i,1);save();render();undoBar('"'+nm+'" removed from '+listName(k),snap);
+    },{cancel:'Keep it'});return}
   if(d.lstadd){const i=$('#add-'+d.lstadd);if(i.value.trim()){DB[d.lstadd].push(i.value.trim());save();render()}return}
   if(d.wcdel!==undefined){const w=DB.workCenters[+d.wcdel];
     const inRt=DB.items.filter(x=>(x.routing||[]).some(r=>r.wc===w.id));
     const inSteps=DB.orders.filter(o=>(o.steps||[]).some(st=>st.wc===w.id));
     if(inRt.length||inSteps.length){popup('Delete is blocked','Cannot delete '+w.name+': used in '+inRt.length+' routing'+(inRt.length===1?'':'s')+(inSteps.length?' and '+inSteps.length+' work order'+(inSteps.length===1?'':'s'):''));return}
     DB.workCenters.splice(+d.wcdel,1);save();render();return}
-  if(d.stab){ui.stab=d.stab;render();return}
-  if(d.qtab){ui.qtab=d.qtab;ui.sel.qmsTests=null;ui.sel.ncrs=null;ui.draft.qmsTests=null;ui.draft.ncrs=null;render();return}
-  if(d.sstab){ui.sstab=d.sstab;render();return}
-  if(d.newo){ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);
+  if(d.stab){guardThen(()=>{ui.stab=d.stab;render()});return}
+  if(d.qtab){guardThen(()=>{ui.qtab=d.qtab;ui.sel.qmsTests=null;ui.sel.ncrs=null;ui.draft.qmsTests=null;ui.draft.ncrs=null;render()});return}
+  if(d.sstab){guardThen(()=>{ui.sstab=d.sstab;render()});return}
+  if(d.newo){guardThen(()=>{ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);
     if(d.newo==='Sales Order'){ui.tab='Customers';ui.sstab='Sales Orders'}
     else{ui.tab='Production';ui.ptab='Orders'}
-    render();return}
+    render()});return}
   if(d.week!==undefined){const w=Number(d.week);ui.weekOff=w===0?0:(ui.weekOff||0)+w;render();return}
   if(d.bweek!==undefined){const k=d.bk||'so',w=Number(d.bweek);ui.bweek=ui.bweek||{so:0,po:0};ui.bweek[k]=w===0?0:(ui.bweek[k]||0)+w;render();return}
   if(d.openorder){pick('orders',d.openorder);ui.tab='Production';ui.ptab='Orders';render();return}
@@ -2344,7 +2521,14 @@ function onClick(e){
   if(d.boardwo!==undefined){if(ui.boardWO){pick('orders',ui.boardWO);ui.tab='Production';ui.ptab='Orders';render()}else toast('Click a bar on the board first');return}
   if(d.rmonth){const b=(ui.rmonth||today()).slice(0,7);const x=new Date(b+'-01T12:00:00');x.setMonth(x.getMonth()+Number(d.rmonth));ui.rmonth=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');render();return}
   if(d.tesel){ui.tesel=d.tesel;render();return}
-  if(d.oldel!==undefined){const o=ui.draft.orders;o.lines.splice(+d.oldel,1);ui.editLine=null;commitOrder();render();return}
+  if(d.oldel!==undefined){const o=ui.draft.orders;const l=(o.lines||[])[+d.oldel];if(!l)return;
+    const nm=o.type==='Sales Order'
+      ?((l.yarn||'a line')+(l.shade?' \u00b7 '+l.shade:'')+' \u00b7 '+qtyFmt(num(l.qty))+' cones')
+      :(((byId(DB.items,l.item)||{}).name||'a line')+' \u00b7 '+qtyFmt(num(l.qty))+' '+(l.unit||''));
+    const snap=snapDB();
+    ask('Delete this line?','The line '+nm+' comes off '+o.type+' '+o.num+'.','Delete the line',()=>{
+      o.lines.splice(+d.oldel,1);ui.editLine=null;commitOrder();render();undoBar('Line deleted from '+o.num,snap);
+    },{cancel:'Keep the line'});return}
   if(d.oledit!==undefined){ui.editLine=+d.oledit;render();return}
   if(d.olok!==undefined){ui.editLine=null;commitOrder();render();return}
   if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
@@ -2363,13 +2547,19 @@ function onClick(e){
     if(!e.id){e.id=uid('l');(DB.ledger=DB.ledger||[]).push(e);ui.sel.ledger=e.id}
     else DB.ledger[DB.ledger.findIndex(x=>x.id===e.id)]=e;
     ui.draft.ledger=JSON.parse(JSON.stringify(e));save();render();toast('Saved')}
-  else if(a==='ledger-del'){const e=ui.draft.ledger;if(!confirm('Delete this entry?'))return;DB.ledger=DB.ledger.filter(x=>x.id!==e.id);ui.sel.ledger=null;ui.draft.ledger=null;save();render()}
+  else if(a==='ledger-del'){const e=ui.draft.ledger;if(!e||!e.id)return;const snap=snapDB();
+    ask('Delete this entry?','The '+(e.dir||'')+' entry'+(e.amount?' of '+money(num(e.amount)):'')+(e.date?' dated '+fmtD(e.date):'')+' is removed.','Delete it',
+      ()=>{DB.ledger=DB.ledger.filter(x=>x.id!==e.id);ui.sel.ledger=null;ui.draft.ledger=null;save();render();undoBar('Entry deleted',snap)},{cancel:'Keep it'})}
   else if(a==='person-new'){ui.tab='People';ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
   else if(a==='person-save'){const p=ui.draft.people;if(!p.name.trim()){toast('Name is required');return}
     if(ui.sel.people==='new'){p.id=uid('e');DB.employees.push(p);ui.sel.people=p.id}
     else DB.employees[DB.employees.findIndex(x=>x.id===p.id)]=p;
     ui.draft.people=JSON.parse(JSON.stringify(p));save();render();toast('Saved')}
-  else if(a==='person-del'){const p=ui.draft.people;if(!confirm('Delete '+p.name+'?'))return;DB.employees=DB.employees.filter(x=>x.id!==p.id);DB.timeEntries=(DB.timeEntries||[]).filter(t=>t.emp!==p.id);ui.sel.people=null;ui.draft.people=null;save();render()}
+  else if(a==='person-del'){const p=ui.draft.people;if(!p||!p.id)return;
+    const te=(DB.timeEntries||[]).filter(t=>t.emp===p.id).length;const snap=snapDB();
+    ask('Delete '+p.name+'?','The person is removed'+(te?' and so are '+te+' time entr'+(te===1?'y':'ies')+' booked to them':'')+'.',
+      'Delete '+p.name,()=>{DB.employees=DB.employees.filter(x=>x.id!==p.id);DB.timeEntries=(DB.timeEntries||[]).filter(t=>t.emp!==p.id);ui.sel.people=null;ui.draft.people=null;save();render();undoBar(p.name+' deleted',snap)},
+      {cancel:'Keep '+p.name})}
   else if(a==='te-add'){const p=ui.draft.people;const h=num($('#tehours').value);if(!h){toast('Enter hours');return}
     (DB.timeEntries=DB.timeEntries||[]).push({id:uid('t'),emp:p.id,date:$('#tedate').value,order:$('#teorder').value,hours:h,notes:$('#tenotes').value});save();render();toast('Time entry added')}
   else if(a==='print'){window.print()}
@@ -2384,14 +2574,17 @@ function onClick(e){
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
     toast(a==='wo-schedule'?'Rescheduled from '+fmtD(o.date):a==='wo-stepdone'?'Step done':'Status set to '+o.status)}
   else if(a==='te-new'){['tedate','tehours','tenotes'].forEach(i=>{const el=$('#'+i);if(el)el.value=''});const sel=$('#teorder');if(sel)sel.value='';toast('New time entry')}
-  else if(a==='te-del'){if(!ui.tesel){toast('Click a time entry first');return}if(!confirm('Delete this time entry?'))return;DB.timeEntries=(DB.timeEntries||[]).filter(t=>t.id!==ui.tesel);ui.tesel=null;save();render()}
+  else if(a==='te-del'){if(!ui.tesel){toast('Click a time entry first');return}
+    const te=(DB.timeEntries||[]).find(t=>t.id===ui.tesel);const snap=snapDB();
+    ask('Delete this time entry?','The '+(te?(num(te.hours)+' hour'+(num(te.hours)===1?'':'s')+(te.date?' on '+fmtD(te.date):'')):'')+' entry is removed.','Delete it',
+      ()=>{DB.timeEntries=(DB.timeEntries||[]).filter(t=>t.id!==ui.tesel);ui.tesel=null;save();render();undoBar('Time entry deleted',snap)},{cancel:'Keep it'})}
   else if(a==='order-prev'||a==='order-next'){const inPO=ui.tab==='Suppliers',inSales=ui.tab==='Customers';
     const list=DB.orders.filter(o=>{if(inPO)return o.type==='Purchase Order';
       if(inSales)return o.type==='Sales Order';
       const want=TYPEOF[ui.ofilter||'All'];return o.type!=='Purchase Order'&&(!want||o.type===want)});
     const i=list.findIndex(o=>o.id===ui.draft.orders.id);const j=a==='order-prev'?i-1:i+1;
     if(j<0||j>=list.length){toast('No more orders');return}
-    pick('orders',list[j].id);render()}
+    guardThen(()=>{pick('orders',list[j].id);render()})}
   else if(a==='order-print'){printOrder(ui.draft.orders)}
   else if(a==='make-pos'){const {demand}=planningData();const rows=Object.keys(demand).map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0),short=0;
       Object.values(demand[id]).forEach(q=>{bal-=num(q);if(bal<0)short+=-bal});
@@ -2469,6 +2662,7 @@ function onClick(e){
     if(ui.tab==='Products'){it.type='Finished product';it.unit='kg';it.ptype=(DB.productTypes||[])[0]||''}
     ui.draft.stock=it;ui.itab='Details';render()}
   else if(a==='item-save'){const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
+    if(num(it.open)<0||num(it.reorder)<0||num(it.cost)<0||num(it.price)<0){toast('Quantities and money cannot be negative');return}
     ['cost','price','open','reorder'].forEach(k=>it[k]=num(it[k]));
     if(ui.sel.stock==='new'){it.id=uid('i');if(!it.code)it.code=(isMade(it)?'FG-':'RM-')+(200+DB.items.length);DB.items.push(it);ui.sel.stock=it.id}
     else DB.items[DB.items.findIndex(x=>x.id===it.id)]=it;
@@ -2477,16 +2671,19 @@ function onClick(e){
   else if(a==='item-del'){const it=D();if(!it||!it.id)return;
     const why=deleteBlockers(it);
     if(why.length){popup('Delete is blocked','Cannot delete '+it.name+'. It is '+why.join('; ')+'. Remove those references first, or keep it.');return}
-    const oh=num(it.open);
-    const q=oh>0?'This product still has '+uq(oh,it.unit)+' on hand. Delete it anyway?':'Delete '+it.name+'?';
-    if(!confirm(q))return;DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();toast('Deleted '+it.name)}
+    const oh=num(it.open);const snap=snapDB();
+    ask('Delete '+it.name+'?',
+      'The stock item is removed for good'+(oh>0?', and '+uq(oh,it.unit)+' still on hand goes with it':'')+'.',
+      'Delete '+it.name,()=>{DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();undoBar(it.name+' deleted',snap)},
+      {cancel:'Keep it'})}
   else if(a==='bom-add'){const c=byId(DB.items,$('#bomadd').value);if(!c)return;const it=D();it.bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});commitStock();render()}
   else if(a==='rt-add'){const it=D();it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});commitStock();render()}
   else if(a==='rt-newstage'){const n=prompt('Name of the new stage');if(!n||!n.trim())return;
     const w={id:uid('w'),name:n.trim(),hours:8,color:'#8a94a3'};DB.workCenters.push(w);
     D().routing.push({wc:w.id,name:'',hours:1});save();render();toast('Stage added to Admin')}
   else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const it2=D();it2.pic=c.toDataURL('image/jpeg',.8);commitStock();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
-  else if(a==='pic-del'){const it=D();it.pic='';commitStock();render()}
+  else if(a==='pic-del'){const it=D();if(!it||!it.pic)return;const snap=snapDB();
+    ask('Remove the picture?','The picture on '+it.name+' is removed.','Remove it',()=>{it.pic='';commitStock();render();undoBar('Picture removed',snap)},{cancel:'Keep it'})}
   else if(a==='line-add'){const o=ui.draft.orders;const v=($('#oline')||{}).value||'';
     if(o.type==='Purchase Order'){const it=byId(DB.items,v);
       if(!it){toast('Link a material to this supplier first');return}
@@ -2513,13 +2710,30 @@ function onClick(e){
     if(o.due<o.date){toast('The due date cannot be before the date');return}
     if(!String(o.num||'').trim())o.num=nextNum(o.type);
     if(DB.orders.some(x=>x.id!==o.id&&String(x.num||'').trim().toLowerCase()===String(o.num).trim().toLowerCase())){toast('Order number '+o.num+' is already used');return}
-    ['num','status','yarn','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
-    if(o.type==='Work Order')o.shade=orderShade(o);
-    const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
-    if(o.type==='Work Order'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
-    if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
-    ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Saved')}
-  else if(a==='order-del'){const o=ui.draft.orders;if(!confirm('Delete '+o.num+'?'))return;DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render()}
+    /* A line with no quantity schedules nothing and ships nothing. */
+    const badQ=(o.lines||[]).findIndex(l=>!(num(l.qty)>0));
+    if(badQ>=0){toast((o.type==='Work Order'?'Work order line ':'Line ')+(badQ+1)+' has no quantity. Enter how many '+(o.type==='Sales Order'?'cones':'units')+'.');return}
+    if(isPOs&&(o.lines||[]).some(l=>!byId(DB.items,l.item))){toast('Every purchase order line needs a material');return}
+    const doSave=()=>{
+      ['num','status','yarn','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
+      if(o.type==='Work Order')o.shade=orderShade(o);
+      const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
+      if(o.type==='Work Order'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
+      if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
+      ui.draft.orders=JSON.parse(JSON.stringify(o));save();clearDirty();render();toast('Saved');
+    };
+    if(o.date<today()||o.due<today()){
+      ask('This order is dated in the past','The date is '+fmtD(o.date)+' and the due date is '+fmtD(o.due)+', and today is '+fmtD(today())+'. It is saved with those dates.','Save anyway',doSave,{safe:true,cancel:'Change the dates'});return}
+    doSave()}
+  else if(a==='order-del'){const o=ui.draft.orders;if(!o||!o.id)return;
+    const kids=(DB.orders||[]).filter(x=>x.fromSales===o.id).map(x=>x.num);
+    const nl=(o.lines||[]).length;
+    const snap=snapDB();
+    ask('Delete '+o.type+' '+o.num+'?',
+      'It has '+nl+' line'+(nl===1?'':'s')+' and it is removed for good.'
+      +(kids.length?' The '+kids.length+' work order'+(kids.length===1?'':'s')+' made from it stay on the floor ('+kids.join(', ')+').':''),
+      'Delete '+o.num,()=>{DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render();undoBar(o.num+' deleted',snap)},
+      {cancel:'Keep '+o.num})}
   else if(a==='to-wo'){const q=ui.draft.orders;
     /* One work order per sales line: each line is its own job on the floor, so
        each one gets its own number, its own schedule and its own due date. A
@@ -2551,9 +2765,9 @@ function onClick(e){
     if(!v.id||ui.sel.voc==='new'){v.id=uid('n');DB.ncrs.push(v);ui.sel.voc='ncr:'+v.id}
     else DB.ncrs[DB.ncrs.findIndex(x=>x.id===v.id)]=v;
     save();ui.draft.voc=JSON.parse(JSON.stringify(v));render();toast('Saved')}
-  else if(a==='voc-del'){const v=ui.draft.voc;if(!v||!v.id)return;
-    DB.ncrs=(DB.ncrs||[]).filter(x=>x.id!==v.id);
-    ui.sel.voc=null;ui.draft.voc=null;save();render();toast('Deleted')}
+  else if(a==='voc-del'){const v=ui.draft.voc;if(!v||!v.id)return;const snap=snapDB();
+    ask('Delete this complaint?','The customer complaint'+(v.ref?' on '+v.ref:'')+' is removed for good.','Delete it',
+      ()=>{DB.ncrs=(DB.ncrs||[]).filter(x=>x.id!==v.id);ui.sel.voc=null;ui.draft.voc=null;save();render();undoBar('Complaint deleted',snap)},{cancel:'Keep it'})}
   else if(a==='qms-new'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs';
     ui.sel[k]='new';
     ui.draft[k]=(k==='qmsTests')
@@ -2563,13 +2777,15 @@ function onClick(e){
   else if(a==='qms-save'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
     if(!r.date){toast('A date is required');return}
     if(k==='qmsTests'&&!r.shade){toast('Choose the colour this test was made on');return}
+    if(k==='qmsTests'&&r.shade&&!(DB.colours||[]).some(c=>rkey(c)===rkey(r.shade))){toast('That colour is not in the colour list. Add it under Products first.');return}
     DB[k]=DB[k]||[];
     if(ui.sel[k]==='new'){r.id=uid(k==='qmsTests'?'q':'n');DB[k].push(r);ui.sel[k]=r.id}
     else DB[k][DB[k].findIndex(x=>x.id===r.id)]=r;
     ui.draft[k]=JSON.parse(JSON.stringify(r));save();render();toast('Saved')}
   else if(a==='qms-del'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
-    if(!r||!r.id)return;if(!confirm('Delete this record?'))return;
-    DB[k]=(DB[k]||[]).filter(x=>x.id!==r.id);ui.sel[k]=null;ui.draft[k]=null;save();render();toast('Deleted')}
+    if(!r||!r.id)return;const snap=snapDB();
+    const what=k==='qmsTests'?('the '+(r.kind||'test')+' test'+(r.ref?' on '+r.ref:'')+(r.shade?' ('+r.shade+')':'')):('the complaint'+(r.ref?' on '+r.ref:''));
+    ask('Delete this record?','This removes '+what+' for good.','Delete it',()=>{DB[k]=(DB[k]||[]).filter(x=>x.id!==r.id);ui.sel[k]=null;ui.draft[k]=null;save();render();undoBar('Record deleted',snap)},{cancel:'Keep it'})}
   else if(a==='sup-po'){const s=ui.draft.suppliers;if(!s||!s.id){toast('Save the supplier first');return}
     const o=blankOrder('Purchase Order');o.supplier=s.id;o.status='On order';
     o.due=ymd(addWorkDays(new Date(today()+'T00:00:00'),num(s.leadDays)||7));
@@ -2593,17 +2809,27 @@ function onClick(e){
   else if(a==='party-del'){const k=ui.tab.toLowerCase(),p=DP();
     const used=DB.orders.filter(o=>k==='customers'?o.customer===p.id:o.supplier===p.id);
     if(used.length){popup('Delete is blocked','Cannot delete '+p.name+'. It is on '+used.length+' order'+(used.length===1?'':'s')+' ('+used.slice(0,2).map(o=>o.num).join(', ')+'). Remove it from those orders first.');return}
-    if(!confirm('Delete '+p.name+'?'))return;DB[k]=DB[k].filter(x=>x.id!==p.id);ui.sel[k]=null;ui.draft[k]=null;save();render()}
+    const snap=snapDB();
+    ask('Delete '+p.name+'?','This '+(k==='customers'?'customer':'supplier')+' is removed for good. Nothing points at it any more.',
+      'Delete '+p.name,()=>{DB[k]=DB[k].filter(x=>x.id!==p.id);ui.sel[k]=null;ui.draft[k]=null;save();render();undoBar(p.name+' deleted',snap)},
+      {cancel:'Keep '+p.name})}
   else if(a==='wc-add'){DB.workCenters.push({id:uid('w'),name:'New Work Center',hours:8,color:'#888888'});save();render()}
   else if(a==='logo-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,400/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);DB.settings.logo=c.toDataURL('image/png');save();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
-  else if(a==='logo-del'){DB.settings.logo='';save();render()}
-  else if(a==='reset'){if(!confirm('Reset all data to the sample data?'))return;
-    let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
-    const bk=raw?backupRaw(raw):null;
-    try{localStorage.removeItem(KEY)}catch(e){}
-    load();ui.sel={};ui.draft={};ui.pstage=null;ui.pnext=0;
-    loadNotice={kind:'reset',key:bk};
-    render();toast(bk?'Reset done - the old data was kept as a backup':'Reset done')}
+  else if(a==='logo-del'){if(!DB.settings.logo)return;const snap=snapDB();
+    ask('Remove the company logo?','The logo comes off the screen and off every printed document.','Remove it',()=>{DB.settings.logo='';save();render();undoBar('Logo removed',snap)},{cancel:'Keep it'})}
+  else if(a==='reset'){const nOrders=(DB.orders||[]).length,nItems=(DB.items||[]).length;
+    ask('Replace all the data with the sample data?','This erases '+nOrders+' orders, '+nItems+' stock items, the customers, the suppliers and the recipes in this browser, and puts the sample data in their place. A copy of the old data is kept as a backup first.','Replace everything',()=>{doReset()},{cancel:'Cancel'})}
+  else if(a==='reset-go'){doReset()}
+}
+/* Replacing the data with the sample data. It is only reached from the
+   confirmation box, which names what is about to be erased. */
+function doReset(){
+  let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
+  const bk=raw?backupRaw(raw):null;
+  try{localStorage.removeItem(KEY)}catch(e){}
+  load();ui.sel={};ui.draft={};ui.pstage=null;ui.pnext=0;
+  loadNotice={kind:'reset',key:bk};
+  clearDirty();render();toast(bk?'Reset done - the old data was kept as a backup':'Reset done');
 }
 document.addEventListener('click',e=>{try{onClick(e)}catch(err){console.error('click',err);try{toast('Action failed: '+((err&&err.message)||err))}catch(x){}}});
 document.addEventListener('dragstart',e=>{const t=e.target.closest('[data-drag]');if(t){ui.dragging=t.dataset.drag;e.dataTransfer.effectAllowed='move'}});
