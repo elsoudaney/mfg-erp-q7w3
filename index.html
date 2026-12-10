@@ -1270,7 +1270,7 @@ function printOrder(o,skip){
     <div class="ph">${esc(o.type)} ${esc(o.num)}</div>
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
-      <div><b>Details</b><br>Colour: ${esc(orderShade(o))}<br>Recipe: ${esc((colourRecipe(orderShade(o),false)||{}).code||'')}${(colourRecipe(orderShade(o),false)||{}).shade?' \u2014 '+esc(colourRecipe(orderShade(o),false).shade):''}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.fromLine?', line '+o.fromLine:''):''}</div></div>
+      <div><b>Details</b><br>Colour: ${esc(orderShade(o))}<br>Recipe: ${esc((colourRecipe(orderShade(o),false)||{}).code||'')}${(colourRecipe(orderShade(o),false)||{}).shade?' \u2014 '+esc(colourRecipe(orderShade(o),false).shade):''}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.fromLine?', line '+o.fromLine:''):''}${o.fromSales?'<br>Edits carried: '+(num(o.syncCount)||0):''}</div></div>
     <table><thead><tr><th>Item</th><th class="num">Qty (cones)</th><th>Cone length (m)</th></tr></thead>
       <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('')}</tbody></table>
     ${(o.steps||[]).length?`<div style="margin-top:12px"><b>Operations</b></div><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`:''}
@@ -1659,6 +1659,30 @@ function orderShade(o){
   const l=((o&&o.lines)||[]).find(x=>x&&x.shade);
   return l?String(l.shade):String((o&&o.shade)||'');
 }
+/* A work order made from a sales line follows that line: its yarn, colour,
+   cones, cone length, description, and its customer and start date. The count
+   on the order goes up by one each time an edit is actually carried in, so he
+   can see at a glance that the work order is not stale. */
+function syncFromSales(so){
+  if(!so||so.type!=='Sales Order'||!so.id)return 0;
+  let moved=0;
+  (DB.orders||[]).forEach(w=>{
+    if(w.type!=='Work Order'||w.fromSales!==so.id)return;
+    const idx=(num(w.fromLine)||1)-1;
+    const l=(so.lines||[])[idx];
+    if(!l)return;
+    const cur=(w.lines||[])[0]||{};
+    const next=Object.assign({},cur,{item:l.item,yarn:l.yarn||'',shade:l.shade||'',qty:num(l.qty),cone:l.cone||'',desc:l.desc||''});
+    const before=[cur.item,cur.yarn||'',cur.shade||'',num(cur.qty),cur.cone||'',cur.desc||'',w.customer||'',w.date||''].join('\u0001');
+    const after=[next.item,next.yarn,next.shade,next.qty,next.cone,next.desc,so.customer||'',so.date||''].join('\u0001');
+    if(before===after)return;
+    w.lines=[next];w.customer=so.customer;w.date=so.date;w.shade=next.shade;w.yarn=next.yarn;
+    const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;
+    w.syncCount=(num(w.syncCount)||0)+1;
+    moved++;
+  });
+  return moved;
+}
 function lineYC(l){
   const it=byId(DB.items,l.item);
   const full=String(l.name||(it?it.name:'')||'');
@@ -1743,7 +1767,7 @@ function orderDetail(o,isNew){
       <button class="btn" data-act="order-save">Save</button>
       ${isNew?'':'<button class="btn del" data-act="order-del">Delete</button>'}
       <button class="btn sec" data-act="order-prev">◀ Prev</button><button class="btn sec" data-act="order-next">Next ▶</button>
-      <span class="note" style="margin-left:auto">${esc(o.num)}</span></div>
+      <span class="note" style="margin-left:auto;display:flex;gap:8px;align-items:center">${o.type==='Work Order'&&o.fromSales?`<span class="tag" title="Edits carried into this work order from its sales order">Edits ${num(o.syncCount)||0}</span>`:''}<span>${esc(o.num)}</span></span></div>
     <div class="pbody">
       <div class="doc">
         <div class="dochead">
@@ -2470,7 +2494,7 @@ const D=()=>ui.draft.stock;
    a routing step, a picture, a document line) has to be written back before it
    is saved - otherwise the click is lost when the panel redraws. */
 function commitStock(){const it=ui.draft.stock;if(it&&it.id){const i=DB.items.findIndex(x=>x.id===it.id);if(i>=0)DB.items[i]=it;save();clearDirty();return true}return false}
-function commitOrder(){const o=ui.draft.orders;if(o&&o.id){const i=DB.orders.findIndex(x=>x.id===o.id);if(i>=0)DB.orders[i]=o;save();clearDirty();return true}return false}
+function commitOrder(){const o=ui.draft.orders;if(o&&o.id){const i=DB.orders.findIndex(x=>x.id===o.id);if(i>=0)DB.orders[i]=o;save();clearDirty();if(o.type==='Sales Order'){const mv=syncFromSales(o);if(mv)save()}return true}return false}
 const DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock
   :(ui.tab==='Customers'&&(ui.sstab||'Customers')==='Sales Orders')?ui.draft.orders
   :(ui.tab==='Customers'&&(ui.sstab||'Customers')==='VOC')?ui.draft.voc
@@ -2740,6 +2764,7 @@ function onClick(e){
       const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
       if(o.type==='Work Order'){const src=o.fromSales?byId(DB.orders,o.fromSales):null;if(src&&src.customer)o.customer=src.customer;const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(o.status==='Done')(o.steps||[]).forEach(st=>st.done=true)}
       if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
+      if(o.type==='Sales Order'){const mv=syncFromSales(o);save();ui.draft.orders=JSON.parse(JSON.stringify(o));clearDirty();render();toast(mv?('Saved, and carried into '+mv+' work order'+(mv===1?'':'s')):'Saved');return}
       ui.draft.orders=JSON.parse(JSON.stringify(o));save();clearDirty();render();toast('Saved');
     };
     if(o.date<today()||o.due<today()){
@@ -2767,7 +2792,7 @@ function onClick(e){
       const w=JSON.parse(JSON.stringify(q));
       w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];
       w.lines=[JSON.parse(JSON.stringify(l))];w.lines[0].unit='';w.lines[0].wo='';
-      w.fromSales=q.id;w.fromLine=idx+1;
+      w.fromSales=q.id;w.fromLine=idx+1;w.syncCount=0;
       w.shade=l.shade||q.shade||'';w.yarn=l.yarn||q.yarn||'';
       const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;
       DB.orders.push(w);l.wo=w.id;made.push(w.num);
