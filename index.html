@@ -1810,15 +1810,17 @@ function orderDetail(o,isNew){
 function yarnsBox(){
   const list=DB.productTypes||[];
   const isNew=!!ui.ynew;
-  const cur=(!isNew&&ui.ysel!==undefined&&list[ui.ysel])?ui.ysel:(list.length?0:-1);
-  const name=isNew?'':(list[cur]||'');
+  /* Nothing opens until he presses a row or + New Yarn: the list keeps the
+     whole width and no form sits under it showing a yarn he did not pick. */
+  const cur=(!isNew&&ui.ysel!==undefined&&list[ui.ysel]!==undefined)?ui.ysel:-1;
+  const name=isNew?'':(cur>=0?(list[cur]||''):'');
   const rows=list.map((n,i)=>{const inf=yarnInfo(n,false)||{};
     const c=inf.customer?byId(DB.customers,inf.customer):null;
     return {id:String(i),name:n,material:inf.material||'',customer:c?c.name:'',category:inf.cat||''}});
   const cols=[{k:'name',label:'Yarn'},{k:'material',label:'Material'},
               {k:'customer',label:'Customer'},{k:'category',label:'Category'}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
-  const inf=isNew?{name:'',material:'',customer:'',specs:'',notes:''}:(name?yarnInfo(name,true):null);
+  const inf=isNew?{name:'',material:'',customer:'',specs:'',notes:''}:(cur>=0?yarnInfo(name,true):null);
   const form=inf?`<div class="h2">${isNew?'New yarn':esc(name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
@@ -1834,13 +1836,16 @@ function yarnsBox(){
     <div class="note">The yarns you make: the material it comes from, the customer who needs it, the quality he asks for and how the yarn is supplied. A product is a yarn plus a colour, so there is no product record to keep.</div>
     ${table('yarns',cols,rows)}
     <div class="toolbar"><button class="btn" data-act="yarn-new">+ New Yarn</button><span class="note">${list.length} yarn${list.length===1?'':'s'} · click a row to edit</span></div></div>
-    <div class="pbody">${form}</div>`);
+    ${inf?`<div class="pbody">${form}</div>`:''}`);
 }
 /* The colours and their recipes are one section: the list, and under the
    colour he picks, its code and its dye recipe. */
 function coloursBox(){
   const list=DB.colours||[];
-  const cur=(ui.csel!==undefined&&list[ui.csel])?ui.csel:(list.length?0:-1);
+  /* The same rule as the yarns list: the recipe opens only for a colour he
+     pressed, or for a new one.
+     */
+  const cur=(ui.csel!==undefined&&list[ui.csel]!==undefined)?ui.csel:-1;
   const shade=list[cur]||'';
   const rows=list.map((c,i)=>{const r=colourRecipe(c,false);const cu=r&&r.customer?byId(DB.customers,r.customer):null;
     return {id:String(i),name:c,code:r?(r.code||''):'',customer:cu?cu.name:'',custCode:r?(r.custCode||''):'',dyes:r?(r.lines||[]).length:0,
@@ -1854,7 +1859,7 @@ function coloursBox(){
     <div class="note">A colour carries its own code and its own dye recipe. Press a colour to open it, then enter the dyes and chemicals it takes.</div>
     ${table('colours',cols,rows)}
     <div class="toolbar"><button class="btn" data-act="colour-new">+ New Colour</button><span class="note">${list.length} colour${list.length===1?'':'s'} · click a row to edit</span></div></div>
-    <div class="pbody">${nameField}${recipe}</div>`);
+    ${cur>=0?`<div class="pbody">${nameField}${recipe}</div>`:''}`);
 }
 function viewProducts(){
   return `<div class="cols"><div class="c1">${yarnsBox()}</div><div class="c2">${coloursBox()}</div></div>`;
