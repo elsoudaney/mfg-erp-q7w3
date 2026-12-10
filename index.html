@@ -1760,22 +1760,34 @@ function colourRecipeHtml(it){
   if(!r)return '';
   const dyes=dyeItems();
   const per=matPerUnit(it),pu=ucode(it.unit);
-  const rows=(r.lines||[]).map((l,i)=>{const c=byId(DB.items,l.id),cu=l.unit||(c?c.unit:'');
+  const rowHtml=(l,i)=>{const c=byId(DB.items,l.id),cu=l.unit||(c?c.unit:'');
     const q=num(l.qty)*per,conv=c?convQty(q,cu,c.unit,c):null;
     return `<tr><td><select data-crlid="${i}" style="width:100%">${dyes.map(x=>`<option value="${x.id}"${x.id===l.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
       <td class="num"><input style="width:80px" type="number" step="any" value="${l.qty}" data-crlq="${i}"></td>
       <td><select data-crlu="${i}">${(function(){const list=['g','mg'];const cu=ucode(l.unit||'');if(cu&&list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(l.unit||'')?' selected':''}>${esc(u)}</option>`).join('')}</select></td>
       <td class="num">${conv===null?(c?'set the pack size':''):esc(uq(conv,c.unit))}</td>
       <td class="num">${esc(qtyFmt(q))}</td>
-      <td><button class="clr" data-crlinedel="${i}">✕</button></td></tr>`}).join('');
+      <td><button class="clr" data-crlinedel="${i}">✕</button></td></tr>`};
+  /* Dyes and chemicals are two tables now: he adds a dye in the dye table and a
+     chemical in the chemical table, each with its own add row. The lines are the
+     same stored list, split by the item's type, so nothing moves or is lost. */
+  const kindOf=l=>{const c=byId(DB.items,l.id);return c?c.type:''};
+  const tbl=(kind,one,many)=>{
+    const idx=(r.lines||[]).map((l,i)=>i).filter(i=>kindOf(r.lines[i])===kind);
+    const opts=(DB.items||[]).filter(x=>x.type===kind).sort((a,b)=>a.name.localeCompare(b.name));
+    return `<div class="h2" style="margin-top:12px">${many} — ${esc(r.shade)}</div>
+      <div class="scroll"><table><thead><tr><th>${one}</th><th class="num">Qty / 1 ${esc(r.unit||'kg')}</th><th>Unit</th><th class="num">In stock unit</th><th class="num">Per 1 ${esc(pu)}</th><th></th></tr></thead>
+      <tbody>${idx.map(i=>rowHtml(r.lines[i],i)).join('')||`<tr><td colspan="6" style="text-align:center;padding:12px">No ${many.toLowerCase()} yet</td></tr>`}</tbody></table></div>
+      <div class="mini" style="margin-top:6px"><select id="critem-${kind}">${opts.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')||'<option value="">no '+many.toLowerCase()+' in stock</option>'}</select><input id="crqty-${kind}" type="number" value="1" step="any" style="max-width:80px" title="Quantity"><select id="crunit-${kind}">${['g','mg'].map(u=>`<option value="${u}">${esc(u)}</option>`).join('')}</select><button class="btn" data-act="cr-add" data-crkind="${kind}">Add ${one.toLowerCase()}</button></div>`;
+  };
   const used=productsInColour(r.shade);
   return `<div class="h2" style="margin-top:2px">Dye recipe — ${esc(r.shade)}${r.code?' ('+esc(r.code)+')':''}</div>
     <div class="form" style="margin-top:10px"><div class="fld"><label>Colour code *</label><input data-crcode="1" value="${esc(r.code||'')}" placeholder="for example G11001"></div>
       <div class="fld"><label>Customer</label><select data-crcust="1"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${r.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Customer Code</label><input data-crcustcode="1" value="${esc(r.custCode||'')}" placeholder="the code this customer uses for the colour"></div>
       <div class="fld"><label>Quantities are per 1</label><select data-crunit="1">${(function(){const list=['kg'];const cu=ucode(r.unit||'kg');if(list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(r.unit||'kg')?' selected':''}>${esc(u)}</option>`).join('')}</select></div></div>
-    <div class="scroll"><table><thead><tr><th>Dye or chemical</th><th class="num">Qty / 1 ${esc(r.unit||'kg')}</th><th>Unit</th><th class="num">In stock unit</th><th class="num">Per 1 ${esc(pu)}</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="6" style="text-align:center;padding:12px">No dyes yet - add the first one below</td></tr>'}</tbody></table></div>
-    <div class="mini"><select id="critem">${dyes.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input id="crqty" type="number" value="1" step="any" style="max-width:80px"><button class="btn" data-act="cr-add">Add dye or chemical</button></div>
+    ${tbl('Dye','Dye','Dyes')}
+    ${tbl('Chemical','Chemical','Chemicals')}
     ${per!==1?`<div class="note">One ${esc(pu)} of this product takes ${esc(qtyFmt(per))} ${esc(r.unit||'kg')} of yarn, so its dye line is the recipe × ${esc(qtyFmt(per))} (last column).</div>`:''}
     <div class="h2">Products in this colour</div>${used.length?used.map(x=>`<div class="row2"><span>${esc(x.name)}</span><b>${esc(x.code||'')}</b></div>`).join(''):'<div class="note">No product uses this colour yet.</div>'}
     <div class="note" style="margin-top:12px">The colour carries the recipe. Every product dyed <b style="color:var(--acc-t)">${esc(r.shade)}</b> takes these quantities whichever yarn it is made from: change it once here and all ${used.length} product${used.length===1?'':'s'} in this colour follow. Only dyes and chemicals go in a recipe; the yarn, cones and boxes are the product's own components, above.</div>`;
@@ -2253,10 +2265,12 @@ function onClick(e){
       o.notes='Created from the planning purchase list';
       DB.orders.push(o);n++});
     save();render();toast(n+' purchase order'+(n>1?'s':'')+' created')}
-  else if(a==='cr-add'){const r=colourRecipe(activeColour(),true);const c=byId(DB.items,($('#critem')||{}).value);
-    if(!r||!c){toast('Pick a dye or chemical first');return}
-    if(!DYE_TYPES.includes(c.type)){toast('A recipe takes dyes and chemicals only');return}
-    r.lines=r.lines||[];r.lines.push({id:c.id,qty:num(($('#crqty')||{}).value)||1,unit:c.unit});save();render();toast('Added '+c.name)}
+  else if(a==='cr-add'){const r=colourRecipe(activeColour(),true);const k=d.crkind||'';
+    const c=byId(DB.items,($('#critem-'+k)||{}).value);
+    if(!r||!c){toast('Pick a '+((k||'dye').toLowerCase())+' first');return}
+    if(!DYE_TYPES.includes(c.type)||c.type!==k){toast('That item does not belong in this table');return}
+    const u=($('#crunit-'+k)||{}).value||c.unit;
+    r.lines=r.lines||[];r.lines.push({id:c.id,qty:num(($('#crqty-'+k)||{}).value)||1,unit:u});save();render();toast('Added '+c.name)}
   else if(a==='yarn-new'){ui.ynew=true;ui.ysel=undefined;render()}
   else if(a==='yarn-save'){
     const isNew=!!ui.ynew;
