@@ -2523,10 +2523,10 @@ function onClick(e){
   if(d.tesel){ui.tesel=d.tesel;render();return}
   if(d.oldel!==undefined){const o=ui.draft.orders;const l=(o.lines||[])[+d.oldel];if(!l)return;
     const nm=o.type==='Sales Order'
-      ?((l.yarn||'a line')+(l.shade?' \u00b7 '+l.shade:'')+' \u00b7 '+qtyFmt(num(l.qty))+' cones')
-      :(((byId(DB.items,l.item)||{}).name||'a line')+' \u00b7 '+qtyFmt(num(l.qty))+' '+(l.unit||''));
+      ?(qtyFmt(num(l.qty))+' cone'+(num(l.qty)===1?'':'s')+(l.yarn?', '+(l.shade?l.yarn+' in '+l.shade:l.yarn):''))
+      :(qtyFmt(num(l.qty))+' '+(l.unit||'')+', '+((byId(DB.items,l.item)||{}).name||'material'));
     const snap=snapDB();
-    ask('Delete this line?','The line '+nm+' comes off '+o.type+' '+o.num+'.','Delete the line',()=>{
+    ask('Delete this line?','This line comes off '+o.type+' '+o.num+': '+nm+'.','Delete the line',()=>{
       o.lines.splice(+d.oldel,1);ui.editLine=null;commitOrder();render();undoBar('Line deleted from '+o.num,snap);
     },{cancel:'Keep the line'});return}
   if(d.oledit!==undefined){ui.editLine=+d.oledit;render();return}
