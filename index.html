@@ -55,6 +55,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tabs button{appearance:none;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:12px;padding:8px 12px;border-radius:6px 6px 0 0;cursor:pointer;font-family:inherit}
 .tabs button.on{background:var(--acc);color:#fff}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
+.fr{display:flex;gap:12px;align-items:flex-end;grid-column:1/-1}
+.fr>*{flex:1;min-width:0}
+.fr>.w2{flex:2}
 .form .full{grid-column:1/-1}
 .fld label{display:block;font-size:10.5px;font-weight:800;color:var(--acc-t);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
 .fld input,.fld select,.fld textarea{width:100%;background:var(--cream);color:var(--ink);border:1px solid #8fb0cf;border-radius:5px;padding:7px 8px;font-size:13px;font-family:inherit}
@@ -670,7 +673,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();return;
+      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateSOHeader();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -679,7 +682,7 @@ function load(){
       DB=seed();save();return;
     }
   }
-  DB=seed();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();save();
+  DB=seed();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateSOHeader();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -1135,7 +1138,38 @@ function blankOrder(type){
   const c=DB.customers[0],s=DB.suppliers[0],d=DB.settings;
   return {id:'',num:nextNum(type),type,customer:type==='Purchase Order'?'':(c?c.id:''),supplier:type==='Purchase Order'?(s?s.id:''):'',
     status:type==='Sales Order'?'Draft':type==='Purchase Order'?'On order':'Released',date:ymd(d.sampleMode==='Yes'?d.sampleAnchor:new Date()),
-    due:ymd(addWorkDays(d.sampleMode==='Yes'?d.sampleAnchor:new Date(),num(d.dueDays))),shade:'',recipe:'',machine:'',coneLength:'',notes:'',lines:[],payments:[],steps:[]};
+    due:ymd(addWorkDays(d.sampleMode==='Yes'?d.sampleAnchor:new Date(),num(d.dueDays))),shade:'',recipe:'',machine:'',coneLength:'',notes:'',yarn:'',qty:'',unit:'kg',lines:[],payments:[],steps:[]};
+}
+/* A sales order is one yarn, one colour, one quantity. The document holds those
+   as header fields; the order's line is derived from them here so scheduling,
+   material needs, stock and the printed document read the same thing they
+   always did. */
+function syncSOLines(o){
+  if(!o||o.type!=='Sales Order')return;
+  const q=num(o.qty);
+  if(!o.yarn||!(q>0)){o.lines=[];return}
+  const it=pairItem(o.yarn,o.shade,true);
+  if(!it){o.lines=[];return}
+  if(!o.unit)o.unit=it.unit||'kg';
+  o.lines=[{item:it.id,yarn:o.yarn,shade:o.shade||'',qty:q,unit:o.unit,price:0}];
+}
+/* Sales orders saved with a lines table get their header quantity and unit from
+   that line, so the new document opens filled in. */
+function migrateSOHeader(){
+  if(!DB||!DB.settings||DB.settings.soHeaderRev>=1)return false;
+  DB.settings.soHeaderRev=1;
+  let did=false;
+  (DB.orders||[]).forEach(o=>{
+    if(!o||o.type!=='Sales Order')return;
+    if(o.qty===undefined||o.qty===''||o.qty===null){
+      const ls=o.lines||[];
+      const q=ls.reduce((a,x)=>a+num(x.qty),0);
+      if(q>0){o.qty=q;did=true}
+      if(!o.unit&&ls[0]&&ls[0].unit)o.unit=ls[0].unit;
+      if(!o.yarn&&ls[0]&&ls[0].yarn)o.yarn=ls[0].yarn;
+    }
+  });
+  return did;
 }
 function scheduleOrder(o){
   const caps={};
@@ -1217,9 +1251,11 @@ function printOrder(o,skip){
     <div class="ph">${esc(o.type)} ${esc(o.num)}</div>
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
-      <div><b>Details</b><br>Shade: ${esc(o.shade||'')}<br>Recipe: ${esc(o.recipe||'')}<br>Machine: ${esc(o.machine||'')}<br>Cone length: ${esc(o.coneLength||'')}</div></div>
-    <table><thead><tr><th>Item</th><th class="num">Qty</th></tr></thead>
-      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td></tr>`}).join('')}</tbody></table>
+      <div><b>Details</b><br>${o.type==='Sales Order'
+        ?`Yarn: ${esc(o.yarn||'')}<br>Shade: ${esc(o.shade||'')}<br>Qty: ${num(o.qty)} ${esc(ucode(o.unit||''))}<br>Cone length: ${esc(o.coneLength||'')}`
+        :`Shade: ${esc(o.shade||'')}<br>Recipe: ${esc(o.recipe||'')}<br>Machine: ${esc(o.machine||'')}<br>Cone length: ${esc(o.coneLength||'')}`}</div></div>
+    ${o.type==='Sales Order'?'':`<table><thead><tr><th>Item</th><th class="num">Qty</th></tr></thead>
+      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td></tr>`}).join('')}</tbody></table>`}
     ${o.notes?`<p style="margin-top:12px">${esc(o.notes)}</p>`:''}`;
   if(!skip)window.print();
 }
@@ -1469,6 +1505,7 @@ function viewPlanning(){
    Next run: drop the old orderDetail from e.js and load this file before d.js. */
 function orderDetail(o,isNew){
   const isPO=o.type==='Purchase Order';
+  const isSO=o.type==='Sales Order';
   const p=isPO?byId(DB.suppliers,o.supplier):byId(DB.customers,o.customer);
   const s=DB.settings;
   const statuses={'Sales Order':['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],
@@ -1510,7 +1547,13 @@ function orderDetail(o,isNew){
             <div class="docsmall">${esc(p&&p.address?p.address:'')}</div>
             <div class="docsmall">${esc(p&&p.contact?p.contact:'')} ${esc(p&&p.phone?p.phone:'')}</div>
             <div class="form" style="margin-top:10px">
-              ${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
+              ${isSO?`
+              <div class="fr"><div class="w2">${fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1})}</div>${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}</div>
+              <div class="fr">${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}</div>
+              <div class="fr">${fld('Yarn','yarn',o.yarn,{opts:DB.productTypes,blank:1,add:addListButton('productTypes','yarn')})}${fld('Shade / Colour','shade',o.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}</div>
+              <div class="fr">${fld('Qty','qty',o.qty,{type:'number',step:'any'})}${fld('Unit','unit',o.unit,{opts:unitCodes(),blank:1})}</div>
+              <div class="fr">${fld('Cone Length','coneLength',o.coneLength)}</div>
+              `:`              ${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
               ${fld('Date','date',o.date,{type:'date'})}${fld('Due','due',o.due,{type:'date'})}
               ${isPO?fld('Supplier','supplier',o.supplier,{opts:DB.suppliers.map(x=>[x.id,x.name]),req:1,full:1})
                     :fld('Customer','customer',o.customer,{opts:DB.customers.map(x=>[x.id,x.name]),req:1,full:1})}
@@ -1518,10 +1561,10 @@ function orderDetail(o,isNew){
               ${fld('Shade / Colour','shade',o.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
               <div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(o.shade,false)?((colourRecipe(o.shade,false).code||'')+' — '+colourRecipe(o.shade,false).shade):'choose the colour first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               ${fld('Machine','machine',o.machine,{opts:['Quadro 1','Quadro 2','Quadro 3','Any available'],blank:1})}
-              ${fld('Cone Length','coneLength',o.coneLength)}`}
+              ${fld('Cone Length','coneLength',o.coneLength)}`}`}
             </div>
           </div>
-          <div class="docmeta">
+          ${isSO?'':`          <div class="docmeta">
             ${meta(o.type==='Purchase Order'?'Order No.':o.type+' No.',o.num)}
             ${meta('Date',fmtD(o.date))}
             ${meta('Due date',fmtD(o.due))}
@@ -1530,13 +1573,15 @@ function orderDetail(o,isNew){
             ${meta('Recipe',o.recipe||'')}
             ${meta('Machine',o.machine||'')}
             ${meta('Cone length',o.coneLength||'')}`}
-          </div>
+          </div>`}
         </div>
-        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th></th></tr></thead>
+        ${isSO?'':`        <div class="scroll"><table class="doclines"><thead><tr><th>Item Name</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th></th></tr></thead>
           <tbody>${lines||`<tr><td colspan="5" style="text-align:center;padding:12px">No lines yet</td></tr>`}</tbody></table></div>
+`}
         ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td></tr>`}).join('')}</tbody></table></div>`:''}
-        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
+        ${isSO?'':`        <div class="mini" style="margin-top:6px"><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select><input id="olqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="line-add">Add Line</button>
           <span class="note">${(o.lines||[]).length} lines · ${isPO?(poSup?'the materials he buys from '+esc(poSup.name):'choose the supplier first, then its materials can be added'):'the yarn above plus the colour is the product'}</span></div>
+`}
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
         </div>
@@ -1820,7 +1865,7 @@ function salesOrdersBox(){
     ${table('sales',cols,rows)}
     <div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Sales Order">+ Sales Order</button>
       ${filt?`<button class="btn sec" data-pstage-clear="1">Clear the stage filter</button>`:''}<span class="note">${rows.length} shown${filt?' · stage: '+esc(filt):''}</span></div>
-    <div class="note">What the customer buys: the sales order, with the yarn, colour, recipe, machine and cone length on it. Click a row and the document opens here, with its Next step box. Work orders are the production side and live on the Orders tab; a sales order becomes a work order with "Make Work Order" on the document.</div>
+    <div class="note">What the customer buys: one yarn, one colour, one quantity. The sales order holds the customer, the yarn, the colour, the quantity and the cone length. Click a row and the document opens here, with its Next step box. Work orders are the production side and live on the Orders tab; a sales order becomes a work order with "Make Work Order" on the document.</div>
   </div></section>`;
   const right=curSale?orderDetail(curSale,sel==='new'):panel('Sales Document','<div class="empty">Select a sales order, or press + Sales Order</div>');
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
@@ -2197,8 +2242,9 @@ function onClick(e){
     if(!it){toast('Choose the yarn first');return}
     o.lines.push({item:it.id,yarn:v,shade:o.shade,qty:num($('#olqty').value)||1,unit:it.unit,price:num(it.price)||0});commitOrder();render()}
   else if(a==='order-save'){const o=ui.draft.orders;
-    ['num','status','yarn','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
+    ['num','status','yarn','shade','recipe','machine','coneLength','date','due','notes','customer','supplier','qty','unit'].forEach(k=>{if(o[k]===undefined)o[k]=''});
     const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
+    if(o.type==='Sales Order')syncSOLines(o);
     if(o.type==='Work Order'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
     if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
     ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Saved')}
@@ -2395,4 +2441,4 @@ if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();co
 render();
 </script>
 </body>
-       </html>
+</html>
