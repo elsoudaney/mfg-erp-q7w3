@@ -1276,6 +1276,21 @@ function weekStart(off){
   a.setHours(0,0,0,0);
   return a;
 }
+/* The board is titled by its week number: the ISO week of the Monday inside
+   the days it shows, so Prev / Next / This Week always change the heading. */
+function isoWeekNumber(dateStr){
+  const d=new Date(dateStr+'T12:00:00');
+  const t=new Date(d.getTime());
+  t.setDate(t.getDate()-((t.getDay()+6)%7)+3);      // the Thursday of that week
+  const jan4=new Date(t.getFullYear(),0,4);
+  const firstThu=new Date(jan4.getTime());
+  firstThu.setDate(firstThu.getDate()-((firstThu.getDay()+6)%7)+3);
+  return 1+Math.round((t-firstThu)/(7*86400000));
+}
+function weekHeading(days){
+  const mon=days.filter(d=>new Date(d+'T12:00:00').getDay()===1)[0]||days[0];
+  return mon?'Week '+isoWeekNumber(mon):'';
+}
 function viewFloor(){
   const off=ui.weekOff||0,start=weekStart(off),days=[];
   for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);if(d.getDay()!==5)days.push(ymd(d))}
@@ -1323,7 +1338,7 @@ function viewFloor(){
   const pickWO=ui.boardWO?DB.orders.find(o=>o.id===ui.boardWO):null;
   const card=pickWO?`<div class="wohint"><b>${esc(pickWO.num)}</b> · ${esc(partyName(pickWO))} · ${esc(pickWO.status)} · due ${fmtD(pickWO.due)} · ${(pickWO.steps||[]).length} operations</div>`:'';
   return `<section class="panel"><div class="phead">Floor</div><div class="pbody">${kpis}
-    <div class="toolbar boardhead"><span class="bhtitle">Production board · work centers × days ${range}</span>
+    <div class="toolbar boardhead"><span class="bhtitle">${weekHeading(days)}</span>
       <button class="btn sec" data-week="-1">◀ Prev</button><button class="btn${off===0?'':' sec'}" data-week="0" aria-pressed="${off===0?'true':'false'}" title="${off===0?'Showing this week':'Jump back to this week'}">This Week</button><button class="btn sec" data-week="1">Next ▶</button>
       <button class="btn sec" data-boardwo="1">Open Work Order</button></div>
     <div class="scroll"><table class="floor"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
@@ -1441,7 +1456,7 @@ function viewOrderBoard(kind){
   const card=picked&&picked.type===type?`<div class="wohint"><b>${esc(picked.num)}</b> · ${esc(partyName(picked))} · ${esc(picked.status)} · ${isSO?'due':'expected'} ${fmtD(picked.due)} · ${(picked.lines||[]).length} line${(picked.lines||[]).length===1?'':'s'}
     <button class="btn sec" style="margin-left:10px" data-act="board-open">Open ${isSO?'Sales Order':'Purchase Order'}</button></div>`:'';
   return `<section class="panel"><div class="phead">${isSO?'Sales orders board':'Purchase orders board'}</div><div class="pbody">${kpis}
-    <div class="toolbar boardhead"><span class="bhtitle">${isSO?'Sales orders':'Purchase orders'} · ${isSO?'customers':'suppliers'} × days ${range}</span>
+    <div class="toolbar boardhead"><span class="bhtitle">${weekHeading(days)}</span>
       <button class="btn sec" data-bweek="-1" data-bk="${kind}">◀ Prev</button><button class="btn${off===0?'':' sec'}" data-bweek="0" data-bk="${kind}" aria-pressed="${off===0?'true':'false'}" title="${off===0?'Showing this week':'Jump back to this week'}">This Week</button><button class="btn sec" data-bweek="1" data-bk="${kind}">Next ▶</button></div>
     <div class="scroll"><table class="floor"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
     ${legend}${card}
