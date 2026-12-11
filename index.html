@@ -1300,7 +1300,9 @@ function printOrder(o,skip){
       <h2 style="margin:6px 0 2px">${esc(s.company)}</h2>
       <div>${esc(s.address||'')}</div><div>${esc(s.phone||'')} ${esc(s.email||'')}</div></div>
     <div style="text-align:right"><div style="font-size:16px;font-weight:800">${esc(o.type.toUpperCase())}</div>
-      <div>${esc(o.num)}</div><div>Date ${fmtD(o.date)}</div><div>Due ${fmtD(o.due)}</div><div>Status ${esc(o.status)}</div></div></div>
+      <div>${esc(o.num)}</div>${o.type==='Work Order'
+        ?`<div>Receive ${fmtD(o.received||o.date)}</div><div>Start ${fmtD(o.date)}</div><div>Actual end ${actualEnd(o)?fmtD(actualEnd(o)):'not finished'}</div><div>Due ${fmtD(o.due)}</div>`
+        :`<div>Date ${fmtD(o.date)}</div><div>Due ${fmtD(o.due)}</div>`}<div>Status ${esc(o.status)}</div></div></div>
     <div class="ph">${esc(o.type)} ${esc(o.num)}</div>
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
