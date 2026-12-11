@@ -8,8 +8,6 @@
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-/* Fixed layout: the app keeps one arrangement at every window width and the page scrolls sideways. */
-#app{min-width:1180px}
 :root{--bg:#0e1621;--panel:#18212f;--panel2:#1d2837;--line:#2b3849;--acc:#1c558c;--acc-d:#12395f;--acc-t:#6aa9e6;--amber:#1c558c;--amber-d:#12395f;
 --cream:#e9f1fb;--cream2:#d9e9f8;--cream-line:#c9dcef;--band:#d9e9f8;--band-hover:#c3daf3;--ink:#131b26;--text:#e9eff8;--muted:#9db0c7;--red:#c93a30;--green:#2f8f4e}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;-webkit-text-size-adjust:100%;min-height:100vh}
@@ -31,9 +29,9 @@ main{flex:1;min-width:0;padding:14px;display:flex;flex-direction:column;gap:12px
 .phead{background:var(--acc-d);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:7px 10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pbody{padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .pbody.tight{padding:0;gap:0}
-.cols{display:flex;gap:12px;align-items:flex-start}
-.c1{flex:1.2 1 0;min-width:0}.c2{flex:1 1 0;min-width:0}.c3{flex:0 0 280px;min-width:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
+.cols{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.c1{flex:1 1 380px;min-width:0}.c2{flex:1 1 400px;min-width:0}.c3{flex:1 1 240px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;align-items:start}
 .toolbar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:8px 10px;background:var(--panel2);border-bottom:1px solid var(--line)}
 .toolbar .lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase}
 .toolbar select,.toolbar input{background:var(--cream);color:var(--ink);border:1px solid #8fb0cf;border-radius:5px;padding:5px 7px;font-size:12.5px;font-family:inherit;min-width:0}
@@ -53,7 +51,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .btn{appearance:none;border:0;background:var(--acc);color:#fff;font-weight:800;font-size:12px;padding:7px 14px;border-radius:6px;cursor:pointer;font-family:inherit}
 .btn.sec{background:#2b3849;color:var(--text)}.btn.del{background:#7d2620;color:#fff}.btn:hover{filter:brightness(1.1)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
-.tabs{display:flex;gap:2px;background:var(--panel2);padding:6px 8px 0;border-bottom:1px solid var(--line)}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;background:var(--panel2);padding:6px 8px 0;border-bottom:1px solid var(--line)}
 .tabs button{appearance:none;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:12px;padding:8px 12px;border-radius:6px 6px 0 0;cursor:pointer;font-family:inherit}
 .tabs button.on{background:var(--acc);color:#fff}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
@@ -117,7 +115,7 @@ table.floor.ordb td.bspan{padding:0;background:#14202e;border:1px solid #23303f;
 
 
 .mini input,.mini select{flex:1;min-width:0;background:var(--cream);border:1px solid #8fb0cf;border-radius:5px;padding:5px;font-size:12.5px}
-#printdoc{display:none;background:#fff;color:#000;padding:18px;font-size:12px;min-width:900px}
+#printdoc{display:none;background:#fff;color:#000;padding:18px;font-size:12px}
 #printdoc .ph{background:var(--acc-d);color:#fff;padding:10px;text-align:center;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
 #printdoc table{width:100%;border-collapse:collapse;background:#fff;color:#000}
 #printdoc th{background:var(--acc);color:#fff;text-align:left;padding:6px;font-size:11px}
@@ -146,7 +144,7 @@ body.pv #printdoc{display:block}
 .docname{font-size:17px;font-weight:800}
 .docsmall{font-size:11.5px;color:#5a6472}
 .doctitle{font-size:20px;font-weight:800;letter-spacing:.12em;color:#fff;background:var(--acc-d);padding:6px 12px;border-radius:4px}
-.docbody{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin:12px 0}
+.docbody{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-start;margin:12px 0}
 .docleft{flex:1 1 auto;min-width:0}
 .docparty{font-weight:800;font-size:14px}
 .doc select.docpick{color:#131b26;background:#fff;border:1px solid #8fb0cf;border-radius:5px;padding:4px 6px;font-weight:800;font-size:14px;font-family:inherit;max-width:100%}
@@ -158,7 +156,7 @@ table.doclines{background:#fff;color:var(--ink)}
 table.doclines th{background:var(--acc);color:#fff}
 table.doclines td{background:#fff;border-bottom:1px solid #e8dcc2}
 table.doclines tbody tr:nth-child(even){background:var(--band)}
-.docfoot{display:flex;gap:16px;justify-content:space-between;align-items:flex-start;margin-top:10px}
+.docfoot{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-start;margin-top:10px}
 .docnotes{flex:1 1 auto}
 .docnotes textarea{width:100%;min-height:70px;background:#fff;color:var(--ink);border:1px solid #8fb0cf;border-radius:5px;padding:6px;font-family:inherit;font-size:12.5px}
 .docfoot .totals{flex:0 0 300px;background:#fff;border:1px solid #e8dcc2}
@@ -169,11 +167,11 @@ table.doclines tbody tr:nth-child(even){background:var(--band)}
 
 
 
-.cols.orders .c1{flex:0 0 660px}
+.cols.orders .c1{flex:1 1 520px;min-width:0}
 .cols.orders thead th,.cols.orders tbody td{padding-left:7px;padding-right:7px}
 .cols.orders table{font-size:12px}
 .cols.orders tbody td:nth-child(3){max-width:150px}
-.cols.orders .c2{flex:1 1 auto}
+.cols.orders .c2{flex:1 1 400px;min-width:0}
 
 /* --- video-fidelity pass --- */
 .kpis6 .kpi{text-align:left;padding:8px 10px}
@@ -269,6 +267,9 @@ table.floor th.dayc{min-width:104px}
 .noticebar .btn{margin-left:auto;flex:0 0 auto;background:#7d2620;color:#fff}
 /* Phone-width window: below 640px the app stacks into one column and the page
    stops scrolling sideways. Above 640px the arrangement is fixed. */
+/* Fields: two columns while they fit inside their panel, one column when they
+   do not. The panel is the container, so this follows the real space. */
+@container (max-width:400px){.form{grid-template-columns:1fr}}
 @media(max-width:640px){
 #app{min-width:0}
 #printdoc{min-width:0}
