@@ -2866,6 +2866,9 @@ function onClick(e){
     const c=byId(DB.items,($('#critem-'+k)||{}).value);
     if(!r||!c){toast('Pick a '+((k||'dye').toLowerCase())+' first');return}
     if(!DYE_TYPES.includes(c.type)||c.type!==k){toast('That item does not belong in this table');return}
+    /* The same dye is one row: pressing Add again changes nothing, so a recipe
+       can never collect the same line twice. */
+    if((r.lines||[]).some(x=>x&&x.id===c.id)){toast(c.name+' is already in this recipe. Change its quantity instead of adding it again');return}
     const u=($('#crunit-'+k)||{}).value||c.unit;
     r.lines=r.lines||[];r.lines.push({id:c.id,qty:num(($('#crqty-'+k)||{}).value)||1,unit:u});save();render();toast('Added '+c.name)}
   else if(a==='yarn-new'){ui.ynew=true;ui.ysel=undefined;render()}
