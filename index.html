@@ -512,6 +512,42 @@ function colourRecipe(shade,create){
   if(!r&&create){r={id:uid('r'),code:nextColourCode(),shade:String(shade),unit:'kg',lines:[],notes:''};rs.push(r)}
   return r||null;
 }
+/* An item's name often carries its colour ("Dyed polyester yarn 150D - black").
+   Where the colour has its own column the name shows the name only, so a colour
+   already saved inside the name is dropped from what is displayed. His stored
+   names are never changed. */
+const reEsc=t=>String(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function itemNameOnly(name,shade){
+  let s=String(name||'').trim();
+  if(!s)return s;
+  const cands=[];
+  const push=v=>{const t=String(v||'').trim();if(t&&!cands.some(x=>rkey(x)===rkey(t)))cands.push(t)};
+  push(shade);
+  (shadesList()||[]).forEach(push);
+  ((DB&&DB.recipes)||[]).forEach(r=>{push(r.shade);if(r.code)push(r.code)});
+  cands.sort((a,b)=>b.length-a.length);
+  const sep='\\s*[\\-\\u2013\\u2014\\/\\u00b7\\u2022,|]\\s*';
+  for(let pass=0;pass<4;pass++){
+    let hit=false;
+    for(const c of cands){
+      const one=new RegExp(sep+reEsc(c)+'\\s*$','i');
+      if(one.test(s)){const t=s.replace(one,'').trim();if(t){s=t;hit=true;break}}
+      const bare=new RegExp('\\s+'+reEsc(c)+'\\s*$','i');
+      if(bare.test(s)){const t=s.replace(bare,'').trim();if(t){s=t;hit=true;break}}
+    }
+    if(!hit)break;
+  }
+  /* a colour code left hanging on its own, then any trailing separator */
+  const codeRe=new RegExp(sep+'[A-Za-z]{1,3}\\d{3,}\\s*$','i');
+  for(let pass=0;pass<3;pass++){
+    const before=s;
+    if(codeRe.test(s)){const t=s.replace(codeRe,'').trim();if(t)s=t}
+    const t2=s.replace(/[\s\-\u2013\u2014\/\u00b7\u2022,|]+$/,'').trim();
+    if(t2)s=t2;
+    if(s===before)break;
+  }
+  return s;
+}
 const colourCode=shade=>{const r=colourRecipe(shade,false);return r?(r.code||''):''};
 /* A yarn carries more than its name: the material it comes from, the customer
    who needs it, the quality he asks for and how the yarn is supplied. The list
@@ -1344,7 +1380,7 @@ function printOrder(o,skip){
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
       <div><b>Details</b><br>Colour: ${esc(colourLabel(orderShade(o)))}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.lineGone?' (its line was removed)':(o.fromLine?', line '+o.fromLine:'')):''}${o.fromSales?'<br>Edits carried: '+linkedEditCount(o):''}</div></div>
     <table><thead><tr><th>Item</th><th>Color</th><th class="num">Qty (cones)</th><th>Cone length (m)</th></tr></thead>
-      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);const yc=lineYC(l);return `<tr><td>${esc(it?it.name:'')}</td><td>${esc(colourLabel(yc.c||l.shade||orderShade(o)))}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('')}</tbody></table>
+      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);const yc=lineYC(l);return `<tr><td>${esc(itemNameOnly(it?it.name:'',yc.c||l.shade))}</td><td>${esc(colourLabel(yc.c||l.shade||orderShade(o)))}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('')}</tbody></table>
     ${(o.steps||[]).length?(()=>{const T=stepTimes(o);return `<div style="margin-top:12px"><b>Production steps</b></div><table><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Start</th><th>End</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`})():''}
     ${o.notes?`<p style="margin-top:12px">${esc(o.notes)}</p>`:''}`;
   if(!skip)window.print();
@@ -1850,8 +1886,8 @@ function orderDetail(o,isNew){
   const soLine=o.type==='Sales Order';
   const lines=(o.lines||[]).map((l,i)=>{
     const it=byId(DB.items,l.item);
-    const nm=esc(it?it.name:(l.yarn||''));
     const yc=lineYC(l);
+    const nm=esc(itemNameOnly(it?it.name:(l.yarn||''),yc.c||l.shade));
     const nameCells=soLine?`<td>${esc(yc.y)}</td><td>${esc(yc.c)}</td>`
       :(o.type==='Work Order'?`<td>${nm}</td><td>${esc(colourLabel(yc.c||l.shade||orderShade(o)))}</td>`:`<td>${nm}</td>`);
     if(editing===i&&o.type!=='Work Order'){
