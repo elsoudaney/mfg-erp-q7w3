@@ -1383,38 +1383,28 @@ function viewStock(){
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
 function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
-/* A finished product belongs to a sales order: the order names it, the order's
-   line gives its yarn and colour, and the work orders made from that order are
-   what put quantity into it. Name and code are read from the order rather than
-   typed, and the work orders are listed underneath. */
+/* A finished product is asked for by sales orders and built by work orders. The
+   panel shows both: which orders asked for this exact yarn and colour, and which
+   work orders were completed and received into stock for it. */
+function linesForProduct(o,it){
+  const k1=rkey(it.ptype||''),k2=rkey(it.shade||'');
+  return (o.lines||[]).filter(l=>l.item===it.id||(!l.item&&k1&&k2&&rkey(l.yarn)===k1&&rkey(l.shade)===k2));
+}
 function finishedBody(it){
-  const orders=(DB.orders||[]).filter(o=>o.type==='Sales Order');
-  const so=it.soId?byId(DB.orders,it.soId):null;
-  const lines=(so&&so.lines)||[];
-  const line=so?(lines.find(l=>l.item===it.id)||lines[0]):null;
-  const lineIt=line?byId(DB.items,line.item):null;
-  const shownName=so?(lineIt?lineIt.name:''):(it.name||'');
-  const shownCode=so?(lineIt?lineIt.code:''):(it.code||'');
-  const ro=v=>`<div style="padding:7px 2px;font-weight:700;font-size:13px">${esc(v||'—')}</div>`;
-  const soOpts=orders.map(o=>{const c=byId(DB.customers,o.customer);return [o.id,o.num+(c?' — '+c.name:'')]});
-  const form=`<div class="form">
-    ${fld('Sales order','soId',it.soId||'',{opts:soOpts,blank:1,full:1})}
-    ${so?`<div class="fld"><label>Item Name</label>${ro(shownName)}</div><div class="fld"><label>Item Code</label>${ro(shownCode)}</div>`
-        :`${fld('Item Name','name',it.name,{req:1})}${fld('Item Code','code',it.code)}`}
-    ${fld('Quantity ('+ucode(stockUnitLabel(it))+')','soQty',(it.soQty===0||it.soQty)?it.soQty:'',{type:'number'})}${unitField('Unit','unit',it.unit,it.type)}
-    ${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
-  const wos=so?(DB.orders||[]).filter(o=>o.type==='Work Order'&&o.fromSales===so.id):[];
-  const qtyOf=w=>{
-    if(num(w.receivedQty))return num(w.receivedQty);
-    return (w.lines||[]).filter(l=>!it.id||l.item===it.id).reduce((a,l)=>a+num(l.qty),0);
-  };
-  const total=wos.reduce((a,w)=>a+qtyOf(w),0);
-  const rows=wos.map(w=>`<tr><td><b>${esc(w.num)}</b></td><td>${esc(w.receivedOn?fmtD(w.receivedOn):'not received')}</td><td class="num">${w.receivedQty?qtyFmt(qtyOf(w)):'—'}</td></tr>`).join('');
-  const table=`<div class="h2" style="margin-top:12px">Work orders that added quantity</div>`+
-    (so?`<div class="scroll"><table><thead><tr><th>Work order</th><th>Received</th><th class="num">Qty added</th></tr></thead><tbody>${rows||'<tr><td colspan="3" style="text-align:center;padding:12px">No work order has been made from this sales order yet</td></tr>'}</tbody>`+
-      (wos.length?`<tfoot><tr><td colspan="2" class="ptotl" style="text-align:right;font-weight:800">Total</td><td class="num" style="font-weight:800">${qtyFmt(total)}</td></tr></tfoot>`:'')+`</table></div>`
-      :`<div class="note">Choose the sales order this product is for and its work orders appear here.</div>`);
-  return form+table;
+  const form=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${unitField('Unit','unit',it.unit,it.type)}${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
+  const asked=(DB.orders||[]).filter(o=>o.type==='Sales Order').map(o=>({o,ls:linesForProduct(o,it)})).filter(x=>x.ls.length);
+  const askedRows=asked.map(({o,ls})=>{const c=byId(DB.customers,o.customer);
+    return `<tr><td><b>${esc(o.num)}</b></td><td>${esc(c?c.name:'')}</td><td class="num">${qtyFmt(ls.reduce((a,l)=>a+num(l.qty),0))}</td></tr>`}).join('');
+  const askedTotal=asked.reduce((a,x)=>a+x.ls.reduce((b,l)=>b+num(l.qty),0),0);
+  const made=(DB.orders||[]).filter(o=>o.type==='Work Order'&&num(o.receivedQty)).map(o=>({o,ls:linesForProduct(o,it)})).filter(x=>x.ls.length);
+  const madeRows=made.map(({o,ls})=>`<tr><td><b>${esc(o.num)}</b></td><td>${esc(o.receivedOn?fmtD(o.receivedOn):fmtD(o.received||o.date))}</td><td class="num">${qtyFmt(ls.reduce((a,l)=>a+num(l.qty),0))}</td></tr>`).join('');
+  const madeTotal=made.reduce((a,x)=>a+x.ls.reduce((b,l)=>b+num(l.qty),0),0);
+  const tbl=(heads,rows,total,empty)=>`<div class="scroll"><table><thead><tr>${heads.map((h,i)=>`<th${i===heads.length-1?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${heads.length}" style="text-align:center;padding:12px">${esc(empty)}</td></tr>`}</tbody>${rows?`<tfoot><tr><td colspan="${heads.length-1}" style="text-align:right;font-weight:800">Total</td><td class="num" style="font-weight:800">${qtyFmt(total)}</td></tr></tfoot>`:''}</table></div>`;
+  return form+
+    `<div class="h2" style="margin-top:12px">Sales orders that requested this product</div>`+
+    tbl(['Order','Customer','Qty ordered'],askedRows,askedTotal,'No sales order asks for this product yet')+
+    `<div class="h2" style="margin-top:12px">Work orders that added stock</div>`+
+    tbl(['Work order','Date','Qty added'],madeRows,madeTotal,'No work order has been received into stock for this product yet');
 }
 function itemDetail(it,isNew){
   const t=ui.itab;
@@ -3344,7 +3334,7 @@ function onClick(e){
     ui.draft.stock=it;ui.itab='Details';render()}
   else if(a==='item-save'){const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
     if(num(it.open)<0||num(it.reorder)<0||num(it.cost)<0||num(it.price)<0){toast('Quantities and money cannot be negative');return}
-    ['cost','price','open','reorder','soQty'].forEach(k=>{if(it[k]!==undefined&&it[k]!=='')it[k]=num(it[k])});
+    ['cost','price','open','reorder'].forEach(k=>it[k]=num(it[k]));
     if(ui.sel.stock==='new'){it.id=uid('i');if(!it.code)it.code=(isMade(it)?'FG-':'RM-')+(200+DB.items.length);DB.items.push(it);ui.sel.stock=it.id}
     else DB.items[DB.items.findIndex(x=>x.id===it.id)]=it;
     const rr=recipeFor(it);if(rr&&rr.code)it.recipe=rr.code;
@@ -3427,6 +3417,11 @@ function onClick(e){
     const made=[];
     qlines.forEach((l,idx)=>{
       if(l.wo&&DB.orders.some(x=>x.id===l.wo))return;
+      /* Sending the order to production is when its product gets its place in
+         Stock: the finished item for that line's yarn and colour is created if
+         it is not there yet, and an item already there is reused. */
+      const prod=pairItem(l.yarn||q.yarn||'',l.shade||q.shade||'',true);
+      if(prod&&!l.item)l.item=prod.id;
       const w=JSON.parse(JSON.stringify(q));
       w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];
       w.lines=[JSON.parse(JSON.stringify(l))];w.lines[0].unit='';w.lines[0].wo='';
@@ -3572,10 +3567,7 @@ document.addEventListener('input',e=>{
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
   if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
     if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
-    o[d.f]=t.value;
-    /* Choosing the sales order on a finished product changes what the panel
-       shows: the name, the code and the work orders that follow from it. */
-    if(d.f==='soId'){render();return}}
+    o[d.f]=t.value}
   else if(d.rmonth!==undefined){ui.rmonth=t.value;render();return}
   else if(d.olq!==undefined){ui.draft.orders.lines[+d.olq].qty=num(t.value);return}
   else if(d.oldesc!==undefined){ui.draft.orders.lines[+d.oldesc].desc=t.value;return}
