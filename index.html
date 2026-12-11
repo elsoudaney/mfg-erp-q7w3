@@ -2285,7 +2285,7 @@ function orderDetail(o,isNew){
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
         ${o.type==='Sales Order'?(()=>{const dvs=(DB.deliveries||[]).filter(d=>d.soId===o.id);
-          return dvs.length?`<div class="h2">Deliveries (${dvs.length})</div><div class="scroll"><table><thead><tr><th>Note</th><th>Date</th><th class="num">Qty (cones)</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr data-opendn="${esc(d.id)}" title="Print this delivery note"><td><b>${esc(d.num)}</b></td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table></div>`:''})():''}
+          return dvs.length?`<div class="h2">Deliveries (${dvs.length})</div><div class="scroll"><table><thead><tr><th>Note</th><th>Date</th><th class="num">Qty (cones)</th><th>Batches</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr data-opendn="${esc(d.id)}" title="Print this delivery note"><td><b>${esc(d.num)}</b></td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(((d.lines||[]).map(l=>l.batch).filter((v,i,a)=>v&&a.indexOf(v)===i).join(', '))||'no batch behind it')}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table></div>`:''})():''}
         ${o.type==='Work Order'?(()=>{const it0=byId(DB.items,((o.lines||[])[0]||{}).item);const pr=it0?productRec(productKeyOf(it0),false):null;const sp=(pr&&pr.specRows)||[];
           if(!sp.length)return '';
           const insp=o.inspection||{};const got=insp.rows||[];
@@ -2580,7 +2580,8 @@ function viewQMS(){
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Tests','Non-conformities'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Tests','Non-conformities','Traceability'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  if(tab==='Traceability')return `<section class="panel"><div class="phead">Traceability</div><div class="pbody"><div class="note">A complaint arrives about a cone. Follow the delivery note back to the batch, the work order, the material issued to it and the supplier's invoice. Or start from a supplier's invoice and see every customer who received product made with it.</div></div></section>${tabs}${traceView()}`;
   const cols=isT
     ? [{k:'date',label:'Date',fmt:fmtD},{k:'kind',label:'Test'},{k:'ref',label:'Reference'},{k:'checks',label:'What was checked'},{k:'ptype',label:'Yarn'},{k:'shade',label:'Colour'},
        {k:'result',label:'Result',html:x=>`<span class="tag t-${x.result==='Pass'?'OK':x.result==='Hold'?'EXPIRING':'SHORT'}">${esc(x.result||'')}</span>`}]
@@ -2638,8 +2639,8 @@ function stockMovements(it){
   (DB.orders||[]).filter(o=>o.type==='Work Order'&&num(o.receivedQty)&&(o.lines||[]).some(l=>l.item===it.id))
     .forEach(o=>{const q=(o.lines||[]).filter(l=>l.item===it.id).reduce((a,l)=>a+num(l.qty),0);
       rows.push({date:o.receivedOn||o.date||'',doc:'Production '+o.num,din:num(o.receivedQty)||q,dout:0,unit:it.unit,wo:o.id})});
-  (DB.deliveries||[]).forEach(d=>{const ls=(d.lines||[]).filter(l=>l.item===it.id);if(!ls.length)return;
-    rows.push({date:d.date||'',doc:'Delivery '+d.num,din:0,dout:ls.reduce((a,l)=>a+num(l.qty),0),unit:it.unit,dn:d.id})});
+  (DB.deliveries||[]).forEach(d=>{(d.lines||[]).filter(l=>l.item===it.id).forEach(l=>{
+    rows.push({date:d.date||'',doc:'Delivery '+d.num+(l.batch?' · batch '+l.batch:' · no batch behind it'),din:0,dout:num(l.qty),unit:it.unit,dn:d.id})})});
   return rows.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
 }
 /* What the documents alone add up to. The difference between this and the
@@ -2663,7 +2664,7 @@ function traceHtml(it){
     </tbody></table></div>`;
   const openNote=(Math.abs(opening)>0.0001)?`<div class="note" style="margin-top:8px">On hand now: <b>${esc(qtyFmt(num(it.open))+' '+unit)}</b>. Of that, <b>${esc(qtyFmt(opening)+' '+unit)}</b> was on hand before receipts were recorded, so it has no invoice behind it; the rest is what the documents add up to.</div>`
     :`<div class="note" style="margin-top:8px">On hand now: <b>${esc(qtyFmt(num(it.open))+' '+unit)}</b>, all of it accounted for by the documents below.</div>`;
-  return openNote+lotsTbl+movesTbl;
+  return openNote+batchTableHtml(it)+lotsTbl+movesTbl;
 }
 
 /* ---------- Issuing material to a work order ----------
@@ -2726,6 +2727,91 @@ function issueCardHtml(o){
     </tbody></table></div>
     ${issuedTbl}
   </div></div>`;
+}
+
+/* ---------- Finished batches and deliveries ----------
+   A work order that is received into stock becomes a batch. A delivery takes
+   its cones out of a named batch, so a cone at the customer points at the
+   batch that made it, and the batch points at the lots issued to its order. */
+function woBatches(itemId){
+  return (DB.orders||[]).filter(o=>o.type==='Work Order'&&num(o.receivedQty)>0&&(o.lines||[]).some(l=>l.item===itemId));
+}
+function batchDelivered(woId){
+  let n=0;(DB.deliveries||[]).forEach(d=>(d.lines||[]).forEach(l=>{if(l.wo===woId)n+=num(l.qty)}));return n;
+}
+function batchesOf(itemId){
+  return woBatches(itemId).map(o=>({wo:o,produced:num(o.receivedQty),delivered:batchDelivered(o.id),remaining:num(o.receivedQty)-batchDelivered(o.id)}));
+}
+function batchLots(woId){return issuesOf(woId).map(x=>({issue:x,lot:lotById(x.receipt),item:byId(DB.items,x.item)}))}
+function batchLotsText(woId){
+  const ls=batchLots(woId).filter(x=>x.lot);
+  if(!ls.length)return 'no material was issued to this order';
+  const seen=[];ls.forEach(x=>{const t=x.lot.num+(x.lot.invoiceNo?' ('+x.lot.invoiceNo+')':'');if(seen.indexOf(t)<0)seen.push(t)});
+  return seen.join(', ');
+}
+function batchTableHtml(it){
+  const bs=batchesOf(it.id);
+  if(!bs.length)return '';
+  return `<div class="h2" style="margin-top:12px">Finished batches, one per work order</div>
+    <div class="scroll"><table><thead><tr><th>Batch</th><th class="num">Produced</th><th class="num">Delivered</th><th class="num">Remaining</th><th>Made from</th></tr></thead><tbody>
+    ${bs.map(b=>`<tr><td><b>${esc(b.wo.num)}</b></td><td class="num">${esc(qtyFmt(b.produced)+' '+ucode(stockUnitLabel(it)))}</td><td class="num">${b.delivered?esc(qtyFmt(b.delivered)+' '+ucode(stockUnitLabel(it))):''}</td><td class="num">${esc(qtyFmt(b.remaining)+' '+ucode(stockUnitLabel(it)))}</td><td>${esc(batchLotsText(b.wo.id))}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+/* ---------- Traceability, both directions ---------- */
+function traceBackRows(q){
+  const s=String(q||'').trim().toLowerCase();if(!s)return [];
+  const rows=[];
+  (DB.deliveries||[]).forEach(d=>{
+    const c=byId(DB.customers,d.customer),so=(DB.orders||[]).find(o=>o.id===d.soId);
+    const hay=[d.num,so?so.num:'',c?c.name:'',d.against||''].map(v=>String(v||'').toLowerCase());
+    if(!hay.some(v=>v&&v.indexOf(s)>=0))return;
+    (d.lines||[]).forEach(l=>{
+      const it=byId(DB.items,l.item),wo=(DB.orders||[]).find(o=>o.id===l.wo),iss=wo?issuesOf(wo.id):[];
+      const base={dn:d.num,date:d.date,customer:c?c.name:'',item:it?it.name:'',qty:num(l.qty),unit:it?ucode(stockUnitLabel(it)):'',batch:wo?wo.num:''};
+      if(!iss.length){rows.push(Object.assign({},base,{material:'',lot:'',invoice:'',supplier:'',invDate:''}));return}
+      iss.forEach(x=>{const r=lotById(x.receipt),m=byId(DB.items,x.item);
+        rows.push(Object.assign({},base,{material:m?m.name:'',lot:r?r.num:'',invoice:r?(r.invoiceNo||''):'',supplier:r?supplierName(r.supplier):'',invDate:r?(r.invoiceDate||''):''}))});
+    });
+  });
+  return rows;
+}
+function traceFwdRows(q){
+  const s=String(q||'').trim().toLowerCase();if(!s)return [];
+  const rows=[];
+  (DB.receipts||[]).filter(r=>String(r.num).toLowerCase().indexOf(s)>=0||String(r.invoiceNo||'').toLowerCase().indexOf(s)>=0).forEach(r=>{
+    const mat=byId(DB.items,r.item),iss=lotIssues(r.id);
+    const base={lot:r.num,invoice:r.invoiceNo||'',supplier:supplierName(r.supplier),material:mat?mat.name:'',invDate:r.invoiceDate||''};
+    if(!iss.length){rows.push(Object.assign({},base,{issued:0,wo:'',dn:'',customer:'',so:''}));return}
+    iss.forEach(x=>{
+      const wo=(DB.orders||[]).find(o=>o.id===x.wo);
+      const dvs=(DB.deliveries||[]).filter(d=>(d.lines||[]).some(l=>l.wo===x.wo));
+      if(!dvs.length){rows.push(Object.assign({},base,{issued:num(x.qty),wo:wo?wo.num:'',dn:'',customer:'not delivered yet',so:''}));return}
+      dvs.forEach(d=>{const c=byId(DB.customers,d.customer),so=(DB.orders||[]).find(o=>o.id===d.soId);
+        rows.push(Object.assign({},base,{issued:num(x.qty),wo:wo?wo.num:'',dn:d.num,customer:c?c.name:'',so:so?so.num:''}))});
+    });
+  });
+  return rows;
+}
+function traceView(){
+  const back=traceBackRows(ui.tb||''),fwd=traceFwdRows(ui.tf||'');
+  const tbl=(cols,rows,empty)=>`<div class="scroll"><table><thead><tr>${cols.map(c=>`<th${c.num?' class="num"':''}>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>
+    ${rows.length?rows.map(r=>`<tr>${cols.map(c=>`<td${c.num?' class="num"':''}>${esc(c.fmt?c.fmt(r[c.k]):r[c.k])}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}" style="text-align:center;padding:14px">${esc(empty)}</td></tr>`}
+    </tbody></table></div>`;
+  const backCols=[{k:'dn',label:'Delivery'},{k:'date',label:'Date',fmt:fmtD},{k:'customer',label:'Customer'},{k:'item',label:'Product'},{k:'qty',label:'Qty',num:1},{k:'batch',label:'Batch'},{k:'material',label:'Material'},{k:'lot',label:'Lot'},{k:'invoice',label:'Supplier invoice'},{k:'invDate',label:'Invoice date',fmt:fmtD},{k:'supplier',label:'Supplier'}];
+  const fwdCols=[{k:'lot',label:'Lot'},{k:'invoice',label:'Supplier invoice'},{k:'invDate',label:'Invoice date',fmt:fmtD},{k:'supplier',label:'Supplier'},{k:'material',label:'Material'},{k:'issued',label:'Issued',num:1},{k:'wo',label:'Work order'},{k:'dn',label:'Delivery'},{k:'customer',label:'Customer'},{k:'so',label:'Sales order'}];
+  return `<div class="cols">
+    <div class="c1"><section class="panel"><div class="phead">Backwards: from the customer to the supplier</div><div class="pbody">
+      <div class="note">Type a delivery note number, a sales order number or a customer name. Every product on it is followed back through its batch and the material issued to that order, to the supplier's invoice.</div>
+      <div class="mini" style="margin-top:8px"><input id="trback" value="${esc(ui.tb||'')}" placeholder="DN-1000, SO-1041 or a customer"><button class="btn" data-act="trace-back">Trace back</button></div>
+      <div style="margin-top:10px">${tbl(backCols,back,(ui.tb||'')?'Nothing on the documents matches that':'Type a delivery note, a sales order or a customer above')}</div>
+    </div></section></div>
+    <div class="c2"><section class="panel"><div class="phead">Forwards: from the supplier's invoice to the customers</div><div class="pbody">
+      <div class="note">Type an invoice number or a lot number. You get every work order that drew from it, and every delivery, sales order and customer that received product made with it.</div>
+      <div class="mini" style="margin-top:8px"><input id="trfwd" value="${esc(ui.tf||'')}" placeholder="an invoice number or a lot, for example PR-1000"><button class="btn" data-act="trace-fwd">Trace forwards</button></div>
+      <div style="margin-top:10px">${tbl(fwdCols,fwd,(ui.tf||'')?'No lot or invoice matches that':'Type an invoice or lot number above')}</div>
+    </div></section></div>
+  </div>`;
 }
 /* ---------------------------------------------------------------------------
    ERROR PREVENTION
@@ -3321,12 +3407,25 @@ function onClick(e){
     const stored=DB.orders.find(x=>x.id===so.id)||so;
     const lines=(stored.lines||[]).map(l=>Object.assign({},l));
     if(!lines.length){toast('The order has no lines to deliver');return}
+    /* Each delivered quantity is taken out of a named batch, oldest first, so
+       the delivery note says which work order made the cones that went out. */
+    const outLines=[];
+    lines.forEach(l=>{
+      let need=num(l.qty);
+      batchesOf(l.item).filter(b=>b.remaining>0.0001).forEach(b=>{
+        if(need<=0.0001)return;
+        const take=Math.min(need,b.remaining);
+        outLines.push(Object.assign({},l,{qty:take,wo:b.wo.id,batch:b.wo.num}));
+        need=need-take;
+      });
+      if(need>0.0001)outLines.push(Object.assign({},l,{qty:need,wo:'',batch:''}));
+    });
     const dv={id:uid('d'),num:nextDeliveryNum(),soId:stored.id,date:ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date()),
-      against:stored.num,customer:stored.customer,lines,notes:''};
+      against:stored.num,customer:stored.customer,lines:outLines,notes:''};
     (DB.deliveries=DB.deliveries||[]).push(dv);
     /* The finished goods leave the warehouse: the stock row of the delivered
        item goes down by what was delivered. */
-    lines.forEach(l=>{const it=byId(DB.items,l.item);if(it)it.open=Math.max(0,num(it.open)-num(l.qty))});
+    outLines.forEach(l=>{const it=byId(DB.items,l.item);if(it)it.open=Math.max(0,num(it.open)-num(l.qty))});
     stored.status='Delivered';
     DB.orders[DB.orders.findIndex(x=>x.id===stored.id)]=stored;
     ui.draft.orders=JSON.parse(JSON.stringify(stored));
@@ -3587,6 +3686,8 @@ function onClick(e){
     ui.draft.orders=JSON.parse(JSON.stringify(o));
     ui.poImg='';save();render();
     toast('Received '+made.join(', ')+' into stock')}
+  else if(a==='trace-back'){ui.tb=(($('#trback')||{}).value||'').trim();render()}
+  else if(a==='trace-fwd'){ui.tf=(($('#trfwd')||{}).value||'').trim();render()}
   else if(a==='iss-issue'){const o=ui.draft.orders;
     if(!o||o.type!=='Work Order'||!o.id)return toast('Save the work order first');
     const extra=!d.issi;
