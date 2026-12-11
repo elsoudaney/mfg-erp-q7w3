@@ -1230,6 +1230,38 @@ function scheduleOrder(o){
   });
   return {steps,finish:steps.length?steps[steps.length-1].endDay:ymd(o.date)};
 }
+/* Each step's clock start and end come from the schedule itself: a work centre's
+   day starts at the hour set on Admin, and the hours already used on that centre
+   that day push the next step later. Nothing is typed in by hand. */
+function wcStartMin(wc){const w=byId(DB.workCenters,wc);const m=/^(\d{1,2}):(\d{2})/.exec(String(w&&w.start?w.start:'08:00'));return m?num(m[1])*60+num(m[2]):480}
+function atOffset(day,minOff){
+  const p=String(day||'').split('-');
+  const d=new Date(num(p[0]),num(p[1])-1,num(p[2]));
+  if(isNaN(d.getTime()))return null;
+  return new Date(d.getTime()+minOff*60000);
+}
+function stepTimes(o){
+  const used={},out=[];
+  (o.steps||[]).forEach(st=>{
+    const base=wcStartMin(st.wc);
+    let segs=(st.days||[]).slice();
+    if(!segs.length&&st.day)segs=[{day:st.day,hours:num(st.hours)}];
+    let a0=null,b0=null;
+    segs.forEach((sg,idx)=>{
+      const key=st.wc+'|'+sg.day;
+      const off=used[key]||0;
+      const a=atOffset(sg.day,base+off*60),b=atOffset(sg.day,base+(off+num(sg.hours))*60);
+      if(idx===0)a0=a;
+      if(b)b0=b;
+      used[key]=off+num(sg.hours);
+    });
+    if(!a0)a0=atOffset(st.day||o.date,base);
+    out.push({start:a0,end:b0||a0});
+  });
+  return out;
+}
+const fmtT=d=>d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'';
+const fmtDT=d=>d?fmtD(d)+' '+fmtT(d):'';
 function hoursOn(s,day){const d=(s.days||[]).find(x=>x.day===day);return d?d.hours:0}
 function onDay(s,day){return (s.days||[]).some(x=>x.day===day)}
 function stepState(o,s,day){
@@ -1312,7 +1344,7 @@ function printOrder(o,skip){
       <div><b>Details</b><br>Colour: ${esc(colourLabel(orderShade(o)))}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.lineGone?' (its line was removed)':(o.fromLine?', line '+o.fromLine:'')):''}${o.fromSales?'<br>Edits carried: '+linkedEditCount(o):''}</div></div>
     <table><thead><tr><th>Item</th><th>Color</th><th class="num">Qty (cones)</th><th>Cone length (m)</th></tr></thead>
       <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);const yc=lineYC(l);return `<tr><td>${esc(it?it.name:'')}</td><td>${esc(colourLabel(yc.c||l.shade||orderShade(o)))}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('')}</tbody></table>
-    ${(o.steps||[]).length?`<div style="margin-top:12px"><b>Operations</b></div><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`:''}
+    ${(o.steps||[]).length?(()=>{const T=stepTimes(o);return `<div style="margin-top:12px"><b>Production steps</b></div><table><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Start</th><th>End</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`})():''}
     ${o.notes?`<p style="margin-top:12px">${esc(o.notes)}</p>`:''}`;
   if(!skip)window.print();
 }
@@ -1909,7 +1941,7 @@ function orderDetail(o,isNew){
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th><th>Due</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td><td>${esc(fmtD(w.due))}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
-        ${(o.steps||[]).length?`<div class="h2">Operations (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr${s.done?' style="opacity:.75"':''}><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td></tr>`}).join('')}</tbody></table></div>`:''}
+        ${(o.steps||[]).length?(()=>{const T=stepTimes(o);return `<div class="h2">Production steps (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Start</th><th>End</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};return `<tr${s.done?' style="opacity:.75"':''}><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td>${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td></tr>`}).join('')}</tbody></table></div>`})():''}
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
         </div>
@@ -2546,7 +2578,7 @@ function listBox(title,key,note){
 }
 function viewAdmin(){
   const s=DB.settings;
-  const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
+  const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="flex:1">STARTS AT</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input style="flex:1" type="time" data-wcst="${i}" value="${esc(w.start||'08:00')}" title="The hour this work centre opens"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
   const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number']];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="h2">Sample data</div><div class="note">Sample Mode keeps the app on the sample dates below, so the demo data stays around a fixed day. Set it to No to use today's real date everywhere.</div><div class="form">${fld('Sample Mode','s:sampleMode',s.sampleMode,{opts:['Yes','No']})}${fld('Sample Anchor','s:sampleAnchor',s.sampleAnchor,{type:'date'})}</div><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
@@ -2821,7 +2853,7 @@ function onClick(e){
   else if(a==='bom-add'){const c=byId(DB.items,$('#bomadd').value);if(!c)return;const it=D();it.bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});commitStock();render()}
   else if(a==='rt-add'){const it=D();it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});commitStock();render()}
   else if(a==='rt-newstage'){const n=prompt('Name of the new stage');if(!n||!n.trim())return;
-    const w={id:uid('w'),name:n.trim(),hours:8,color:'#8a94a3'};DB.workCenters.push(w);
+    const w={id:uid('w'),name:n.trim(),hours:8,start:'08:00',color:'#8a94a3'};DB.workCenters.push(w);
     D().routing.push({wc:w.id,name:'',hours:1});save();render();toast('Stage added to Admin')}
   else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const it2=D();it2.pic=c.toDataURL('image/jpeg',.8);commitStock();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
   else if(a==='pic-del'){const it=D();if(!it||!it.pic)return;const snap=snapDB();
@@ -2957,7 +2989,7 @@ function onClick(e){
     ask('Delete '+p.name+'?','This '+(k==='customers'?'customer':'supplier')+' is removed for good. Nothing points at it any more.',
       'Delete '+p.name,()=>{DB[k]=DB[k].filter(x=>x.id!==p.id);ui.sel[k]=null;ui.draft[k]=null;save();render();undoBar(p.name+' deleted',snap)},
       {cancel:'Keep '+p.name})}
-  else if(a==='wc-add'){DB.workCenters.push({id:uid('w'),name:'New Work Center',hours:8,color:'#888888'});save();render()}
+  else if(a==='wc-add'){DB.workCenters.push({id:uid('w'),name:'New Work Center',hours:8,start:'08:00',color:'#888888'});save();render()}
   else if(a==='logo-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,400/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);DB.settings.logo=c.toDataURL('image/png');save();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
   else if(a==='logo-del'){if(!DB.settings.logo)return;const snap=snapDB();
     ask('Remove the company logo?','The logo comes off the screen and off every printed document.','Remove it',()=>{DB.settings.logo='';save();render();undoBar('Logo removed',snap)},{cancel:'Keep it'})}
@@ -3028,6 +3060,7 @@ document.addEventListener('input',e=>{
   else if(d.lst){const[k,i]=d.lst.split('|');DB[k][+i]=t.value;save()}
   else if(d.wcn!==undefined){DB.workCenters[+d.wcn].name=t.value;save()}
   else if(d.wch!==undefined){DB.workCenters[+d.wch].hours=num(t.value);save()}
+  else if(d.wcst!==undefined){DB.workCenters[+d.wcst].start=t.value||'08:00';save()}
 });
 /* Enter in the add row adds the line, the same as pressing +. */
 document.addEventListener('keydown',e=>{
