@@ -1306,9 +1306,9 @@ function printOrder(o,skip){
     <div class="ph">${esc(o.type)} ${esc(o.num)}</div>
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
-      <div><b>Details</b><br>Colour: ${esc(orderShade(o))}<br>Recipe: ${esc((colourRecipe(orderShade(o),false)||{}).code||'')}${(colourRecipe(orderShade(o),false)||{}).shade?' \u2014 '+esc(colourRecipe(orderShade(o),false).shade):''}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.lineGone?' (its line was removed)':(o.fromLine?', line '+o.fromLine:'')):''}${o.fromSales?'<br>Edits carried: '+linkedEditCount(o):''}</div></div>
-    <table><thead><tr><th>Item</th><th class="num">Qty (cones)</th><th>Cone length (m)</th></tr></thead>
-      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('')}</tbody></table>
+      <div><b>Details</b><br>Colour: ${esc(colourLabel(orderShade(o)))}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.lineGone?' (its line was removed)':(o.fromLine?', line '+o.fromLine:'')):''}${o.fromSales?'<br>Edits carried: '+linkedEditCount(o):''}</div></div>
+    <table><thead><tr><th>Item</th><th>Color</th><th class="num">Qty (cones)</th><th>Cone length (m)</th></tr></thead>
+      <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);const yc=lineYC(l);return `<tr><td>${esc(it?it.name:'')}</td><td>${esc(colourLabel(yc.c||l.shade||orderShade(o)))}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('')}</tbody></table>
     ${(o.steps||[]).length?`<div style="margin-top:12px"><b>Operations</b></div><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`:''}
     ${o.notes?`<p style="margin-top:12px">${esc(o.notes)}</p>`:''}`;
   if(!skip)window.print();
@@ -1754,6 +1754,13 @@ function syncFromSales(so){
   }
   return moved;
 }
+/* The colour as the shop floor says it: the colour's code and its name. */
+function colourLabel(shade){
+  const c=String(shade||'').trim();
+  if(!c)return '';
+  const r=colourRecipe(c,false);
+  return (r&&r.code)?(r.code+' - '+c):c;
+}
 /* The actual end is the last day an operation was marked done: one place, the
    operations, decides it. Nothing to type in. */
 function actualEnd(o){
@@ -1809,7 +1816,8 @@ function orderDetail(o,isNew){
     const it=byId(DB.items,l.item);
     const nm=esc(it?it.name:(l.yarn||''));
     const yc=lineYC(l);
-    const nameCells=soLine?`<td>${esc(yc.y)}</td><td>${esc(yc.c)}</td>`:`<td>${nm}</td>`;
+    const nameCells=soLine?`<td>${esc(yc.y)}</td><td>${esc(yc.c)}</td>`
+      :(o.type==='Work Order'?`<td>${nm}</td><td>${esc(colourLabel(yc.c||l.shade||orderShade(o)))}</td>`:`<td>${nm}</td>`);
     if(editing===i&&o.type!=='Work Order'){
       const pickCells=soLine
         ?`<td>${pickWith('data-olyarn="'+i+'"',DB.productTypes||[],yc.y)}</td><td>${pickWith('data-olshade="'+i+'"',shadesList(),yc.c)}</td>`
@@ -1882,9 +1890,7 @@ function orderDetail(o,isNew){
               <div class="fld"><label>Actual end date</label><input value="${esc(actualEnd(o)?fmtD(actualEnd(o)):'not finished')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="The last day an operation was marked done"></div>
               <div class="fld"><label>Due (last scheduled day)</label><input value="${esc(fmtD(o.due)||'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Comes from the operations below"></div>`
                 : `${fld('Date','date',o.date,{type:'date'})}${isPO?fld('Due','due',o.due,{type:'date'}):''}`}
-              ${isPO?'':`${o.type==='Sales Order'?'':`<div class="fld"><label>Colour (comes from the lines)</label><input value="${esc(orderShade(o)||'no colour on the lines yet')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
-              <div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(orderShade(o),false)?((colourRecipe(orderShade(o),false).code||'')+' — '+colourRecipe(orderShade(o),false).shade):'set the colour on a line first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
-              ${fld('Machine','machine',o.machine,{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}
+              ${isPO?'':`${o.type==='Sales Order'?'':`${fld('Machine','machine',o.machine,{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}
               <div class="fld"><label>Sales order</label><input value="${soSrc?esc(soSrc.num)+(o.lineGone?' \u00b7 line removed':(o.fromLine?' \u00b7 line '+o.fromLine:'')):'—'}" readonly tabindex="-1" ${soSrc?`data-openso="${esc(o.fromSales)}" title="Open the sales order"`:'title="This work order is not linked to a sales order"'} style="background:var(--bg2);${soSrc?'cursor:pointer;color:var(--acc-t);font-weight:800':'cursor:default'}"></div>`}
 `}
             </div>
@@ -1896,7 +1902,7 @@ function orderDetail(o,isNew){
             ${meta('Status',o.status)}
             </div>`}
         </div>
-        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':'<th>Item Name</th>'}<th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th><th></th></tr></thead>
+        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}<th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th><th>Due</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td><td>${esc(fmtD(w.due))}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
