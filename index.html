@@ -2262,7 +2262,8 @@ function orderDetail(o,isNew){
               <button class="btn sec" data-act="wo-release"${['Released','In progress','Done'].includes(o.status)?' disabled':''}>Release</button>
               <button class="btn sec" data-act="wo-start"${['In progress','Done'].includes(o.status)?' disabled':''}>Start</button>
               <button class="btn sec" data-act="wo-stepdone"${(o.steps||[]).length&&o.status!=='Done'?'':' disabled'}>Step Done</button>
-              <button class="btn sec" data-act="wo-complete"${o.status==='Done'?' disabled':''}>Complete</button>`:''}
+              <button class="btn sec" data-act="wo-complete"${o.status==='Done'?' disabled':''}>Complete</button>
+              <button class="btn" data-act="wo-receive"${o.status!=='Done'||o.receivedQty?' disabled':''}>${o.receivedQty?'Received '+num(o.receivedQty)+' into stock':'Receive into stock'}</button>`:''}
             ${o.type==='Sales Order'&&!isNew?`<button class="btn sec" data-act="to-wo">Make Work Order</button>
               <button class="btn" data-act="so-deliver">Deliver</button>
               <button class="btn sec" data-act="so-report">Order report</button>`:''}
@@ -3378,6 +3379,16 @@ function onClick(e){
     DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;
     save();ui.sel.orders=q.id;ui.draft.orders=JSON.parse(JSON.stringify(q));render();
     toast(made.length?made.length+' work order'+(made.length===1?'':'s')+' made: '+made.join(', '):'Every line already has a work order')}
+  else if(a==='wo-receive'){const o=ui.draft.orders;
+    if(!o)return;
+    if(o.receivedQty)return toast('Already received into stock');
+    if(o.status!=='Done')return toast('Finish the work order first');
+    let n=0;
+    (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(it){it.open=num(it.open)+num(l.qty);n+=num(l.qty)}});
+    o.receivedQty=n;o.receivedOn=today();
+    DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
+    ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
+    toast('Received '+num(n)+' into stock')}
   else if(a==='wo-complete'){const o=ui.draft.orders;(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
   else if(a==='voc-new'){ui.sel.voc='new';
     ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',rating:'',desc:'',action:'',closed:'',by:''};render()}
