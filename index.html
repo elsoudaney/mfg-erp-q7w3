@@ -60,6 +60,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .fld input,.fld select,.fld textarea{width:100%;background:var(--cream);color:var(--ink);border:1px solid #8fb0cf;border-radius:5px;padding:7px 8px;font-size:13px;font-family:inherit}
 .fld textarea{min-height:60px;resize:vertical}
 .fld select{text-overflow:ellipsis}
+/* A value the user cannot type reads as plain text on the document, not as a
+   box: no border, no fill, no shadow. Editable fields keep their boxes. */
+.fld input[readonly],.fld input[disabled],.fld select[disabled],.fld textarea[readonly]{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+.fld input[readonly]:focus,.fld select[disabled]:focus,.fld textarea[readonly]:focus{outline:none!important;box-shadow:none!important}
+.rodoc{font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--acc-t);white-space:nowrap}
+.rodoc b{color:var(--ink);font-size:12px;letter-spacing:0;margin-left:5px}
 
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .kpi{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
@@ -1954,7 +1960,7 @@ function orderDetail(o,isNew){
         </div>
         <div class="docbody">
           <div class="docleft">
-            <div class="h2">${isPO?'Supplier':'Bill to'}</div>
+            <div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span>${isPO?'Supplier':'Bill to'}</span>${o.type==='Work Order'?`<span class="rodoc" title="The day this work order was created${o.fromSales?' from its sales order':''}">Receive date<b>${esc(fmtD(o.received||o.date)||'')}</b></span>`:''}</div>
             ${o.type==='Work Order'
               ? `<div class="docparty" title="The customer is changed on the sales order">${esc(p?p.name:'—')}</div>`
               : `<select class="docparty docpick" data-f="${isPO?'supplier':'customer'}" title="${isPO?'Supplier':'Customer'}">
@@ -1966,8 +1972,7 @@ function orderDetail(o,isNew){
             <div class="form" style="margin-top:10px">
               ${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
               ${o.type==='Work Order'
-                ? `<div class="fld"><label>Receive date</label><input value="${esc(fmtD(o.received||o.date)||'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="The day this work order was created${o.fromSales?' from its sales order':''}; it cannot be typed in"></div>
-              ${fld('Scheduled production start date','date',o.date,{type:'date'})}
+                ? `${fld('Scheduled production start date','date',o.date,{type:'date'})}
               <div class="fld"><label>Actual end date</label><input value="${esc(actualEnd(o)?fmtD(actualEnd(o)):'not finished')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="The last day an operation was marked done"></div>
               <div class="fld"><label>Due (last scheduled day)</label><input value="${esc(fmtD(o.due)||'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Comes from the operations below"></div>`
                 : `${fld('Date','date',o.date,{type:'date'})}${isPO?fld('Due','due',o.due,{type:'date'}):''}`}
