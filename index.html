@@ -494,11 +494,9 @@ function unitSelectHtml(name,val,type,attrs){
 const LIST_LABEL={itemTypes:'Item Type',categories:'Item Category',productCats:'Product Category',roles:'Role',colours:'Colour',productTypes:'Product Type'};
 const addListButton=(key,target)=>`<button type="button" class="addbtn" data-addlist="${esc(key)}" data-addtarget="${esc(target)}" title="Add a new ${esc((LIST_LABEL[key]||key).toLowerCase())}">+</button>`;
 function unitField(label,name,val,type,full){
-  const d=unitDef(val),fam=UNIT_DEFS.filter(x=>x.family===d.family),base=fam.find(x=>x.factor===1);
-  const note=d.family==='count'
-    ?'pc = base unit · a cone, box, carton, bag, roll or pack holds whatever you set per item below'
-    :fam.map(x=>x.code+(x.factor===1?' = base':' = '+qtyFmt(x.factor)+' '+base.code)).join(' · ');
-  return `<div class="fld ${full?'full':''}"><label>${esc(label)}</label><div class="withadd">${unitSelectHtml(name,val,type)}<button type="button" class="addbtn" data-addunit="1" data-addtarget="${esc(name)}" title="Add a new unit">+</button></div><div class="note" style="margin-top:4px">${esc(d.family.charAt(0).toUpperCase()+d.family.slice(1))} units: ${esc(note)}</div></div>`;
+  /* The unit dropdown explains itself; the list of units and their conversions
+     lives in one place, Admin > Units, so it is not repeated under the field. */
+  return `<div class="fld ${full?'full':''}"><label>${esc(label)}</label><div class="withadd">${unitSelectHtml(name,val,type)}<button type="button" class="addbtn" data-addunit="1" data-addtarget="${esc(name)}" title="Add a new unit">+</button></div></div>`;
 }
 /* Pack sizes: how many pieces one carton, box, cone, bag, roll or pack holds
    for this item. */
