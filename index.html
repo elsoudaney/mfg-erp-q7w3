@@ -1639,6 +1639,13 @@ function printOrder(o,skip){
     <div class="pfoot"><span>${esc(s.company)}</span><span>${esc(title)} ${esc(o.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`;
   if(!skip)window.print();
 }
+/* ---------- Floor ---------- */
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const SHOW_FINANCE_KPIS=false;
+const todayStr=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
+const shortDay=d=>{const x=new Date(d);return DOW[x.getDay()]+' '+(x.getMonth()+1)+'/'+x.getDate()};
+const mdy=d=>{const x=new Date(d);return MON[x.getMonth()]+' '+x.getDate()};
 function woShortList(o){
   const out=[];
   (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(!it)return;
