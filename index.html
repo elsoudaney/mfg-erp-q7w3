@@ -715,15 +715,19 @@ function nextDeliveryNum(){
 function specResult(required,notes,measured){
   const m=String(measured==null?'':measured).trim();
   if(!m)return '';
-  const nums=String(required||'').match(/-?\d+(?:\.\d+)?/g);
+  const req=String(required||'').trim();
   const v=parseFloat(m.replace(',','.'));
-  if(!nums||!nums.length||isNaN(v))return 'checked';
-  const note=String(notes||'').toLowerCase();
-  if(nums.length>=2){
-    const a=parseFloat(nums[0]),b=parseFloat(nums[1]);
+  /* A range is written 18-25 or 18 - 25 (an en dash works too); the hyphen in a
+     range must not be read as a minus sign. */
+  const rng=req.match(/(-?\d+(?:[.,]\d+)?)\s*(?:-|\u2013|\u2014|to)\s*(-?\d+(?:[.,]\d+)?)/i);
+  if(!isNaN(v)&&rng){
+    const a=parseFloat(rng[1].replace(',','.')),b=parseFloat(rng[2].replace(',','.'));
     return (v>=Math.min(a,b)&&v<=Math.max(a,b))?'pass':'fail';
   }
-  const a=parseFloat(nums[0]);
+  const one=req.match(/-?\d+(?:[.,]\d+)?/);
+  if(isNaN(v)||!one)return 'checked';
+  const a=parseFloat(one[0].replace(',','.'));
+  const note=String(notes||'').toLowerCase();
   if(note.indexOf('min')>=0)return v>=a?'pass':'fail';
   if(note.indexOf('max')>=0)return v<=a?'pass':'fail';
   return Math.abs(v-a)<1e-9?'pass':'fail';
