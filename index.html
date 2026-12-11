@@ -2115,15 +2115,16 @@ function yarnsBox(){
   const name=isNew?'':(cur>=0?(list[cur]||''):'');
   const rows=list.map((n,i)=>{const inf=yarnInfo(n,false)||{};
     const c=inf.customer?byId(DB.customers,inf.customer):null;
-    return {id:String(i),name:n,material:inf.material||'',customer:c?c.name:'',category:inf.cat||''}});
-  const cols=[{k:'name',label:'Yarn'},{k:'material',label:'Material'},
+    return {id:String(i),name:n,customer:c?c.name:'',category:inf.cat||''}});
+  /* The yarn's material is not a field of its own: it is the raw yarn line of
+     the yarn's bill of materials, so there is one place for it. */
+  const cols=[{k:'name',label:'Yarn'},
               {k:'customer',label:'Customer'},{k:'category',label:'Category'}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
   const inf=isNew?{name:'',material:'',customer:'',specs:'',notes:''}:(cur>=0?yarnInfo(name,true):null);
   const form=inf?`<div class="h2">${isNew?'New yarn':esc(name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
-      <div class="fld"><label>Material used</label><input id="y-material" value="${esc(inf.material||'')}" placeholder="polyester FDY, nylon 6…"></div>
       <div class="fld"><label>Customer who needs it</label><select id="y-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${inf.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Category</label><div class="withadd"><select id="y-cat"><option value=""></option>${(DB.productCats||[]).map(c=>`<option value="${esc(c)}"${inf.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>${addListButton('productCats','cat')}</div></div>
       <div class="fld full"><label>Quality specifications the customer asks for</label><textarea id="y-specs" placeholder="denier and filaments, tenacity, elongation, oil pick-up, shrinkage…">${esc(inf.specs||'')}</textarea></div>
@@ -2144,7 +2145,7 @@ function yarnsBox(){
     <div class="btns"><button class="btn" data-act="yarn-save">Save</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
     :'<div class="note">Press + New Yarn to add the first one.</div>';
   return panel('Yarns',`<div class="pbody tight">
-    <div class="note">The yarns you make: the material it comes from, the customer who needs it, the quality he asks for, how it is supplied, and the bill of materials and routing it is made with. A product is a yarn plus a colour.</div>
+    <div class="note">The yarns you make: the customer who needs it, the quality he asks for, how it is supplied, and the bill of materials and routing it is made with. The material it comes from is the raw yarn line of its bill of materials. A product is a yarn plus a colour.</div>
     ${table('yarns',cols,rows)}
     <div class="toolbar"><button class="btn" data-act="yarn-new">+ New Yarn</button><span class="note">${list.length} yarn${list.length===1?'':'s'} · click a row to edit</span></div></div>
     ${inf?`<div class="pbody">${form}</div>`:''}`);
@@ -2972,7 +2973,6 @@ function onClick(e){
       const prev=yarnInfo(old,false);if(prev)prev.name=name;
     }
     const inf=yarnInfo(name,true);
-    inf.material=(($('#y-material')||{}).value||'').trim();
     inf.customer=(($('#y-customer')||{}).value||'');
     inf.cat=(($('#y-cat')||{}).value||'');
     inf.specs=(($('#y-specs')||{}).value||'');
