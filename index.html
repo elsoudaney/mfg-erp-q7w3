@@ -1393,18 +1393,20 @@ function linesForProduct(o,it){
 function finishedBody(it){
   const form=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${unitField('Unit','unit',it.unit,it.type)}${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
   const asked=(DB.orders||[]).filter(o=>o.type==='Sales Order').map(o=>({o,ls:linesForProduct(o,it)})).filter(x=>x.ls.length);
+  const unitLbl=ucode(stockUnitLabel(it));
   const askedRows=asked.map(({o,ls})=>{const c=byId(DB.customers,o.customer);
-    return `<tr><td><b>${esc(o.num)}</b></td><td>${esc(c?c.name:'')}</td><td class="num">${qtyFmt(ls.reduce((a,l)=>a+num(l.qty),0))}</td></tr>`}).join('');
+    return `<tr><td><b>${esc(o.num)}</b></td><td>${esc(c?c.name:'')}</td><td class="num">${qtyFmt(ls.reduce((a,l)=>a+num(l.qty),0))}</td><td>${esc(unitLbl)}</td></tr>`}).join('');
   const askedTotal=asked.reduce((a,x)=>a+x.ls.reduce((b,l)=>b+num(l.qty),0),0);
   const made=(DB.orders||[]).filter(o=>o.type==='Work Order'&&num(o.receivedQty)).map(o=>({o,ls:linesForProduct(o,it)})).filter(x=>x.ls.length);
-  const madeRows=made.map(({o,ls})=>`<tr><td><b>${esc(o.num)}</b></td><td>${esc(o.receivedOn?fmtD(o.receivedOn):fmtD(o.received||o.date))}</td><td class="num">${qtyFmt(ls.reduce((a,l)=>a+num(l.qty),0))}</td></tr>`).join('');
+  const madeRows=made.map(({o,ls})=>`<tr><td><b>${esc(o.num)}</b></td><td>${esc(o.receivedOn?fmtD(o.receivedOn):fmtD(o.received||o.date))}</td><td class="num">${qtyFmt(ls.reduce((a,l)=>a+num(l.qty),0))}</td><td>${esc(unitLbl)}</td></tr>`).join('');
   const madeTotal=made.reduce((a,x)=>a+x.ls.reduce((b,l)=>b+num(l.qty),0),0);
-  const tbl=(heads,rows,total,empty)=>`<div class="scroll"><table><thead><tr>${heads.map((h,i)=>`<th${i===heads.length-1?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${heads.length}" style="text-align:center;padding:12px">${esc(empty)}</td></tr>`}</tbody>${rows?`<tfoot><tr><td colspan="${heads.length-1}" style="text-align:right;font-weight:800">Total</td><td class="num" style="font-weight:800">${qtyFmt(total)}</td></tr></tfoot>`:''}</table></div>`;
+  /* Every quantity carries the unit it is counted in, the total row included. */
+  const tbl=(heads,rows,total,empty)=>`<div class="scroll"><table><thead><tr>${heads.map((h,i)=>`<th${i===2?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${heads.length}" style="text-align:center;padding:12px">${esc(empty)}</td></tr>`}</tbody>${rows?`<tfoot><tr><td colspan="${heads.length-2}" style="text-align:right;font-weight:800">Total</td><td class="num" style="font-weight:800">${qtyFmt(total)}</td><td>${esc(unitLbl)}</td></tr></tfoot>`:''}</table></div>`;
   return form+
     `<div class="h2" style="margin-top:12px">Sales orders that requested this product</div>`+
-    tbl(['Order','Customer','Qty ordered'],askedRows,askedTotal,'No sales order asks for this product yet')+
+    tbl(['Order','Customer','Qty ordered','Unit'],askedRows,askedTotal,'No sales order asks for this product yet')+
     `<div class="h2" style="margin-top:12px">Work orders that added stock</div>`+
-    tbl(['Work order','Date','Qty added'],madeRows,madeTotal,'No work order has been received into stock for this product yet');
+    tbl(['Work order','Date','Qty added','Unit'],madeRows,madeTotal,'No work order has been received into stock for this product yet');
 }
 function itemDetail(it,isNew){
   const t=ui.itab;
