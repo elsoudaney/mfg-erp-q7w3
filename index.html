@@ -1306,6 +1306,38 @@ function relayoutSteps(o){
   o.steps=r.steps;o.due=r.finish;
   return o.steps;
 }
+/* Each step's clock start and end come from the schedule itself: a work centre's
+   day starts at the hour set on Admin, and the hours already used on that centre
+   that day push the next step later. Nothing is typed in by hand. */
+function wcStartMin(wc){const w=byId(DB.workCenters,wc);const m=/^(\d{1,2}):(\d{2})/.exec(String(w&&w.start?w.start:'08:00'));return m?num(m[1])*60+num(m[2]):480}
+function atOffset(day,minOff){
+  const p=String(day||'').split('-');
+  const d=new Date(num(p[0]),num(p[1])-1,num(p[2]));
+  if(isNaN(d.getTime()))return null;
+  return new Date(d.getTime()+minOff*60000);
+}
+function stepTimes(o){
+  const used={},out=[];
+  (o.steps||[]).forEach(st=>{
+    const base=wcStartMin(st.wc);
+    let segs=(st.days||[]).slice();
+    if(!segs.length&&st.day)segs=[{day:st.day,hours:num(st.hours)}];
+    let a0=null,b0=null;
+    segs.forEach((sg,idx)=>{
+      const key=st.wc+'|'+sg.day;
+      const off=used[key]||0;
+      const a=atOffset(sg.day,base+off*60),b=atOffset(sg.day,base+(off+num(sg.hours))*60);
+      if(idx===0)a0=a;
+      if(b)b0=b;
+      used[key]=off+num(sg.hours);
+    });
+    if(!a0)a0=atOffset(st.day||o.date,base);
+    out.push({start:a0,end:b0||a0});
+  });
+  return out;
+}
+const fmtT=d=>d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'';
+const fmtDT=d=>d?fmtD(d)+' '+fmtT(d):'';
 function hoursOn(s,day){const d=(s.days||[]).find(x=>x.day===day);return d?d.hours:0}
 function onDay(s,day){return (s.days||[]).some(x=>x.day===day)}
 function stepState(o,s,day){
