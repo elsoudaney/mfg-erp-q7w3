@@ -702,6 +702,32 @@ function migrateProductRoutes(){
    the customer asks for, its unit and a note. Text he typed before the table
    existed is split into rows once, and a piece that does not split cleanly
    keeps its whole line as the property so nothing he typed is lost. */
+/* A delivery leaves the warehouse against a sales order: what went out, when,
+   and on which note. */
+function nextDeliveryNum(){
+  const nums=(DB.deliveries||[]).map(d=>num(String(d.num||'').replace(/\D/g,'')));
+  return 'DN-'+(Math.max(1000,...nums)+1);
+}
+/* The measured value against what the customer asked for. A range passes inside
+   it, a single value passes at it, and "min" or "max" in the note turns it into
+   a one-sided limit. Anything that is not a number is only checked, never
+   failed. */
+function specResult(required,notes,measured){
+  const m=String(measured==null?'':measured).trim();
+  if(!m)return '';
+  const nums=String(required||'').match(/-?\d+(?:\.\d+)?/g);
+  const v=parseFloat(m.replace(',','.'));
+  if(!nums||!nums.length||isNaN(v))return 'checked';
+  const note=String(notes||'').toLowerCase();
+  if(nums.length>=2){
+    const a=parseFloat(nums[0]),b=parseFloat(nums[1]);
+    return (v>=Math.min(a,b)&&v<=Math.max(a,b))?'pass':'fail';
+  }
+  const a=parseFloat(nums[0]);
+  if(note.indexOf('min')>=0)return v>=a?'pass':'fail';
+  if(note.indexOf('max')>=0)return v<=a?'pass':'fail';
+  return Math.abs(v-a)<1e-9?'pass':'fail';
+}
 function splitSpecs(txt){
   const out=[];
   String(txt||'').split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean).forEach(piece=>{
@@ -916,7 +942,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
+      DB=d;if(!DB.deliveries)DB.deliveries=[];migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -1502,19 +1528,67 @@ function viewOrders(){
     <div class="note">The production side of every order. Sales orders are on the Sales tab; a sales order becomes a work order with "Make Work Order" on it.</div></div></section>`;
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${curOrd?orderDetail(curOrd,sel==='new'):panel('Order Details','<div class="empty">Select a work order, or press + Work Order</div>')}</div></div>`;
 }
+/* The order report: one page that carries the whole chain for one sales order -
+   the order and its customer, the product and its colour with the recipe, the
+   work order and its steps, the inspection against the specification, what went
+   into stock and what was delivered. */
+function printOrderReport(so,skip){
+  const s=DB.settings;
+  const c=so.customer?byId(DB.customers,so.customer):null;
+  const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===so.id);
+  const dvs=(DB.deliveries||[]).filter(d=>d.soId===so.id);
+  const sec=(t,body)=>`<div class="psec">${esc(t)}</div>${body}`;
+  const kv=(a)=>{const rows=a.filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='');return rows.length?`<div class="pstrip">${rows.map(([k,v])=>`<div class="pcell"><span>${esc(k)}</span><b>${esc(String(v))}</b></div>`).join('')}</div>`:''};
+  const lineInfo=(()=>{const l=(so.lines||[])[0]||{};const it=byId(DB.items,l.item);const yc=lineYC(l);
+    return {it,yc};})();
+  const yarn=lineInfo.yc.y||(lineInfo.it?productKeyOf(lineInfo.it):'');
+  const pr=productRec(yarn,false);
+  const recipe=colourRecipe(lineInfo.yc.c||so.shade||'',false);
+  const spec=(pr&&pr.specRows)||[];
+  const insp=wos.map(w=>w.inspection).filter(Boolean)[0]||null;
+  const parts=[];
+  parts.push(`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
+    <div class="pright"><div class="ptitle">ORDER REPORT</div><div class="pnum">${esc(so.num)}</div></div></div>`);
+  parts.push(kv([['Customer',c?c.name:''],['Order date',fmtD(so.date)],['Status',so.status],['Lines',(so.lines||[]).length]]));
+  parts.push(sec('The order',`<table class="plines"><thead><tr><th>Yarn</th><th>Colour</th><th class="num">Qty (cones)</th><th>Length (m)</th><th>Description</th></tr></thead><tbody>
+    ${(so.lines||[]).map(l=>{const yc=lineYC(l);return `<tr><td>${esc(yc.y)}</td><td>${esc(yc.c)}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||so.coneLength||'')}</td><td>${esc(l.desc||'')}</td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:10px">No lines</td></tr>'}</tbody></table>`));
+  parts.push(sec('The product',kv([['Yarn',yarn],['Colour',colourLabel(lineInfo.yc.c||so.shade||'')],['Length',so.coneLength||'']])+
+    `<div class="pbody2"><div class="pparty"><div class="plabel">Bill of materials</div>
+      ${((pr&&pr.bom)||[]).map(b=>{const it=byId(DB.items,b.id);return `<div>${esc(it?it.name:'?')} — ${esc(String(b.qty))} ${esc(ucode(b.unit||''))}</div>`}).join('')||'<div>—</div>'}</div>
+      <div class="pdetails"><div><span>Steps in the route</span><b>${((pr&&pr.routing)||[]).length}</b></div><div><span>Total hours per unit</span><b>${((pr&&pr.routing)||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div></div></div>`));
+  parts.push(sec('The colour and its recipe',kv([['Colour',recipe?recipe.shade:''],['Code',recipe?(recipe.code||''):''],['Per',recipe?('1 '+(recipe.unit||'kg')):'']])+
+    `<table class="plines"><thead><tr><th>Dye or chemical</th><th class="num">Qty</th><th>Unit</th></tr></thead><tbody>
+      ${((recipe&&recipe.lines)||[]).map(l=>{const it=byId(DB.items,l.id);return `<tr><td>${esc(it?it.name:'?')}</td><td class="num">${num(l.qty)}</td><td>${esc(l.unit||'')}</td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:10px">No recipe lines</td></tr>'}</tbody></table>`));
+  parts.push(sec('The work order and its steps',wos.length?wos.map(w=>{const T=stepTimes(w);
+    return kv([['Work order',w.num],['Status',w.status],['Scheduled start',fmtD(w.date)],['Actual end',actualEnd(w)?fmtD(actualEnd(w)):'not finished']])+
+      `<table class="plines"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Start</th><th>End</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>
+      ${(w.steps||[]).map((st,i)=>{const wc=byId(DB.workCenters,st.wc);const t=T[i]||{};return `<tr><td>${i+1}</td><td>${esc(st.name||(wc?wc.name:''))}</td><td>${esc(wc?wc.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(st.hours).toFixed(2)}</td><td>${st.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`}).join(''):'<div>No work order yet</div>'));
+  parts.push(sec('Inspection against the specification',(spec.length||insp)?
+    `<table class="plines"><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>
+      ${(spec.length?spec.map((r,i)=>{const got=insp&&insp.rows?insp.rows[i]:null;const res=got&&got.result?got.result:'';return `<tr><td>${esc(r.property||'')}</td><td>${esc(r.value||'')}${r.notes?' '+esc(r.notes):''}</td><td>${esc(r.unit||'')}</td><td>${esc(got&&got.measured?got.measured:'')}</td><td>${esc(res?res.toUpperCase():'')}</td></tr>`}).join(''):(insp.rows||[]).map(r=>`<tr><td>${esc(r.property||'')}</td><td>${esc(r.required||'')}</td><td>${esc(r.unit||'')}</td><td>${esc(r.measured||'')}</td><td>${esc((r.result||'').toUpperCase())}</td></tr>`).join(''))}
+    </tbody></table>${insp&&insp.date?`<div class="paddr" style="margin-top:4px">Recorded ${esc(fmtD(insp.date))}</div>`:''}`
+    :'<div>No specification on this yarn</div>'));
+  const it0=lineInfo.it;
+  parts.push(sec('Stock and delivery',kv([['On hand now',it0?uq(num(it0.open),it0.unit):''],['Deliveries',dvs.length],['Last delivery',dvs.length?dvs[dvs.length-1].num:'']])+
+    (dvs.length?`<table class="plines"><thead><tr><th>Note</th><th>Date</th><th class="num">Qty</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr><td>${esc(d.num)}</td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table>`:'')));
+  parts.push(`<div class="pfoot"><span>${esc(s.company)}</span><span>Order report ${esc(so.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`);
+  $('#printdoc').innerHTML=parts.join('');
+  if(!skip)window.print();
+}
 function printOrder(o,skip){
   /* Every printed document is built the same way: the company block, the
      document title and number, the dates, the party, the lines, the totals that
      are not money, and a footer. One style for all of them. */
   const s=DB.settings;
-  const isSO=o.type==='Sales Order',isWO=o.type==='Work Order',isPO=o.type==='Purchase Order';
+  const isSO=o.type==='Sales Order',isWO=o.type==='Work Order',isPO=o.type==='Purchase Order',isDN=o.type==='Delivery Note';
   const p=isPO?(o.supplier?byId(DB.suppliers,o.supplier):null):(o.customer?byId(DB.customers,o.customer):null);
-  const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER'}[o.type]||String(o.type).toUpperCase();
+  const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER','Delivery Note':'DELIVERY NOTE'}[o.type]||String(o.type).toUpperCase();
   const meta=[];
   if(isSO){meta.push(['Order No.',o.num],['Date',fmtD(o.date)],['Status',o.status]);if(num(o.editCount))meta.push(['Edits carried into work orders',num(o.editCount)])}
   else if(isWO){meta.push(['Work order',o.num],['Receive date',fmtD(o.received||o.date)],['Scheduled start',fmtD(o.date)],['Actual end',actualEnd(o)?fmtD(actualEnd(o)):'not finished'],['Status',o.status])}
+  else if(isDN){meta.push(['Delivery note',o.num],['Date',fmtD(o.date)],['Against order',o.against||''],['Status','Delivered'])}
   else {meta.push(['Purchase order',o.num],['Date',fmtD(o.date)],['Due',fmtD(o.due)],['Status',o.status])}
-  const partyLabel=isPO?'SUPPLIER':isWO?'CUSTOMER':'BILL TO';
+  const partyLabel=isPO?'SUPPLIER':isWO?'CUSTOMER':isDN?'DELIVER TO':'BILL TO';
   const party=`<div class="pparty"><div class="plabel">${partyLabel}</div><b>${esc(p?p.name:'')}</b>
     ${p&&p.address?`<div>${esc(p.address)}</div>`:''}
     ${p&&p.contact?`<div>${esc(p.contact)}</div>`:''}
@@ -1530,6 +1604,11 @@ function printOrder(o,skip){
     heads=['Item','Colour','Qty (cones)','Length (m)'];
     rows=(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);const yc=lineYC(l);
       return `<tr><td>${esc(itemNameOnly(it?it.name:'',yc.c||l.shade))}</td><td>${esc(colourLabel(yc.c||l.shade||orderShade(o)))}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||o.coneLength||'')}</td></tr>`}).join('');
+    totalLabel='Total cones';(o.lines||[]).forEach(l=>{total+=num(l.qty)});
+  }else if(isDN){
+    heads=['Item','Colour','Qty (cones)','Length (m)'];
+    rows=(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);const yc=lineYC(l);
+      return `<tr><td>${esc(itemNameOnly(it?it.name:'',yc.c||l.shade))}</td><td>${esc(colourLabel(yc.c||l.shade||''))}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('');
     totalLabel='Total cones';(o.lines||[]).forEach(l=>{total+=num(l.qty)});
   }else{
     heads=['Item','Qty','Unit','Description'];
@@ -2044,7 +2123,7 @@ function orderDetail(o,isNew){
   const custId=(o.type==='Work Order'&&soSrc)?soSrc.customer:o.customer;
   const p=isPO?byId(DB.suppliers,o.supplier):byId(DB.customers,custId);
   const s=DB.settings;
-  const statuses={'Sales Order':['Draft','Sent','Accepted','Declined'],'Work Order':['Released','In progress','Done'],
+  const statuses={'Sales Order':['Draft','Sent','Accepted','Declined','Delivered'],'Work Order':['Released','In progress','Done'],
     'Purchase Order':['On order','Received']}[o.type]||[];
   /* A purchase order offers only what he buys from the supplier he chose. */
   const poSup=isPO?byId(DB.suppliers,o.supplier):null;
@@ -2146,6 +2225,13 @@ function orderDetail(o,isNew){
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
+        ${o.type==='Sales Order'?(()=>{const dvs=(DB.deliveries||[]).filter(d=>d.soId===o.id);
+          return dvs.length?`<div class="h2">Deliveries (${dvs.length})</div><div class="scroll"><table><thead><tr><th>Note</th><th>Date</th><th class="num">Qty (cones)</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr data-opendn="${esc(d.id)}" title="Print this delivery note"><td><b>${esc(d.num)}</b></td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table></div>`:''})():''}
+        ${o.type==='Work Order'?(()=>{const it0=byId(DB.items,((o.lines||[])[0]||{}).item);const pr=it0?productRec(productKeyOf(it0),false):null;const sp=(pr&&pr.specRows)||[];
+          if(!sp.length)return '';
+          const insp=o.inspection||{};const got=insp.rows||[];
+          return `<div class="h2">Inspection against the specification (${sp.length})</div><div class="scroll"><table><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};const res=g.result||specResult(r.value,r.notes,g.measured);return `<tr><td>${esc(r.property||'')}</td><td>${esc(r.value||'')}${r.notes?' <span class="note">'+esc(r.notes)+'</span>':''}</td><td>${esc(r.unit||'')}</td><td><input data-insmeas="${i}" value="${esc(g.measured||'')}" style="width:90px" placeholder="measured"></td><td>${res==='pass'?'<span class="tag t-OK">Pass</span>':res==='fail'?'<span class="tag t-MADE" style="background:#c93a30;color:#fff">Fail</span>':res?'<span class="note">checked</span>':''}</td></tr>`}).join('')}</tbody></table></div>
+          <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const T=stepTimes(o);
           const wcOpts=(DB.workCenters||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
@@ -2166,7 +2252,9 @@ function orderDetail(o,isNew){
               <button class="btn sec" data-act="wo-start"${['In progress','Done'].includes(o.status)?' disabled':''}>Start</button>
               <button class="btn sec" data-act="wo-stepdone"${(o.steps||[]).length&&o.status!=='Done'?'':' disabled'}>Step Done</button>
               <button class="btn sec" data-act="wo-complete"${o.status==='Done'?' disabled':''}>Complete</button>`:''}
-            ${o.type==='Sales Order'&&!isNew?'<button class="btn sec" data-act="to-wo">Make Work Order</button>':''}
+            ${o.type==='Sales Order'&&!isNew?`<button class="btn sec" data-act="to-wo">Make Work Order</button>
+              <button class="btn" data-act="so-deliver">Deliver</button>
+              <button class="btn sec" data-act="so-report">Order report</button>`:''}
             <button class="btn sec" data-act="order-print">Print</button>
           </div></div></div>
       </div>
@@ -2789,6 +2877,7 @@ function prepareBackup(j){
   let out=null,err='';
   DB=cand;
   try{
+    if(!DB.deliveries)DB.deliveries=[];
     migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();
     out=DB;
   }catch(e){err=((e&&e.message)||'unknown error')}
@@ -2915,7 +3004,8 @@ function onClick(e){
   if(d.act==='notice-hide'){loadNotice=null;render();return}
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
-  if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
+  if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(d.opendn){const dv=(DB.deliveries||[]).find(x=>x.id===d.opendn);if(dv){printOrder(Object.assign({type:'Delivery Note'},dv),false)}return}
+  if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
     if(id==='sales'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
     if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
       ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();});return}
@@ -3035,6 +3125,36 @@ function onClick(e){
     if(j<0||j>=list.length){toast('No more orders');return}
     guardThen(()=>{pick('orders',list[j].id);render()})}
   else if(a==='order-print'){printOrder(ui.draft.orders)}
+  else if(a==='so-report'){printOrderReport(ui.draft.orders)}
+  else if(a==='so-deliver'){const so=ui.draft.orders;
+    if(!so.id||ui.sel.orders==='new'){toast('Save the sales order first');return}
+    const stored=DB.orders.find(x=>x.id===so.id)||so;
+    const lines=(stored.lines||[]).map(l=>Object.assign({},l));
+    if(!lines.length){toast('The order has no lines to deliver');return}
+    const dv={id:uid('d'),num:nextDeliveryNum(),soId:stored.id,date:ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date()),
+      against:stored.num,customer:stored.customer,lines,notes:''};
+    (DB.deliveries=DB.deliveries||[]).push(dv);
+    /* The finished goods leave the warehouse: the stock row of the delivered
+       item goes down by what was delivered. */
+    lines.forEach(l=>{const it=byId(DB.items,l.item);if(it)it.open=Math.max(0,num(it.open)-num(l.qty))});
+    stored.status='Delivered';
+    DB.orders[DB.orders.findIndex(x=>x.id===stored.id)]=stored;
+    ui.draft.orders=JSON.parse(JSON.stringify(stored));
+    save();render();
+    printOrder(Object.assign({type:'Delivery Note'},dv),true);
+    toast('Delivery '+dv.num+' recorded; finished goods taken out of stock')}
+  else if(a==='wo-inspect'){const o=ui.draft.orders;
+    if(!o.id){toast('Save the work order first');return}
+    const it0=byId(DB.items,((o.lines||[])[0]||{}).item);const pr=it0?productRec(productKeyOf(it0),false):null;const sp=(pr&&pr.specRows)||[];
+    if(!sp.length){toast('This yarn has no specification to inspect against');return}
+    const rows=sp.map((r,i)=>{const el=document.querySelector('[data-insmeas="'+i+'"]');const m=el?el.value.trim():'';
+      return {property:r.property||'',required:r.value||'',unit:r.unit||'',notes:r.notes||'',measured:m,result:specResult(r.value,r.notes,m)}});
+    const bad=rows.filter(r=>r.result==='fail').length;
+    o.inspection={date:ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date()),by:'',rows};
+    const k=DB.orders.findIndex(x=>x.id===o.id);if(k>=0)DB.orders[k]=o;
+    ui.draft.orders=JSON.parse(JSON.stringify(o));
+    save();render();
+    toast(bad?('Inspection saved: '+bad+' value'+(bad===1?'':'s')+' outside the specification'):'Inspection saved: everything inside the specification')}
   else if(a==='make-pos'){const {demand}=planningData();const rows=Object.keys(demand).map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0),short=0;
       Object.values(demand[id]).forEach(q=>{bal-=num(q);if(bal<0)short+=-bal});
       return {it,need:Math.max(0,Math.ceil(short/10)*10)}}).filter(r=>r.need>0&&r.it);
