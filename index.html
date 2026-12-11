@@ -1336,19 +1336,29 @@ const TABS=['Products','Customers','Production','Stock','Suppliers','QMS','Peopl
    name on the rail is what he reads. */
 const TAB_LABEL={Suppliers:'Purchasing',Customers:'Sales'};
 const ui={tab:'Products',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,ptab:null,pnext:0};
+/* One search box can drive more than one table: the box is drawn once and each
+   table reads the same query, so splitting a list in two keeps one search. */
+function tableBar(id,cols){
+  const qf=ui.qf[id]||'*';
+  return `<div class="toolbar"><span class="lbl">Search By</span><select data-qf="${id}"><option value="*">All</option>${cols.filter(c=>!c.nosearch).map(c=>`<option value="${c.k}"${qf===c.k?' selected':''}>${esc(c.label)}</option>`).join('')}</select><input data-q="${id}" placeholder="Search" value="${esc(ui.q[id]||'')}"><button class="clr" data-clr="${id}" title="Clear">✕</button></div>`;
+}
 function table(id,cols,rows,opts={}){
   const q=(ui.q[id]||'').toLowerCase(),qf=ui.qf[id]||'*';
   let r=rows.filter(x=>!q||(qf==='*'?cols:cols.filter(c=>c.k===qf)).some(c=>String(c.get?c.get(x):x[c.k]).toLowerCase().includes(q)));
   const s=ui.sort[id];
   if(s){const c=cols.find(c=>c.k===s.k);const g=x=>c.get?c.get(x):x[c.k];r=r.slice().sort((a,b)=>{let A=g(a),B=g(b);const d=c.num?num(A)-num(B):String(A).localeCompare(String(B));return s.d*d})}
-  const tb=`<div class="toolbar"><span class="lbl">Search By</span><select data-qf="${id}"><option value="*">All</option>${cols.filter(c=>!c.nosearch).map(c=>`<option value="${c.k}"${qf===c.k?' selected':''}>${esc(c.label)}</option>`).join('')}</select><input data-q="${id}" placeholder="Search" value="${esc(ui.q[id]||'')}"><button class="clr" data-clr="${id}" title="Clear">✕</button></div>`;
+  const tb=opts.nobar?'':tableBar(id,cols);
   const th=cols.map(c=>`<th class="${c.num?'num':''}${s&&s.k===c.k?' sorted':''}" data-sort="${id}|${c.k}">${esc(c.label)}<span class="ar">${s&&s.k===c.k?(s.d>0?'▲':'▼'):'▲▼'}</span></th>`).join('');
   const body=r.map(x=>`<tr data-row="${id}|${x.id}" class="${ui.sel[id]===x.id?'sel':''}">${cols.map(c=>{const v=c.get?c.get(x):x[c.k];return `<td class="${c.num?'num':''}">${c.html?c.html(x):esc(c.fmt?c.fmt(v):v)}</td>`}).join('')}</tr>`).join('');
   return `${tb}<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length}" style="text-align:center;padding:16px">No matches</td></tr>`}</tbody></table></div>`;
 }
 function fld(label,name,val,o={}){
   let inp;
-  if(o.opts)inp=`<select data-f="${name}">${o.blank?'<option value=""></option>':''}${o.opts.map(x=>{const v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;return `<option value="${esc(v)}"${v===val?' selected':''}>${esc(l)}</option>`}).join('')}</select>`;
+  if(o.opts){/* A record that holds a value the list no longer offers still shows
+      that value, instead of silently falling back to the first option. */
+    const opts=o.opts.map(x=>({v:Array.isArray(x)?x[0]:x,l:Array.isArray(x)?x[1]:x}));
+    const keep=(val!==undefined&&val!==null&&String(val)!=='')&&!opts.some(x=>String(x.v)===String(val));
+    inp=`<select data-f="${name}">${o.blank?'<option value=""></option>':''}${keep?`<option value="${esc(val)}" selected>${esc(val)}</option>`:''}${opts.map(x=>`<option value="${esc(x.v)}"${String(x.v)===String(val)?' selected':''}>${esc(x.l)}</option>`).join('')}</select>`}
   else if(o.area)inp=`<textarea data-f="${name}">${esc(val)}</textarea>`;
   else inp=`<input data-f="${name}" type="${o.type||'text'}" ${o.step?'step="'+o.step+'"':''} value="${esc(val)}">`;
   const body=o.add?`<div class="withadd">${inp}${o.add}</div>`:inp;
@@ -1362,7 +1372,14 @@ function viewStock(){
   const cols=[{k:'name',label:'Item Name'},{k:'type',label:'Item Type'},
     {k:'open',label:'On Hand',num:1,html:x=>esc(uqStock(x.open,x))},
     {k:'st',label:'Status',get:status,html:x=>`<span class="tag t-${status(x)}">${status(x)}</span>`}];
-  const left=panel('Stock Items',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
+  /* Two lists under one search box: material first, finished products below it
+     in the same style. A search or a sort applies to both. */
+  const mat=DB.items.filter(x=>x.type!=='Finished product');
+  const fin=DB.items.filter(x=>x.type==='Finished product');
+  const left=panel('Stock Items',`<div class="pbody tight">${tableBar('stock',cols)}
+    <div class="h2">Material</div>${table('stock',cols,mat,{nobar:true})}
+    <div class="h2" style="margin-top:14px">Finished products</div>${table('stock',cols,fin,{nobar:true})}
+    <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
 function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
@@ -1375,7 +1392,13 @@ function itemDetail(it,isNew){
   const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
   let body;
   if(t==='Details'){
-    body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,add:addListButton('itemTypes','type')})}
+    body=it.type==='Finished product'?
+      /* A finished product is always a finished product: its type, category,
+         description, material and quantities come from its yarn and its bill of
+         materials, so the form asks only for the four things it owns. The stored
+         values stay on the record; the stock status keeps reading them. */
+      `<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${unitField('Unit','unit',it.unit,it.type)}${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`
+    :`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,add:addListButton('itemTypes','type')})}
       ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}${unitField('Unit','unit',it.unit,it.type)}${fld('Description','desc',it.desc,{full:1})}
       ${fld('Opening Stock ('+ucode(stockUnitLabel(it))+')','open',it.open,{type:'number'})}${fld('Reorder Point ('+ucode(stockUnitLabel(it))+')','reorder',it.reorder,{type:'number'})}
       ${isMade(it)?'<div></div><div></div>':`${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}`}
