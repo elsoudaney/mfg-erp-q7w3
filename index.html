@@ -1420,7 +1420,7 @@ function itemDetail(it,isNew){
     body=it.type==='Finished product'?finishedBody(it)
     :`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,add:addListButton('itemTypes','type')})}
       ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}${unitField('Unit','unit',it.unit,it.type)}${fld('Description','desc',it.desc,{full:1})}
-      ${fld('Opening Stock ('+ucode(stockUnitLabel(it))+')','open',it.open,{type:'number'})}${fld('Reorder Point ('+ucode(stockUnitLabel(it))+')','reorder',it.reorder,{type:'number'})}
+      ${fld('Reorder Point ('+ucode(stockUnitLabel(it))+')','reorder',it.reorder,{type:'number'})}<div class="fld"><label>On hand</label><div style="padding:7px 2px;font-weight:700;font-size:13px">${esc(qtyFmt(num(it.open))+' '+ucode(stockUnitLabel(it)))}</div></div>
       ${isMade(it)?'<div></div><div></div>':`${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}`}
       ${isMade(it)?fld('Material (type and grade)','material',it.material,{opts:DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(x=>[x.id,x.name]),blank:1}):'<div></div>'}
       ${''/* A colour belongs to the product and to its colour record, not to the stock
@@ -1429,6 +1429,7 @@ function itemDetail(it,isNew){
       ${fld('Notes','notes',it.notes,{area:1,full:1})}
     ${packFieldsHtml(it)}</div>`;
   }
+  if(t==='Details')body+=traceHtml(it);
   /* The panel is the form and the two tables. What the old side card repeated -
      the name, the code, the type, the status badge, the on-hand figure - is
      already on the row in the stock list, which shows status and on hand for
@@ -2302,6 +2303,16 @@ function orderDetail(o,isNew){
         </div>
       </div>
       <div class="docrail">
+        ${o.type==='Purchase Order'&&!isNew?`<div class="panel" style="container-type:normal;margin-bottom:10px"><div class="phead">Receive with the supplier invoice</div><div class="pbody">
+          <div class="note">Each invoice becomes its own lot, so material from two suppliers, or from two invoices, is never mixed. The quantity goes into stock when this is saved.</div>
+          <div class="form"><div class="fld full"><label>Invoice no.</label><input id="rcinv" value="${esc(o.invoiceNo||'')}" placeholder="The supplier's invoice number"></div><div class="fld"><label>Invoice date</label><input id="rcdate" type="date" value="${esc(o.invoiceDate||o.date||'')}"></div><div class="fld"><label>Supplier</label><input value="${esc((byId(DB.suppliers,o.supplier)||{}).name||'')}" readonly tabindex="-1"></div></div>
+          <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="po-invpic">${ui.poImg?'Replace the invoice picture':'Attach the invoice picture'}</button>${ui.poImg?'<span class="tag t-OK">picture attached</span>':'<span class="note">no picture yet</span>'}</div>
+          <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">Received now</th><th>Unit</th></tr></thead><tbody>
+            ${(o.lines||[]).map((l,i)=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'?')}</td><td class="num">${qtyFmt(num(l.qty))}</td><td class="num"><input data-rcqty="${i}" type="number" step="any" value="${num(l.qty)}" style="width:80px"></td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:10px">No lines yet</td></tr>'}
+          </tbody></table></div>
+          <div class="btns" style="margin-top:8px"><button class="btn" data-act="po-receive">Receive into stock</button></div>
+          ${(()=>{const rs=(DB.receipts||[]).filter(r=>r.po===o.id);return rs.length?`<div class="h2" style="margin-top:10px">Lots received on this order</div><div class="scroll"><table><thead><tr><th>Lot</th><th>Invoice</th><th class="num">Qty</th><th>Picture</th></tr></thead><tbody>${rs.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(r.invoiceNo||'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||''))}</td><td>${r.img?`<span class="tag t-OK" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>`:''})()}
+        </div></div>`:''}
         <div class="panel" style="container-type:normal"><div class="phead">Next step</div><div class="pbody">
           <div class="btns" style="flex-direction:column">
             ${isNew?'':'<button class="btn sec" data-act="order-email">Email</button>'}
@@ -2599,6 +2610,59 @@ function viewQMS(){
       :panel('Non-conformity','<div class="empty">Select a record or press New</div>');
   }
   return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and anything that fails becomes a non-conformity with an owner and an action. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+}
+/* ---------- Lots, issues and stock movements ----------
+   A balance never moves by typing a number. Material comes in on a purchase
+   invoice as its own lot, leaves when it is issued to a work order, product
+   comes in when a work order is received, and leaves on a delivery. Every
+   movement keeps the document that caused it, so any figure can be traced. */
+
+function nextReceiptNum(){
+  const n=(DB.receipts||[]).map(r=>parseInt(String(r.num||'').replace(/[^0-9]/g,''),10)||0);
+  return 'PR-'+((n.length?Math.max.apply(null,n):999)+1);
+}
+function lotsOf(itemId){return (DB.receipts||[]).filter(r=>r.item===itemId)}
+function lotById(id){return (DB.receipts||[]).find(r=>r.id===id)}
+function lotIssues(receiptId){return (DB.issues||[]).filter(x=>x.receipt===receiptId)}
+function lotIssued(receiptId){return lotIssues(receiptId).reduce((a,x)=>a+num(x.qty),0)}
+function lotRemaining(r){return num(r.qty)-lotIssued(r.id)}
+function supplierName(id){const s=byId(DB.suppliers,id);return s?s.name:''}
+
+/* Every movement of one item, in date order, each with the document behind it. */
+function stockMovements(it){
+  const rows=[];
+  lotsOf(it.id).forEach(r=>rows.push({date:r.date||r.invoiceDate||'',doc:'Purchase receipt '+r.num+(r.invoiceNo?' · invoice '+r.invoiceNo:''),din:num(r.qty),dout:0,unit:r.unit||it.unit,lot:r.id}));
+  (DB.issues||[]).forEach(x=>{const r=lotById(x.receipt);if(!r||r.item!==it.id)return;
+    rows.push({date:x.date||'',doc:'Issued to work order '+(x.woNum||''),din:0,dout:num(x.qty),unit:r.unit||it.unit,lot:r.id})});
+  (DB.orders||[]).filter(o=>o.type==='Work Order'&&num(o.receivedQty)&&(o.lines||[]).some(l=>l.item===it.id))
+    .forEach(o=>{const q=(o.lines||[]).filter(l=>l.item===it.id).reduce((a,l)=>a+num(l.qty),0);
+      rows.push({date:o.receivedOn||o.date||'',doc:'Production '+o.num,din:num(o.receivedQty)||q,dout:0,unit:it.unit,wo:o.id})});
+  (DB.deliveries||[]).forEach(d=>{const ls=(d.lines||[]).filter(l=>l.item===it.id);if(!ls.length)return;
+    rows.push({date:d.date||'',doc:'Delivery '+d.num,din:0,dout:ls.reduce((a,l)=>a+num(l.qty),0),unit:it.unit,dn:d.id})});
+  return rows.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+}
+/* What the documents alone add up to. The difference between this and the
+   stored balance is material that was on hand before receipts were recorded. */
+function documentBalance(it){return stockMovements(it).reduce((a,r)=>a+num(r.din)-num(r.dout),0)}
+
+function traceHtml(it){
+  const rows=stockMovements(it);
+  const unit=ucode(stockUnitLabel(it));
+  const docBal=documentBalance(it);
+  const opening=num(it.open)-docBal;
+  const lots=lotsOf(it.id);
+  const lotsTbl=lots.length?`<div class="h2" style="margin-top:12px">Purchase receipts, one lot each</div>
+    <div class="scroll"><table><thead><tr><th>Lot</th><th>Supplier</th><th>Invoice</th><th>Invoice date</th><th class="num">Received</th><th class="num">Remaining</th><th>Invoice picture</th></tr></thead><tbody>
+    ${lots.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(supplierName(r.supplier))}</td><td>${esc(r.invoiceNo||'')}</td><td>${esc(r.invoiceDate?fmtD(r.invoiceDate):'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||it.unit))}</td><td class="num">${qtyFmt(lotRemaining(r))} ${esc(ucode(r.unit||it.unit))}</td><td>${r.img?`<span class="tag t-OK" title="An invoice picture is attached" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}
+    </tbody></table></div>`:'';
+  const movesTbl=`<div class="h2" style="margin-top:12px">Stock movements</div>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Document</th><th class="num">In</th><th class="num">Out</th></tr></thead><tbody>
+    ${rows.length?rows.map(r=>`<tr><td>${esc(r.date?fmtD(r.date):'')}</td><td>${esc(r.doc)}</td><td class="num">${r.din?qtyFmt(r.din)+' '+esc(ucode(r.unit||it.unit)):''}</td><td class="num">${r.dout?qtyFmt(r.dout)+' '+esc(ucode(r.unit||it.unit)):''}</td></tr>`).join('')
+      :`<tr><td colspan="4" style="text-align:center;padding:12px">No document has moved this item yet</td></tr>`}
+    </tbody></table></div>`;
+  const openNote=(Math.abs(opening)>0.0001)?`<div class="note" style="margin-top:8px">On hand now: <b>${esc(qtyFmt(num(it.open))+' '+unit)}</b>. Of that, <b>${esc(qtyFmt(opening)+' '+unit)}</b> was on hand before receipts were recorded, so it has no invoice behind it; the rest is what the documents add up to.</div>`
+    :`<div class="note" style="margin-top:8px">On hand now: <b>${esc(qtyFmt(num(it.open))+' '+unit)}</b>, all of it accounted for by the documents below.</div>`;
+  return openNote+lotsTbl+movesTbl;
 }
 /* ---------------------------------------------------------------------------
    ERROR PREVENTION
@@ -3068,6 +3132,10 @@ function onClick(e){
     if(id==='sales'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
     if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
       ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();});return}
+  if(d.lotimg){const r=lotById(d.lotimg);if(!r||!r.img)return;
+    const w=window.open('','_blank');
+    if(w)w.document.write('<title>Invoice '+(r.invoiceNo||r.num)+'</title><body style="margin:0;background:#111"><img src="'+r.img+'" style="max-width:100%"></body>');
+    return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){const it=PR();if(!it)return;const b=it.bom[+d.bomdel];if(!b)return;const snap=snapDB();
@@ -3431,6 +3499,31 @@ function onClick(e){
     DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;
     save();ui.sel.orders=q.id;ui.draft.orders=JSON.parse(JSON.stringify(q));render();
     toast(made.length?made.length+' work order'+(made.length===1?'':'s')+' made: '+made.join(', '):'Every line already has a work order')}
+  else if(a==='po-invpic'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,900/im.width);c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ui.poImg=c.toDataURL('image/jpeg',.75);render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
+  else if(a==='po-receive'){const o=ui.draft.orders;
+    if(!o||o.type!=='Purchase Order')return;
+    const inv=(($('#rcinv')||{}).value||'').trim();
+    const invd=(($('#rcdate')||{}).value||'').trim();
+    if(!inv){toast('Write the supplier invoice number');return}
+    const inputs=[...document.querySelectorAll('[data-rcqty]')];
+    const lines=(o.lines||[]);const made=[];
+    DB.receipts=DB.receipts||[];
+    lines.forEach((l,i)=>{
+      const q=inputs[i]?num(inputs[i].value):num(l.qty);
+      if(!(q>0))return;
+      const it=byId(DB.items,l.item);if(!it)return;
+      const r={id:uid('r'),num:nextReceiptNum(),item:l.item,supplier:o.supplier||'',invoiceNo:inv,invoiceDate:invd||o.date,date:todayStr(),qty:q,unit:l.unit||it.unit,img:ui.poImg||'',po:o.id,poNum:o.num,notes:''};
+      DB.receipts.push(r);
+      /* The balance moves here and only here for bought material. */
+      it.open=num(it.open)+q;
+      made.push(r.num);
+    });
+    if(!made.length){toast('Nothing to receive: the quantities are zero');return}
+    o.status='Received';o.invoiceNo=inv;o.invoiceDate=invd||o.date;
+    DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
+    ui.draft.orders=JSON.parse(JSON.stringify(o));
+    ui.poImg='';save();render();
+    toast('Received '+made.join(', ')+' into stock')}
   else if(a==='wo-receive'){const o=ui.draft.orders;
     if(!o)return;
     if(o.receivedQty)return toast('Already received into stock');
