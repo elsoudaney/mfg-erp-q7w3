@@ -2800,18 +2800,16 @@ function traceView(){
     </tbody></table></div>`;
   const backCols=[{k:'dn',label:'Delivery'},{k:'date',label:'Date',fmt:fmtD},{k:'customer',label:'Customer'},{k:'item',label:'Product'},{k:'qty',label:'Qty',num:1},{k:'batch',label:'Batch'},{k:'material',label:'Material'},{k:'lot',label:'Lot'},{k:'invoice',label:'Supplier invoice'},{k:'invDate',label:'Invoice date',fmt:fmtD},{k:'supplier',label:'Supplier'}];
   const fwdCols=[{k:'lot',label:'Lot'},{k:'invoice',label:'Supplier invoice'},{k:'invDate',label:'Invoice date',fmt:fmtD},{k:'supplier',label:'Supplier'},{k:'material',label:'Material'},{k:'issued',label:'Issued',num:1},{k:'wo',label:'Work order'},{k:'dn',label:'Delivery'},{k:'customer',label:'Customer'},{k:'so',label:'Sales order'}];
-  return `<div class="cols">
-    <div class="c1"><section class="panel"><div class="phead">Backwards: from the customer to the supplier</div><div class="pbody">
+  return `<section class="panel"><div class="phead">Backwards: from the customer to the supplier</div><div class="pbody">
       <div class="note">Type a delivery note number, a sales order number or a customer name. Every product on it is followed back through its batch and the material issued to that order, to the supplier's invoice.</div>
       <div class="mini" style="margin-top:8px"><input id="trback" value="${esc(ui.tb||'')}" placeholder="DN-1000, SO-1041 or a customer"><button class="btn" data-act="trace-back">Trace back</button></div>
       <div style="margin-top:10px">${tbl(backCols,back,(ui.tb||'')?'Nothing on the documents matches that':'Type a delivery note, a sales order or a customer above')}</div>
-    </div></section></div>
-    <div class="c2"><section class="panel"><div class="phead">Forwards: from the supplier's invoice to the customers</div><div class="pbody">
+    </div></section>
+    <section class="panel" style="margin-top:10px"><div class="phead">Forwards: from the supplier's invoice to the customers</div><div class="pbody">
       <div class="note">Type an invoice number or a lot number. You get every work order that drew from it, and every delivery, sales order and customer that received product made with it.</div>
       <div class="mini" style="margin-top:8px"><input id="trfwd" value="${esc(ui.tf||'')}" placeholder="an invoice number or a lot, for example PR-1000"><button class="btn" data-act="trace-fwd">Trace forwards</button></div>
       <div style="margin-top:10px">${tbl(fwdCols,fwd,(ui.tf||'')?'No lot or invoice matches that':'Type an invoice or lot number above')}</div>
-    </div></section></div>
-  </div>`;
+    </div></section>`;
 }
 /* ---------------------------------------------------------------------------
    ERROR PREVENTION
