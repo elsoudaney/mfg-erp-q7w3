@@ -139,6 +139,13 @@ table.floor.ordb td.bspan{padding:0;background:#14202e;border:1px solid #23303f;
 #printdoc .tot{margin-top:12px;width:280px;margin-left:auto}
 #printdoc .tot div{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #ddd}
 #printdoc .tot div.b{font-weight:800;border-bottom:0;background:var(--acc);color:#fff;padding:5px}
+/* A select that carries a name gets room for the whole name, and the columns
+   beside it keep their own width, so nothing is cut and the table stays inside
+   its panel. */
+table.rectbl{table-layout:fixed;width:100%}
+table.rectbl th.nmcol,table.rectbl td.nmcell{width:38%}
+table.rectbl td select{width:100%;min-width:0}
+table.rectbl td,table.rectbl th{overflow:hidden;text-overflow:ellipsis}
 /* One house style for every printed document. */
 #printdoc .phead2{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:3px solid var(--acc);padding-bottom:10px}
 #printdoc .pleft img{max-height:58px;display:block;margin-bottom:6px}
@@ -2279,7 +2286,7 @@ function colourRecipeHtml(it){
   const per=matPerUnit(it),pu=ucode(it.unit);
   const rowHtml=(l,i)=>{const c=byId(DB.items,l.id),cu=l.unit||(c?c.unit:'');
     const q=num(l.qty)*per,conv=c?convQty(q,cu,c.unit,c):null;
-    return `<tr><td><select data-crlid="${i}" style="width:100%">${dyes.map(x=>`<option value="${x.id}"${x.id===l.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
+    return `<tr><td class="nmcell"><select data-crlid="${i}" style="width:100%">${dyes.map(x=>`<option value="${x.id}"${x.id===l.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
       <td class="num"><input style="width:80px" type="number" step="any" value="${l.qty}" data-crlq="${i}"></td>
       <td><select data-crlu="${i}">${(function(){const list=['g','mg'];const cu=ucode(l.unit||'');if(cu&&list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(l.unit||'')?' selected':''}>${esc(u)}</option>`).join('')}</select></td>
       <td class="num">${conv===null?(c?'set the pack size':''):esc(uq(conv,c.unit))}</td>
@@ -2293,7 +2300,7 @@ function colourRecipeHtml(it){
     const idx=(r.lines||[]).map((l,i)=>i).filter(i=>kindOf(r.lines[i])===kind);
     const opts=(DB.items||[]).filter(x=>x.type===kind).sort((a,b)=>a.name.localeCompare(b.name));
     return `<div class="h2" style="margin-top:12px">${many} — ${esc(r.shade)}</div>
-      <div class="scroll"><table><thead><tr><th>${one}</th><th class="num">Qty / 1 ${esc(r.unit||'kg')}</th><th>Unit</th><th class="num">In stock unit</th><th class="num">Per 1 ${esc(pu)}</th><th></th></tr></thead>
+      <div class="scroll"><table class="rectbl"><thead><tr><th class="nmcol">${one}</th><th class="num">Qty / 1 ${esc(r.unit||'kg')}</th><th>Unit</th><th class="num">In stock unit</th><th class="num">Per 1 ${esc(pu)}</th><th></th></tr></thead>
       <tbody>${idx.map(i=>rowHtml(r.lines[i],i)).join('')||`<tr><td colspan="6" style="text-align:center;padding:12px">No ${many.toLowerCase()} yet</td></tr>`}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><select id="critem-${kind}">${opts.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')||'<option value="">no '+many.toLowerCase()+' in stock</option>'}</select><input id="crqty-${kind}" type="number" value="1" step="any" style="max-width:80px" title="Quantity"><select id="crunit-${kind}">${['g','mg'].map(u=>`<option value="${u}">${esc(u)}</option>`).join('')}</select><button class="btn" data-act="cr-add" data-crkind="${kind}">Add ${one.toLowerCase()}</button></div>`;
   };
