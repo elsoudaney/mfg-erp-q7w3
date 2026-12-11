@@ -1377,7 +1377,7 @@ function itemDetail(it,isNew){
   const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
   let body;
   if(t==='Details'){
-    body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,full:1,add:addListButton('itemTypes','type')})}
+    body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,add:addListButton('itemTypes','type')})}
       ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}${unitField('Unit','unit',it.unit,it.type)}${fld('Description','desc',it.desc,{full:1})}
       ${fld('Opening Stock ('+ucode(stockUnitLabel(it))+')','open',it.open,{type:'number'})}${fld('Reorder Point ('+ucode(stockUnitLabel(it))+')','reorder',it.reorder,{type:'number'})}
       ${isMade(it)?'<div></div><div></div>':`${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}`}
