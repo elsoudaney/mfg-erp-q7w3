@@ -450,6 +450,15 @@ function qtyFmt(n){
   return v.toLocaleString('en-US',{maximumFractionDigits:d});
 }
 const uq=(n,u)=>qtyFmt(n)+' '+unitDef(u).code;
+/* Finished yarn is counted in cones everywhere: on the sales order lines, the
+   work orders, the deliveries and in the warehouse. Every other item is counted
+   in its own unit, so only those are weights (kg, g) or lengths (m). */
+function stockUnitLabel(it){return it&&it.type==='Finished product'?'cones':(it?it.unit:'')}
+function uqStock(q,it){
+  const n=num(q);
+  if(it&&it.type==='Finished product')return qtyFmt(n)+' '+(Math.abs(n)===1?'cone':'cones');
+  return uq(n,it?it.unit:'');
+}
 /* Which units make sense for which kind of item. The item's dropdown shows
    these first and every other unit after them, so a different unit is still
    one click away. */
@@ -498,7 +507,7 @@ function packFieldsHtml(it){
   const units=UNIT_DEFS.filter(d=>d.family==='count'&&d.code!=='pc');
   const rows=units.map(d=>`<div class="fld"><label>1 ${esc(d.code)} =</label><input data-pack="${esc(d.code)}" type="number" step="any" min="0" value="${esc(it.pack&&it.pack[d.code]?it.pack[d.code]:'')}" placeholder="pieces"></div>`).join('');
   const sz=countSize(it.unit,it);
-  const conv=(sz&&num(it.open))?`<div class="note" style="margin-top:6px">On hand ${esc(uq(it.open,it.unit))} = ${esc(qtyFmt(num(it.open)*sz))} pc</div>`:'';
+  const conv=(sz&&num(it.open))?`<div class="note" style="margin-top:6px">On hand ${esc(uqStock(it.open,it))} = ${esc(qtyFmt(num(it.open)*sz))} pc</div>`:'';
   return `<div class="h2">Pack sizes</div><div class="form">${rows}</div><div class="note">Fill in what one carton, box or cone holds. Until a size is set the app keeps quantities in the item's own unit and shows no conversion, rather than guessing.</div>${conv}`;
 }
 /* The unit a bill-of-materials line is written in. Old lines have none, so they
@@ -1353,7 +1362,7 @@ const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${es
 function viewStock(){
   const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
   const cols=[{k:'name',label:'Item Name'},{k:'type',label:'Item Type'},
-    {k:'open',label:'On Hand',num:1,html:x=>esc(uq(x.open,x.unit))},
+    {k:'open',label:'On Hand',num:1,html:x=>esc(uqStock(x.open,x))},
     {k:'st',label:'Status',get:status,html:x=>`<span class="tag t-${status(x)}">${status(x)}</span>`}];
   const left=panel('Stock Items',`<div class="pbody tight">${table('stock',cols,DB.items)}<div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
@@ -1370,7 +1379,7 @@ function itemDetail(it,isNew){
   if(t==='Details'){
     body=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,full:1,add:addListButton('itemTypes','type')})}
       ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}${unitField('Unit','unit',it.unit,it.type)}${fld('Description','desc',it.desc,{full:1})}
-      ${fld('Opening Stock ('+ucode(it.unit)+')','open',it.open,{type:'number'})}${fld('Reorder Point ('+ucode(it.unit)+')','reorder',it.reorder,{type:'number'})}
+      ${fld('Opening Stock ('+ucode(stockUnitLabel(it))+')','open',it.open,{type:'number'})}${fld('Reorder Point ('+ucode(stockUnitLabel(it))+')','reorder',it.reorder,{type:'number'})}
       ${isMade(it)?'<div></div><div></div>':`${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}`}
       ${isMade(it)?fld('Material (type and grade)','material',it.material,{opts:DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(x=>[x.id,x.name]),blank:1}):'<div></div>'}
       ${fld('Colour','shade',it.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
@@ -1382,7 +1391,7 @@ function itemDetail(it,isNew){
     ${it.recipe?`<div class="note">Recipe <b style="color:var(--acc-t)">${esc(it.recipe)}</b>${it.shade?' · shade '+esc(it.shade):''}</div>`:''}
     ${isMade(it)?`<div class="note">Made here: its route and its components sit on the yarn in <b style="color:var(--acc-t)">Products</b></div>`:''}
     ${st?`<div><span class="tag t-${st}">${st}</span></div>`:''}
-    <div class="kpis"><div class="kpi"><b>${qtyFmt(it.open)}</b><span>On hand (${esc(ucode(it.unit))})</span></div><div class="kpi"><b>${qtyFmt(it.reorder)}</b><span>Reorder point (${esc(ucode(it.unit))})</span></div></div>
+    <div class="kpis"><div class="kpi"><b>${qtyFmt(it.open)}</b><span>On hand (${esc(ucode(stockUnitLabel(it)))})</span></div><div class="kpi"><b>${qtyFmt(it.reorder)}</b><span>Reorder point (${esc(ucode(stockUnitLabel(it)))})</span></div></div>
     <div class="pic">${it.pic?`<img src="${it.pic}">`:'No picture'}</div><div class="btns"><button class="btn sec" data-act="pic-add">Add Picture</button><button class="btn sec" data-act="pic-del">Remove</button></div>
     <div class="h2">Hours per unit</div>
     <div class="row2 tot"><span>Stage hours</span><b>${productRouting(it).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div>`;
@@ -1573,7 +1582,7 @@ function printOrderReport(so,skip){
     </tbody></table>${insp&&insp.date?`<div class="paddr" style="margin-top:4px">Recorded ${esc(fmtD(insp.date))}</div>`:''}`
     :'<div>No specification on this yarn</div>'));
   const it0=lineInfo.it;
-  parts.push(sec('Stock and delivery',kv([['On hand now',it0?uq(num(it0.open),it0.unit):''],['Deliveries',dvs.length],['Last delivery',dvs.length?dvs[dvs.length-1].num:'']])+
+  parts.push(sec('Stock and delivery',kv([['On hand now',it0?uqStock(num(it0.open),it0):''],['Deliveries',dvs.length],['Last delivery',dvs.length?dvs[dvs.length-1].num:'']])+
     (dvs.length?`<table class="plines"><thead><tr><th>Note</th><th>Date</th><th class="num">Qty</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr><td>${esc(d.num)}</td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table>`:'')));
   parts.push(`<div class="pfoot"><span>${esc(s.company)}</span><span>Order report ${esc(so.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`);
   $('#printdoc').innerHTML=parts.join('');
@@ -3294,7 +3303,7 @@ function onClick(e){
     if(why.length){popup('Delete is blocked','Cannot delete '+it.name+'. It is '+why.join('; ')+'. Remove those references first, or keep it.');return}
     const oh=num(it.open);const snap=snapDB();
     ask('Delete '+it.name+'?',
-      'The stock item is removed for good'+(oh>0?', and '+uq(oh,it.unit)+' still on hand goes with it':'')+'.',
+      'The stock item is removed for good'+(oh>0?', and '+uqStock(oh,it)+' still on hand goes with it':'')+'.',
       'Delete '+it.name,()=>{DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();undoBar(it.name+' deleted',snap)},
       {cancel:'Keep it'})}
   else if(a==='bom-add'){const c=byId(DB.items,$('#bomadd').value);if(!c)return;const it=PR();if(!it)return;it.bom=it.bom||[];it.bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});save();render()}
