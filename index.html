@@ -1297,7 +1297,7 @@ function printOrder(o,skip){
     <div class="ph">${esc(o.type)} ${esc(o.num)}</div>
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
-      <div><b>Details</b><br>Colour: ${esc(orderShade(o))}<br>Recipe: ${esc((colourRecipe(orderShade(o),false)||{}).code||'')}${(colourRecipe(orderShade(o),false)||{}).shade?' \u2014 '+esc(colourRecipe(orderShade(o),false).shade):''}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.fromLine?', line '+o.fromLine:''):''}${o.fromSales?'<br>Edits carried: '+linkedEditCount(o):''}</div></div>
+      <div><b>Details</b><br>Colour: ${esc(orderShade(o))}<br>Recipe: ${esc((colourRecipe(orderShade(o),false)||{}).code||'')}${(colourRecipe(orderShade(o),false)||{}).shade?' \u2014 '+esc(colourRecipe(orderShade(o),false).shade):''}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.lineGone?' (its line was removed)':(o.fromLine?', line '+o.fromLine:'')):''}${o.fromSales?'<br>Edits carried: '+linkedEditCount(o):''}</div></div>
     <table><thead><tr><th>Item</th><th class="num">Qty (cones)</th><th>Cone length (m)</th></tr></thead>
       <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('')}</tbody></table>
     ${(o.steps||[]).length?`<div style="margin-top:12px"><b>Operations</b></div><table><thead><tr><th>#</th><th>Stage</th><th>Work center</th><th>Starts</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(s.day||'')}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`:''}
@@ -1698,13 +1698,7 @@ function orderShade(o){
    quantity, so a deleted line is never rebound. */
 function lineForWork(w,so){
   const lines=so.lines||[];
-  let idx=lines.findIndex(l=>l&&l.wo&&l.wo===w.id);
-  if(idx>=0)return idx;
-  const n=(num(w.fromLine)||0)-1;
-  const cand=lines[n];
-  const mine=(w.lines||[])[0]||{};
-  if(cand&&!cand.wo&&cand.item===mine.item&&num(cand.qty)===num(mine.qty)){cand.wo=w.id;return n}
-  return -1;
+  return lines.findIndex(l=>l&&l.wo&&l.wo===w.id);
 }
 /* Steps are only rebuilt when something that drives the schedule changed, and a
    started or finished job keeps its progress. */
@@ -1729,7 +1723,7 @@ function syncFromSales(so){
   (DB.orders||[]).forEach(w=>{
     if(w.type!=='Work Order'||w.fromSales!==so.id)return;
     const idx=lineForWork(w,so);
-    if(idx<0)return;                      /* its line is gone: keep the last values, do not rebind */
+    if(idx<0){if(!w.lineGone)w.lineGone=true;return}   /* its line is gone: keep the last values, never rebind */
     const l=(so.lines||[])[idx];
     const cur=(w.lines||[])[0]||{};
     const next=Object.assign({},cur,{item:l.item,yarn:l.yarn||'',shade:l.shade||'',qty:num(l.qty),cone:l.cone||'',desc:l.desc||''});
@@ -1739,7 +1733,7 @@ function syncFromSales(so){
     const schedBefore=[cur.item,num(cur.qty),w.date||''].join('\u0001');
     const schedAfter=[next.item,next.qty,so.date||''].join('\u0001');
     w.lines=[next];w.customer=so.customer;w.date=so.date;w.shade=next.shade;w.yarn=next.yarn;
-    w.fromLine=idx+1;
+    w.fromLine=idx+1;w.lineGone=false;
     resyncSteps(w,schedBefore!==schedAfter);
     moved++;
   });
@@ -1866,7 +1860,7 @@ function orderDetail(o,isNew){
               ${isPO?'':`${o.type==='Sales Order'?'':`<div class="fld"><label>Colour (comes from the lines)</label><input value="${esc(orderShade(o)||'no colour on the lines yet')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               <div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(orderShade(o),false)?((colourRecipe(orderShade(o),false).code||'')+' — '+colourRecipe(orderShade(o),false).shade):'set the colour on a line first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               ${fld('Machine','machine',o.machine,{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}
-              <div class="fld"><label>Sales order</label><input value="${soSrc?esc(soSrc.num)+(o.fromLine?' \u00b7 line '+o.fromLine:''):'—'}" readonly tabindex="-1" ${soSrc?`data-openso="${esc(o.fromSales)}" title="Open the sales order"`:'title="This work order is not linked to a sales order"'} style="background:var(--bg2);${soSrc?'cursor:pointer;color:var(--acc-t);font-weight:800':'cursor:default'}"></div>`}
+              <div class="fld"><label>Sales order</label><input value="${soSrc?esc(soSrc.num)+(o.lineGone?' \u00b7 line removed':(o.fromLine?' \u00b7 line '+o.fromLine:'')):'—'}" readonly tabindex="-1" ${soSrc?`data-openso="${esc(o.fromSales)}" title="Open the sales order"`:'title="This work order is not linked to a sales order"'} style="background:var(--bg2);${soSrc?'cursor:pointer;color:var(--acc-t);font-weight:800':'cursor:default'}"></div>`}
 `}
             </div>
           </div>
