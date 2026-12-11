@@ -1689,22 +1689,58 @@ function orderShade(o){
 /* A work order made from a sales line follows that line: its yarn, colour,
    cones, cone length, description, and its customer and start date. The count
    on the order goes up by one each time an edit is actually carried in, so he
-   can see at a glance that the work order is not stale. */
+   can see at a glance that the work order is not stale.
+
+   A work order is tied to its line by the line's stored work order id (l.wo),
+   never by the row number: deleting or reordering lines can then never move a
+   job onto another job's line. Older links that only carry a row number are
+   bound once, and only when the row is free and holds the same item and
+   quantity, so a deleted line is never rebound. */
+function lineForWork(w,so){
+  const lines=so.lines||[];
+  let idx=lines.findIndex(l=>l&&l.wo&&l.wo===w.id);
+  if(idx>=0)return idx;
+  const n=(num(w.fromLine)||0)-1;
+  const cand=lines[n];
+  const mine=(w.lines||[])[0]||{};
+  if(cand&&!cand.wo&&cand.item===mine.item&&num(cand.qty)===num(mine.qty)){cand.wo=w.id;return n}
+  return -1;
+}
+/* Steps are only rebuilt when something that drives the schedule changed, and a
+   started or finished job keeps its progress. */
+function resyncSteps(w,schedChanged){
+  if(!schedChanged)return;
+  const old=w.steps||[];
+  const started=old.some(s=>s&&s.done)||w.status==='Done';
+  if(w.status==='Done')return;            /* finished: keep its schedule and dates as they are */
+  const sc=scheduleOrder(w);
+  if(started){
+    sc.steps.forEach((s,i)=>{
+      const same=(x)=>x&&x.done&&x.wc===s.wc&&String(x.name||'')===String(s.name||'');
+      if(same(old[i]))s.done=true;
+      else if(old.some(same))s.done=true;
+    });
+  }
+  w.steps=sc.steps;w.due=sc.finish;
+}
 function syncFromSales(so){
   if(!so||so.type!=='Sales Order'||!so.id)return 0;
   let moved=0;
   (DB.orders||[]).forEach(w=>{
     if(w.type!=='Work Order'||w.fromSales!==so.id)return;
-    const idx=(num(w.fromLine)||1)-1;
+    const idx=lineForWork(w,so);
+    if(idx<0)return;                      /* its line is gone: keep the last values, do not rebind */
     const l=(so.lines||[])[idx];
-    if(!l)return;
     const cur=(w.lines||[])[0]||{};
     const next=Object.assign({},cur,{item:l.item,yarn:l.yarn||'',shade:l.shade||'',qty:num(l.qty),cone:l.cone||'',desc:l.desc||''});
     const before=[cur.item,cur.yarn||'',cur.shade||'',num(cur.qty),cur.cone||'',cur.desc||'',w.customer||'',w.date||''].join('\u0001');
     const after=[next.item,next.yarn,next.shade,next.qty,next.cone,next.desc,so.customer||'',so.date||''].join('\u0001');
     if(before===after)return;
+    const schedBefore=[cur.item,num(cur.qty),w.date||''].join('\u0001');
+    const schedAfter=[next.item,next.qty,so.date||''].join('\u0001');
     w.lines=[next];w.customer=so.customer;w.date=so.date;w.shade=next.shade;w.yarn=next.yarn;
-    const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;
+    w.fromLine=idx+1;
+    resyncSteps(w,schedBefore!==schedAfter);
     moved++;
   });
   /* One edit is one edit: the counter lives on the sales order, and every work
@@ -1714,12 +1750,6 @@ function syncFromSales(so){
     (DB.orders||[]).forEach(w=>{if(w.type==='Work Order'&&w.fromSales===so.id)w.syncCount=so.editCount;});
   }
   return moved;
-}
-/* The count a work order shows is its sales order's count. If that sales order
-   is gone, the work order keeps the last number it was given. */
-function linkedEditCount(o){
-  const so=o&&o.fromSales?byId(DB.orders,o.fromSales):null;
-  return so?(num(so.editCount)||0):(num(o&&o.syncCount)||0);
 }
 function lineYC(l){
   const it=byId(DB.items,l.item);
