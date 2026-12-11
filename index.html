@@ -474,9 +474,9 @@ function bomUnitSelect(i,cu,c){
    never drift apart. Every quantity carries its unit, and the line shows what
    it becomes in the component's stock unit so a recipe in grams against stock
    in kilograms is visible. */
-function bomTableHtml(it){
-  const pu=ucode(it.unit);
-  const rows=(it.bom||[]).map((b,i)=>{
+function bomTableHtml(it,unitOverride){
+  const pu=ucode(unitOverride||it.unit);
+  const rows=productBom(it).map((b,i)=>{
     const c=byId(DB.items,b.id),cu=bomUnit(b,c);
     const q=num(b.qty);
     const conv=c?convQty(q,cu,c.unit,c):null;
@@ -579,7 +579,7 @@ function yarnInfo(name,create){
   if(!k)return null;
   DB.yarnInfo=DB.yarnInfo||[];
   let r=DB.yarnInfo.find(x=>rkey(x.name)===k);
-  if(!r&&create){r={id:uid('y'),name:String(name),material:'',customer:'',specs:'',supply:'',notes:''};DB.yarnInfo.push(r)}
+  if(!r&&create){r={id:uid('y'),name:String(name),material:'',customer:'',specs:'',supply:'',notes:'',bom:[],routing:[]};DB.yarnInfo.push(r)}
   return r||null;
 }
 /* The colour whose recipe is open: the one picked on the Products screen, or
@@ -597,18 +597,72 @@ function pairItem(yarn,shade,create){
   if(!yarn||!shade)return null;
   let it=(DB.items||[]).find(x=>x.type==='Finished product'&&rkey(x.ptype)===rkey(yarn)&&rkey(x.shade)===rkey(shade));
   if(!it&&create){
-    const tpl=((DB.items||[]).find(x=>x.type==='Finished product'&&(x.routing||[]).length)||{}).routing||[];
+    const tpl=productRouting({type:'Finished product',ptype:yarn})||[];
     it={id:uid('i'),name:pairName(yarn,shade),code:(colourCode(shade)||'')+'/'+String(yarn).replace(/[^A-Za-z0-9]+/g,''),type:'Finished product',
       unit:'kg',open:0,reorder:0,supplier:'',notes:'',pic:'',desc:'',cat:'',expiry:'',cost:0,price:0,
-      ptype:yarn,shade,recipe:colourCode(shade),bom:[],routing:JSON.parse(JSON.stringify(tpl))};
+      ptype:yarn,shade,recipe:colourCode(shade),bom:[],routing:[]};
+    const pr=productRec(yarn,true);if(pr&&!(pr.routing||[]).length&&tpl.length)pr.routing=JSON.parse(JSON.stringify(tpl));
     DB.items.push(it);
   }
   return it||null;
 }
+/* A product is the yarn he makes. Its bill of materials and its route belong to
+   the yarn, not to a warehouse row: Stock keeps quantities, units and movements
+   and nothing else. Everything that reads a route or a bill reads it here. */
+function productKeyOf(it){
+  if(!it)return '';
+  const p=String(it.ptype||'').trim();
+  if(p)return p;
+  const nm=String(it.name||'').trim();
+  if(!nm)return '';
+  const types=(DB.productTypes||[]).slice().sort((a,b)=>String(b).length-String(a).length);
+  const hit=types.find(t=>t&&(nm===t||nm.indexOf(t)===0));
+  return hit||nm;
+}
+function productRec(name,create){
+  const k=rkey(name);if(!k)return null;
+  DB.yarnInfo=DB.yarnInfo||[];
+  let r=DB.yarnInfo.find(x=>rkey(x.name)===k);
+  if(!r&&create){r={id:uid('y'),name:String(name),material:'',customer:'',specs:'',supply:'',notes:'',bom:[],routing:[]};DB.yarnInfo.push(r)}
+  return r||null;
+}
+/* Works on an item or on the yarn record itself: a yarn record has no type. */
+function productBom(x){
+  if(!x)return [];
+  if(!x.type)return x.bom||[];
+  const p=productRec(productKeyOf(x),false);return (p&&p.bom)||[];
+}
+function productRouting(x){
+  if(!x)return [];
+  if(!x.type)return x.routing||[];
+  const p=productRec(productKeyOf(x),false);return (p&&p.routing)||[];
+}
+/* What he entered on a stock item while the route lived there arrives on its
+   yarn, once. Safe to run again: a yarn that already has a route keeps it and
+   the stock item is left with nothing to move. */
+function migrateProductRoutes(){
+  if(!DB||!DB.settings||DB.settings.productRoutesRev>=1)return false;
+  let moved=0;
+  (DB.items||[]).forEach(it=>{
+    const rt=(it.routing||[]).slice(),bm=(it.bom||[]).slice();
+    if(!rt.length&&!bm.length)return;
+    const key=productKeyOf(it);if(!key)return;
+    const rec=productRec(key,true);if(!rec)return;
+    const tookRt=rt.length&&!(rec.routing||[]).length;
+    const tookBm=bm.length&&!(rec.bom||[]).length;
+    if(tookRt){rec.routing=rt.map(r=>Object.assign({},r));moved++}
+    if(tookBm){rec.bom=bm.map(b=>Object.assign({},b));moved++}
+    if(!rt.length||tookRt)it.routing=[];
+    if(!bm.length||tookBm)it.bom=[];
+  });
+  DB.settings.productRoutesRev=1;
+  return moved>0;
+}
 function materialLine(it){
-  const own=(it&&it.bom||[]).find(b=>b.id===it.material);
+  const lines=productBom(it);
+  const own=lines.find(b=>b.id===it.material);
   if(own)return own;
-  return (it&&it.bom||[]).find(b=>{const c=byId(DB.items,b.id);return c&&c.type==='Raw yarn'})||null;
+  return lines.find(b=>{const c=byId(DB.items,b.id);return c&&c.type==='Raw yarn'})||null;
 }
 /* How much material one unit of the product takes, in the recipe's own unit. */
 function matPerUnit(it){
@@ -625,7 +679,7 @@ function recipeLines(it){
   const per=matPerUnit(it);
   return (r.lines||[]).map(l=>({id:l.id,qty:num(l.qty)*per,unit:l.unit}));
 }
-const allBomLines=it=>(it.bom||[]).concat(recipeLines(it));
+const allBomLines=it=>productBom(it).concat(recipeLines(it));
 /* ---------------- starter data: GLOBE for Spinning and Dyeing ----------------
    Every name and quantity below is a labelled placeholder for the factory to replace. */
 function seed(){
@@ -795,7 +849,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();return;
+      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -1129,7 +1183,7 @@ function popup(title,msg){
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
 const byId=(arr,id)=>arr.find(x=>x.id===id);
-function isMade(it){return it.type==='Finished product'||(it.bom&&it.bom.length>0)}
+function isMade(it){return it.type==='Finished product'||productBom(it).length>0}
 function status(it){
   if(num(it.open)<num(it.reorder))return 'SHORT';
   if(it.expiry){const a=new Date(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:Date.now()),d=(new Date(it.expiry)-a)/864e5;if(d<=30)return 'EXPIRING'}
@@ -1210,7 +1264,9 @@ function viewStock(){
 function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
 function itemDetail(it,isNew){
   const t=ui.itab;
-  const tabs=`<div class="tabs">${['Details','Bill of Materials','Routing'].map(x=>`<button data-itab="${x}" class="${t===x?'on':''}">${x}</button>`).join('')}</div>`;
+  /* Stock is the warehouse: quantities, units, movements. The route and the
+     bill of materials live on the yarn in Products. */
+  const tabs=`<div class="tabs">${['Details'].map(x=>`<button data-itab="${x}" class="${t===x?'on':''}">${x}</button>`).join('')}</div>`;
 
   const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
   let body;
@@ -1223,25 +1279,16 @@ function itemDetail(it,isNew){
       ${fld('Colour','shade',it.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
       ${fld('Notes','notes',it.notes,{area:1,full:1})}
     ${packFieldsHtml(it)}</div>`;
-  }else if(t==='Bill of Materials'){
-    const mats=DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product');
-    body=recipeBlockHtml(it)+`<div class="h2">This product's own components</div><div class="note">What one ${esc(ucode(it.unit))} takes beyond the colour: the material itself, cones, boxes, and anything that does not follow the shade.</div>`+bomTableHtml(it)+`<div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>`;
-  }else{
-    const tot=(it.routing||[]).reduce((a,r)=>a+num(r.hours),0);
-    body=`<div class="note">Steps and hours per unit, in the order the work runs (per one ${esc(it.unit||'unit')}).</div>
-      <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
-      <div class="h2">Item routing steps</div><div class="scroll"><table><thead><tr><th>Work Center</th><th class="num">Hours Per Unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${(it.routing||[]).map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}">${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===(it.routing||[]).length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
-      <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`;
   }
   const st=isNew?null:status(it);
   const side=`<div class="h2">${esc(it.name||'New item')}</div><div class="note">${esc([it.code,it.type,it.cat].filter(Boolean).join(' – '))}</div>
     ${it.recipe?`<div class="note">Recipe <b style="color:var(--acc-t)">${esc(it.recipe)}</b>${it.shade?' · shade '+esc(it.shade):''}</div>`:''}
-    ${isMade(it)?'<div class="note">Made here: Bill of Materials + Routing tabs</div>':''}
+    ${isMade(it)?`<div class="note">Made here: its route and its components sit on the yarn in <b style="color:var(--acc-t)">Products</b></div>`:''}
     ${st?`<div><span class="tag t-${st}">${st}</span></div>`:''}
     <div class="kpis"><div class="kpi"><b>${qtyFmt(it.open)}</b><span>On hand (${esc(ucode(it.unit))})</span></div><div class="kpi"><b>${qtyFmt(it.reorder)}</b><span>Reorder point (${esc(ucode(it.unit))})</span></div></div>
     <div class="pic">${it.pic?`<img src="${it.pic}">`:'No picture'}</div><div class="btns"><button class="btn sec" data-act="pic-add">Add Picture</button><button class="btn sec" data-act="pic-del">Remove</button></div>
     <div class="h2">Hours per unit</div>
-    <div class="row2 tot"><span>Stage hours</span><b>${(it.routing||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div>`;
+    <div class="row2 tot"><span>Stage hours</span><b>${productRouting(it).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div>`;
   return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div>${tabs}<div class="pbody"><div class="idetail"><div class="dcol">${body}${acts}</div><div class="scol">${side}</div></div></div></section>`;
 }
 /* ================= Phase 2: Orders, Floor, Pipeline ================= */
@@ -1298,7 +1345,7 @@ function scheduleOrder(o){
   const raw=[];
   (o.lines||[]).forEach(l=>{
     const it=byId(DB.items,l.item);if(!it)return;
-    (it.routing||[]).forEach(r=>{
+    productRouting(it).forEach(r=>{
       const h=num(r.hours)*num(l.qty);
       if(h<=0)return;
       raw.push({wc:r.wc,name:r.name||'',item:it.id,qty:num(l.qty),hours:h});
@@ -2082,10 +2129,22 @@ function yarnsBox(){
       <div class="fld full"><label>Quality specifications the customer asks for</label><textarea id="y-specs" placeholder="denier and filaments, tenacity, elongation, oil pick-up, shrinkage…">${esc(inf.specs||'')}</textarea></div>
       <div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div>
     </div>
+    ${isNew?'':(()=>{
+      const mats=DB.items.filter(x=>x.type!=='Finished product');
+      const rt=inf.routing||[],tot=rt.reduce((a,r)=>a+num(r.hours),0);
+      return `<div class="h2" style="margin-top:14px">Bill of materials — ${esc(name)}</div>
+      <div class="note">What one kg of this yarn takes: the raw material, cones, boxes, anything that does not follow the colour. The dyes come with the colour, on its own recipe.</div>
+      ${bomTableHtml(inf,'kg')}
+      <div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>
+      <div class="h2" style="margin-top:16px">Routing — ${esc(name)}</div>
+      <div class="note">Steps and hours per unit, in the order the work runs (per one kg). This is what the work order steps are generated from.</div>
+      <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
+      <div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours per unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${rt.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}">${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===rt.length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
+      <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`})()}
     <div class="btns"><button class="btn" data-act="yarn-save">Save</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
     :'<div class="note">Press + New Yarn to add the first one.</div>';
   return panel('Yarns',`<div class="pbody tight">
-    <div class="note">The yarns you make: the material it comes from, the customer who needs it, the quality he asks for and how the yarn is supplied. A product is a yarn plus a colour, so there is no product record to keep.</div>
+    <div class="note">The yarns you make: the material it comes from, the customer who needs it, the quality he asks for, how it is supplied, and the bill of materials and routing it is made with. A product is a yarn plus a colour.</div>
     ${table('yarns',cols,rows)}
     <div class="toolbar"><button class="btn" data-act="yarn-new">+ New Yarn</button><span class="note">${list.length} yarn${list.length===1?'':'s'} · click a row to edit</span></div></div>
     ${inf?`<div class="pbody">${form}</div>`:''}`);
@@ -2624,7 +2683,7 @@ function prepareBackup(j){
   let out=null,err='';
   DB=cand;
   try{
-    migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();
+    migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();
     out=DB;
   }catch(e){err=((e&&e.message)||'unknown error')}
   DB=prev;
@@ -2705,6 +2764,9 @@ function pick(id,rid){
    draft. Without this a field typed on Products was written to Settings. */
 /* A work order step is saved as soon as it changes: adding, removing, moving or
    re-timing a step never waits for the Save button. */
+/* The yarn record the Products tab has open: the bill of materials and the
+   route are edited on it, never on a warehouse row. */
+function PR(){const list=DB.productTypes||[];if(ui.ynew)return null;const name=list[ui.ysel];return name?productRec(name,true):null}
 function persistOrder(o){const k=DB.orders.findIndex(x=>x.id===o.id);if(k>=0)DB.orders[k]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render()}
 const D=()=>ui.draft.stock;
 /* The record the visible form edits: the stock/product draft, the quality
@@ -2743,16 +2805,16 @@ function onClick(e){
       ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();});return}
   if(d.clr){ui.q[d.clr]='';render();return}
   if(d.itab){ui.itab=d.itab;render();return}
-  if(d.bomdel!==undefined){const it=D();const b=it.bom[+d.bomdel];if(!b)return;const snap=snapDB();
-    ask('Remove this material?','The component '+((byId(DB.items,b.id)||{}).name||'')+' comes off the bill of materials of '+it.name+'.','Remove it',()=>{it.bom.splice(+d.bomdel,1);commitStock();render();undoBar('Component removed from '+it.name,snap)},{cancel:'Keep it'});return}
+  if(d.bomdel!==undefined){const it=PR();if(!it)return;const b=it.bom[+d.bomdel];if(!b)return;const snap=snapDB();
+    ask('Remove this material?','The component '+((byId(DB.items,b.id)||{}).name||'')+' comes off the bill of materials of '+it.name+'.','Remove it',()=>{it.bom.splice(+d.bomdel,1);save();render();undoBar('Component removed from '+it.name,snap)},{cancel:'Keep it'});return}
   if(d.crlinedel!==undefined){const r=colourRecipe(activeColour(),false);if(!r)return;const ln=r.lines[+d.crlinedel];if(!ln)return;
     const snap=snapDB();const nm=(byId(DB.items,ln.id)||{}).name||'this line';
     ask('Remove this from the recipe?',nm+' comes out of the recipe of '+activeColour()+'.','Remove it',()=>{r.lines.splice(+d.crlinedel,1);save();render();undoBar('Recipe line removed',snap)},{cancel:'Keep it'});return}
-  if(d.rtdel!==undefined){const it=D();const r=it.routing[+d.rtdel];if(!r)return;const snap=snapDB();
+  if(d.rtdel!==undefined){const it=PR();if(!it)return;const r=it.routing[+d.rtdel];if(!r)return;const snap=snapDB();
     const wc=(DB.workCenters||[]).find(w=>w.id===r.wc);
-    ask('Remove this stage?','Stage '+(+d.rtdel+1)+((wc&&wc.name)?' ('+wc.name+')':'')+' comes out of the route of '+it.name+', so it is no longer scheduled on a work order.','Remove it',()=>{it.routing.splice(+d.rtdel,1);commitStock();render();undoBar('Stage removed from '+it.name,snap)},{cancel:'Keep it'});return}
-  if(d.rtup!==undefined){const i=+d.rtup,r=D().routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t;commitStock()}render();return}
-  if(d.rtdn!==undefined){const i=+d.rtdn,r=D().routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t;commitStock()}render();return}
+    ask('Remove this stage?','Stage '+(+d.rtdel+1)+((wc&&wc.name)?' ('+wc.name+')':'')+' comes out of the route of '+it.name+', so it is no longer scheduled on a work order.','Remove it',()=>{it.routing.splice(+d.rtdel,1);save();render();undoBar('Stage removed from '+it.name,snap)},{cancel:'Keep it'});return}
+  if(d.rtup!==undefined){const p=PR();if(!p)return;const i=+d.rtup,r=p.routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t;save()}render();return}
+  if(d.rtdn!==undefined){const p=PR();if(!p)return;const i=+d.rtdn,r=p.routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t;save()}render();return}
   if(d.lstdel){const[k,i]=d.lstdel.split('|');const v=(DB[k]||[])[+i];if(v===undefined)return;
     const nm=String(v);const used=listUses(k,nm);const snap=snapDB();
     if(used.length){popup('Still in use','"'+nm+'" is '+used.join(' and ')+'. Change those first, then remove it from the list.');return}
@@ -2761,7 +2823,7 @@ function onClick(e){
     },{cancel:'Keep it'});return}
   if(d.lstadd){const i=$('#add-'+d.lstadd);if(i.value.trim()){DB[d.lstadd].push(i.value.trim());save();render()}return}
   if(d.wcdel!==undefined){const w=DB.workCenters[+d.wcdel];
-    const inRt=DB.items.filter(x=>(x.routing||[]).some(r=>r.wc===w.id));
+    const inRt=(DB.yarnInfo||[]).filter(x=>(x.routing||[]).some(r=>r.wc===w.id));
     const inSteps=DB.orders.filter(o=>(o.steps||[]).some(st=>st.wc===w.id));
     if(inRt.length||inSteps.length){popup('Delete is blocked','Cannot delete '+w.name+': used in '+inRt.length+' routing'+(inRt.length===1?'':'s')+(inSteps.length?' and '+inSteps.length+' work order'+(inSteps.length===1?'':'s'):''));return}
     DB.workCenters.splice(+d.wcdel,1);save();render();return}
@@ -2956,8 +3018,8 @@ function onClick(e){
       'The stock item is removed for good'+(oh>0?', and '+uq(oh,it.unit)+' still on hand goes with it':'')+'.',
       'Delete '+it.name,()=>{DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();undoBar(it.name+' deleted',snap)},
       {cancel:'Keep it'})}
-  else if(a==='bom-add'){const c=byId(DB.items,$('#bomadd').value);if(!c)return;const it=D();it.bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});commitStock();render()}
-  else if(a==='rt-add'){const it=D();it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});commitStock();render()}
+  else if(a==='bom-add'){const c=byId(DB.items,$('#bomadd').value);if(!c)return;const it=PR();if(!it)return;it.bom=it.bom||[];it.bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});save();render()}
+  else if(a==='rt-add'){const it=PR();if(!it)return;it.routing=it.routing||[];it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});save();render()}
   else if(a==='rt-newstage'){const n=prompt('Name of the new stage');if(!n||!n.trim())return;
     const w={id:uid('w'),name:n.trim(),hours:8,start:'08:00',color:'#8a94a3'};DB.workCenters.push(w);
     D().routing.push({wc:w.id,name:'',hours:1});save();render();toast('Stage added to Admin')}
@@ -3162,13 +3224,13 @@ document.addEventListener('input',e=>{
   else if(d.rmonth!==undefined){ui.rmonth=t.value;render();return}
   else if(d.olq!==undefined){ui.draft.orders.lines[+d.olq].qty=num(t.value);return}
   else if(d.oldesc!==undefined){ui.draft.orders.lines[+d.oldesc].desc=t.value;return}
-  else if(d.bomq!==undefined)D().bom[+d.bomq].qty=num(t.value);
+  else if(d.bomq!==undefined){const p=PR();if(p)p.bom[+d.bomq].qty=num(t.value);}
   else if(d.crcode!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.code=t.value;save()}}
   else if(d.crcust!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.customer=t.value;save();render()}}
   else if(d.crcustcode!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.custCode=t.value;save()}}
   else if(d.crlq!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlq]){r.lines[+d.crlq].qty=num(t.value);save()}}
   else if(d.pack!==undefined){const o=D();o.pack=o.pack||{};const v=num(t.value);if(v>0)o.pack[d.pack]=v;else delete o.pack[d.pack]}
-  else if(d.rth!==undefined)D().routing[+d.rth].hours=num(t.value);
+  else if(d.rth!==undefined){const p=PR();if(p)p.routing[+d.rth].hours=num(t.value);}
   else if(d.lst){const[k,i]=d.lst.split('|');DB[k][+i]=t.value;save()}
   else if(d.wcn!==undefined){DB.workCenters[+d.wcn].name=t.value;save()}
   else if(d.wch!==undefined){DB.workCenters[+d.wch].hours=num(t.value);save()}
@@ -3186,8 +3248,8 @@ document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
-  if(d.rtwc!==undefined){D().routing[+d.rtwc].wc=e.target.value;render();return}
-  if(d.bomu!==undefined){D().bom[+d.bomu].unit=e.target.value;render();return}
+  if(d.rtwc!==undefined){const p=PR();if(p)p.routing[+d.rtwc].wc=e.target.value;render();return}
+  if(d.bomu!==undefined){const p=PR();if(p)p.bom[+d.bomu].unit=e.target.value;render();return}
   if(d.crunit!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.unit=e.target.value;save();render()}return}
   if(d.crlid!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;save();render()}return}
   if(d.crlu!==undefined){const r=colourRecipe(activeColour(),false);if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;save();render()}return}
