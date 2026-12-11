@@ -1745,6 +1745,12 @@ function syncFromSales(so){
   }
   return moved;
 }
+/* The count a work order shows is its sales order's count. If that sales order
+   is gone, the work order keeps the last number it was given. */
+function linkedEditCount(o){
+  const so=o&&o.fromSales?byId(DB.orders,o.fromSales):null;
+  return so?(num(so.editCount)||0):(num(o&&o.syncCount)||0);
+}
 function lineYC(l){
   const it=byId(DB.items,l.item);
   const full=String(l.name||(it?it.name:'')||'');
