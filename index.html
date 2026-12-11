@@ -1255,65 +1255,57 @@ function blankOrder(type){
     status:type==='Sales Order'?'Draft':type==='Purchase Order'?'On order':'Released',date:ymd(d.sampleMode==='Yes'?d.sampleAnchor:new Date()),
     due:ymd(addWorkDays(d.sampleMode==='Yes'?d.sampleAnchor:new Date(),num(d.dueDays))),shade:'',recipe:'',machine:'',coneLength:'',notes:'',lines:[],payments:[],steps:[]};
 }
-function scheduleOrder(o){
+/* The steps of a work order are laid out against the work centres' hours: the
+   first step starts on the order's start date, each step takes its hours out of
+   the centre's day, and the next step starts when the one before it ends. This
+   one function lays out any list of steps, so a route and a hand-made step list
+   are scheduled exactly the same way. */
+function layOutSteps(o,raw){
   const caps={};
   const capOf=(wc,date)=>{caps[wc]=caps[wc]||{};if(caps[wc][date]===undefined){const w=byId(DB.workCenters,wc);caps[wc][date]=num(w?w.hours:8)||8}return caps[wc][date]};
   let cursor=new Date(o.date);
+  if(isNaN(cursor.getTime()))cursor=new Date();
   if(!isWork(cursor))cursor=nextWork(cursor);
   const steps=[];
-  (o.lines||[]).forEach(l=>{
-    const it=byId(DB.items,l.item);if(!it)return;
-    (it.routing||[]).forEach(r=>{
-      let need=num(r.hours)*num(l.qty);if(need<=0)return;
-      const d=new Date(cursor);const days=[];let guard=0;
-      while(need>1e-9&&guard++<500){
-        if(!isWork(d)){d.setDate(d.getDate()+1);continue}
-        const key=ymd(d),cap=capOf(r.wc,key);
-        if(cap<=1e-9){d.setDate(d.getDate()+1);continue}
-        const take=Math.min(need,cap);
-        caps[r.wc][key]=cap-take;days.push({day:key,hours:take});need-=take;
-        if(need>1e-9)d.setDate(d.getDate()+1);
-      }
-      const end=days.length?days[days.length-1].day:ymd(cursor);
-      steps.push({id:uid('st'),wc:r.wc,name:r.name||'',item:it.id,qty:num(l.qty),hours:num(r.hours)*num(l.qty),days,day:days.length?days[0].day:ymd(cursor),endDay:end,done:false});
-      cursor=new Date(end);
-      if(!isWork(cursor))cursor=nextWork(cursor);
-    });
+  (raw||[]).forEach(r=>{
+    if(!r||!r.wc)return;
+    let need=num(r.hours);
+    const d=new Date(cursor);const days=[];let guard=0;
+    while(need>1e-9&&guard++<500){
+      if(!isWork(d)){d.setDate(d.getDate()+1);continue}
+      const key=ymd(d),cap=capOf(r.wc,key);
+      if(cap<=1e-9){d.setDate(d.getDate()+1);continue}
+      const take=Math.min(need,cap);
+      caps[r.wc][key]=cap-take;days.push({day:key,hours:take});need-=take;
+      if(need>1e-9)d.setDate(d.getDate()+1);
+    }
+    if(!days.length)days.push({day:ymd(cursor),hours:0});
+    const end=days[days.length-1].day;
+    steps.push({id:r.id||uid('st'),wc:r.wc,name:r.name||'',item:r.item||'',qty:num(r.qty),hours:num(r.hours),days,day:days[0].day,endDay:end,done:!!r.done});
+    cursor=new Date(end);
+    if(!isWork(cursor))cursor=nextWork(cursor);
   });
   return {steps,finish:steps.length?steps[steps.length-1].endDay:ymd(o.date)};
 }
-/* Each step's clock start and end come from the schedule itself: a work centre's
-   day starts at the hour set on Admin, and the hours already used on that centre
-   that day push the next step later. Nothing is typed in by hand. */
-function wcStartMin(wc){const w=byId(DB.workCenters,wc);const m=/^(\d{1,2}):(\d{2})/.exec(String(w&&w.start?w.start:'08:00'));return m?num(m[1])*60+num(m[2]):480}
-function atOffset(day,minOff){
-  const p=String(day||'').split('-');
-  const d=new Date(num(p[0]),num(p[1])-1,num(p[2]));
-  if(isNaN(d.getTime()))return null;
-  return new Date(d.getTime()+minOff*60000);
-}
-function stepTimes(o){
-  const used={},out=[];
-  (o.steps||[]).forEach(st=>{
-    const base=wcStartMin(st.wc);
-    let segs=(st.days||[]).slice();
-    if(!segs.length&&st.day)segs=[{day:st.day,hours:num(st.hours)}];
-    let a0=null,b0=null;
-    segs.forEach((sg,idx)=>{
-      const key=st.wc+'|'+sg.day;
-      const off=used[key]||0;
-      const a=atOffset(sg.day,base+off*60),b=atOffset(sg.day,base+(off+num(sg.hours))*60);
-      if(idx===0)a0=a;
-      if(b)b0=b;
-      used[key]=off+num(sg.hours);
+function scheduleOrder(o){
+  const raw=[];
+  (o.lines||[]).forEach(l=>{
+    const it=byId(DB.items,l.item);if(!it)return;
+    (it.routing||[]).forEach(r=>{
+      const h=num(r.hours)*num(l.qty);
+      if(h<=0)return;
+      raw.push({wc:r.wc,name:r.name||'',item:it.id,qty:num(l.qty),hours:h});
     });
-    if(!a0)a0=atOffset(st.day||o.date,base);
-    out.push({start:a0,end:b0||a0});
   });
-  return out;
+  return layOutSteps(o,raw);
 }
-const fmtT=d=>d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'';
-const fmtDT=d=>d?fmtD(d)+' '+fmtT(d):'';
+/* A hand-edited step list is re-laid out as it is: same steps, same hours, new
+   dates. Nothing is rebuilt from the item's route. */
+function relayoutSteps(o){
+  const r=layOutSteps(o,o.steps||[]);
+  o.steps=r.steps;o.due=r.finish;
+  return o.steps;
+}
 function hoursOn(s,day){const d=(s.days||[]).find(x=>x.day===day);return d?d.hours:0}
 function onDay(s,day){return (s.days||[]).some(x=>x.day===day)}
 function stepState(o,s,day){
@@ -1803,6 +1795,7 @@ function resyncSteps(w,schedChanged){
   const old=w.steps||[];
   const started=old.some(s=>s&&s.done)||w.status==='Done';
   if(w.status==='Done')return;            /* finished: keep its schedule and dates as they are */
+  if(w.stepsEdited){relayoutSteps(w);return}   /* hand-made steps are never rebuilt from the item's route */
   const sc=scheduleOrder(w);
   if(started){
     sc.steps.forEach((s,i)=>{
@@ -1992,7 +1985,13 @@ function orderDetail(o,isNew){
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
-        ${(o.steps||[]).length?(()=>{const T=stepTimes(o);return `<div class="h2">Production steps (${o.steps.length})</div><div class="scroll"><table><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};return `<tr${s.done?' style="opacity:.75"':''}><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td class="nw">${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td class="nw">${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td class="num">${num(s.hours).toFixed(2)}</td><td class="nw">${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td></tr>`}).join('')}</tbody></table></div>`})():''}
+        ${o.type==='Work Order'?(()=>{
+          const steps=o.steps||[];const T=stepTimes(o);
+          const wcOpts=(DB.workCenters||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
+          const rows=steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};
+            return `<tr${s.done?' style="opacity:.75"':''}><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td class="nw">${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td class="nw">${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td class="num nw">${isNew?num(s.hours).toFixed(2):`<input data-sth="${i}" type="number" step="any" value="${num(s.hours)}" style="width:64px" title="Hours this step takes">`}</td><td class="nw">${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td><td class="acts nw">${isNew?'':`<button class="clr" data-act="wo-step-up" data-i="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-act="wo-step-down" data-i="${i}" title="Move this step down"${i===steps.length-1?' disabled':''}>▼</button><button class="clr" data-act="wo-step-del" data-i="${i}" title="Remove this step">✕</button>`}</td></tr>`}).join('');
+          const addRow=isNew?'':`<tr class="addrow"><td></td><td colspan="2"><select id="stwc" title="Work center">${wcOpts}</select></td><td></td><td></td><td class="num"><input id="sthrs" type="number" step="any" value="1" style="width:64px" title="Hours this step takes"></td><td></td><td class="acts"><button class="btn" data-act="wo-step-add" title="Add this step">+</button></td></tr>`;
+          return `<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':'<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: the item has no route in Stock. Add the steps here, or give the item a route in Stock.</span>'}</div><div class="scroll"><table><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
         </div>
@@ -2665,6 +2664,9 @@ function pick(id,rid){
 }
 /* Stock and Products edit the same record, so both tabs type into the same
    draft. Without this a field typed on Products was written to Settings. */
+/* A work order step is saved as soon as it changes: adding, removing, moving or
+   re-timing a step never waits for the Save button. */
+function persistOrder(o){const k=DB.orders.findIndex(x=>x.id===o.id);if(k>=0)DB.orders[k]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render()}
 const D=()=>ui.draft.stock;
 /* The record the visible form edits: the stock/product draft, the quality
    record on QMS, or the party record on the other tabs. */
@@ -2784,6 +2786,17 @@ function onClick(e){
   else if(a==='print'){window.print()}
   else if(a==='order-email'){const o=ui.draft.orders;const p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
     const to=p&&p.email?p.email:'';location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(o.type+' '+o.num+' from '+DB.settings.company)}
+  else if(a==='wo-step-add'){const o=ui.draft.orders;if(!o.id||ui.sel.orders==='new'){toast('Save the work order first');return}
+    const wc=$('#stwc')?$('#stwc').value:'';if(!wc){toast('Choose a work center');return}
+    const w=byId(DB.workCenters,wc);let h=num($('#sthrs')?$('#sthrs').value:0);if(h<=0)h=1;
+    o.steps=o.steps||[];o.steps.push({id:uid('st'),wc,name:w?w.name:'',item:'',qty:0,hours:h,done:false});
+    o.stepsEdited=true;relayoutSteps(o);persistOrder(o);toast('Step added')}
+  else if(a==='wo-step-up'||a==='wo-step-down'||a==='wo-step-del'){const o=ui.draft.orders;const arr=o.steps||[];const i=+d.i;
+    if(!arr[i]){return}
+    if(a==='wo-step-del')arr.splice(i,1);
+    else{const j=a==='wo-step-up'?i-1:i+1;if(j<0||j>=arr.length)return;const tmp=arr[i];arr[i]=arr[j];arr[j]=tmp}
+    o.steps=arr;o.stepsEdited=true;relayoutSteps(o);persistOrder(o);
+    toast(a==='wo-step-del'?'Step removed':'Step order changed')}
   else if(a==='wo-schedule'||a==='wo-release'||a==='wo-start'||a==='wo-stepdone'){const o=ui.draft.orders;
     if(!o.id||ui.sel.orders==='new'){toast('Save the work order first');return}
     if(a==='wo-schedule'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
@@ -3092,6 +3105,12 @@ document.addEventListener('drop',e=>{
   const c=e.target.closest('[data-drop]');if(!c||!ui.dragging)return;e.preventDefault();c.classList.remove('over');
   const[wc,day]=c.dataset.drop.split('|');const[oid,sid]=ui.dragging.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);
   if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));ui.dragging=null;save();toast('Rescheduled');render()}});
+/* A step's hours change the schedule at once, so the times under it stay true. */
+document.addEventListener('change',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.sth!==undefined){const o=ui.draft.orders;if(!o||!o.steps||!o.steps[+d.sth])return;
+    o.steps[+d.sth].hours=num(t.value);o.stepsEdited=true;relayoutSteps(o);persistOrder(o)}
+});
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
