@@ -537,6 +537,15 @@ function itemNameOnly(name,shade){
     }
     if(!hit)break;
   }
+  /* a colour often appears at the end in its short form ("Carbon Black" written
+     as "black"), so the words of a colour name count as well */
+  const words=[];
+  cands.forEach(c=>String(c).split(/\s+/).forEach(w=>{if(w.length>=3&&!words.some(x=>rkey(x)===rkey(w)))words.push(w)}));
+  words.sort((a,b)=>b.length-a.length);
+  for(const w of words){
+    const re=new RegExp(sep+reEsc(w)+'\\s*$','i');
+    if(re.test(s)){const t=s.replace(re,'').trim();if(t){s=t;break}}
+  }
   /* a colour code left hanging on its own, then any trailing separator */
   const codeRe=new RegExp(sep+'[A-Za-z]{1,3}\\d{3,}\\s*$','i');
   for(let pass=0;pass<3;pass++){
