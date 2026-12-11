@@ -2156,21 +2156,36 @@ function coloursBox(){
   /* The same rule as the yarns list: the recipe opens only for a colour he
      pressed, or for a new one.
      */
-  const cur=(ui.csel!==undefined&&list[ui.csel]!==undefined)?ui.csel:-1;
-  const shade=list[cur]||'';
+  const isNew=!!ui.cnew;
+  const cur=(!isNew&&ui.csel!==undefined&&list[ui.csel]!==undefined)?ui.csel:-1;
+  const shade=isNew?'':(list[cur]||'');
   const rows=list.map((c,i)=>{const r=colourRecipe(c,false);const cu=r&&r.customer?byId(DB.customers,r.customer):null;
     return {id:String(i),name:c,code:r?(r.code||''):'',customer:cu?cu.name:'',custCode:r?(r.custCode||''):'',dyes:r?(r.lines||[]).length:0,
       products:(DB.items||[]).filter(it=>it.type==='Finished product'&&rkey(it.shade)===rkey(c)).length}});
   const cols=[{k:'name',label:'Colour'},{k:'code',label:'Code'},{k:'customer',label:'Customer'},
               {k:'custCode',label:'Customer Code'}];
   if(cur>=0)ui.sel.colours=String(cur);
+  /* A new colour opens a form of its own, the same way a new yarn does: its
+     fields, then Save. The dyes and chemicals come after it is saved. */
+  const newForm=isNew?`<div class="h2">New colour</div>
+    <div class="form">
+      <div class="fld full"><label>Colour *</label><input id="c-name" placeholder="for example ART GREY"></div>
+      <div class="fld"><label>Colour code</label><input id="c-code" placeholder="for example G11001"></div>
+      <div class="fld"><label>Customer who needs it</label><select id="c-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Customer Code</label><input id="c-custcode" placeholder="the code this customer uses for the colour"></div>
+      <div class="fld"><label>Quantities are per 1</label><select id="c-unit">${['kg'].map(u=>`<option value="${u}">${esc(u)}</option>`).join('')}</select></div>
+      <div class="fld full"><label>Notes</label><textarea id="c-notes"></textarea></div>
+    </div>
+    <div class="note">Save the colour first. Its dyes and chemicals are entered on it afterwards, in the recipe.</div>
+    <div class="btns"><button class="btn" data-act="colour-save">Save</button></div>`
+    :'';
   const nameField=shade?`<div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div>`:'';
-  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):'<div class="note">Press + New Colour, then its recipe opens here.</div>';
+  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):(isNew?'':'<div class="note">Press + New Colour, then its recipe opens here.</div>');
   return panel('Colours and their recipes',`<div class="pbody tight">
     <div class="note">A colour carries its own code and its own dye recipe. Press a colour to open it, then enter the dyes and chemicals it takes.</div>
     ${table('colours',cols,rows)}
     <div class="toolbar"><button class="btn" data-act="colour-new">+ New Colour</button><span class="note">${list.length} colour${list.length===1?'':'s'} · click a row to edit</span></div></div>
-    ${cur>=0?`<div class="pbody">${nameField}${recipe}</div>`:''}`);
+    ${(cur>=0||isNew)?`<div class="pbody">${newForm}${nameField}${recipe}</div>`:''}`);
 }
 function viewProducts(){
   return `<div class="cols"><div class="c1">${yarnsBox()}</div><div class="c2">${coloursBox()}</div></div>`;
@@ -2999,7 +3014,22 @@ function onClick(e){
       DB.recipes=(DB.recipes||[]).filter(r=>rkey(r.shade)!==rkey(c));
       ui.csel=undefined;save();render();undoBar('"'+c+'" deleted',snap);
     },{cancel:'Keep it'})}
-  else if(a==='colour-new'){openAddChoice('colours','')}
+  else if(a==='colour-new'){ui.cnew=true;ui.csel=undefined;render()}
+  else if(a==='colour-save'){
+    const name=(($('#c-name')||{}).value||'').trim();
+    if(!name){toast('Type the colour name first');return}
+    if((DB.colours||[]).some(x=>rkey(x)===rkey(name))){toast('That colour is already in the list');return}
+    DB.colours=DB.colours||[];DB.colours.push(name);
+    const r=colourRecipe(name,true);
+    if(r){
+      r.code=(($('#c-code')||{}).value||'').trim();
+      r.customer=(($('#c-customer')||{}).value||'');
+      r.custCode=(($('#c-custcode')||{}).value||'').trim();
+      r.unit=(($('#c-unit')||{}).value||'kg');
+      r.notes=(($('#c-notes')||{}).value||'');
+    }
+    ui.cnew=false;ui.csel=(DB.colours||[]).length-1;
+    save();render();toast('Colour '+name+' saved')}
   else if(a==='item-new'){ui.sel.stock='new';const it=blankItem();
     if(ui.tab==='Products'){it.type='Finished product';it.unit='kg';it.ptype=(DB.productTypes||[])[0]||''}
     ui.draft.stock=it;ui.itab='Details';render()}
