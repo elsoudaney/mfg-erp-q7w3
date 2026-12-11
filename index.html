@@ -3572,7 +3572,10 @@ document.addEventListener('input',e=>{
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
   if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
     if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
-    o[d.f]=t.value}
+    o[d.f]=t.value;
+    /* Choosing the sales order on a finished product changes what the panel
+       shows: the name, the code and the work orders that follow from it. */
+    if(d.f==='soId'){render();return}}
   else if(d.rmonth!==undefined){ui.rmonth=t.value;render();return}
   else if(d.olq!==undefined){ui.draft.orders.lines[+d.olq].qty=num(t.value);return}
   else if(d.oldesc!==undefined){ui.draft.orders.lines[+d.oldesc].desc=t.value;return}
