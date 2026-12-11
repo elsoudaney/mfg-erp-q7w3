@@ -1382,13 +1382,15 @@ function itemDetail(it,isNew){
       ${fld('Opening Stock ('+ucode(stockUnitLabel(it))+')','open',it.open,{type:'number'})}${fld('Reorder Point ('+ucode(stockUnitLabel(it))+')','reorder',it.reorder,{type:'number'})}
       ${isMade(it)?'<div></div><div></div>':`${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}`}
       ${isMade(it)?fld('Material (type and grade)','material',it.material,{opts:DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(x=>[x.id,x.name]),blank:1}):'<div></div>'}
-      ${fld('Colour','shade',it.shade,{opts:shadesList(),blank:1,add:addListButton('colours','shade')})}
+      ${''/* A colour belongs to the product and to its colour record, not to the stock
+        item: it is not shown or edited here. The stored value on items already
+        made stays as it is, so nothing that reads it turns blank. */}
       ${fld('Notes','notes',it.notes,{area:1,full:1})}
     ${packFieldsHtml(it)}</div>`;
   }
   const st=isNew?null:status(it);
   const side=`<div class="h2">${esc(it.name||'New item')}</div><div class="note">${esc([it.code,it.type,it.cat].filter(Boolean).join(' – '))}</div>
-    ${it.recipe?`<div class="note">Recipe <b style="color:var(--acc-t)">${esc(it.recipe)}</b>${it.shade?' · shade '+esc(it.shade):''}</div>`:''}
+    ${it.recipe?`<div class="note">Recipe <b style="color:var(--acc-t)">${esc(it.recipe)}</b></div>`:''}
     ${isMade(it)?`<div class="note">Made here: its route and its components sit on the yarn in <b style="color:var(--acc-t)">Products</b></div>`:''}
     ${st?`<div><span class="tag t-${st}">${st}</span></div>`:''}
     <div class="kpis"><div class="kpi"><b>${qtyFmt(it.open)}</b><span>On hand (${esc(ucode(stockUnitLabel(it)))})</span></div><div class="kpi"><b>${qtyFmt(it.reorder)}</b><span>Reorder point (${esc(ucode(stockUnitLabel(it)))})</span></div></div>
