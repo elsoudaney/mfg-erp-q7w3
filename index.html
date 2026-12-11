@@ -1375,10 +1375,10 @@ function printOrder(o,skip){
       <table style="margin-bottom:12px"><tbody>
         <tr>${cell('Order No.',o.num)}${cell('Status',o.status)}</tr>
         <tr>${cell('Date',fmtD(o.date))}<td></td></tr>
-        <tr>${cell('Customer',p?p.name:'')}${cell('Cone length',o.coneLength)}</tr>
+        <tr>${cell('Customer',p?p.name:'')}${cell('Length (m)',o.coneLength)}</tr>
         <tr><td colspan="2" style="padding:4px 6px;vertical-align:top"><span style="color:#6b6b6b;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase">Edits carried into work orders</span><br><b>${num(o.editCount)||0}</b></td></tr>
       </tbody></table>
-      <table><thead><tr><th>Yarn</th><th>Colour</th><th class="num">Qty (cones)</th><th>Cone length (m)</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>
+      <table><thead><tr><th>Yarn</th><th>Colour</th><th class="num">Qty (cones)</th><th>Length (m)</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>
       ${o.notes?`<div style="margin-top:12px"><b>Notes</b><br>${esc(o.notes)}</div>`:''}`;
     if(!skip)window.print();
     return;
@@ -1394,7 +1394,7 @@ function printOrder(o,skip){
     <div style="display:flex;gap:24px;margin:10px 0">
       <div><b>${o.type==='Purchase Order'?'Supplier':'Customer'}</b><br>${esc(p?p.name:'')}<br>${esc(p&&p.contact?p.contact:'')}<br>${esc(p&&p.phone?p.phone:'')}</div>
       <div><b>Details</b><br>Colour: ${esc(colourLabel(orderShade(o)))}<br>Machine: ${esc(o.machine||'')}${o.fromSales?'<br>From sales order '+esc((byId(DB.orders,o.fromSales)||{}).num||'')+(o.lineGone?' (its line was removed)':(o.fromLine?', line '+o.fromLine:'')):''}${o.fromSales?'<br>Edits carried: '+linkedEditCount(o):''}</div></div>
-    <table><thead><tr><th>Item</th><th>Color</th><th class="num">Qty (cones)</th><th>Cone length (m)</th></tr></thead>
+    <table><thead><tr><th>Item</th><th>Color</th><th class="num">Qty (cones)</th><th>Length (m)</th></tr></thead>
       <tbody>${(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);const yc=lineYC(l);return `<tr><td>${esc(itemNameOnly(it?it.name:'',yc.c||l.shade))}</td><td>${esc(colourLabel(yc.c||l.shade||orderShade(o)))}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('')}</tbody></table>
     ${(o.steps||[]).length?(()=>{const T=stepTimes(o);return `<div style="margin-top:12px"><b>Production steps</b></div><table><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Start</th><th>End</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>${o.steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};return `<tr><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(s.hours).toFixed(2)}</td><td>${s.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`})():''}
     ${o.notes?`<p style="margin-top:12px">${esc(o.notes)}</p>`:''}`;
@@ -1988,7 +1988,7 @@ function orderDetail(o,isNew){
             ${meta('Status',o.status)}
             </div>`}
         </div>
-        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}<th class="num">Qty (cones)</th><th>Cone length (m)</th><th class="nw">Description</th><th></th></tr></thead>
+        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}<th class="num">Qty (cones)</th><th>Length (m)</th><th class="nw">Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th><th>Due</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td><td>${esc(fmtD(w.due))}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
@@ -2388,7 +2388,7 @@ document.addEventListener('input',e=>{
 /* What a list entry is holding up, and the list's plain name, for the delete
    check on the Admin lists. */
 function listName(k){
-  return ({machines:'Machines',coneLengths:'Cone lengths',units:'Units',itemTypes:'Item types',
+  return ({machines:'Machines',coneLengths:'Lengths (m)',units:'Units',itemTypes:'Item types',
     productCats:'Product categories',payMethods:'Payment methods',moneyCats:'Money categories',
     roles:'Roles',colours:'Colours',productTypes:'Yarns',customers:'Customers',suppliers:'Suppliers',
     employees:'People',workCenters:'Work centres'})[k]||k;
@@ -2633,7 +2633,7 @@ function viewAdmin(){
   const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number']];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="h2">Sample data</div><div class="note">Sample Mode keeps the app on the sample dates below, so the demo data stays around a fixed day. Set it to No to use today's real date everywhere.</div><div class="form">${fld('Sample Mode','s:sampleMode',s.sampleMode,{opts:['Yes','No']})}${fld('Sample Anchor','s:sampleAnchor',s.sampleAnchor,{type:'date'})}</div><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
-  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Cone Lengths','coneLengths','Cone length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Machines','machines','The machines an order can be run on. This is what the Machine picker on an order offers.')}</div>${set}${data}`;
+  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Machines','machines','The machines an order can be run on. This is what the Machine picker on an order offers.')}</div>${set}${data}`;
 }
 /* ---------- shell ---------- */
 function render(){
@@ -2921,7 +2921,7 @@ function onClick(e){
       const cn=($('#olcone')||{}).value||'',ds=($('#oldescnew')||{}).value||'';
       const qn=num($('#olqty').value);
       if(!(qn>0)){toast('Enter how many cones');return}
-      if(!cn){toast('Choose the cone length for this line');return}
+      if(!cn){toast('Choose the length for this line');return}
       o.lines.push({item:it.id,yarn:v,shade:sh,qty:qn,unit:'',cone:cn,desc:ds,price:num(it.price)||0});ui.editLine=null;commitOrder();render();return}
     toast('Choose the yarn and the colour of the line');return}
   else if(a==='order-save'){const o=ui.draft.orders;
