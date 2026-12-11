@@ -1287,7 +1287,7 @@ function printOrder(o,skip){
       <div style="margin:0 0 10px"><b>BILL TO</b><br><b>${esc(p?p.name:'')}</b><br>${esc(p&&p.contact?p.contact:'')}${p&&p.phone?'<br>'+esc(p.phone):''}${p&&p.address?'<br>'+esc(p.address):''}</div>
       <table style="margin-bottom:12px"><tbody>
         <tr>${cell('Order No.',o.num)}${cell('Status',o.status)}</tr>
-        <tr>${cell('Date',fmtD(o.date))}${cell('Due',fmtD(o.due))}</tr>
+        <tr>${cell('Date',fmtD(o.date))}<td></td></tr>
         <tr>${cell('Customer',p?p.name:'')}${cell('Cone length',o.coneLength)}</tr>
         <tr><td colspan="2" style="padding:4px 6px;vertical-align:top"><span style="color:#6b6b6b;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase">Edits carried into work orders</span><br><b>${num(o.editCount)||0}</b></td></tr>
       </tbody></table>
@@ -1752,6 +1752,13 @@ function syncFromSales(so){
   }
   return moved;
 }
+/* The actual end is the last day an operation was marked done: one place, the
+   operations, decides it. Nothing to type in. */
+function actualEnd(o){
+  let d='';
+  (o&&o.steps||[]).forEach(s=>{if(s&&s.done&&s.endDay&&String(s.endDay)>d)d=s.endDay});
+  return d;
+}
 /* The count a work order shows is its sales order's count. If that sales order
    is gone, the work order keeps the last number it was given. */
 function linkedEditCount(o){
@@ -1867,9 +1874,12 @@ function orderDetail(o,isNew){
             <div class="docsmall">${esc(p&&p.contact?p.contact:'')} ${esc(p&&p.phone?p.phone:'')}</div>
             <div class="form" style="margin-top:10px">
               ${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
-              ${fld('Date','date',o.date,{type:'date'})}${o.type==='Work Order'
-                ?`<div class="fld"><label>Due (last scheduled day)</label><input value="${esc(fmtD(o.due)||'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Comes from the operations below"></div>`
-                :fld('Due','due',o.due,{type:'date'})}
+              ${o.type==='Work Order'
+                ? `<div class="fld"><label>Receive date</label><input value="${esc(fmtD(o.received||o.date)||'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="The day this work order was created${o.fromSales?' from its sales order':''}; it cannot be typed in"></div>
+              ${fld('Scheduled production start date','date',o.date,{type:'date'})}
+              <div class="fld"><label>Actual end date</label><input value="${esc(actualEnd(o)?fmtD(actualEnd(o)):'not finished')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="The last day an operation was marked done"></div>
+              <div class="fld"><label>Due (last scheduled day)</label><input value="${esc(fmtD(o.due)||'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Comes from the operations below"></div>`
+                : `${fld('Date','date',o.date,{type:'date'})}${isPO?fld('Due','due',o.due,{type:'date'}):''}`}
               ${isPO?'':`${o.type==='Sales Order'?'':`<div class="fld"><label>Colour (comes from the lines)</label><input value="${esc(orderShade(o)||'no colour on the lines yet')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               <div class="fld"><label>Recipe (comes with the colour)</label><input value="${esc(colourRecipe(orderShade(o),false)?((colourRecipe(orderShade(o),false).code||'')+' — '+colourRecipe(orderShade(o),false).shade):'set the colour on a line first')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"></div>
               ${fld('Machine','machine',o.machine,{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}
@@ -2344,7 +2354,6 @@ function salesOrdersBox(){
   const cols=[{k:'num',label:'No',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
     {k:'party',label:'Customer',get:salesPartyOf},
     {k:'stage',label:'Stage',get:pipelineStage},
-    {k:'due',label:'Due',get:o=>shortDay(o.due),nosearch:1},
     {k:'status',label:'Status'}];
   const sel=ui.sel.orders,cur=ui.draft.orders;
   /* A work order opened on the production tab must not follow him here. */
@@ -2825,8 +2834,8 @@ function onClick(e){
     const isPOs=o.type==='Purchase Order';
     if(!(isPOs?o.supplier:o.customer)){toast(isPOs?'Choose the supplier before saving':'Choose the customer before saving');return}
     if(!(o.lines||[]).length){toast('Add at least one line before saving');return}
-    if(!o.date||!o.due){toast('Fill in the date and the due date');return}
-    if(o.due<o.date){toast('The due date cannot be before the date');return}
+    if(!o.date||(o.type!=='Sales Order'&&!o.due)){toast(o.type==='Sales Order'?'Fill in the date':'Fill in the date and the due date');return}
+    if(o.type!=='Sales Order'&&o.due&&o.due<o.date){toast('The due date cannot be before the date');return}
     if(!String(o.num||'').trim())o.num=nextNum(o.type);
     if(DB.orders.some(x=>x.id!==o.id&&String(x.num||'').trim().toLowerCase()===String(o.num).trim().toLowerCase())){toast('Order number '+o.num+' is already used');return}
     /* A line with no quantity schedules nothing and ships nothing. */
@@ -2835,15 +2844,19 @@ function onClick(e){
     if(isPOs&&(o.lines||[]).some(l=>!byId(DB.items,l.item))){toast('Every purchase order line needs a material');return}
     const doSave=()=>{
       ['num','status','yarn','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
-      if(o.type==='Work Order')o.shade=orderShade(o);
+      /* A sales order shows no due date any more. The boards still place a card
+         by a date, so an order without one keeps its own date for that only. */
+      if(o.type==='Sales Order'&&!o.due)o.due=o.date||'';
+      if(o.type==='Work Order'){o.shade=orderShade(o);if(!o.received)o.received=o.date||today()} 
       const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
       if(o.type==='Work Order'){const src=o.fromSales?byId(DB.orders,o.fromSales):null;if(src&&src.customer)o.customer=src.customer;const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(o.status==='Done')(o.steps||[]).forEach(st=>st.done=true)}
       if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
       if(o.type==='Sales Order'){const mv=syncFromSales(o);save();ui.draft.orders=JSON.parse(JSON.stringify(o));clearDirty();render();toast(mv?('Saved, and carried into '+mv+' work order'+(mv===1?'':'s')):'Saved');return}
       ui.draft.orders=JSON.parse(JSON.stringify(o));save();clearDirty();render();toast('Saved');
     };
-    if(o.date<today()||o.due<today()){
-      ask('This order is dated in the past','The date is '+fmtD(o.date)+' and the due date is '+fmtD(o.due)+', and today is '+fmtD(today())+'. It is saved with those dates.','Save anyway',doSave,{safe:true,cancel:'Change the dates'});return}
+    const lateDue=o.type!=='Sales Order'&&o.due&&o.due<today();
+    if(o.date<today()||lateDue){
+      ask('This order is dated in the past',(o.type==='Sales Order'?'The date is '+fmtD(o.date):'The date is '+fmtD(o.date)+' and the due date is '+fmtD(o.due))+', and today is '+fmtD(today())+'. It is saved with those dates.','Save anyway',doSave,{safe:true,cancel:'Change the dates'});return}
     doSave()}
   else if(a==='order-del'){const o=ui.draft.orders;if(!o||!o.id)return;
     const kids=(DB.orders||[]).filter(x=>x.fromSales===o.id).map(x=>x.num);
@@ -2867,7 +2880,7 @@ function onClick(e){
       const w=JSON.parse(JSON.stringify(q));
       w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];
       w.lines=[JSON.parse(JSON.stringify(l))];w.lines[0].unit='';w.lines[0].wo='';
-      w.fromSales=q.id;w.fromLine=idx+1;w.syncCount=num(q.editCount)||0;
+      w.fromSales=q.id;w.fromLine=idx+1;w.syncCount=num(q.editCount)||0;w.received=todayStr();
       w.shade=l.shade||q.shade||'';w.yarn=l.yarn||q.yarn||'';
       const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;
       DB.orders.push(w);l.wo=w.id;made.push(w.num);
