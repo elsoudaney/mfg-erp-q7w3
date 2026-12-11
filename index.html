@@ -2211,7 +2211,7 @@ function orderDetail(o,isNew){
     return `<tr>
       ${nameCells}
       <td class="num">${esc(qtyFmt(num(l.qty)))}</td>
-      <td>${esc(l.cone||o.coneLength||'')}</td>
+      <td>${o.type==='Purchase Order'?esc(ucode(l.unit||(byId(DB.items,l.item)||{}).unit||'')):esc(l.cone||o.coneLength||'')}</td>
       <td>${esc(l.desc||'')}</td>
       <td class="acts">${o.type==='Work Order'?'':`<button class="ic" data-oledit="${i}" title="Edit line">✎</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button>`}</td></tr>`;
   }).join('');
@@ -2280,7 +2280,7 @@ function orderDetail(o,isNew){
             ${meta('Status',o.status)}
             </div>`}
         </div>
-        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}<th class="num">Qty (cones)</th><th>Length (m)</th><th class="nw">Description</th><th></th></tr></thead>
+        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num">Qty</th><th>Unit</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
