@@ -658,6 +658,33 @@ function migrateProductRoutes(){
   DB.settings.productRoutesRev=1;
   return moved>0;
 }
+/* The quality specifications are a table, not a paragraph: property, the value
+   the customer asks for, its unit and a note. Text he typed before the table
+   existed is split into rows once, and a piece that does not split cleanly
+   keeps its whole line as the property so nothing he typed is lost. */
+function splitSpecs(txt){
+  const out=[];
+  String(txt||'').split(/[,;\n]+/).map(s=>s.trim()).filter(Boolean).forEach(piece=>{
+    const m=/^([^0-9]*?)\s*([0-9][0-9.,\-]*\s*(?:[A-Za-z%/][A-Za-z0-9%/._\-]*)?)\s*(.*)$/.exec(piece);
+    if(!m||!String(m[1]||'').trim()){out.push({property:piece,value:'',unit:'',notes:''});return}
+    const prop=String(m[1]).replace(/[\s:\-]+$/,'').trim();
+    const rest=String(m[2]||'').trim(), extra=String(m[3]||'').trim();
+    const um=/^([0-9][0-9.,\-]*)\s*([A-Za-z%/][A-Za-z0-9%/._\-]*)?$/.exec(rest);
+    out.push({property:prop?prop.charAt(0).toUpperCase()+prop.slice(1):piece,
+      value:um?um[1]:rest,unit:um&&um[2]?um[2]:'',notes:extra});
+  });
+  return out;
+}
+function migrateSpecRows(){
+  if(!DB||!DB.settings||DB.settings.specRowsRev>=1)return false;
+  (DB.yarnInfo||[]).forEach(y=>{
+    if((y.specRows||[]).length)return;
+    if(!String(y.specs||'').trim())return;
+    y.specRows=splitSpecs(y.specs);
+  });
+  DB.settings.specRowsRev=1;
+  return true;
+}
 function materialLine(it){
   const lines=productBom(it);
   const own=lines.find(b=>b.id===it.material);
@@ -849,7 +876,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateVOC();migrateSalesDocs();return;
+      DB=d;migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -2127,7 +2154,8 @@ function yarnsBox(){
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
       <div class="fld"><label>Customer who needs it</label><select id="y-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${inf.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Category</label><div class="withadd"><select id="y-cat"><option value=""></option>${(DB.productCats||[]).map(c=>`<option value="${esc(c)}"${inf.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>${addListButton('productCats','cat')}</div></div>
-      <div class="fld full"><label>Quality specifications the customer asks for</label><textarea id="y-specs" placeholder="denier and filaments, tenacity, elongation, oil pick-up, shrinkage…">${esc(inf.specs||'')}</textarea></div>
+      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
+      <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px"><input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>`})()}</div>
       <div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div>
     </div>
     ${isNew?'':(()=>{
@@ -2699,7 +2727,7 @@ function prepareBackup(j){
   let out=null,err='';
   DB=cand;
   try{
-    migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();
+    migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();
     out=DB;
   }catch(e){err=((e&&e.message)||'unknown error')}
   DB=prev;
@@ -2975,7 +3003,6 @@ function onClick(e){
     const inf=yarnInfo(name,true);
     inf.customer=(($('#y-customer')||{}).value||'');
     inf.cat=(($('#y-cat')||{}).value||'');
-    inf.specs=(($('#y-specs')||{}).value||'');
     if($('#y-supply'))inf.supply=(($('#y-supply')||{}).value||'').trim();
     inf.notes=(($('#y-notes')||{}).value||'');
     ui.ynew=false;ui.ysel=DB.productTypes.findIndex(n=>rkey(n)===rkey(name));
@@ -3014,6 +3041,14 @@ function onClick(e){
       DB.recipes=(DB.recipes||[]).filter(r=>rkey(r.shade)!==rkey(c));
       ui.csel=undefined;save();render();undoBar('"'+c+'" deleted',snap);
     },{cancel:'Keep it'})}
+  else if(a==='spec-add'){const p=PR();if(!p)return;
+    const prop=(($('#specp')||{}).value||'').trim();
+    if(!prop){toast('Type the property first');return}
+    p.specRows=p.specRows||[];
+    p.specRows.push({property:prop,value:(($('#specv')||{}).value||'').trim(),unit:(($('#specu')||{}).value||'').trim(),notes:(($('#specn')||{}).value||'').trim()});
+    save();render();toast('Specification added')}
+  else if(d.specdel!==undefined){const p=PR();if(!p||!p.specRows||!p.specRows[+d.specdel])return;
+    p.specRows.splice(+d.specdel,1);save();render()}
   else if(a==='colour-new'){ui.cnew=true;ui.csel=undefined;render()}
   else if(a==='colour-save'){
     const name=(($('#c-name')||{}).value||'').trim();
@@ -3278,6 +3313,12 @@ document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
+  if(d.specp!==undefined||d.specv!==undefined||d.specu!==undefined||d.specn!==undefined){
+    const p=PR();if(!p)return;
+    const k=d.specp!==undefined?'property':d.specv!==undefined?'value':d.specu!==undefined?'unit':'notes';
+    const i=+(d.specp!==undefined?d.specp:d.specv!==undefined?d.specv:d.specu!==undefined?d.specu:d.specn);
+    if(!p.specRows||!p.specRows[i])return;
+    p.specRows[i][k]=e.target.value;save();return}
   if(d.rtwc!==undefined){const p=PR();if(p)p.routing[+d.rtwc].wc=e.target.value;render();return}
   if(d.bomu!==undefined){const p=PR();if(p)p.bom[+d.bomu].unit=e.target.value;render();return}
   if(d.crunit!==undefined){const r=colourRecipe(activeColour(),true);if(r){r.unit=e.target.value;save();render()}return}
