@@ -304,6 +304,11 @@ main{padding:10px}
 .mini{flex-wrap:wrap}
 .mini>select,.mini>input{flex:1 1 44%;min-width:120px}
 .mini>.btn{flex:1 1 100%}
+/* Nothing inside a document may be cut off at phone width: the document's
+   tables wrap their cells instead of scrolling sideways. */
+.doc .scroll{overflow-x:visible}
+.doc table th,.doc table td{white-space:normal;word-break:break-word}
+.doc table{width:100%}
 }
 </style>
 </head>
