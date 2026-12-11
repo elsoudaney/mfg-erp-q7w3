@@ -2246,7 +2246,7 @@ function coloursBox(){
       <div class="fld full"><label>Notes</label><textarea id="c-notes"></textarea></div>
     </div>
     <div class="note">Save the colour first. Its dyes and chemicals are entered on it afterwards, in the recipe.</div>
-    <div class="btns"><button class="btn" data-act="colour-save">Save</button></div>`
+    <div class="btns"><button class="btn" data-act="colour-save">Save</button><button class="btn sec" data-act="colour-cancel">Cancel</button></div>`
     :'';
   const nameField=shade?`<div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn" data-act="colour-save">Save</button><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div>`:'';
   const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):(isNew?'':'<div class="note">Press + New Colour, then its recipe opens here.</div>');
@@ -2526,6 +2526,7 @@ function draftDiffers(){
     if(!q.id){if(String(q.desc||'').trim()||String(q.ref||'').trim()||String(q.checks||'').trim())return 'qms'}
     else{const s=(DB.qmsTests||[]).concat(DB.ncrs||[]).find(x=>x.id===q.id);if(s&&!sameRec(s,q))return 'qms'}
   }
+  if(ui.cnew&&ui.cnewTyped)return 'colour';
   const cd=ui.draft.colour;
   if(cd){const s=(DB.recipes||[]).find(x=>x.id===cd.id);if(s&&!sameRec(s,cd))return 'colour'}
   const v=ui.draft.voc;
@@ -2892,13 +2893,13 @@ function viewProduction(){
 function onClick(e){
   const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso]');
   if(!t)return;const d=t.dataset;
-  if(d.tab){guardThen(()=>{ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render()});return}
+  if(d.tab){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.ynew=false;ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render()});return}
   if(d.ptab){guardThen(()=>{ui.ptab=d.ptab;render()});return}
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
   if(d.act==='notice-hide'){loadNotice=null;render();return}
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
-  if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(id==='colours'){guardThen(()=>{ui.csel=+rid;render()});return}if(id==='yarns'){ui.ynew=false;ui.ysel=+rid;render();return}if(id==='pos'){pick('orders',rid);render();return}
+  if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
     if(id==='sales'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
     if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
       ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();});return}
@@ -3113,7 +3114,8 @@ function onClick(e){
     stored.lines=(d.lines||[]).map(l=>Object.assign({},l));
     ui.draft.colour=JSON.parse(JSON.stringify(stored));
     clearDirty();save();render();toast('Recipe of '+stored.shade+' saved')}
-  else if(a==='colour-new'){ui.cnew=true;ui.csel=undefined;render()}
+  else if(a==='colour-new'){ui.cnew=true;ui.cnewTyped=false;ui.csel=undefined;clearDirty();render()}
+  else if(a==='colour-cancel'){ui.cnew=false;ui.cnewTyped=false;clearDirty();render();toast('New colour closed')}
   else if(a==='colour-save'){
     const name=(($('#c-name')||{}).value||'').trim();
     if(!name){toast('Type the colour name first');return}
@@ -3346,6 +3348,9 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
+  /* Typing in the new-colour form counts as unsaved work, so leaving it asks
+     before the typing is lost. */
+  if(t&&t.id&&/^c-/.test(t.id)&&ui.cnew){ui.cnewTyped=true;markDirty()}
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
   if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
     if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
