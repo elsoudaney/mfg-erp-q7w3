@@ -152,6 +152,9 @@ body.pv #printdoc{display:block}
 .docmeta{flex:0 0 220px;display:flex;flex-direction:column;gap:2px}
 .mrow{display:flex;justify-content:space-between;gap:10px;font-size:12px;border-bottom:1px dotted #a8c2dc;padding:3px 0}
 .mrow span{color:#6b7381}
+/* A document's tables wrap their cells, so they fit the panel at any width
+   instead of hiding a column behind a sideways scroll. */
+.doc table th,.doc table td{white-space:normal;word-break:break-word}
 table.doclines{background:#fff;color:var(--ink)}
 table.doclines th{background:var(--acc);color:#fff}
 table.doclines td{background:#fff;border-bottom:1px solid #e8dcc2}
@@ -307,7 +310,7 @@ main{padding:10px}
 /* Nothing inside a document may be cut off at phone width: the document's
    tables wrap their cells instead of scrolling sideways. */
 .doc .scroll{overflow-x:visible}
-.doc table th,.doc table td{white-space:normal;word-break:break-word;padding:4px 5px;font-size:11px}
+.doc table th,.doc table td{padding:4px 5px;font-size:11px}
 .doc table th{font-size:10px;letter-spacing:0}
 .doc table{width:100%}
 }
