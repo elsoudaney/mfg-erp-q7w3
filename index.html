@@ -2638,9 +2638,9 @@ function stockMovements(it){
     rows.push({date:x.date||'',doc:'Issued to work order '+(x.woNum||''),din:0,dout:num(x.qty),unit:r.unit||it.unit,lot:r.id})});
   (DB.orders||[]).filter(o=>o.type==='Work Order'&&num(o.receivedQty)&&(o.lines||[]).some(l=>l.item===it.id))
     .forEach(o=>{const q=(o.lines||[]).filter(l=>l.item===it.id).reduce((a,l)=>a+num(l.qty),0);
-      rows.push({date:o.receivedOn||o.date||'',doc:'Production '+o.num,din:num(o.receivedQty)||q,dout:0,unit:it.unit,wo:o.id})});
+      rows.push({date:o.receivedOn||o.date||'',doc:'Production '+o.num,din:num(o.receivedQty)||q,dout:0,unit:stockUnitLabel(it),wo:o.id})});
   (DB.deliveries||[]).forEach(d=>{(d.lines||[]).filter(l=>l.item===it.id).forEach(l=>{
-    rows.push({date:d.date||'',doc:'Delivery '+d.num+(l.batch?' · batch '+l.batch:' · no batch behind it'),din:0,dout:num(l.qty),unit:it.unit,dn:d.id})})});
+    rows.push({date:d.date||'',doc:'Delivery '+d.num+(l.batch?' · batch '+l.batch:' · no batch behind it'),din:0,dout:num(l.qty),unit:stockUnitLabel(it),dn:d.id})})});
   return rows.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
 }
 /* What the documents alone add up to. The difference between this and the
