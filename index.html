@@ -3666,7 +3666,7 @@ function docGenStamp(d,r){
 function docGenHead(d,r){
   const s=DB.settings||{};
   const right=d
-    ? `<div class="a4tt">${esc(docTitle(d))}</div><div class="a4cd">${esc(d.code||'')} · REV ${esc(r?r.n:'')} · ${esc(r&&r.effective?'EFFECTIVE '+fmtD(r.effective):(d.issueDate?'ISSUED '+fmtD(d.issueDate):'NOT ISSUED'))}</div>`
+    ? `<div class="a4tt">${esc(docTitle(d))}</div><div class="a4cd">${esc(d.code||'')} · REV ${esc(r?r.n:'')} · ${esc((r&&r.approvalDate)||d.issueDate?'ISSUED '+fmtD((r&&r.approvalDate)||d.issueDate):'NOT ISSUED')}${r&&r.effective?' · EFFECTIVE '+esc(fmtD(r.effective)):''}</div>`
     : `<div class="a4tt">MASTER LIST</div><div class="a4cd">Printed ${esc(fmtD(new Date()))}</div>`;
   return `<div class="a4head"><div class="a4hl">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="a4co">${esc(s.company||'')}</div><div class="a4ad">${esc(s.address||'')}${s.phone?' · '+esc(s.phone):''}</div></div><div class="a4hr">${right}</div></div>`;
 }
