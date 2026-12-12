@@ -54,45 +54,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tabs{display:flex;flex-wrap:wrap;gap:2px;background:var(--panel2);padding:6px 8px 0;border-bottom:1px solid var(--line)}
 .tabs button{appearance:none;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:12px;padding:8px 12px;border-radius:6px 6px 0 0;cursor:pointer;font-family:inherit}
 .tabs button.on{background:var(--acc);color:#fff}
-/* Documents: the picture is the record, so the grid shows the picture itself. */
-/* A locked document field is a fact, not a box: the app draws read-only fields
-   as plain text, so on the dark panel the text has to be light. */
-.fld input[readonly],.fld textarea[readonly],.fld select[disabled]{color:var(--text)!important;opacity:1}
-.docgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.doccell{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer}
-.doccell:hover{border-color:var(--acc)}
-.doccell img{display:block;width:100%;height:160px;object-fit:contain;background:#fff}
-.doccell .dnoimg{height:160px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;text-align:center;padding:8px}
-.doccell .dcap{padding:6px 8px;font-size:11.5px;font-weight:800;color:var(--text);line-height:1.3}
-.doccell .dcap span{display:block;font-weight:600;color:var(--muted);font-size:10px;margin-top:2px}
-.docflag{position:absolute;top:6px;right:6px;background:#7d2620;color:#fff;font-size:9.5px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:4px}
-.docview{background:#fff;border-radius:8px;padding:8px;text-align:center}
-.docview img{display:block;max-width:100%;max-height:70vh;margin:0 auto}
-.docreq{border-left:3px solid var(--amber);background:var(--panel2);border-radius:0 6px 6px 0;padding:7px 10px;margin-bottom:6px;font-size:12.5px}
-.pstamp{margin:10px 0 4px;padding:6px 10px;border-radius:5px;font-weight:800;font-size:11px;letter-spacing:.08em;text-align:center;text-transform:uppercase}
-.pstamp.ok{background:#d8f0df;color:#17633a;border:1px solid #17633a}
-.pstamp.bad{background:#fadcd9;color:#a1271e;border:1px solid #a1271e}
-.psign{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:11.5px;margin:8px 0 2px}
-#printdoc .docpic{display:block;max-width:100%;max-height:230mm;margin:8px auto 0}
-#printdoc .ptext{white-space:pre-wrap;font-size:11.5px;line-height:1.45;margin:2px 0 9px}
-#printdoc .piso{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#555;margin:2px 0 6px;text-align:center}
-#printdoc .plines td.pk{width:34%;vertical-align:top}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
 .form .full{grid-column:1/-1}
 .fld label{display:block;font-size:10.5px;font-weight:800;color:var(--acc-t);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
 .fld input,.fld select,.fld textarea{width:100%;background:var(--cream);color:var(--ink);border:1px solid #8fb0cf;border-radius:5px;padding:7px 8px;font-size:13px;font-family:inherit}
 .fld textarea{min-height:60px;resize:vertical}
-/* A worker's duties are a list, not a note: the box is tall enough to read the
-   whole list back without scrolling it. */
-.fld textarea[data-f="resp"],.fld textarea[data-f="auth"]{min-height:120px}
-/* The tick beside a name means that person's sheet is written; no tick means it
-   is still empty, so no worker is left out of the record. */
-.raon{color:var(--acc-t);font-weight:800;margin-left:6px}
-/* When the list is filtered by an authority, each person carries the line that
-   put them there, so the answer shows its own proof. */
-.whyline{font-size:11px;line-height:1.35;color:var(--muted);font-weight:600;margin-top:3px;white-space:normal}
-.wsrc{color:var(--acc-t);font-size:9px;letter-spacing:.05em;text-transform:uppercase;font-weight:800}
-.toolbar.authbar{border-bottom:1px solid var(--line)}
 .fld select{text-overflow:ellipsis}
 /* A value the user cannot type reads as plain text on the document, not as a
    box: no border, no fill, no shadow. Editable fields keep their boxes. */
@@ -200,10 +166,6 @@ table.rectbl td,table.rectbl th{overflow:hidden;text-overflow:ellipsis}
 #printdoc .pstrip{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0;padding:8px 0;border-bottom:1px solid #d5d5d5}
 #printdoc .pcell span{display:block;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#777;font-weight:700}
 #printdoc .pcell b{font-size:12px}
-#printdoc .h2{color:#000;border-bottom:1px solid #000;margin:16px 0 4px}
-#printdoc .ralist{margin:4px 0 0 18px;padding:0}
-#printdoc .ralist li{margin:3px 0;font-size:12px;line-height:1.45}
-#printdoc .raempty{font-size:11.5px;color:#777;font-style:italic;margin-top:4px}
 #printdoc .pbody2{display:flex;justify-content:space-between;gap:24px;margin:6px 0 14px}
 #printdoc .plabel{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#777;font-weight:700;margin-bottom:3px}
 #printdoc .pparty b{font-size:14px}
@@ -991,7 +953,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
+      DB=d;if(!DB.deliveries)DB.deliveries=[];migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -1365,12 +1327,12 @@ Reports:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
 Products:'<rect x="3" y="4" width="8" height="16" rx="1"/><path d="M14 7h7M14 12h7M14 17h5"/>',
 Recipes:'<path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5"/><circle cx="9" cy="14" r="2"/><path d="M11 14h6"/>',
 QMS:'<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
-Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
-Documents:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M9 12h6M9 16h4"/>'};
+Audit:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><circle cx="11" cy="14" r="3"/><path d="M13.2 16.2L16 19"/>',
+Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
 /* Floor, Orders and Planning are sub-tabs of Production now. A tab saved by an
    older build is folded into the right sub-tab instead of leaving a dead screen. */
 const SUB_TAB={Floor:'Floor',Orders:'Orders',Planning:'Planning',Pipeline:'Orders'};
-const TABS=['Products','Customers','Production','Stock','Suppliers','QMS','Documents','People','Reports','Admin'];
+const TABS=['Products','Customers','Production','Stock','Suppliers','QMS','Audit','People','Reports','Admin'];
 /* The tab's record stays 'Suppliers' (saved screens and links use it); the
    name on the rail is what he reads. */
 const TAB_LABEL={Suppliers:'Purchasing',Customers:'Sales'};
@@ -1405,553 +1367,8 @@ function fld(label,name,val,o={}){
 }
 const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${esc(t)}</div>${b}</section>`;
 
-/* ================= Documents =================
-   ISO 9001:2015, 7.5 Documented information. A paper is identified (code,
-   title, revision, effective date), reviewed and approved by name, and
-   controlled: an approved document is not edited and is never deleted - a
-   change is a new revision, the old one stays in the file marked superseded or
-   obsolete. Papers that come from outside (a supplier's certificate, a
-   calibration certificate) are marked External and controlled the same way.
-   The picture is the record: it is kept as the picture itself and printed as
-   it is. Pictures are far bigger than the rest of the data, so they live in the
-   browser's own image store, one per revision, and only the document's own
-   fields stay with the other records. */
-const DOC_DEPTS=['Products','Sales','Production','Stock','Purchasing','QMS','People','Reports','Admin'];
-const DOC_TYPES=['Quality manual','Policy','Procedure','Process description','Work instruction','Form','Record','External paper','Certificate','Contract','Permit','ID / licence','Invoice','Delivery note','Test report','Drawing','Other'];
-/* The type says what the paper is, and what it is expected to carry: a policy, a
-   manual, a procedure, a work instruction, a form, a record, or a paper that
-   came from outside. A record is evidence; a document is available as
-   documented information. The sections are the ones an auditor looks for, in
-   their order; the standard leaves the content itself to the company. */
-const DOC_KINDS={
-  'Quality manual':{kind:'Document',proc:false,sections:['purpose','scope','resp','defs','related']},
-  'Policy':{kind:'Document',proc:false,sections:['purpose','scope','resp','related']},
-  'Procedure':{kind:'Document',proc:true,sections:['purpose','scope','resp','defs','steps','related','records']},
-  'Process description':{kind:'Document',proc:true,sections:['purpose','scope','resp','defs','steps','related','records']},
-  'Work instruction':{kind:'Document',proc:true,sections:['purpose','scope','resp','steps','related','records']},
-  'Form':{kind:'Record',proc:false,sections:['purpose','related','records']},
-  'Record':{kind:'Record',proc:false,sections:['purpose','related','records']},
-  'Delivery note':{kind:'Record',proc:false,sections:['purpose','related','records']},
-  'Test report':{kind:'Record',proc:false,sections:['purpose','related','records']},
-  'Drawing':{kind:'Document',proc:false,sections:['purpose','scope','related']},
-  'External paper':{kind:'External',proc:false,sections:[]},
-  'Certificate':{kind:'External',proc:false,sections:[]},
-  'Contract':{kind:'External',proc:false,sections:[]},
-  'Permit':{kind:'External',proc:false,sections:[]},
-  'ID / licence':{kind:'External',proc:false,sections:[]},
-  'Invoice':{kind:'External',proc:false,sections:[]},
-  'Other':{kind:'Document',proc:false,sections:['purpose','scope','resp','related']}
-};
-const DOC_SECTIONS=[['purpose','Purpose'],['scope','Scope'],['resp','Responsibilities and authorities'],['defs','Definitions'],['steps','Procedure'],['related','Related documents'],['records','Records produced']];
-const DOC_PROCESS=[['owner','Process owner'],['inputs','Inputs'],['outputs','Outputs'],['receivers','Who receives the output'],['criteria','Criteria and methods (the measure, and how often it is read)'],['resources','Resources'],['risks','Risks and opportunities'],['interaction','Interaction with other processes']];
-const docKind=t=>(DOC_KINDS[t]||DOC_KINDS['Other']).kind;
-const docProc=t=>(DOC_KINDS[t]||DOC_KINDS['Other']).proc;
-const docNeeds=(t,k)=>((DOC_KINDS[t]||DOC_KINDS['Other']).sections||[]).indexOf(k)>=0;
-const docIsoLine=t=>(docKind(t)==='Record'?'Available as evidence of conformity':'Available as documented information')+' — ISO 9001:2026, 7.5';
-const DOC_PREFIX={Products:'PRO',Sales:'SAL',Production:'PRD',Stock:'STK',Purchasing:'PUR',QMS:'QMS',People:'HR',Reports:'RPT',Admin:'ADM'};
-const DOC_STATUSES=['Draft','Approved','Obsolete'];
-let DOCIMG={};
-let docStoreP=null;
-function docStore(){
-  if(docStoreP)return docStoreP;
-  docStoreP=new Promise((res,rej)=>{
-    try{
-      const r=indexedDB.open('mfgerp.docs',1);
-      r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('img'))d.createObjectStore('img')};
-      r.onsuccess=()=>res(r.result);
-      r.onerror=()=>rej(r.error||new Error('no image store'));
-    }catch(e){rej(e)}
-  });
-  return docStoreP;
-}
-function docImgPut(id,url){return docStore().then(d=>new Promise((res,rej)=>{const t=d.transaction('img','readwrite');t.objectStore('img').put(url,id);t.oncomplete=()=>res(true);t.onerror=()=>rej(t.error)}))}
-function docImgDel(id){return docStore().then(d=>new Promise((res,rej)=>{const t=d.transaction('img','readwrite');t.objectStore('img').delete(id);t.oncomplete=()=>res(true);t.onerror=()=>rej(t.error)})).catch(()=>false)}
-function docImgLoadAll(){
-  return docStore().then(d=>new Promise((res,rej)=>{
-    const out={},t=d.transaction('img','readonly'),s=t.objectStore('img'),c=s.openCursor();
-    c.onsuccess=e=>{const cur=e.target.result;if(cur){out[cur.key]=cur.value;cur.continue()}else{DOCIMG=out;res(out)}};
-    c.onerror=()=>rej(c.error);
-  })).catch(()=>DOCIMG);
-}
-/* ---- the shape of a document ----
-   The document holds its identity and its file of revisions; each revision
-   holds what that issue says (title, notes, picture) and who signed it. The
-   current revision is the last one that was approved. */
-const docById=id=>(DB.docs||[]).find(x=>x.id===id);
-const docRevList=d=>(d&&Array.isArray(d.revs))?d.revs:[];
-const docCurRev=d=>{const a=docRevList(d).filter(r=>r.status==='Approved');return a.length?a[a.length-1]:(docRevList(d).slice(-1)[0]||null)};
-const docDraftRev=d=>{const l=docRevList(d);const r=l[l.length-1];return r&&r.status==='Draft'?r:null};
-const docStatus=d=>!d?'':(d.obsolete?'Obsolete':(docRevList(d).some(r=>r.status==='Approved')?'Approved':'Draft'));
-const docTitle=d=>{const r=docCurRev(d);return (r&&r.title)||''};
-const docDepts=d=>{const l=[d.dept].concat(d.dist||[]).filter(Boolean);return l.filter((x,i)=>l.indexOf(x)===i)};
-const docShownIn=(d,dep)=>!dep||docDepts(d).indexOf(dep)>=0;
-const docsOf=dept=>(DB.docs||[]).filter(d=>docShownIn(d,dept));
-const docReqsOpen=dept=>(DB.docReqs||[]).filter(x=>x.status==='Requested'&&(!dept||x.dept===dept));
-const docReqById=id=>(DB.docReqs||[]).find(x=>x.id===id);
-const docDays=dt=>{if(!dt)return null;const a=new Date(dt+'T00:00:00'),b=new Date(today()+'T00:00:00');if(isNaN(a)||isNaN(b))return null;return Math.round((a-b)/86400000)};
-const docReviewState=d=>{const n=docDays(d.reviewDue);return n===null?'':(n<0?'overdue':(n<=30?'due':'ok'))};
-const docRetentionUntil=d=>{const r=docCurRev(d),y=num(d.retentionYears);if(!y||!r||!r.effective)return '';const dt=new Date(r.effective+'T00:00:00');if(isNaN(dt))return '';dt.setFullYear(dt.getFullYear()+y);return ymd(dt)};
-function docSub(dept){const s=ui.dsub||(ui.dsub={});return s[dept]||''}
-function docSubSet(dept,v){const s=ui.dsub||(ui.dsub={});s[dept]=v}
-function nextDocCode(dept){
-  const pre=DOC_PREFIX[dept]||'DOC';
-  const used=(DB.docs||[]).map(d=>String(d.code||'')).filter(c=>c.indexOf(pre+'-')===0).map(c=>num(String(c).replace(/\D/g,'')));
-  const n=(used.length?Math.max.apply(null,used):0)+1;
-  return pre+'-'+String(n).padStart(3,'0');
-}
-const docChip=d=>{const s=docStatus(d);
-  const cls=s==='Approved'?'t-OK':s==='Draft'?'t-EXPIRING':'t-SHORT';
-  return `<span class="tag ${cls}">${esc(s)}</span>`};
-/* A picture taken with a phone is bigger than a sheet of paper needs: it is
-   scaled down once, on the way in, and kept as a JPEG. */
-function docShrink(file,cb){
-  const fr=new FileReader();
-  fr.onerror=()=>toast('That file could not be read');
-  fr.onload=()=>{
-    const im=new Image();
-    im.onerror=()=>toast('That file is not a picture');
-    im.onload=()=>{
-      const k=Math.min(1,1600/Math.max(im.width,im.height));
-      const c=document.createElement('canvas');
-      c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
-      const x=c.getContext('2d');
-      x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
-      cb(c.toDataURL('image/jpeg',0.85),c.width,c.height);
-    };
-    im.src=fr.result;
-  };
-  fr.readAsDataURL(file);
-}
-/* Records saved before the ISO control existed keep their picture and their
-   place in the app: they become revision 00, in circulation as they already
-   were, and the screen asks for the names that were never written. */
-function migrateDocsISO(){
-  if(!DB||!DB.settings)return false;
-  if(!Array.isArray(DB.docs))DB.docs=[];
-  if(!Array.isArray(DB.docReqs))DB.docReqs=[];
-  let did=false;
-  DB.docs.forEach(d=>{
-    if(!d||Array.isArray(d.revs)&&d.revs.length)return;
-    if(!d.code)d.code=nextDocCode(d.dept);
-    if(!d.category)d.category='Internal';
-    if(!Array.isArray(d.dist))d.dist=[];
-    d.revs=[{n:'00',date:d.date||d.added||today(),title:d.title||'',notes:d.notes||'',
-      change:'Recorded before the ISO control was added',preparedBy:'',reviewedBy:'',approvedBy:'',
-      approvalDate:'',effective:d.date||'',imgKey:d.id,status:'Approved',legacy:true}];
-    did=true;
-  });
-  return did;
-}
-/* ---- fields ---- */
-const docField=(label,name,val,o={})=>{
-  o=o||{};
-  let inp;
-  if(o.opts)inp=`<select data-docf="${name}"${o.ro?' disabled':''}>${o.opts.map(x=>`<option value="${esc(x)}"${String(x)===String(val)?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
-  else if(o.area)inp=`<textarea data-docf="${name}"${o.ro?' readonly':''}>${esc(val||'')}</textarea>`;
-  else inp=`<input data-docf="${name}" type="${o.type||'text'}" value="${esc(val||'')}"${o.ro?' readonly':''}>`;
-  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
-};
-const docFieldRev=(label,name,val,o={})=>{
-  o=o||{};
-  let inp;
-  if(o.opts)inp=`<select data-docv="${name}"${o.ro?' disabled':''}>${o.opts.map(x=>`<option value="${esc(x)}"${String(x)===String(val)?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
-  else if(o.area)inp=`<textarea data-docv="${name}" rows="${o.rows||3}"${o.ro?' readonly':''}>${esc(val||'')}</textarea>`;
-  else inp=`<input data-docv="${name}" type="${o.type||'text'}" value="${esc(val||'')}"${o.ro?' readonly':''}>`;
-  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
-};
-/* ---- a department's Documents tab: the approved papers of that department,
-   printed as they are. Nothing is edited here. ---- */
-function deptDocs(dept){
-  const peek=ui.docOpen?docById(ui.docOpen):null;
-  if(peek&&docShownIn(peek,dept))return docViewer(peek);
-  const all=docsOf(dept);
-  const live=all.filter(d=>docStatus(d)==='Approved');
-  const old=all.filter(d=>docStatus(d)!=='Approved');
-  const reqs=docReqsOpen(dept);
-  const drafting=ui.docReqDraft&&ui.docReqDraft.dept===dept;
-  const cell=d=>{
-    const r=docCurRev(d),st=docStatus(d),img=r&&r.imgKey?DOCIMG[r.imgKey]:'';
-    return `<div class="doccell" data-act="doc-open" data-doc="${d.id}" title="${esc((d.code||'')+' · '+docTitle(d))}">
-      ${img?`<img src="${img}" alt="">`:'<div class="dnoimg">the picture is not in this browser</div>'}
-      ${st!=='Approved'?`<div class="docflag">${esc(st==='Obsolete'?'OBSOLETE':'NOT APPROVED')}</div>`:''}
-      <div class="dcap">${esc(d.code||'')} · ${esc(docTitle(d))}<span>Rev ${esc(r?r.n:'')}${r&&r.effective?' · '+esc(fmtD(r.effective)):''}${d.reviewDue?' · review '+esc(fmtD(d.reviewDue)):''}</span></div></div>`;
-  };
-  const head=`<div class="toolbar" style="border:0;padding:0;background:transparent">
-      <button class="btn" data-act="docreq-new" data-dept="${esc(dept)}">+ Request a new document</button>
-      <span class="note">${live.length} document${live.length===1?'':'s'} in circulation${reqs.length?' · '+reqs.length+' requested':''} · press a picture to print it</span></div>`;
-  const reqHtml=reqs.length?`<div class="note" style="color:var(--amber);font-weight:800">${reqs.length} document${reqs.length===1?'':'s'} requested for this department and not here yet — the list is under Documents, in Document requests.</div>`:'';
-  const grid=live.length?`<div class="docgrid">${live.map(cell).join('')}</div>`
-    :`<div class="empty">No approved ${esc(dept)} document yet.</div>`;
-  const oldBlock=old.length?`<div class="mini" style="margin-top:4px"><button class="btn sec" data-act="doc-old" data-dept="${esc(dept)}">${ui.docShowOld?'Hide':'Show'} drafts, superseded and obsolete (${old.length})</button></div>
-    ${ui.docShowOld?`<div class="docgrid" style="margin-top:8px">${old.map(cell).join('')}</div>`:''}`:'';
-  return `<section class="panel"><div class="phead">${esc(dept)} documents</div><div class="pbody">
-    ${head}${drafting?docReqForm():''}${reqHtml}${grid}${oldBlock}</div></section>`;
-}
-/* One document, as large as the screen allows, with Print as the only thing you
-   can do to it. */
-function docViewer(d){
-  const r=docCurRev(d),img=r&&r.imgKey?DOCIMG[r.imgKey]:'';
-  return `<section class="panel"><div class="phead">${esc(d.code||'')} · ${esc(docTitle(d))} · Rev ${esc(r?r.n:'')}</div>
-    <div class="toolbar"><button class="btn" data-act="doc-print" data-doc="${d.id}">Print</button>
-      <button class="btn sec" data-act="doc-close">Close</button>
-      <span class="note">${docChip(d)}${r&&r.effective?' · effective '+esc(fmtD(r.effective)):''}${d.reviewDue?' · review due '+esc(fmtD(d.reviewDue)):''}</span></div>
-    <div class="pbody">${img?`<div class="docview"><img src="${img}" alt=""></div>`:'<div class="empty">The picture of this document is not in this browser.</div>'}</div></section>`;
-}
-function docReqForm(){
-  const r=ui.docReqDraft||{};
-  return `<div class="panel" style="border:1px solid var(--acc)"><div class="phead">Request a document</div><div class="pbody">
-    <div class="form">
-      <div class="fld full"><label>Which document is needed *</label><input data-docrf="title" value="${esc(r.title||'')}" placeholder="for example the supplier's tax card"></div>
-      <div class="fld"><label>Department</label><select data-docrf="dept">${DOC_DEPTS.map(x=>`<option value="${x}"${r.dept===x?' selected':''}>${x}</option>`).join('')}</select></div>
-      <div class="fld"><label>Asked from</label><input data-docrf="who" value="${esc(r.who||'')}" placeholder="who keeps this paper"></div>
-      <div class="fld"><label>Needed by</label><input data-docrf="needBy" type="date" value="${esc(r.needBy||'')}"></div>
-      <div class="fld full"><label>Notes</label><textarea data-docrf="notes">${esc(r.notes||'')}</textarea></div>
-    </div>
-    <div class="btns"><button class="btn" data-act="docreq-save">Save the request</button><button class="btn sec" data-act="docreq-cancel">Cancel</button></div>
-    <div class="note">The request sits in Document requests on the Documents tab, with a slip you can print and hand to whoever keeps the paper. Nothing leaves the app on its own.</div>
-  </div></div>`;
-}
-/* ---- printing: the paper as it is, stamped with its revision and whether it
-   may be used ---- */
-function docPrintBand(d,r){
-  const st=docStatus(d);
-  if(st==='Obsolete')return `<div class="pstamp bad">OBSOLETE${d.obsolete&&d.obsolete.date?' from '+esc(fmtD(d.obsolete.date)):''} — NOT FOR USE</div>`;
-  if(!r||r.status==='Superseded')return `<div class="pstamp bad">SUPERSEDED — NOT FOR USE</div>`;
-  if(r.status!=='Approved')return `<div class="pstamp bad">DRAFT — NOT APPROVED — NOT FOR USE</div>`;
-  return `<div class="pstamp ok">CONTROLLED COPY · REV ${esc(r.n)}${r.effective?' · EFFECTIVE '+esc(fmtD(r.effective)):''}</div>`;
-}
-function printDocImage(d,revN){
-  if(!d)return;
-  const r=revN?docRevList(d).find(x=>x.n===revN):docCurRev(d);
-  const img=r&&r.imgKey?DOCIMG[r.imgKey]:'';
-  if(!img)return toast('The picture of this revision is not in this browser');
-  const s=DB.settings;
-  const rows=docRevList(d).slice().reverse().map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(x.change||'')}</td><td>${esc(x.preparedBy||'')}</td><td>${esc(x.approvedBy||'')}</td><td>${esc(x.approvalDate?fmtD(x.approvalDate):'')}</td><td>${esc(x.status)}</td></tr>`).join('');
-  const secs=DOC_SECTIONS.filter(([k])=>String((r&&r[k])||'').trim())
-    .map(([k,label])=>`<div class="psec">${esc(label)}</div><div class="ptext">${esc(r[k])}</div>`).join('');
-  const procRows=DOC_PROCESS.filter(([k])=>String((r&&r[k])||'').trim())
-    .map(([k,label])=>`<tr><td class="pk"><b>${esc(label)}</b></td><td>${esc(r[k])}</td></tr>`).join('');
-  const procBlock=procRows?`<div class="psec">The process</div><table class="plines"><tbody>${procRows}</tbody></table>`:'';
-  $('#printdoc').innerHTML=`<div class="phead2">
-      <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div>
-        <div class="paddr">${esc(s.address||'')}</div>
-        <div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
-      <div class="pright"><div class="ptitle">${esc(String(d.type||'DOCUMENT').toUpperCase())}</div><div class="pnum">${esc(d.code||'')} · REV ${esc(r?r.n:'')}</div></div></div>
-    ${docPrintBand(d,r)}
-    <div class="piso">${esc(docIsoLine(d.type))}</div>
-    <div class="pstrip">
-      <div class="pcell"><span>Document</span><b>${esc((r&&r.title)||'')}</b></div>
-      <div class="pcell"><span>Code</span><b>${esc(d.code||'')}</b></div>
-      <div class="pcell"><span>Revision</span><b>${esc(r?r.n:'')}</b></div>
-      <div class="pcell"><span>Effective</span><b>${esc(r&&r.effective?fmtD(r.effective):'—')}</b></div>
-      <div class="pcell"><span>Department</span><b>${esc((d.dept||'')+(d.dist&&d.dist.length?' · '+d.dist.join(', '):''))}</b></div>
-      <div class="pcell"><span>Origin</span><b>${esc(d.category||'Internal')}${d.issuer?' · '+esc(d.issuer):''}</b></div>
-      <div class="pcell"><span>Retention</span><b>${esc(d.retentionYears?d.retentionYears+' years':'')}${docRetentionUntil(d)?' · until '+esc(fmtD(docRetentionUntil(d))):''}</b></div>
-      <div class="pcell"><span>Review due</span><b>${esc(d.reviewDue?fmtD(d.reviewDue):'—')}</b></div>
-    </div>
-    <div class="psign"><div>Prepared by: <b>${esc(r&&r.preparedBy?r.preparedBy:'')}</b></div><div>Reviewed by: <b>${esc(r&&r.reviewedBy?r.reviewedBy:'')}</b></div><div>Approved by: <b>${esc(r&&r.approvedBy?r.approvedBy:'')}</b>${r&&r.approvalDate?' · '+esc(fmtD(r.approvalDate)):''}</div></div>
-    ${secs}${procBlock}
-    <img class="docpic" src="${img}" alt="">
-    <div class="psec">Revision history</div>
-    <table class="plines"><thead><tr><th>Rev</th><th>Date</th><th>What changed</th><th>Prepared</th><th>Approved</th><th>Approval date</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7">No revisions</td></tr>'}</tbody></table>
-    <div class="pfoot"><span>${esc(s.company)}</span><span>${esc(d.code||'')} · Rev ${esc(r?r.n:'')}</span><span>Printed ${esc(fmtD(new Date()))} — uncontrolled: check the current revision before use</span></div>`;
-  window.print();
-}
-
-function printDocReq(r){
-  if(!r)return;
-  const s=DB.settings;
-  $('#printdoc').innerHTML=`<div class="phead2">
-      <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div>
-        <div class="paddr">${esc(s.address||'')}</div>
-        <div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
-      <div class="pright"><div class="ptitle">DOCUMENT REQUEST</div><div class="pnum">${esc(r.dept)}</div></div></div>
-    <div class="pstrip"><div class="pcell"><span>Requested on</span><b>${esc(fmtD(r.added))}</b></div>
-      ${r.needBy?`<div class="pcell"><span>Needed by</span><b>${esc(fmtD(r.needBy))}</b></div>`:''}
-      ${r.who?`<div class="pcell"><span>Asked from</span><b>${esc(r.who)}</b></div>`:''}</div>
-    <table class="plines"><thead><tr><th>Document requested</th><th>Notes</th></tr></thead><tbody>
-      <tr><td>${esc(r.title)}</td><td>${esc(r.notes||'')}</td></tr></tbody></table>
-    <div class="paddr" style="margin-top:14px">Please hand the ${esc(r.dept)} department a clear copy or a photo of this document.</div>
-    <div style="margin-top:30px;display:flex;gap:40px;font-size:11.5px"><div>Requested by ____________________</div><div>Received by ______________________</div></div>`;
-  window.print();
-}
-/* ---- the Documents tab: the controlled file, and the requests ---- */
-function viewDocuments(){
-  return docManagerBox()+`<div style="margin-top:12px">${docRequestsBox()}</div>`;
-}
-function docManagerBox(){
-  const cur=ui.docDraft;
-  const f=ui.docDept||'', sf=ui.docStat||'All';
-  const cols=[{k:'code',label:'Code'},
-    {k:'title',label:'Document',get:d=>docTitle(d)},
-    {k:'dept',label:'Department'},
-    {k:'type',label:'Type'},
-    {k:'rev',label:'Rev',get:d=>{const r=docCurRev(d);return r?r.n:''}},
-    {k:'st',label:'Status',get:d=>docStatus(d),html:d=>docChip(d)},
-    {k:'eff',label:'Effective',get:d=>{const r=docCurRev(d);return (r&&r.effective)||''},fmt:fmtD},
-    {k:'revd',label:'Review due',get:d=>d.reviewDue||'',html:d=>{
-      const s=docReviewState(d);
-      if(!d.reviewDue)return '—';
-      return `<span style="${s==='overdue'?'color:#ff9a90;font-weight:800':s==='due'?'color:var(--amber);font-weight:800':''}">${esc(fmtD(d.reviewDue))}${s==='overdue'?' · overdue':s==='due'?' · due':''}</span>`}}];
-  const rows=docsOf(null).filter(d=>!f||docShownIn(d,f)).filter(d=>sf==='All'||docStatus(d)===sf);
-  const left=panel('Controlled documents',`<div class="pbody tight">
-    <div class="toolbar"><span class="lbl">Department</span><select data-docdept="1"><option value="">All</option>${DOC_DEPTS.map(x=>`<option value="${x}"${f===x?' selected':''}>${x}</option>`).join('')}</select>
-      <span class="lbl">Status</span><select data-docstat="1">${['All'].concat(DOC_STATUSES).map(x=>`<option value="${x}"${sf===x?' selected':''}>${x}</option>`).join('')}</select>
-      <span class="note">${rows.length} document${rows.length===1?'':'s'}</span></div>
-    ${(!rows.length&&!f&&sf==='All')?'<div class="empty">No document yet. Press New document and choose its picture.</div>':table('docs',cols,rows)}
-    <div class="toolbar"><button class="btn" data-act="doc-new">+ New document</button><span class="note">A document is its picture, plus the code, revision and the names that approved it.</span></div></div>`);
-  const right=cur?docDetail(cur):panel('Document','<div class="empty">Select a document, or press New document</div>');
-  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
-}
-/* ---- the document panel ---- */
-function docDetail(d){
-  const st=docStatus(d), dr=docDraftRev(d), r=dr||docCurRev(d);
-  const isNew=!!d.__new, open=!!dr;
-  const img=r&&r.imgKey?DOCIMG[r.imgKey]:'';
-  const ro=!open;
-  const kind=docKind(d.type), proc=docProc(d.type);
-  const panes=['Details','Content'].concat(proc?['Process']:[]).concat(['Picture & history']);
-  let pane=ui.docPane||'Details';
-  if(panes.indexOf(pane)<0)pane='Details';
-  const locked=ro?`<div class="note" style="color:var(--amber);font-weight:800">${st==='Obsolete'?'Obsolete — kept for the record, not for use.':'Approved and in circulation. The fields are locked: open a new revision to change them.'}</div>`:'';
-  const acts=`<div class="toolbar">
-      ${open?`<button class="btn" data-act="doc-save">Save</button>`:''}
-      ${open?`<button class="btn" data-act="doc-approve">Approve Rev ${esc(r?r.n:'')}</button>`:`<button class="btn sec" data-act="doc-newrev" data-doc="${d.id}">New revision</button>`}
-      ${st==='Approved'?`<button class="btn sec" data-act="doc-obsolete" data-doc="${d.id}">Mark obsolete</button>`:''}
-      ${!isNew?`<button class="btn sec" data-act="doc-print" data-doc="${d.id}">Print</button>`:''}
-      ${st==='Draft'&&!isNew?`<button class="btn del" data-act="doc-del" data-doc="${d.id}">Delete</button>`:''}
-      <button class="btn sec" data-act="doc-close">Close</button></div>`;
-  const tabs=`<div class="tabs">${panes.map(x=>`<button data-act="doc-pane" data-pane="${esc(x)}" class="${pane===x?'on':''}">${esc(x)}</button>`).join('')}</div>`;
-  const legacy=r&&r.legacy?`<div class="note" style="color:var(--amber);font-weight:800">Recorded before the ISO control: who prepared, reviewed and approved this is not written. Open a revision, fill the three names and approve it.</div>`:'';
-  let body='';
-  if(pane==='Details'){
-    body=`${docField('Document code *','code',d.code,{req:1,ro})}
-      ${docField('Type','type',d.type,{opts:DOC_TYPES,ro})}
-      <div class="note full">${kind==='Record'?'A record: kept as evidence, not rewritten.':kind==='External'?'A paper that came from outside: record who issued it, then accept it here.':'A document: available as documented information.'}</div>
-      ${docFieldRev('Title *','title',r?r.title:'',{req:1,full:1,ro})}
-      ${docField('Department','dept',d.dept,{opts:DOC_DEPTS})}
-      ${docField('Origin','category',d.category||'Internal',{opts:['Internal','External']})}
-      ${docField('Issued by (external papers)','issuer',d.issuer)}
-      ${docField('Their reference','ref',d.ref,{ro})}
-      ${isNew&&docReqsOpen().length?`<div class="fld"><label>Answers a request</label><select data-docreqsel="1"><option value=""></option>${docReqsOpen().map(q=>`<option value="${q.id}"${d.__req===q.id?' selected':''}>${esc(q.dept)} — ${esc(q.title)}</option>`).join('')}</select></div>`:''}
-      <div class="fld full"><label>Distribution — other departments that hold it</label>
-        <div class="mini">${DOC_DEPTS.filter(x=>x!==d.dept).map(x=>`<button class="btn ${((d.dist||[]).indexOf(x)>=0)?'':'sec'}" style="padding:5px 10px;font-size:11px" data-act="doc-dist" data-dep="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
-      ${docField('Retention (years)','retentionYears',d.retentionYears,{type:'number'})}
-      <div class="note full">IATF 16949 asks for at least the product's active life plus one calendar year, unless the customer or a regulator asks for longer.</div>
-      ${docField('Review due','reviewDue',d.reviewDue,{type:'date'})}
-      ${docFieldRev('Revision','n',r?r.n:'',{ro:true})}
-      ${docFieldRev('Revision date','date',r?r.date:'',{type:'date',ro:true})}
-      ${docFieldRev('Effective date *','effective',r?r.effective:'',{type:'date',ro})}
-      ${docFieldRev('What changed in this revision','change',r?r.change:'',{area:1,rows:2,full:1,ro})}
-      ${docFieldRev('Prepared by *','preparedBy',r?r.preparedBy:'',{ro})}
-      ${docFieldRev('Reviewed by *','reviewedBy',r?r.reviewedBy:'',{ro})}
-      ${docFieldRev('Approved by *','approvedBy',r?r.approvedBy:'',{ro})}
-      ${docFieldRev('Approval date','approvalDate',r?r.approvalDate:'',{type:'date',ro})}
-      ${docFieldRev('Notes','notes',r?r.notes:'',{area:1,rows:2,full:1,ro})}`;
-  }else if(pane==='Content'){
-    body=`<div class="note">The sections in the order an auditor expects them. The ones marked * are the ones a ${esc((d.type||'document').toLowerCase())} usually carries; the rest can stay empty.</div>
-      ${DOC_SECTIONS.map(([k,label])=>docFieldRev(label+(docNeeds(d.type,k)?' *':''),k,r?r[k]:'',{area:1,rows:4,full:1,ro})).join('')}`;
-  }else if(pane==='Process'){
-    body=`<div class="note">A process document shows the process itself: who owns it, what goes in and comes out, who takes the output, how it is measured and how often, what it needs, what can go wrong, and how it meets the other processes.</div>
-      ${DOC_PROCESS.map(([k,label])=>docFieldRev(label,k,r?r[k]:'',{area:1,rows:3,full:1,ro})).join('')}`;
-  }else{
-    const hist=docRevList(d).slice().reverse().map(x=>`<tr class="${x===r?'sel':''}">
-        <td>${esc(x.n)}</td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(x.change||'')}</td>
-        <td>${esc(x.preparedBy||'')}</td><td>${esc(x.approvedBy||'')}</td>
-        <td><span class="tag t-${x.status==='Approved'?'OK':x.status==='Draft'?'EXPIRING':'SHORT'}">${esc(x.status)}</span></td>
-        <td>${x.imgKey&&DOCIMG[x.imgKey]?`<button class="btn sec" data-act="doc-print-rev" data-doc="${d.id}" data-rev="${esc(x.n)}">Print</button>`:''}</td></tr>`).join('');
-    const obsForm=ui.docObsoleteForm?`<div class="panel" style="border:1px solid #7d2620"><div class="phead">Mark obsolete</div><div class="pbody">
-        <div class="form"><div class="fld full"><label>Why is it obsolete? *</label><input data-doco="reason" value="${esc(ui.docObsoleteForm.reason||'')}" placeholder="for example replaced by QMS-004 Rev 02"></div>
-          <div class="fld"><label>By</label><input data-doco="by" value="${esc(ui.docObsoleteForm.by||'')}"></div>
-          <div class="fld"><label>Date</label><input data-doco="date" type="date" value="${esc(ui.docObsoleteForm.date||today())}"></div></div>
-        <div class="btns"><button class="btn del" data-act="doc-obsolete-yes" data-doc="${d.id}">Mark obsolete</button><button class="btn sec" data-act="doc-obsolete-no">Cancel</button></div>
-        <div class="note">The document and its picture stay in the file, marked obsolete, so an auditor can still see it. Nothing is deleted.</div></div></div>`:'';
-    body=`<div class="mini">
-        ${open?`<button class="btn sec" data-act="doc-pick">${img?'Replace the picture':'Choose the picture'}</button>`:''}
-        ${open&&docRevList(d).length>1?`<button class="btn sec" data-act="doc-copyimg">Use the picture of the previous revision</button>`:''}
-        <span class="note">${img?'The picture of this revision is here.':'The picture is the document: a photo or a scan.'}</span></div>
-      ${img?`<div class="docview"><img src="${img}" alt=""></div>`:''}
-      ${obsForm}
-      <div class="h2">Revision history</div>
-      <div class="scroll"><table><thead><tr><th>Rev</th><th>Date</th><th>What changed</th><th>Prepared</th><th>Approved</th><th>Status</th><th></th></tr></thead><tbody>${hist||'<tr><td colspan="7" style="text-align:center;padding:10px">No revision yet</td></tr>'}</tbody></table></div>
-      ${d.obsolete?`<div class="note">Obsolete from ${esc(fmtD(d.obsolete.date))}${d.obsolete.by?' by '+esc(d.obsolete.by):''}: ${esc(d.obsolete.reason||'')}</div>`:''}`;
-  }
-  return `<section class="panel"><div class="phead">${isNew?'New document':esc(d.code||'')+' · '+esc(docTitle(d))}</div>
-    ${acts}${tabs}
-    <div class="pbody">${locked}${legacy}${pane==='Picture & history'?body:'<div class="form">'+body+'</div>'}</div></section>`;
-}
-
-function docCommit(d){
-  const rec=JSON.parse(JSON.stringify(d));
-  delete rec.__new;delete rec.__req;
-  DB.docs=DB.docs||[];
-  const i=DB.docs.findIndex(x=>x.id===rec.id);
-  if(i>=0)DB.docs[i]=rec;else DB.docs.push(rec);
-  save();
-  ui.docDraft=JSON.parse(JSON.stringify(rec));
-  ui.sel.docs=rec.id;
-  return rec;
-}
-function docSave(){
-  const d=ui.docDraft;
-  if(!d)return;
-  const r=docDraftRev(d);
-  if(!r)return toast('Open a revision to change this document');
-  const title=String(r.title||'').trim();
-  if(!title)return toast('Give the document a title');
-  if(!d.dept)return toast('Choose the department');
-  if(!r.effective)return toast('Set the effective date of this revision');
-  const img=r.imgKey?DOCIMG[r.imgKey]:'';
-  if(!img)return toast('Choose the picture of this revision');
-  /* The picture goes into the browser's image store as soon as it is chosen;
-     this writes it again so a document never points at a picture that exists
-     only in memory. */
-  docImgPut(r.imgKey,img).catch(()=>{});
-  if(!String(d.code||'').trim())d.code=nextDocCode(d.dept);
-  d.retentionYears=num(d.retentionYears);
-  d.added=d.added||today();
-  const reqId=d.__req;
-  const rec=docCommit(d);
-  if(reqId){const q=docReqById(reqId);if(q){q.status='Received';q.docId=rec.id;q.receivedOn=today()}}
-  save();render();toast('Saved');
-}
-function docRequestsBox(){
-  const all=(DB.docReqs||[]).slice().sort((a,b)=>String(b.added||'').localeCompare(String(a.added||'')));
-  const open=all.filter(r=>r.status==='Requested');
-  const cols=[{k:'title',label:'Document'},{k:'dept',label:'Department'},{k:'who',label:'Asked from'},
-    {k:'added',label:'Requested',fmt:fmtD},{k:'needBy',label:'Needed by',fmt:fmtD},
-    {k:'status',label:'Status',html:r=>`<span class="tag t-${r.status==='Requested'?'EXPIRING':r.status==='Received'?'OK':'SHORT'}">${esc(r.status)}</span>`},
-    {k:'go',label:'Action',nosearch:1,html:r=>r.status==='Requested'?`<button class="btn sec" data-act="docreq-answer" data-req="${r.id}">Add the document</button> <button class="btn sec" data-act="docreq-slip" data-req="${r.id}">Slip</button> <button class="btn sec" data-act="docreq-drop" data-req="${r.id}">✕</button>`:(r.docId&&docById(r.docId)?`<button class="btn sec" data-act="doc-open2" data-doc="${r.docId}">Open</button>`:'')}];
-  const form=ui.docReqDraft&&!ui.docReqDraft.dept?docReqForm():'';
-  return `<section class="panel"><div class="phead">Document requests — ${open.length} still missing</div><div class="pbody">
-      <div class="toolbar" style="border:0;padding:0;background:transparent"><button class="btn" data-act="docreq-new">+ Request a new document</button><span class="note">Every request, from any department, lands in this list until its paper arrives.</span></div>
-      ${form}
-      ${table('docreqs',cols,all)}
-    </div></section>`;
-}
-function docAct(a,d){
-  const draft=ui.docDraft;
-  if(a==='doc-new'){
-    const dep=ui.docDept||DOC_DEPTS[0];
-    ui.docOpen=null;
-    ui.docDraft={__new:true,id:uid('doc'),code:nextDocCode(dep),dept:dep,dist:[],category:'Internal',type:DOC_TYPES[0],ref:'',issuer:'',
-      retentionYears:3,reviewDue:'',added:today(),
-      revs:[{n:'00',date:today(),title:'',notes:'',change:'First issue',preparedBy:'',reviewedBy:'',approvedBy:'',
-        approvalDate:'',effective:'',imgKey:'',status:'Draft'}]};
-    docSubSet('Documents','Documents');ui.tab='Documents';render();return}
-  if(a==='doc-pane'){ui.docPane=d.pane;render();return}
-  if(a==='doc-open'){const rec=docById(d.doc);if(!rec)return;ui.docOpen=rec.id;render();return}
-  if(a==='doc-open2'){const rec=docById(d.doc);if(!rec)return;ui.docOpen=rec.id;
-    const dep=rec.dept;
-    if(dep==='Sales'){ui.tab='Customers';ui.sstab='Documents'}
-    else if(dep==='Purchasing'){ui.tab='Suppliers';ui.stab='Documents'}
-    else if(dep==='Production'){ui.tab='Production';ui.ptab='Documents'}
-    else if(dep==='QMS'){ui.tab='QMS';ui.qtab='Documents'}
-    else{ui.tab=dep;docSubSet(dep,'Documents')}
-    render();return}
-  if(a==='doc-close'){
-    if(draft&&draft.__new&&!(DB.docs||[]).some(x=>x.id===draft.id)){
-      docRevList(draft).forEach(r=>{if(r.imgKey){docImgDel(r.imgKey);delete DOCIMG[r.imgKey]}});
-    }
-    ui.docOpen=null;ui.docDraft=null;ui.docObsoleteForm=null;render();return}
-  if(a==='doc-old'){ui.docShowOld=!ui.docShowOld;render();return}
-  if(a==='doc-dist'){if(!draft)return;draft.dist=draft.dist||[];
-    const i=draft.dist.indexOf(d.dep);
-    if(i>=0)draft.dist.splice(i,1);else draft.dist.push(d.dep);
-    render();return}
-  if(a==='doc-pick'){
-    if(!draft)return;const r=docDraftRev(draft);
-    if(!r)return toast('Open a revision first');
-    const f=document.createElement('input');f.type='file';f.accept='image/*';
-    f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;
-      docShrink(file,(url,w,h)=>{
-        const key=draft.id+'|'+r.n;
-        r.imgKey=key;r.w=w;r.h=h;DOCIMG[key]=url;
-        docImgPut(key,url).then(()=>render()).catch(()=>toast('This browser refused to store the picture'));
-      })};
-    f.click();return}
-  if(a==='doc-copyimg'){
-    if(!draft)return;const r=docDraftRev(draft);
-    if(!r)return toast('Open a revision first');
-    const prev=docRevList(draft).filter(x=>x!==r&&x.imgKey&&DOCIMG[x.imgKey]).slice(-1)[0];
-    if(!prev)return toast('There is no earlier picture to copy');
-    const key=draft.id+'|'+r.n;
-    DOCIMG[key]=DOCIMG[prev.imgKey];r.imgKey=key;
-    docImgPut(key,DOCIMG[key]).then(()=>render()).catch(()=>toast('This browser refused to store the picture'));
-    return}
-  if(a==='doc-save'){docSave();return}
-  if(a==='doc-approve'){
-    if(!draft)return;const r=docDraftRev(draft);
-    if(!r)return toast('There is no open revision to approve');
-    if(!String(r.title||'').trim())return toast('Write the title first');
-    if(!r.effective)return toast('Set the effective date');
-    if(!String(r.preparedBy||'').trim()||!String(r.reviewedBy||'').trim()||!String(r.approvedBy||'').trim())
-      return toast('Write who prepared, reviewed and approved it');
-    if(!(r.imgKey&&DOCIMG[r.imgKey]))return toast('Choose the picture of this revision');
-    docRevList(draft).forEach(x=>{if(x.status==='Approved')x.status='Superseded'});
-    r.status='Approved';r.legacy=false;r.approvalDate=r.approvalDate||today();
-    /* A document that was obsolete and is issued again comes back into use; the
-       obsolete entry stays in the file as history. */
-    if(draft.obsolete){draft.obsoleteLog=(draft.obsoleteLog||[]).concat([draft.obsolete]);draft.obsolete=null}
-    if(!String(draft.code||'').trim())draft.code=nextDocCode(draft.dept);
-    docCommit(draft);render();toast('Rev '+r.n+' approved — the earlier revision is marked superseded');return}
-  if(a==='doc-newrev'){
-    const rec=ui.docDraft;if(!rec)return;
-    if(docDraftRev(rec))return toast('A revision is already open');
-    const cur=docCurRev(rec);
-    rec.revs=rec.revs||[];
-    const n=String(rec.revs.length).padStart(2,'0');
-    rec.revs.push({n,date:today(),title:cur?cur.title:'',notes:cur?cur.notes:'',change:'',
-      preparedBy:cur?cur.preparedBy:'',reviewedBy:'',approvedBy:'',approvalDate:'',effective:'',imgKey:'',status:'Draft'});
-    docCommit(rec);render();toast('Rev '+n+' opened — write what changed, then approve it');return}
-  if(a==='doc-obsolete'){ui.docObsoleteForm={reason:'',by:'',date:today()};ui.docPane='Picture & history';render();return}
-  if(a==='doc-obsolete-no'){ui.docObsoleteForm=null;render();return}
-  if(a==='doc-obsolete-yes'){
-    const rec=ui.docDraft;if(!rec||!ui.docObsoleteForm)return;
-    const reason=String(ui.docObsoleteForm.reason||'').trim();
-    if(!reason)return toast('Write why it is obsolete');
-    if(docDraftRev(rec))return toast('Finish or discard the open revision first');
-    rec.obsolete={reason,by:String(ui.docObsoleteForm.by||'').trim(),date:ui.docObsoleteForm.date||today()};
-    docRevList(rec).forEach(x=>{if(x.status==='Approved')x.status='Obsolete'});
-    ui.docObsoleteForm=null;docCommit(rec);render();toast('Marked obsolete — kept in the file');return}
-  if(a==='doc-del'){
-    const rec=docById(d.doc);if(!rec)return;
-    if(docStatus(rec)!=='Draft'||docRevList(rec).some(r=>r.status!=='Draft'))
-      return toast('This document has been approved: it cannot be deleted, only marked obsolete');
-    ask('Delete this draft?','The picture and the record of '+((rec.code||'')+' '+(docTitle(rec)||''))+' are removed from this browser. A document that has ever been approved is never deleted.','Delete it',()=>{
-      docRevList(rec).forEach(r=>{if(r.imgKey){docImgDel(r.imgKey);delete DOCIMG[r.imgKey]}});
-      DB.docs=(DB.docs||[]).filter(x=>x.id!==rec.id);
-      ui.docDraft=null;ui.docOpen=null;save();render();toast('Draft deleted');
-    },{cancel:'Keep it'});return}
-  if(a==='doc-print'){printDocImage(docById(d.doc));return}
-  if(a==='doc-print-rev'){printDocImage(docById(d.doc),d.rev);return}
-  if(a==='docreq-new'){ui.docReqDraft={dept:d.dept||'',title:'',who:'',needBy:'',notes:''};render();return}
-  if(a==='docreq-cancel'){ui.docReqDraft=null;render();return}
-  if(a==='docreq-save'){const r=ui.docReqDraft||{};
-    const title=String(r.title||'').trim();
-    if(!title)return toast('Write which document is needed');
-    DB.docReqs=DB.docReqs||[];
-    DB.docReqs.push({id:uid('dr'),dept:r.dept||DOC_DEPTS[0],title,who:String(r.who||'').trim(),needBy:r.needBy||'',notes:String(r.notes||'').trim(),status:'Requested',added:today()});
-    ui.docReqDraft=null;save();render();toast('Request saved');return}
-  if(a==='docreq-slip'){printDocReq(docReqById(d.req));return}
-  if(a==='docreq-drop'){const r=docReqById(d.req);if(!r)return;
-    ask('Cancel this request?','The request for '+r.title+' comes off the lists. No document is touched.','Cancel the request',()=>{
-      DB.docReqs=(DB.docReqs||[]).filter(x=>x.id!==r.id);save();render();toast('Request cancelled');
-    },{cancel:'Keep it'});return}
-  if(a==='docreq-answer'){const r=docReqById(d.req);if(!r)return;
-    ui.docOpen=null;
-    ui.docDraft={__new:true,id:uid('doc'),code:nextDocCode(r.dept),dept:r.dept,dist:[],category:'Internal',type:DOC_TYPES[0],ref:'',issuer:'',
-      retentionYears:3,reviewDue:'',added:today(),__req:r.id,
-      revs:[{n:'00',date:today(),title:r.title,notes:r.notes||'',change:'First issue',preparedBy:'',reviewedBy:'',approvedBy:'',
-        approvalDate:'',effective:'',imgKey:'',status:'Draft'}]};
-    docSubSet('Documents','Documents');ui.tab='Documents';render();return}
-}
-
 /* ---------- Stock ---------- */
 function viewStock(){
-  const dsub=docSub('Stock')||'Items';
-  const dtabs=`<div class="tabs">${['Items','Documents'].map(x=>`<button data-dsub="Stock|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
-  if(dsub==='Documents')return dtabs+deptDocs('Stock');
   const sel=ui.sel.stock,cur=sel?ui.draft.stock:null;
   const cols=[{k:'name',label:'Item Name'},{k:'type',label:'Item Type'},
     {k:'open',label:'On Hand',num:1,html:x=>esc(uqStock(x.open,x))},
@@ -1964,7 +1381,7 @@ function viewStock(){
     <div class="h2">Material</div>${table('stock',cols,mat,{nobar:true})}
     <div class="h2" style="margin-top:14px">Finished products</div>${table('stock',cols,fin,{nobar:true})}
     <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
-  return dtabs+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
 function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
 /* A finished product is asked for by sales orders and built by work orders. The
@@ -2517,128 +1934,21 @@ function viewOrderBoard(kind){
 /* ================= Phase 3: Planning, Ledger, People, Reports ================= */
 const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
 /* ---------- Ledger ---------- */
-/* Roles, responsibilities and authorities are kept as plain lines: one line is
-   one item, and the sheet prints each line as its own numbered point. A dash or
-   a number typed at the start of a line is dropped, so nothing is printed twice. */
-function raLines(t){
-  return String(t==null?'':t).split(/\r?\n/)
-    .map(x=>x.replace(/^\s*(?:[-\u2013\u2014\u2022*]|\d+[.)])\s*/,'').trim())
-    .filter(Boolean);
-}
-const raSet=e=>!!e&&(raLines(e.resp).length>0||raLines(e.auth).length>0);
-/* ---------- Who is authorised for what ----------
-   The ready-made entries below are not a fixed list he has to write to: a line
-   counts for an entry when it carries a word from every group, so his own
-   sentence ("Stops a machine or a lot when the quality is in doubt") is read
-   the same way a tidy one would be. Every authority line he writes also becomes
-   an entry of its own, so no wording he typed is out of reach. */
-const AUTH_STD=[
-  {k:'stop',label:'Stop production',groups:[['stop','halt','cease'],['production','line','shift','lot']]},
-  {k:'fix',label:'Fix a machine stop',groups:[['repair','fix','troubleshoot','maintenance'],['machine','equipment','breakdown','fault']]},
-  {k:'clean',label:'Clean machine interiors',groups:[['clean','wash','rinse','brush'],['machine','equipment','interior']]}
-];
-const wordsOf=s=>String(s==null?'':s).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-const wordHit=(w,terms)=>terms.some(t=>w.startsWith(t));
-const lineHasGroups=(line,groups)=>{const ws=wordsOf(line);return groups.every(g=>ws.some(w=>wordHit(w,g)))};
-const authStdOf=f=>String(f||'').indexOf('std:')===0?AUTH_STD.find(x=>x.k===f.slice(4)):null;
-/* An authority may have been written in either box, so both are read and the
-   line itself says which one it came from. */
-const authLinesAll=e=>raLines(e&&e.auth).map(t=>({src:'auth',text:t}))
-  .concat(raLines(e&&e.resp).map(t=>({src:'resp',text:t})));
-function authHitsOf(e){
-  const f=ui.authF||'',q=(ui.authQ||'').trim().toLowerCase();
-  if(!f&&!q)return [];
-  const std=authStdOf(f),want=String(f).indexOf('line:')===0?f.slice(5).toLowerCase():'';
-  return authLinesAll(e).filter(x=>{
-    if(std&&!lineHasGroups(x.text,std.groups))return false;
-    if(want&&x.text.trim().toLowerCase()!==want)return false;
-    if(q&&x.text.toLowerCase().indexOf(q)<0)return false;
-    return true;
-  });
-}
-function authLabel(f,q){
-  const std=authStdOf(f);
-  if(std)return std.label;
-  if(String(f||'').indexOf('line:')===0)return f.slice(5);
-  return q.trim()?'\u201c'+q.trim()+'\u201d':'anyone';
-}
-function authPickList(){
-  const seen={},out=[];
-  (DB.employees||[]).forEach(e=>raLines(e.auth).forEach(t=>{const k=t.trim().toLowerCase();if(k&&!seen[k]){seen[k]=1;out.push(t.trim())}}));
-  return out.sort((a,b)=>a.localeCompare(b));
-}
-function authFilterBar(f,q,on){
-  const std=AUTH_STD.map(x=>`<option value="std:${x.k}"${f==='std:'+x.k?' selected':''}>${esc(x.label)}</option>`).join('');
-  const own=authPickList().map(t=>`<option value="line:${esc(t)}"${f==='line:'+t?' selected':''}>${esc(t.length>70?t.slice(0,67)+'\u2026':t)}</option>`).join('');
-  return `<div class="toolbar authbar"><span class="lbl">Authorised for</span><select data-authf="1">
-      <option value=""${f?'':' selected'}>Anyone</option>
-      <optgroup label="Ready-made">${std}</optgroup>
-      ${own?`<optgroup label="As written in Authorities">${own}</optgroup>`:''}
-    </select><input id="authq" data-authq="1" placeholder="or type a word" value="${esc(q)}">${on?`<button class="clr" data-act="auth-clear" title="Clear the authority filter">\u2715</button>`:''}</div>`;
-}
-const whyHtml=lines=>lines&&lines.length?`<div class="whyline">${lines.map(x=>`<span class="wsrc">${x.src==='auth'?'Authority':'Responsibility'}</span> ${esc(x.text)}`).join('<br>')}</div>`:'';
-/* The sheet an auditor asks for: who the person is, what they answer for, what
-   they are allowed to decide, and the two signatures that make it a record. */
-function printPersonRA(p){
-  if(!p)return;
-  const resp=raLines(p.resp),auth=raLines(p.auth);
-  if(!resp.length&&!auth.length)return toast('Nothing written for '+(p.name||'this person')+' yet');
-  const s=DB.settings,w=byId(DB.workCenters,p.wc);
-  const list=(arr,empty)=>arr.length?`<ol class="ralist">${arr.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:`<div class="raempty">${esc(empty)}</div>`;
-  $('#printdoc').innerHTML=`<div class="phead2">
-      <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div>
-        <div class="paddr">${esc(s.address||'')}</div>
-        <div class="paddr">${esc(s.phone||'')}${s.email?' \u00b7 '+esc(s.email):''}</div></div>
-      <div class="pright"><div class="ptitle">ROLES, RESPONSIBILITIES &amp; AUTHORITIES</div><div class="pnum">${esc(p.name||'')}</div></div></div>
-    <div class="pstrip"><div class="pcell"><span>Employee</span><b>${esc(p.name||'')}</b></div>
-      <div class="pcell"><span>Role</span><b>${esc(p.role||'\u2014')}</b></div>
-      <div class="pcell"><span>Work centre</span><b>${esc(w?w.name:'\u2014')}</b></div>
-      ${p.start?`<div class="pcell"><span>Start date</span><b>${esc(fmtD(p.start))}</b></div>`:''}</div>
-    <div class="h2">Roles and responsibilities</div>${list(resp,'No responsibilities written for this person yet.')}
-    <div class="h2">Authorities</div>${list(auth,'No authorities written for this person yet.')}
-    <div style="margin-top:30px;display:flex;flex-wrap:wrap;gap:34px;font-size:11.5px">
-      <div>Employee ______________________</div><div>Department manager ______________________</div><div>Date ____________</div></div>`;
-  window.print();
-}
 function viewPeople(){
-  const dsub=docSub('People')||'People';
-  const dtabs=`<div class="tabs">${['People','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
-  if(dsub==='Documents')return dtabs+deptDocs('People');
   const sel=ui.sel.people,cur=ui.draft.people;
-  const authF=ui.authF||'',authQ=ui.authQ||'',filtering=!!(authF||authQ.trim());
-  const whyMap={};
-  (DB.employees||[]).forEach(e=>{whyMap[e.id]=authHitsOf(e)});
-  const shown=filtering?DB.employees.filter(e=>whyMap[e.id].length):DB.employees;
-  /* While an authority is picked, the room the start date took goes to the line
-     that answers the question, so the reason is readable in the row itself. */
-  const cols=[{k:'name',label:'Employee Name',html:e=>esc(e.name)+(raSet(e)?'<span class="raon" title="Roles, responsibilities and authorities written">\u2713</span>':'')+(filtering?whyHtml(whyMap[e.id]):'')},{k:'role',label:'Role'},
-    {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}}
-    ].concat(filtering?[]:[{k:'start',label:'Start Date',fmt:fmtD}]);
-  const raDone=(DB.employees||[]).filter(raSet).length;
-  const countNote=filtering
-    ?`${shown.length} of ${DB.employees.length} people: ${esc(authLabel(authF,authQ))} \u00b7 press a row to open the person`
-    :`${DB.employees.length} people \u00b7 ${raDone} with roles, responsibilities &amp; authorities \u00b7 click a row to edit`;
-  const left=panel('Employees',`<div class="pbody tight">${authFilterBar(authF,authQ,filtering)}${table('people',cols,shown)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${countNote}</span></div></div>`);
-  /* A worker with the same job as someone already written up can start from
-     that person's sheet instead of typing it again. */
-  const raOthers=cur?(DB.employees||[]).filter(e=>e.id!==cur.id&&raSet(e)):[];
-  const copyRow=raOthers.length?`<div class="toolbar"><span class="lbl">Start from</span><select id="racopy">${raOthers.map(e=>`<option value="${e.id}">${esc(e.name)}${e.role?' \u00b7 '+esc(e.role):''}</option>`).join('')}</select><button class="btn sec" data-act="person-ra-copy" title="Copy that person's responsibilities and authorities into this form">Copy</button><span class="note">Nothing is saved until you press Save</span></div>`:'';
+  const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
+    {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
+    {k:'start',label:'Start Date',fmt:fmtD},
+    ];
+  const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${DB.employees.length} people · click a row to edit</span></div></div>`);
   const mid=cur?`<section class="panel"><div class="phead">Employee Details</div>
-    <div class="toolbar"><button class="btn" data-act="person-save">Save</button><button class="btn sec" data-act="person-ra-print" title="Print this person's roles, responsibilities and authorities">Print R&amp;R&amp;A</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
+    <div class="toolbar"><button class="btn" data-act="person-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
     <div class="pbody"><div class="form">
       ${fld('Employee Name','name',cur.name,{req:1,full:1})}
-      ${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1,add:`<button type="button" class="addbtn" data-addwc="1" data-addtarget="wc" title="Add a new work center">+</button>`})}
+      ${fld('Role','role',cur.role,{opts:DB.roles,blank:1,add:addListButton('roles','role')})}${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1,add:`<button type="button" class="addbtn" data-addwc="1" data-addtarget="wc" title="Add a new work center">+</button>`})}
       ${fld('Start Date','start',cur.start,{type:'date'})}
       ${fld('Phone','phone',cur.phone)}
-      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
-      <div class="h2">Roles, Responsibilities &amp; Authorities</div>
-      <div class="form">
-      ${fld('Role','role',cur.role,{opts:DB.roles,blank:1,add:addListButton('roles','role'),full:1})}
-      ${fld('Responsibilities','resp',cur.resp,{area:1,full:1})}
-      ${fld('Authorities','auth',cur.auth,{area:1,full:1})}</div>
-      <div class="note">One line per item: every line prints as its own numbered point on the R&amp;R&amp;A sheet.</div>
-      ${raSet(cur)?'':'<div class="note" style="color:var(--amber);font-weight:800">Nothing written for this person yet.</div>'}
-      ${copyRow}</div></section>`
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div></div></section>`
     :panel('Employee Details','<div class="empty">Select a person, or press + New Employee under the list</div>');
   const te=(DB.timeEntries||[]).filter(t=>cur&&t.emp===cur.id).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const rows=te.map(t=>{const o=DB.orders.find(x=>x.id===t.order);return `<tr data-tesel="${t.id}" class="${ui.tesel===t.id?'sel':''}"><td>${fmtD(t.date)}</td><td>${esc(o?o.num:'')}</td><td class="num">${num(t.hours).toFixed(1)}</td><td>${esc(t.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No time entries yet</td></tr>';
@@ -2653,13 +1963,10 @@ function viewPeople(){
       <div class="h2">Employee time entries · ${hrs.toFixed(1)} h</div>
       <div class="scroll"><table><thead><tr><th>Work Date</th><th>WO No</th><th class="num">Hours</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table></div>
     </div></section>`:panel('Time Entries','<div class="empty">Select a person first</div>');
-  return dtabs+`<div class="peoplegrid"><div class="pg1">${left}</div><div class="pg2">${mid}</div><div class="pg3">${right}</div></div>`;
+  return `<div class="peoplegrid"><div class="pg1">${left}</div><div class="pg2">${mid}</div><div class="pg3">${right}</div></div>`;
 }
 /* ---------- Reports ---------- */
 function viewReports(){
-  const dsub=docSub('Reports')||'Reports';
-  const dtabs=`<div class="tabs">${['Reports','Documents'].map(x=>`<button data-dsub="Reports|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
-  if(dsub==='Documents')return dtabs+deptDocs('Reports');
   const base=ui.rmonth||today().slice(0,7);
   const months=[];
   for(let i=5;i>=0;i--){const d=new Date(base+'-01T12:00:00');d.setMonth(d.getMonth()-i);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
@@ -2678,7 +1985,7 @@ function viewReports(){
   const wcRows=Object.keys(byWC).map(k=>{const w=byId(DB.workCenters,k);return {name:w?w.name:'Office / other',...byWC[k]}}).sort((a,b)=>b.h-a.h);
   const wc=`<div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours</th><th class="num">Overtime</th></tr></thead><tbody>
     ${wcRows.map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${x.h.toFixed(1)}</td><td class="num">${x.o?x.o.toFixed(1):'–'}</td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;padding:12px">No hours this month</td></tr>'}</tbody></table></div>`;
-  return dtabs+`<div class="repgrid reports nomoney">
+  return `<div class="repgrid reports nomoney">
     <div class="rg2"><section class="panel"><div class="phead">Monthly hours</div><div class="pbody">
       <div class="toolbar"><span class="lbl">Month</span><button class="btn sec" data-rmonth="-1">◀</button><b>${MON[+base.slice(5,7)-1]} ${base.slice(0,4)}</b><button class="btn sec" data-rmonth="1">▶</button><button class="btn sec" data-act="print">Print</button></div>
       ${hours}<div class="h2" style="margin-top:10px">Work center</div>${wc}
@@ -3126,10 +2433,7 @@ function coloursBox(){
     ${(cur>=0||isNew)?`<div class="pbody">${newForm}${nameField}${recipe}</div>`:''}`);
 }
 function viewProducts(){
-  const dsub=docSub('Products')||'Products';
-  const dtabs=`<div class="tabs">${['Products','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
-  if(dsub==='Documents')return dtabs+deptDocs('Products');
-  return dtabs+`<div class="cols"><div class="c1">${yarnsBox()}</div><div class="c2">${coloursBox()}</div></div>`;
+  return `<div class="cols"><div class="c1">${yarnsBox()}</div><div class="c2">${coloursBox()}</div></div>`;
 }
 /* ================= The dye recipe belongs to the colour =================
    He works the other way round from a bill of materials: the colour is the
@@ -3188,8 +2492,7 @@ const recipeBlockHtml=it=>colourRecipeHtml(it);
    material costs and when it last arrived. */
 function viewSuppliers(){
   const tab=ui.stab||'Board';
-  const tabs=`<div class="tabs">${['Board','Suppliers data','Purchase orders','Documents'].map(x=>`<button data-stab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
-  if(tab==='Documents')return tabs+deptDocs('Purchasing');
+  const tabs=`<div class="tabs">${['Board','Suppliers data','Purchase orders'].map(x=>`<button data-stab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Board')return tabs+viewOrderBoard('po');
   if(tab==='Purchase orders')return tabs+purchaseOrdersBox();
   const sel=ui.sel.suppliers,cur=ui.draft.suppliers;
@@ -3257,7 +2560,7 @@ function purchaseOrdersBox(){
    comes out of a failed test or a customer complaint. */
 const QTEST_KINDS=['Incoming yarn','Dye lot','Final yarn','Customer return'];
 const QTEST_RESULTS=['Pass','Hold','Fail'];
-const NC_SOURCES=['Incoming','Dyeing','Lab','Winding','Packing','Customer'];
+const NC_SOURCES=['Incoming','Dyeing','Lab','Winding','Packing','Customer','Internal audit','Supplier audit'];
 const NC_SEVERITY=['Minor','Major','Critical'];
 const NC_STATUS=['Open','Under review','Closed'];
 function qmsKpis(){
@@ -3278,8 +2581,7 @@ function viewQMS(){
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Tests','Non-conformities','Traceability','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
-  if(tab==='Documents')return tabs+deptDocs('QMS');
+  const tabs=`<div class="tabs">${['Tests','Non-conformities','Traceability'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Traceability')return `<section class="panel"><div class="phead">Traceability</div><div class="pbody"><div class="note">A complaint arrives about a cone. Follow the delivery note back to the batch, the work order, the material issued to it and the supplier's invoice. Or start from a supplier's invoice and see every customer who received product made with it.</div></div></section>${tabs}${traceView()}`;
   const cols=isT
     ? [{k:'date',label:'Date',fmt:fmtD},{k:'kind',label:'Test'},{k:'ref',label:'Reference'},{k:'checks',label:'What was checked'},{k:'ptype',label:'Yarn'},{k:'shade',label:'Colour'},
@@ -3311,6 +2613,211 @@ function viewQMS(){
       :panel('Non-conformity','<div class="empty">Select a record or press New</div>');
   }
   return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and anything that fails becomes a non-conformity with an owner and an action. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+}
+/* ================= Internal audit (IATF 9.2, SI 14) =================
+   The programme, the audit records and the auditor register. The processes are
+   GSD's own, with the codes and owners from the quality manual (Appendices 3
+   and 4); the manufacturing processes are the work centres, because every
+   manufacturing process is audited on every shift where it runs. Nothing is
+   generic here on purpose: an auditor asks for the programme by process code. */
+const AUDIT_TYPES=['System','Manufacturing process','Product'];
+const AUDIT_STATUS=['Planned','Done','Report issued','Closed'];
+const AUDITOR_TYPES=['QMS auditor','Manufacturing process auditor','Product auditor'];
+const FINDING_TYPES=['Major','Minor','Observation','Opportunity'];
+const AUDIT_SHIFTS=['All shifts','Shift 1','Shift 2','Shift 3','Day shift','Night shift'];
+/* The process register, from the manual. PU-P-01 is the code Appendix 2 uses for
+   purchasing; EP-P-01 is the code 8.4.2.4 and Appendices 3 and 4 use, so EP-P-01
+   is what the programme carries and PU-P-01 is kept as its alias. */
+const AUDIT_PROCESSES=[
+  {code:'LS-P-01',name:'Leadership',owner:'Ayman Mukhtar'},
+  {code:'QA-P-01',name:'Quality Assurance',owner:'Ali Abo El-Khair'},
+  {code:'QA-P-02',name:'Continual Improvement',owner:'Ali Abo El-Khair'},
+  {code:'QC-P-01',name:'Quality Control',owner:'Asmaa Mansour'},
+  {code:'SA-P-01',name:'Sales',owner:'Amr Al-Fishawy'},
+  {code:'EP-P-01',name:'Purchasing',owner:'Reda Fayez',alias:'PU-P-01'},
+  {code:'PD-P-01',name:'Process Design and Improvement',owner:'Mohamed Kamel'},
+  {code:'PD-P-02',name:'FMEA and Risk Management',owner:'Mohamed Kamel'},
+  {code:'PD-P-03',name:'Product Safety',owner:'Mohamed Kamel'},
+  {code:'PR-P-01',name:'Production',owner:'Mohamed Kamel'},
+  {code:'MN-P-01',name:'Maintenance',owner:'Mohamed Qotb'},
+  {code:'WH-P-01',name:'Warehouse',owner:'Atif Al-Komy'},
+  {code:'HR-P-01',name:'HR and Training',owner:'Ahmed Samir'},
+  {code:'IT-P-01',name:'Information Technology',owner:'Ahmed El-Sayed'}
+];
+function procList(){
+  if(DB.processes&&DB.processes.length)return DB.processes;
+  return AUDIT_PROCESSES.map((p,i)=>Object.assign({id:'sp'+i},p));
+}
+function ensureProcesses(){
+  if(!DB.processes||!DB.processes.length)DB.processes=procList().map(p=>Object.assign({},p));
+  return DB.processes;
+}
+function auditJustify(key){return (DB.auditJustify||{})[key]||''}
+/* Everything the programme must cover: every QMS process and every work centre. */
+function auditTargets(){
+  const rows=[];
+  procList().forEach(p=>rows.push({key:p.code,code:p.code,name:p.name,owner:p.owner||'',kind:'QMS process',alias:p.alias||''}));
+  (DB.workCenters||[]).forEach(w=>rows.push({key:'wc:'+w.id,code:'PR-P-01',name:w.name,owner:'',kind:'Manufacturing process',wc:w.id}));
+  return rows;
+}
+function auditTargetName(key){
+  const t=auditTargets().find(x=>x.key===key);
+  return t?t.name:(key||'');
+}
+function auditsOf(key){return (DB.audits||[]).filter(a=>a.target===key&&a.status!=='Planned')}
+function lastAuditOf(key){
+  const ls=auditsOf(key).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  return ls.length?ls[ls.length-1]:null;
+}
+/* Three years from the last audit. A process never audited is due now. */
+function auditNextDue(key){
+  const l=lastAuditOf(key);
+  if(!l)return '';
+  const d=new Date(l.date+'T12:00:00');
+  if(isNaN(d))return '';
+  d.setFullYear(d.getFullYear()+3);
+  return ymd(d);
+}
+function auditOverdue(key){
+  const nd=auditNextDue(key);
+  return nd?nd<today():true;
+}
+function auditCycleStart(){
+  const s=num(DB.settings.auditCycleStart);
+  return s>2000?s:(+today().slice(0,4));
+}
+function auditCycleYears(){const y=auditCycleStart();return [y,y+1,y+2]}
+function yearOf(d){return String(d||'').slice(0,4)}
+function auditsInYear(key,y){return auditsOf(key).filter(a=>yearOf(a.date)===String(y))}
+function auditorName(a){
+  if(!a)return '';
+  if(a.auditorName)return a.auditorName;
+  const e=byId(DB.employees,a.auditor);
+  return e?e.name:(a.auditor||'');
+}
+function auditorRecord(name){return (DB.auditors||[]).find(x=>rkey(x.name)===rkey(name))||null}
+/* SI 4: an internal auditor keeps their competence by executing at least two
+   audits a year. This is the check that decays silently, so it is computed. */
+function auditsThisYear(name){
+  const yy=yearOf(today());
+  return (DB.audits||[]).filter(a=>rkey(auditorName(a))===rkey(name)&&yearOf(a.date)===yy&&a.status!=='Planned').length;
+}
+function findingOpenCount(){
+  let n=0;(DB.audits||[]).forEach(a=>(a.findings||[]).forEach(f=>{if(!f.closed)n++}));return n;
+}
+function blankAudit(){
+  return {id:'',num:'',date:today(),type:'System',target:'',shift:'',auditor:'',auditorName:'',auditee:'',criteria:'',scope:'',status:'Planned',findings:[],notes:''};
+}
+function nextAuditNum(){
+  const n=(DB.audits||[]).map(a=>parseInt(String(a.num||'').replace(/[^0-9]/g,''),10)||0);
+  return 'AUD-'+((n.length?Math.max.apply(null,n):999)+1);
+}
+function blankAuditor(){return {id:'',name:'',emp:'',type:AUDITOR_TYPES[0],cert:'',expires:'',knowledge:'',notes:''}}
+
+function auditKpis(){
+  const tg=auditTargets();
+  const done=tg.filter(t=>auditsInYear(t.key,auditCycleStart()).length||auditsInYear(t.key,auditCycleStart()+1).length||auditsInYear(t.key,auditCycleStart()+2).length).length;
+  const od=tg.filter(t=>auditOverdue(t.key)).length;
+  return `<div class="kpis" style="margin-bottom:8px">
+    <div class="kpi"><b>${tg.length}</b><span>Processes to cover</span></div>
+    <div class="kpi"><b>${done}</b><span>Audited this cycle</span></div>
+    <div class="kpi"><b>${od}</b><span>Overdue</span></div>
+    <div class="kpi"><b>${findingOpenCount()}</b><span>Open findings</span></div></div>`;
+}
+function viewProgramme(){
+  const ys=auditCycleYears(),now=String(new Date().getFullYear());
+  const rows=auditTargets().map(t=>{
+    const last=lastAuditOf(t.key),nd=auditNextDue(t.key),od=auditOverdue(t.key);
+    const cells=ys.map(y=>{const n=auditsInYear(t.key,y).length;
+      if(n)return `<td class="num"><span class="tag t-OK">done ${n>1?'('+n+')':''}</span></td>`;
+      if(String(y)<now)return `<td class="num"><span class="tag t-MADE" style="background:#c93a30;color:#fff">missed</span></td>`;
+      if(String(y)===now&&od)return `<td class="num"><span class="tag t-SHORT">due</span></td>`;
+      return `<td class="num"><span class="note">planned</span></td>`}).join('');
+    return `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.code)}${t.alias?' <span class="note">was '+esc(t.alias)+'</span>':''}</td><td>${esc(t.owner||'—')}</td><td>${esc(t.kind)}</td>
+      <td>${last?esc(fmtD(last.date)):'<span class="note">never</span>'}</td>
+      <td>${nd?`<span${od?' style="color:#e8756a;font-weight:700"':''}>${esc(fmtD(nd))}</span>`:'<span class="note">due now</span>'}</td>
+      ${cells}
+      <td><input data-ajust="${esc(t.key)}" value="${esc(auditJustify(t.key))}" placeholder="why this frequency" style="min-width:150px"></td>
+      <td class="acts"><button class="btn sec" data-act="audit-plan" data-auditkey="${esc(t.key)}" title="Start an audit of this process">Plan</button></td></tr>`;
+  }).join('');
+  return `<section class="panel"><div class="phead">Audit programme · three-year cycle</div><div class="pbody">
+    ${auditKpis()}
+    <div class="toolbar"><span class="lbl">Cycle</span><button class="btn sec" data-act="audit-cycle" data-cyc="-1">◀</button><b>${ys[0]} – ${ys[2]}</b><button class="btn sec" data-act="audit-cycle" data-cyc="1">▶</button>
+      <button class="btn sec" data-act="audit-justify-save">Save the justifications</button>
+      <span class="note">Every process here is audited at least once in the three years, and each row carries its own reason for that frequency (IATF 9.2, SI 14).</span></div>
+    <div class="scroll"><table><thead><tr><th>Process</th><th>Code</th><th>Owner</th><th>Type</th><th>Last audited</th><th>Next due</th>
+      ${ys.map(y=>`<th class="num">${y}</th>`).join('')}<th>Why this frequency</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="note" style="margin-top:8px">A manufacturing process audit covers every shift the process runs on, including the shift handover (IATF 9.2.2.3). The work centres above are the manufacturing processes the programme covers.</div>
+  </div></section>`;
+}
+function viewAudits(){
+  const cur=ui.draft.audits,sel=ui.sel.audits;
+  const cols=[{k:'num',label:'Audit'},{k:'date',label:'Date',fmt:fmtD},{k:'type',label:'Type'},
+    {k:'target',label:'Process',get:a=>a.targetName||auditTargetName(a.target)},
+    {k:'auditorName',label:'Auditor',get:a=>auditorName(a)},
+    {k:'f',label:'Findings',num:1,get:a=>(a.findings||[]).length},
+    {k:'status',label:'Status'}];
+  const left=panel('Audits',`<div class="pbody tight">${table('audits',cols,DB.audits||[])}
+    <div class="toolbar"><button class="btn" data-act="audit-new">+ New audit</button><span class="note">${(DB.audits||[]).length} audits · click a row to open it</span></div></div>`);
+  const targets=auditTargets();
+  const fRows=(cur&&cur.findings||[]).map((f,i)=>`<tr><td>${esc(f.clause||'')}</td><td>${esc(f.type||'')}</td><td>${esc(f.text||'')}</td><td>${esc(f.action||'')}</td><td>${esc(f.owner||'')}</td><td>${f.due?esc(fmtD(f.due)):''}</td><td>${f.closed?'<span class="tag t-OK">closed</span>':(f.ncr?'<span class="tag t-SHORT">raised</span>':'<span class="note">open</span>')}</td>
+    <td class="acts">${f.ncr?'':`<button class="clr" data-act="audit-finding-ncr" data-fi="${i}" title="Raise a non-conformity from this finding">NC</button>`}<button class="clr" data-act="audit-finding-del" data-fi="${i}" title="Remove">✕</button></td></tr>`).join('');
+  const right=cur?`<section class="panel"><div class="phead">${cur.id?'Audit '+esc(cur.num):'New audit'}</div>
+    <div class="toolbar"><button class="btn" data-act="audit-save">Save</button>${cur.id?'<button class="btn del" data-act="audit-del">Delete</button>':''}</div>
+    <div class="pbody"><div class="form">
+      ${fld('Audit no.','num',cur.num,{req:1})}${fld('Date','date',cur.date,{type:'date',req:1})}
+      ${fld('Type','type',cur.type,{opts:AUDIT_TYPES})}${fld('Status','status',cur.status,{opts:AUDIT_STATUS})}
+      <div class="fld"><label>Process audited *</label><select data-f="target">${targets.map(t=>`<option value="${esc(t.key)}"${t.key===cur.target?' selected':''}>${esc(t.code+' · '+t.name)}</option>`).join('')}</select></div>
+      ${fld('Shift','shift',cur.shift,{opts:AUDIT_SHIFTS,blank:1})}
+      ${fld('Auditee','auditee',cur.auditee)}
+      ${fld('Criteria','criteria',cur.criteria,{full:1})}
+      ${fld('Scope','scope',cur.scope,{area:1,full:1})}
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+      <div class="h2">Auditor</div>
+      <div class="form"><div class="fld"><label>Auditor *</label><select data-f="auditorName">${(DB.auditors||[]).map(x=>`<option value="${esc(x.name)}"${x.name===cur.auditorName?' selected':''}>${esc(x.name)} — ${esc(x.type)}</option>`).join('')||'<option value="">add an auditor first</option>'}</select></div>
+        <div class="fld"><label>Qualified as</label><input value="${esc((auditorRecord(cur.auditorName)||{}).type||'not in the register')}" readonly tabindex="-1"></div></div>
+      <div class="h2">Findings (${(cur.findings||[]).length})</div>
+      <div class="scroll"><table><thead><tr><th>Clause</th><th>Type</th><th>Finding</th><th>Corrective action</th><th>Owner</th><th>Due</th><th>State</th><th></th></tr></thead>
+      <tbody>${fRows||'<tr><td colspan="8" style="text-align:center;padding:12px">No findings recorded</td></tr>'}
+      <tr class="addrow"><td><input data-af-clause placeholder="9.2.2" style="width:70px"></td><td><select data-af-type>${FINDING_TYPES.map(t=>`<option>${esc(t)}</option>`).join('')}</select></td>
+        <td><input data-af-text placeholder="What was found"></td><td><input data-af-action placeholder="Corrective action"></td><td><input data-af-owner placeholder="Owner" style="width:90px"></td><td><input data-af-due type="date"></td><td></td>
+        <td class="acts"><button class="btn" data-act="audit-finding-add" title="Add this finding">+</button></td></tr></tbody></table></div>
+      <div class="note" style="margin-top:8px">A finding carries its clause and its type (major, minor, observation, opportunity). NC raises a non-conformity from it in the QMS, so the corrective action is followed where every other non-conformity is.</div>
+    </div></section>`
+    :panel('Audit','<div class="empty">Select an audit, or press + New audit under the list</div>');
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
+}
+function viewAuditors(){
+  const cur=ui.draft.auditors,sel=ui.sel.auditors;
+  const cols=[{k:'name',label:'Auditor'},{k:'type',label:'Qualified as'},{k:'cert',label:'Certificate'},{k:'expires',label:'Expires',fmt:fmtD},
+    {k:'y',label:'Audits this year',num:1,get:x=>auditsThisYear(x.name)}];
+  const left=panel('Auditor register',`<div class="pbody tight">${table('auditors',cols,DB.auditors||[])}
+    <div class="toolbar"><button class="btn" data-act="auditor-new">+ New auditor</button><span class="note">${(DB.auditors||[]).length} auditors · click a row to edit</span></div></div>`);
+  const thisYear=cur?auditsThisYear(cur.name):0;
+  const right=cur?`<section class="panel"><div class="phead">${cur.id?esc(cur.name):'New auditor'}</div>
+    <div class="toolbar"><button class="btn" data-act="auditor-save">Save</button>${cur.id?'<button class="btn del" data-act="auditor-del">Delete</button>':''}</div>
+    <div class="pbody"><div class="form">
+      ${fld('Name','name',cur.name,{req:1,full:1})}
+      <div class="fld"><label>Employee record</label><select data-f="emp"><option value=""></option>${(DB.employees||[]).map(e=>`<option value="${esc(e.id)}"${e.id===cur.emp?' selected':''}>${esc(e.name)}</option>`).join('')}</select></div>
+      ${fld('Qualified as','type',cur.type,{opts:AUDITOR_TYPES})}
+      ${fld('Certificate (VDA 6.3 or equivalent)','cert',cur.cert)}
+      ${fld('Certificate expires','expires',cur.expires,{type:'date'})}
+      ${fld('Knowledge last updated','knowledge',cur.knowledge,{type:'date'})}
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+      <div class="h2">Competence</div>
+      <div class="row2"><span>Audits executed this year</span><b>${thisYear} ${thisYear>=2?'<span class="tag t-OK">kept up</span>':'<span class="tag t-SHORT">2 a year needed</span>'}</b></div>
+      <div class="note">An internal auditor keeps their competence by executing at least two audits a year and keeping their knowledge current (IATF 7.2.3, SI 4). An auditor never audits their own work: the app refuses an audit where the auditor owns the process being audited.</div>
+    </div></section>`
+    :panel('Auditor','<div class="empty">Select an auditor, or press + New auditor under the list</div>');
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
+}
+function viewAudit(){
+  const tab=ui.atab||'Programme';
+  const tabs=`<div class="tabs">${['Programme','Audits','Auditors'].map(x=>`<button data-atab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const head=`<section class="panel"><div class="phead">Internal audit</div><div class="pbody"><div class="note">The whole system is audited over a three-year cycle: every QMS process, every manufacturing process on every shift it runs, and the product. Each process carries its own reason for the frequency it is audited at, and every finding names its clause, its type and the corrective action that came out of it.</div></div></section>`;
+  if(tab==='Audits')return head+tabs+viewAudits();
+  if(tab==='Auditors')return head+tabs+viewAuditors();
+  return head+tabs+viewProgramme();
 }
 /* ---------- Lots, issues and stock movements ----------
    A balance never moves by typing a number. Material comes in on a purchase
@@ -3790,8 +3297,7 @@ function vocBox(){
 }
 function viewSales(){
   const tab=ui.sstab||'Board';
-  const tabs=`<div class="tabs">${['Board','Customers','Sales Orders','VOC','Documents'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
-  if(tab==='Documents')return tabs+deptDocs('Sales');
+  const tabs=`<div class="tabs">${['Board','Customers','Sales Orders','VOC'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Board')return tabs+viewOrderBoard('so');
   if(tab==='Sales Orders')return tabs+salesOrdersBox();
   if(tab==='VOC')return tabs+vocBox();
@@ -3834,7 +3340,7 @@ function viewParty(kind){
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
 /* ---------- Backup & restore ---------- */
-function backupJSON(){return JSON.stringify(Object.assign({},DB,{__docimg:DOCIMG}),null,2)}
+function backupJSON(){return JSON.stringify(DB,null,2)}
 function exportData(){
   try{
     const b=new Blob([backupJSON()],{type:'application/json'});
@@ -3885,10 +3391,6 @@ function applyBackup(text){
   let j;try{j=JSON.parse(text)}catch(e){toast('That file is not a backup');return false}
   const bad=validateBackup(j);if(bad){toast(bad);return false}
   const prep=prepareBackup(j);if(prep.error){toast(prep.error);return false}
-  /* The document pictures travel in the backup but not in local storage: they
-     are put back in the browser's image store, which is where they live. */
-  const imgs=(prep.data&&prep.data.__docimg)||{};
-  if(prep.data)delete prep.data.__docimg;
   /* Write first. Until the browser has taken the whole file, the saved copy is
      still the one from before this restore, so the app must not claim anything. */
   let stored=false;
@@ -3898,7 +3400,6 @@ function applyBackup(text){
     return false;
   }
   DB=prep.data;
-  if(imgs&&typeof imgs==='object'){DOCIMG=imgs;Object.keys(imgs).forEach(k=>{docImgPut(k,imgs[k]).catch(()=>{})})}
   ui.sel={};ui.draft={};ui.boardWO=null;ui.tesel=null;loadNotice=null;
   render();toast('Backup restored');return true;
 }
@@ -3919,23 +3420,17 @@ function listBox(title,key,note){
   return panel(title,`<div class="pbody">${DB[key].map((v,i)=>`<div class="mini"><input data-lst="${key}|${i}" value="${esc(v)}"><button class="clr" data-lstdel="${key}|${i}">✕</button></div>`).join('')}<div class="mini"><input id="add-${key}" placeholder="Add new…"><button class="btn" data-lstadd="${key}">Add</button></div>${note?`<div class="note">${note}</div>`:''}</div>`);
 }
 function viewAdmin(){
-  const dsub=docSub('Admin')||'Settings';
-  const dtabs=`<div class="tabs">${['Settings','Documents'].map(x=>`<button data-dsub="Admin|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
-  if(dsub==='Documents')return dtabs+deptDocs('Admin');
   const s=DB.settings;
   const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="flex:1">STARTS AT</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input style="flex:1" type="time" data-wcst="${i}" value="${esc(w.start||'08:00')}" title="The hour this work centre opens"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
   const sf=[['Company Name','company'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number']];
   const set=panel('Settings',`<div class="pbody"><div class="form">${sf.map(f=>fld(f[0],'s:'+f[1],s[f[1]],f[2]==='yn'?{opts:['Yes','No']}:{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse</button><button class="btn sec" data-act="logo-del">Remove</button><button class="btn sec" data-act="reset">Reset sample data</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">Everything is stored in this browser only (local storage). Resetting restores the sample data.</div></div>`);
-  const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="h2">Sample data</div><div class="note">Sample Mode keeps the app on the sample dates below, so the demo data stays around a fixed day. Set it to No to use today's real date everywhere.</div><div class="form">${fld('Sample Mode','s:sampleMode',s.sampleMode,{opts:['Yes','No']})}${fld('Sample Anchor','s:sampleAnchor',s.sampleAnchor,{type:'date'})}</div><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
-  return dtabs+`<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Machines','machines','The machines an order can be run on. This is what the Machine picker on an order offers.')}</div>${set}${data}`;
+  const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger and settings. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="h2">Sample data</div><div class="note">Sample Mode keeps the app on the sample dates below, so the demo data stays around a fixed day. Set it to No to use today's real date everywhere.</div><div class="form">${fld('Sample Mode','s:sampleMode',s.sampleMode,{opts:['Yes','No']})}${fld('Sample Anchor','s:sampleAnchor',s.sampleAnchor,{type:'date'})}</div><div class="note">Restoring asks for confirmation first, then replaces everything saved in this browser with the file. It cannot be undone unless you kept a backup of the current data.</div></div>`);
+  return `<section class="panel"><div class="phead">Settings &amp; Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${wc}${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Machines','machines','The machines an order can be run on. This is what the Machine picker on an order offers.')}</div>${set}${data}`;
 }
 /* ---------- shell ---------- */
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
-  /* The authority box is typed into, so it keeps its focus and caret while the
-     list under it is redrawn on each keystroke. */
-  const aq=ae&&ae.dataset&&ae.dataset.authq!==undefined,apos=ae&&ae.selectionStart;
-  const VIEWS={Stock:viewStock,Customers:viewSales,Suppliers:viewSuppliers,QMS:viewQMS,Admin:viewAdmin,People:viewPeople,Production:viewProduction,Reports:viewReports,Products:viewProducts,Documents:viewDocuments};
+  const VIEWS={Stock:viewStock,Customers:viewSales,Suppliers:viewSuppliers,QMS:viewQMS,Audit:viewAudit,Admin:viewAdmin,People:viewPeople,Production:viewProduction,Reports:viewReports,Products:viewProducts};
   /* A tab saved by an older build may no longer exist (Pipeline now lives on
      the Orders screen). Fall back instead of leaving the screen dead. */
   if(ui.tab==='Recipes')ui.tab='Products';
@@ -3953,7 +3448,6 @@ function render(){
   $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co"><img class="brand" src="${LOGO}" alt="GLOBE"><span>${esc(DB.settings.company)}</span></div><div class="title">Manufacturing ERP</div><div class="badge">${DB.settings.sampleMode==='Yes'?'Sample data':esc(DB.settings.company)}</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}</button>`).join('')}</nav><main>${v}</main></div>`;
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
-  if(aq){const e=$('#authq');if(e){e.focus();try{e.setSelectionRange(apos,apos)}catch(x){}}}
 }
 function pick(id,rid){
   ui.sel[id]=rid;ui.scrollTo=1;
@@ -3987,28 +3481,27 @@ const D=()=>ui.draft.stock;
    is saved - otherwise the click is lost when the panel redraws. */
 function commitStock(){const it=ui.draft.stock;if(it&&it.id){const i=DB.items.findIndex(x=>x.id===it.id);if(i>=0)DB.items[i]=it;save();clearDirty();return true}return false}
 function commitOrder(){const o=ui.draft.orders;if(o&&o.id){const i=DB.orders.findIndex(x=>x.id===o.id);if(i>=0)DB.orders[i]=o;save();clearDirty();if(o.type==='Sales Order'){const mv=syncFromSales(o);if(mv)save()}return true}return false}
-const DP=()=>['Stock','Products'].includes(ui.tab)?ui.draft.stock
-  :(ui.tab==='Customers'&&(ui.sstab||'Customers')==='Sales Orders')?ui.draft.orders
-  :(ui.tab==='Customers'&&(ui.sstab||'Customers')==='VOC')?ui.draft.voc
-  :(ui.tab==='QMS'?((ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs)
-  :(ui.tab==='Suppliers'&&ui.stab==='Purchase orders')?ui.draft.orders
-  :(ui.tab==='Production'&&(ui.ptab||'Floor')==='Orders')?ui.draft.orders
-  :ui.draft[ui.tab.toLowerCase()]);
+function DP(){
+  if(['Stock','Products'].includes(ui.tab))return ui.draft.stock;
+  if(ui.tab==='Customers'){const st=ui.sstab||'Customers';
+    return st==='Sales Orders'?ui.draft.orders:(st==='VOC'?ui.draft.voc:ui.draft[ui.tab.toLowerCase()])}
+  if(ui.tab==='QMS')return (ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs;
+  if(ui.tab==='Audit')return (ui.atab||'Programme')==='Auditors'?ui.draft.auditors:ui.draft.audits;
+  if(ui.tab==='Suppliers'&&ui.stab==='Purchase orders')return ui.draft.orders;
+  if(ui.tab==='Production'&&(ui.ptab||'Floor')==='Orders')return ui.draft.orders;
+  return ui.draft[ui.tab.toLowerCase()];
+}
 function viewProduction(){
   const tab=ui.ptab||'Floor';
-  const tabs=`<div class="tabs">${['Floor','Orders','Planning','Documents'].map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
-  if(tab==='Documents')return tabs+deptDocs('Production');
+  const tabs=`<div class="tabs">${['Floor','Orders','Planning'].map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Orders')return tabs+viewOrders();
   if(tab==='Planning')return tabs+viewPlanning();
   return tabs+viewFloor();
 }
 function onClick(e){
-  const t=e.target.closest('[data-dsub],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso]');
+  const t=e.target.closest('[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso]');
   if(!t)return;const d=t.dataset;
   if(d.tab){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.ynew=false;ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render()});return}
-  if(d.dsub){const[dep,v]=d.dsub.split('|');docSubSet(dep,v);ui.docOpen=null;render();return}
-  if(d.row&&/^docs\|/.test(d.row)){const rid=d.row.split('|')[1];const rec=docById(rid);if(rec){ui.docDraft=Object.assign({},rec,{__open:true,__img:''});ui.sel.docs=rid;ui.docOpen=null}render();return}
-  if(d.row&&/^docreqs\|/.test(d.row))return;
   if(d.ptab){guardThen(()=>{ui.ptab=d.ptab;render()});return}
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
   if(d.act==='notice-hide'){loadNotice=null;render();return}
@@ -4048,6 +3541,7 @@ function onClick(e){
     if(inRt.length||inSteps.length){popup('Delete is blocked','Cannot delete '+w.name+': used in '+inRt.length+' routing'+(inRt.length===1?'':'s')+(inSteps.length?' and '+inSteps.length+' work order'+(inSteps.length===1?'':'s'):''));return}
     DB.workCenters.splice(+d.wcdel,1);save();render();return}
   if(d.stab){guardThen(()=>{ui.stab=d.stab;render()});return}
+  if(d.atab){ui.atab=d.atab;render();return}
   if(d.qtab){guardThen(()=>{ui.qtab=d.qtab;ui.sel.qmsTests=null;ui.sel.ncrs=null;ui.draft.qmsTests=null;ui.draft.ncrs=null;render()});return}
   if(d.sstab){guardThen(()=>{ui.sstab=d.sstab;render()});return}
   if(d.newo){guardThen(()=>{ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);
@@ -4075,7 +3569,6 @@ function onClick(e){
   if(d.olok!==undefined){ui.editLine=null;commitOrder();render();return}
   if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
   const a=d.act;
-  if(a&&a.indexOf('doc')===0){docAct(a,d);return}
   if(a==='board-open'){const o=DB.orders.find(x=>x.id===ui.boardPick);if(!o)return;
     pick('orders',o.id);
     if(o.type==='Sales Order'){ui.tab='Customers';ui.sstab='Sales Orders'}
@@ -4093,7 +3586,7 @@ function onClick(e){
   else if(a==='ledger-del'){const e=ui.draft.ledger;if(!e||!e.id)return;const snap=snapDB();
     ask('Delete this entry?','The '+(e.dir||'')+' entry'+(e.amount?' of '+money(num(e.amount)):'')+(e.date?' dated '+fmtD(e.date):'')+' is removed.','Delete it',
       ()=>{DB.ledger=DB.ledger.filter(x=>x.id!==e.id);ui.sel.ledger=null;ui.draft.ledger=null;save();render();undoBar('Entry deleted',snap)},{cancel:'Keep it'})}
-  else if(a==='person-new'){ui.tab='People';ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:'',resp:'',auth:''};render()}
+  else if(a==='person-new'){ui.tab='People';ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
   else if(a==='person-save'){const p=ui.draft.people;if(!p.name.trim()){toast('Name is required');return}
     if(ui.sel.people==='new'){p.id=uid('e');DB.employees.push(p);ui.sel.people=p.id}
     else DB.employees[DB.employees.findIndex(x=>x.id===p.id)]=p;
@@ -4105,12 +3598,6 @@ function onClick(e){
       {cancel:'Keep '+p.name})}
   else if(a==='te-add'){const p=ui.draft.people;const h=num($('#tehours').value);if(!h){toast('Enter hours');return}
     (DB.timeEntries=DB.timeEntries||[]).push({id:uid('t'),emp:p.id,date:$('#tedate').value,order:$('#teorder').value,hours:h,notes:$('#tenotes').value});save();render();toast('Time entry added')}
-  else if(a==='auth-clear'){ui.authF='';ui.authQ='';render()}
-  else if(a==='person-ra-print'){printPersonRA(ui.draft.people)}
-  else if(a==='person-ra-copy'){const p=ui.draft.people,src=byId(DB.employees,($('#racopy')||{}).value||'');
-    if(!p||!src)return;
-    ask('Start from '+src.name+'?','The responsibilities and authorities written for '+src.name+' replace what is in this form. Nothing is saved until you press Save.','Copy them',
-      ()=>{p.resp=src.resp||'';p.auth=src.auth||'';render();toast('Copied from '+src.name)},{cancel:'Keep what is here'})}
   else if(a==='print'){window.print()}
   else if(a==='order-email'){const o=ui.draft.orders;const p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
     const to=p&&p.email?p.email:'';location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(o.type+' '+o.num+' from '+DB.settings.company)}
@@ -4431,6 +3918,74 @@ function onClick(e){
     ui.draft.orders=JSON.parse(JSON.stringify(o));
     ui.poImg='';save();render();
     toast('Received '+made.join(', ')+' into stock')}
+  else if(a==='audit-tab'){ui.atab=d.at;render()}
+  else if(a==='audit-cycle'){DB.settings.auditCycleStart=auditCycleStart()+num(d.cyc);save();render()}
+  else if(a==='audit-justify-save'){DB.auditJustify=DB.auditJustify||{};
+    [...document.querySelectorAll('[data-ajust]')].forEach(el=>{DB.auditJustify[el.getAttribute('data-ajust')]=(el.value||'').trim()});
+    ensureProcesses();save();render();toast('The reasons for each frequency are saved')}
+  else if(a==='audit-plan'){const key=d.auditkey,t=auditTargets().find(x=>x.key===key)||{};
+    ui.atab='Audits';ui.sel.audits='new';
+    const b=blankAudit();b.num=nextAuditNum();b.target=key;
+    b.type=t.kind==='Manufacturing process'?'Manufacturing process':'System';
+    const first=(DB.auditors||[])[0];b.auditorName=first?first.name:'';
+    b.criteria='IATF 16949:2016, ISO 9001 and the GSD quality manual rev 7';
+    ui.draft.audits=b;render()}
+  else if(a==='audit-new'){ui.atab='Audits';ui.sel.audits='new';
+    const b=blankAudit();b.num=nextAuditNum();
+    const first=(DB.auditors||[])[0];b.auditorName=first?first.name:'';
+    b.criteria='IATF 16949:2016, ISO 9001 and the GSD quality manual rev 7';
+    ui.draft.audits=b;render()}
+  else if(a==='audit-save'){const au=ui.draft.audits;
+    if(!au)return;
+    if(!au.date)return toast('Write the audit date');
+    if(!au.target)return toast('Choose the process being audited');
+    if(!au.auditorName)return toast('Choose the auditor');
+    /* Impartiality: nobody audits their own work (IATF 9.2.2, ISO 19011). */
+    const t=auditTargets().find(x=>x.key===au.target)||{};
+    if(t.owner&&rkey(t.owner)===rkey(au.auditorName))return toast('An auditor cannot audit their own process: '+au.auditorName+' owns '+t.name);
+    const emp=(DB.employees||[]).find(e=>rkey(e.name)===rkey(au.auditorName));
+    if(t.wc&&emp&&emp.wc===t.wc)return toast('An auditor cannot audit their own work centre');
+    if(!au.num)au.num=nextAuditNum();
+    au.targetName=t.name||auditTargetName(au.target);
+    au.findings=au.findings||[];
+    ensureProcesses();
+    DB.audits=DB.audits||[];
+    if(!au.id||ui.sel.audits==='new'){au.id=uid('a');DB.audits.push(au);ui.sel.audits=au.id}
+    else DB.audits[DB.audits.findIndex(x=>x.id===au.id)]=au;
+    ui.draft.audits=JSON.parse(JSON.stringify(au));save();render();toast('Audit '+au.num+' saved')}
+  else if(a==='audit-del'){const au=ui.draft.audits;if(!au||!au.id)return;const snap=snapDB();
+    ask('Delete this audit?','Audit '+au.num+' and its '+(au.findings||[]).length+' finding(s) are removed.','Delete it',
+      ()=>{DB.audits=(DB.audits||[]).filter(x=>x.id!==au.id);ui.sel.audits=null;ui.draft.audits=null;save();render();undoBar('Audit deleted',snap)},{cancel:'Keep it'})}
+  else if(a==='audit-finding-add'){const au=ui.draft.audits;if(!au)return;
+    const g=s=>{const el=document.querySelector('[data-af-'+s+']');return el?(el.value||'').trim():''};
+    const text=g('text');
+    if(!text)return toast('Write what was found');
+    au.findings=au.findings||[];
+    au.findings.push({id:uid('f'),clause:g('clause'),type:g('type')||FINDING_TYPES[0],text,action:g('action'),owner:g('owner'),due:g('due'),closed:'',ncr:''});
+    if(au.id){DB.audits[DB.audits.findIndex(x=>x.id===au.id)]=JSON.parse(JSON.stringify(au));save()}
+    render();toast('Finding added')}
+  else if(a==='audit-finding-del'){const au=ui.draft.audits;if(!au)return;
+    au.findings=(au.findings||[]).filter((f,i)=>i!==+d.fi);
+    if(au.id){DB.audits[DB.audits.findIndex(x=>x.id===au.id)]=JSON.parse(JSON.stringify(au));save()}
+    render()}
+  else if(a==='audit-finding-ncr'){const au=ui.draft.audits;if(!au)return;
+    const f=(au.findings||[])[+d.fi];if(!f||f.ncr)return;
+    DB.ncrs=DB.ncrs||[];
+    const n={id:uid('n'),date:today(),source:'Internal audit',ref:au.num,severity:(f.type==='Major'?'Critical':(f.type==='Minor'?'Major':'Minor')),status:'Open',
+      desc:(f.clause?('Clause '+f.clause+': '):'')+f.text,action:f.action||'',closed:'',by:f.owner||''};
+    DB.ncrs.push(n);f.ncr=n.id;
+    if(au.id)DB.audits[DB.audits.findIndex(x=>x.id===au.id)]=JSON.parse(JSON.stringify(au));
+    save();render();toast('Non-conformity raised from the finding, in QMS')}
+  else if(a==='auditor-new'){ui.atab='Auditors';ui.sel.auditors='new';ui.draft.auditors=blankAuditor();render()}
+  else if(a==='auditor-save'){const r=ui.draft.auditors;if(!r)return;
+    if(!r.name||!String(r.name).trim())return toast('Write the auditor name');
+    DB.auditors=DB.auditors||[];
+    if(!r.id||ui.sel.auditors==='new'){r.id=uid('au');DB.auditors.push(r);ui.sel.auditors=r.id}
+    else DB.auditors[DB.auditors.findIndex(x=>x.id===r.id)]=r;
+    ui.draft.auditors=JSON.parse(JSON.stringify(r));save();render();toast('Auditor saved')}
+  else if(a==='auditor-del'){const r=ui.draft.auditors;if(!r||!r.id)return;const snap=snapDB();
+    ask('Remove this auditor?',r.name+' comes off the auditor register.','Remove',
+      ()=>{DB.auditors=(DB.auditors||[]).filter(x=>x.id!==r.id);ui.sel.auditors=null;ui.draft.auditors=null;save();render();undoBar('Auditor removed',snap)},{cancel:'Keep'})}
   else if(a==='trace-back'){ui.tb=(($('#trback')||{}).value||'').trim();render()}
   else if(a==='trace-fwd'){ui.tf=(($('#trfwd')||{}).value||'').trim();render()}
   else if(a==='iss-issue'){const o=ui.draft.orders;
@@ -4601,16 +4156,10 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
-  if(d.docf!==undefined){if(ui.docDraft)ui.docDraft[d.docf]=t.value;return}
-  if(d.docv!==undefined){if(ui.docDraft){const r=docDraftRev(ui.docDraft);if(r)r[d.docv]=t.value}return}
-  if(d.doco!==undefined){if(ui.docObsoleteForm)ui.docObsoleteForm[d.doco]=t.value;return}
-  if(d.docrf!==undefined){if(ui.docReqDraft)ui.docReqDraft[d.docrf]=t.value;return}
   /* Typing in the new-colour form counts as unsaved work, so leaving it asks
      before the typing is lost. */
   if(t&&t.id&&/^c-/.test(t.id)&&ui.cnew){ui.cnewTyped=true;markDirty()}
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
-  if(d.authq!==undefined){ui.authQ=t.value;render();return}
-  if(d.authf!==undefined){ui.authF=t.value;render();return}
   if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
     if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
     o[d.f]=t.value}
@@ -4640,13 +4189,6 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
-  if(d.docf!==undefined){if(ui.docDraft)ui.docDraft[d.docf]=e.target.value;return}
-  if(d.docv!==undefined){if(ui.docDraft){const r=docDraftRev(ui.docDraft);if(r)r[d.docv]=e.target.value}return}
-  if(d.doco!==undefined){if(ui.docObsoleteForm)ui.docObsoleteForm[d.doco]=e.target.value;return}
-  if(d.docrf!==undefined){if(ui.docReqDraft)ui.docReqDraft[d.docrf]=e.target.value;return}
-  if(d.docdept!==undefined){ui.docDept=e.target.value;render();return}
-  if(d.docstat!==undefined){ui.docStat=e.target.value;render();return}
-  if(d.docreqsel!==undefined){if(ui.docDraft)ui.docDraft.__req=e.target.value;return}
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
   if(d.specp!==undefined||d.specv!==undefined||d.specu!==undefined||d.specn!==undefined){
     const p=PR();if(!p)return;
@@ -4795,9 +4337,6 @@ save();
 const h=decodeURIComponent(location.hash.slice(1)).split('/');if(SUB_TAB[h[0]]){ui.ptab=SUB_TAB[h[0]];h[0]='Production'}if(TABS.includes(h[0])){ui.tab=h[0];if(h[1]&&h[0]==='Stock'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}if(h[0]==='Production'&&h[1]&&(ui.ptab||'Floor')==='Orders'){const o=DB.orders.find(x=>x.num===h[1]);if(o){pick('orders',o.id);if(h[2]==='print'){document.body.classList.add('pv');setTimeout(()=>{printOrder(o,true)},50)}}}}
 if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();const p=DB[k].find(x=>x.name===h[1]);if(p)pick(k,p.id)}
 render();
-/* The pictures of the documents are read from the browser's image store after
-   the first draw, and the screen is drawn once more when they arrive. */
-docImgLoadAll().then(()=>{try{if(Object.keys(DOCIMG).length)render()}catch(e){}}).catch(()=>{});
 </script>
 </body>
 </html>
