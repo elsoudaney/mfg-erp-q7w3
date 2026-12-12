@@ -420,6 +420,9 @@ main{padding:10px}
 #printdoc .gstrip b{font-size:10px;display:block}
 #printdoc .gstrip span{display:block;font-size:7.5px;letter-spacing:.05em;text-transform:uppercase;color:#777;font-weight:700}
 #printdoc .gsmall{font-size:8.5px;color:#555}
+/* A column heading in the generator's own tables wraps instead of being cut, so
+   "how often it is measured" reads in full. */
+.gentbl th{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15}
 #genbar{position:fixed;top:8px;right:8px;z-index:20;display:flex;gap:8px;background:#111;padding:6px 8px;border-radius:8px}
 @media print{.a4sheet{margin:0;box-shadow:none;page-break-after:always;break-after:page}#genbar{display:none !important}@page{size:A4;margin:0}}
 
@@ -3625,7 +3628,7 @@ function docGenSecHTML(s,r,ro){
   }
   const cols=docGenCols(s);
   const rows=v.length?v:[cols.map(()=>'')];
-  return head+`<div class="scroll"><table class="rectbl"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}<th></th></tr></thead><tbody>
+  return head+`<div class="scroll"><table class="rectbl gentbl"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}<th></th></tr></thead><tbody>
     ${rows.map((row,i)=>`<tr>${cols.map((c,ci)=>`<td><input data-gen="${esc(s.k)}|${i}|${ci}" value="${esc((row&&row[ci])||'')}"></td>`).join('')}<td><button class="clr" data-genrow="del|${esc(s.k)}|${i}" title="Remove this row">✕</button></td></tr>`).join('')}
   </tbody></table></div>
   <div class="btns"><button class="btn sec" data-genrow="add|${esc(s.k)}">+ Add a row</button></div>`+tail;
