@@ -391,6 +391,38 @@ main{padding:10px}
 .doc table th{font-size:10px;letter-spacing:0}
 .doc table{width:100%}
 }
+/* One shell for every document the app writes: A4, the same header on every
+   page, the same footer with the page count and the controlled-copy warning. */
+#printdoc.genmeas{display:block;position:fixed;left:-20000px;top:0;width:210mm;padding:0;background:#fff}
+#printdoc.genout{display:block;padding:0;background:#e6e6e6}
+#printdoc .a4sheet{width:210mm;height:297mm;background:#fff;margin:0 auto 10px;padding:10mm 12mm;box-sizing:border-box;display:flex;flex-direction:column;box-shadow:0 1px 6px rgba(0,0,0,.25);color:#000}
+#printdoc .a4head{display:flex;justify-content:space-between;gap:14px;border-bottom:2px solid var(--acc);padding-bottom:6px}
+#printdoc .a4head img{max-height:38px;display:block;margin-bottom:3px}
+#printdoc .a4co{font-size:13px;font-weight:800}
+#printdoc .a4ad{font-size:9px;color:#555}
+#printdoc .a4hr{text-align:right;max-width:52%}
+#printdoc .a4tt{font-size:12.5px;font-weight:800;color:var(--acc-d)}
+#printdoc .a4cd{font-size:9.5px;font-weight:700;color:#333;letter-spacing:.03em;margin-top:2px}
+#printdoc .a4body{flex:1 1 auto;overflow:hidden;padding:7px 0 3px;font-size:10.5px;line-height:1.4}
+#printdoc .a4foot{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #bbb;padding-top:5px;font-size:8.5px;color:#444}
+#printdoc .a4foot .a4st{font-weight:800;letter-spacing:.05em}
+#printdoc .a4foot .a4st.ok{color:#17633a}
+#printdoc .a4foot .a4st.bad{color:#a1271e}
+#printdoc .gsec{font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--acc-d);border-bottom:1px solid var(--acc);padding-bottom:2px;margin:8px 0 4px}
+#printdoc .gtext{white-space:pre-wrap;margin:0 0 4px}
+#printdoc .glist{margin:0 0 4px 16px;padding:0}
+#printdoc .glist li{margin:0 0 2px}
+#printdoc .gtab{width:100%;border-collapse:collapse;margin:0 0 6px}
+#printdoc .gtab th{background:var(--acc-d);color:#fff;text-align:left;padding:3px 5px;font-size:9px}
+#printdoc .gtab td{border-bottom:1px solid #ddd;padding:3px 5px;vertical-align:top;font-size:10px}
+#printdoc .gstrip{display:flex;flex-wrap:wrap;gap:3px 16px;margin:4px 0 8px;padding-bottom:6px;border-bottom:1px solid #d5d5d5}
+#printdoc .gstrip div{font-size:9.5px}
+#printdoc .gstrip b{font-size:10px;display:block}
+#printdoc .gstrip span{display:block;font-size:7.5px;letter-spacing:.05em;text-transform:uppercase;color:#777;font-weight:700}
+#printdoc .gsmall{font-size:8.5px;color:#555}
+#genbar{position:fixed;top:8px;right:8px;z-index:20;display:flex;gap:8px;background:#111;padding:6px 8px;border-radius:8px}
+@media print{.a4sheet{margin:0;box-shadow:none;page-break-after:always;break-after:page}#genbar{display:none !important}@page{size:A4;margin:0}}
+
 </style>
 </head>
 <body>
@@ -1865,6 +1897,7 @@ function docRegisterBox(){
     ${dups.length?`<div class="note" style="color:var(--amber);font-weight:800">One code, two documents — both kept, the code needs a decision: ${dups.map(c=>esc(c)+' ('+names(c)+')').join(' · ')}.</div>`:''}
     ${merged.length?`<div class="note">Built from several lines: ${merged.map(d=>esc(d.code)+' rows '+d.src.map(x=>x.row).join(', ')+(d.src.some(x=>x.ret&&x.ret!==(d.src[0]||{}).ret)?' — the lines disagree on the retention':'' )).join(' · ')}.</div>`:''}
     <div class="note">Codes are not renumbered and nothing is filled in. A code missing from the run (F-04-09, between F-04-08 and F-04-10) stays missing.</div>
+    <div class="note">This register is the master list. A document written in the app lands here with its code, revision, owner and approval the moment it is issued, so the two cannot drift apart.</div>
     <div class="h2">Retention rules — who governs how long</div>
     <div class="scroll"><table><thead><tr><th>Applies to</th><th class="num">Value</th><th>Unit</th><th>Basis</th><th>Source</th><th></th></tr></thead><tbody>
       ${rules.map((r,i)=>`<tr><td><input data-docrule="who|${i}" value="${esc(r.who||'')}"${r.floor?' style="font-weight:800"':''}></td>
@@ -1874,7 +1907,7 @@ function docRegisterBox(){
         <td><input data-docrule="source|${i}" value="${esc(r.source||'')}"></td>
         <td><button class="clr" data-act="docrule-del" data-i="${i}" title="Remove this rule">✕</button></td></tr>`).join('')}
     </tbody></table></div>
-    <div class="btns"><button class="btn sec" data-act="docrule-add">+ Add a rule</button></div>
+    <div class="btns"><button class="btn sec" data-act="docrule-add">+ Add a rule</button><button class="btn sec" data-act="docml-print">Print the master list</button></div>
     <div class="note">${rules.some(r=>r.floor)?'The IATF floor applies to every document: the product’s active life + 1 calendar year, whichever figure in the list is shorter, because the standard governs over a company figure. A customer named in a rule below overrides the floor with its own contractual term.':'No floor is set, so each document uses the figure written in the master list, and the ten that have none read “not set”.'}</div>
   </div></section>`;
 }
@@ -1894,12 +1927,12 @@ function docManagerBox(){
       if(!d.reviewDue)return '—';
       return `<span style="${s==='overdue'?'color:#ff9a90;font-weight:800':s==='due'?'color:var(--amber);font-weight:800':''}">${esc(fmtD(d.reviewDue))}${s==='overdue'?' · overdue':s==='due'?' · due':''}</span>`}}];
   const rows=docsOf(null).filter(d=>!f||docShownIn(d,f)).filter(d=>sf==='All'||docStatus(d)===sf);
-  const left=panel('Controlled documents',`<div class="pbody tight">
+  const left=panel('Controlled documents',`<div class="pbody tight">${ui.docGen?docGenWizard():''}
     <div class="toolbar"><span class="lbl">Department</span><select data-docdept="1"><option value="">All</option>${DOC_DEPTS.map(x=>`<option value="${x}"${f===x?' selected':''}>${x}</option>`).join('')}</select>
       <span class="lbl">Status</span><select data-docstat="1">${['All'].concat(DOC_STATUSES).map(x=>`<option value="${x}"${sf===x?' selected':''}>${x}</option>`).join('')}</select>
       <span class="note">${rows.length} document${rows.length===1?'':'s'}</span></div>
     ${(!rows.length&&!f&&sf==='All')?'<div class="empty">No document yet. Press New document and choose its picture.</div>':table('docs',cols,rows)}
-    <div class="toolbar"><button class="btn" data-act="doc-new">+ New document</button><span class="note">A document is its picture, plus the code, revision and the names that approved it.</span></div></div>`);
+    <div class="toolbar"><button class="btn" data-act="docgen-new">+ New document</button><button class="btn sec" data-act="doc-new">File a paper</button><span class="note">A new document is written on the company template and gets its code from the system. File a paper when the document already exists on paper.</span></div></div>`);
   const right=cur?docDetail(cur):panel('Document','<div class="empty">Select a document, or press New document</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
@@ -1918,6 +1951,7 @@ function docDetail(d){
       ${open?`<button class="btn" data-act="doc-save">Save</button>`:''}
       ${open?`<button class="btn" data-act="doc-approve">Approve Rev ${esc(r?r.n:'')}</button>`:`<button class="btn sec" data-act="doc-newrev" data-doc="${d.id}">New revision</button>`}
       ${st==='Approved'?`<button class="btn sec" data-act="doc-obsolete" data-doc="${d.id}">Mark obsolete</button>`:''}
+      ${!isNew&&docGenOf(d)?`<button class="btn sec" data-act="docgen-preview" data-doc="${d.id}">Preview the page</button>`:''}
       ${!isNew?`<button class="btn sec" data-act="doc-print" data-doc="${d.id}">Print</button>`:''}
       ${st==='Draft'&&!isNew?`<button class="btn del" data-act="doc-del" data-doc="${d.id}">Delete</button>`:''}
       <button class="btn sec" data-act="doc-close">Close</button></div>`;
@@ -1960,7 +1994,9 @@ function docDetail(d){
       ${docFieldRev('Approval date','approvalDate',r?r.approvalDate:'',{type:'date',ro})}
       ${docFieldRev('Notes','notes',r?r.notes:'',{area:1,rows:2,full:1,ro})}`;
   }else if(pane==='Content'){
-    body=`<div class="note">The sections in the order an auditor expects them. The ones marked * are the ones a ${esc((d.type||'document').toLowerCase())} usually carries; the rest can stay empty.</div>
+    body=docGenOf(d)
+      ? docGenEditor(d,r,ro)
+      : `<div class="note">This document came in as a picture. Its content is the paper itself; the typed sections below are a summary for searching, and they are optional.</div>
       ${DOC_SECTIONS.map(([k,label])=>docFieldRev(label+(docNeeds(d.type,k)?' *':''),k,r?r[k]:'',{area:1,rows:4,full:1,ro})).join('')}`;
   }else if(pane==='Process'){
     body=`<div class="note">A process document shows the process itself: who owns it, what goes in and comes out, who takes the output, how it is measured and how often, what it needs, what can go wrong, and how it meets the other processes.</div>
@@ -2091,10 +2127,16 @@ function docAct(a,d){
     if(!draft)return;const r=docDraftRev(draft);
     if(!r)return toast('There is no open revision to approve');
     if(!String(r.title||'').trim())return toast('Write the title first');
+    if(docGenOf(draft)){
+      const miss=docGenMissing(draft);
+      if(miss.length)return toast('Still empty: '+miss.join(', '));
+      if(!String(draft.owner||'').trim())return toast('Name the document owner');
+      if(String(r.n)!=='00'&&!String(r.change||'').trim())return toast('Write what changed in this revision');
+    }
     if(!r.effective)return toast('Set the effective date');
     if(!String(r.preparedBy||'').trim()||!String(r.reviewedBy||'').trim()||!String(r.approvedBy||'').trim())
       return toast('Write who prepared, reviewed and approved it');
-    if(!(r.imgKey&&DOCIMG[r.imgKey]))return toast('Choose the picture of this revision');
+    if(!docGenOf(draft)&&!(r.imgKey&&DOCIMG[r.imgKey]))return toast('Choose the picture of this revision');
     docRevList(draft).forEach(x=>{if(x.status==='Approved')x.status='Superseded'});
     r.status='Approved';r.legacy=false;r.approvalDate=r.approvalDate||today();
     /* A document that was obsolete and is issued again comes back into use; the
@@ -2109,7 +2151,9 @@ function docAct(a,d){
     rec.revs=rec.revs||[];
     const n=String(rec.revs.length).padStart(2,'0');
     rec.revs.push({n,date:today(),title:cur?cur.title:'',notes:cur?cur.notes:'',change:'',
-      preparedBy:cur?cur.preparedBy:'',reviewedBy:'',approvedBy:'',approvalDate:'',effective:'',imgKey:'',status:'Draft'});
+      preparedBy:cur?cur.preparedBy:'',reviewedBy:'',approvedBy:'',approvalDate:'',effective:'',imgKey:'',status:'Draft',
+      body:JSON.parse(JSON.stringify((cur&&cur.body)||{})),purpose:cur?cur.purpose:'',scope:cur?cur.scope:'',resp:cur?cur.resp:'',
+      defs:cur?cur.defs:'',steps:cur?cur.steps:'',related:cur?cur.related:'',records:cur?cur.records:''});
     docCommit(rec);render();toast('Rev '+n+' opened — write what changed, then approve it');return}
   if(a==='doc-obsolete'){ui.docObsoleteForm={reason:'',by:'',date:today()};ui.docPane='Picture & history';render();return}
   if(a==='doc-obsolete-no'){ui.docObsoleteForm=null;render();return}
@@ -2130,10 +2174,37 @@ function docAct(a,d){
       DB.docs=(DB.docs||[]).filter(x=>x.id!==rec.id);
       ui.docDraft=null;ui.docOpen=null;save();render();toast('Draft deleted');
     },{cancel:'Keep it'});return}
-  if(a==='doc-print'){printDocImage(docById(d.doc));return}
+  if(a==='doc-print'){const rec=docById(d.doc);if(docGenOf(rec)){docGenPrint(rec);return}printDocImage(rec);return}
   if(a==='doc-print-rev'){printDocImage(docById(d.doc),d.rev);return}
   if(a==='docrule-add'){DB.docRetention=DB.docRetention||{rules:[]};DB.docRetention.rules.push({id:uid('rt'),floor:false,who:'',value:0,unit:'years',basis:'',source:''});save();render();return}
   if(a==='docrule-del'){const rs=(DB.docRetention&&DB.docRetention.rules)||[];const i=+d.i;if(rs[i]){rs.splice(i,1);save();render()}return}
+  if(a==='docgen-new'){ui.docGen={type:'Procedure',process:docGenProcesses()[0]||'QA-P-01',title:'',owner:'',dept:ui.docDept||DOC_DEPTS[0]};ui.docDraft=null;ui.docOpen=null;render();return}
+  if(a==='docgen-cancel'){ui.docGen=null;render();return}
+  if(a==='docgen-create'){
+    const g=ui.docGen||{};
+    const title=String(g.title||'').trim();
+    if(!title)return toast('Write the title');
+    if(!String(g.owner||'').trim())return toast('Name the owner');
+    const type=g.type||'Procedure';
+    if(!DOC_GEN[type])return toast('Choose the type');
+    const proc=String(g.process||'').trim();
+    if(!proc)return toast('Choose the process');
+    const code=docGenCode(proc,type);
+    if(docCodeTaken(code))return toast('That code is already on another document');
+    ui.docGen=null;
+    ui.docDraft={__new:true,__gen:true,__req:g.__req||undefined,id:uid('doc'),code,dept:g.dept||DOC_DEPTS[0],dist:[],category:'Internal',type,
+      process:proc,processMaster:proc,owner:String(g.owner||'').trim(),origin:'app',
+      ref:'',issuer:'',storage:'Soft',reviewDue:'',added:today(),
+      revs:[{n:'00',date:today(),title,notes:'',change:'First issue',preparedBy:'',reviewedBy:'',approvedBy:'',
+        approvalDate:'',effective:'',imgKey:'',status:'Draft',body:{}}]};
+    ui.docPane='Content';ui.docOpen=null;render();
+    toast('Draft created: '+code);
+    return}
+  if(a==='docgen-preview'){docGenPreview(docById(d.doc));return}
+  if(a==='docgen-print'){docGenPrint(docById(d.doc));return}
+  if(a==='docgen-pvprint'){window.print();return}
+  if(a==='docgen-pvclose'){document.body.classList.remove('pv');const b=document.getElementById('genbar');if(b)b.remove();render();return}
+  if(a==='docml-print'){docPrintMasterList();return}
   if(a==='docreq-new'){ui.docReqDraft={dept:d.dept||'',title:'',who:'',needBy:'',notes:''};render();return}
   if(a==='docreq-cancel'){ui.docReqDraft=null;render();return}
   if(a==='docreq-save'){const r=ui.docReqDraft||{};
@@ -2149,10 +2220,8 @@ function docAct(a,d){
     },{cancel:'Keep it'});return}
   if(a==='docreq-answer'){const r=docReqById(d.req);if(!r)return;
     ui.docOpen=null;
-    ui.docDraft={__new:true,id:uid('doc'),code:nextDocCode(r.dept),dept:r.dept,dist:[],category:'Internal',type:DOC_TYPES[0],ref:'',issuer:'',
-      retentionYears:3,reviewDue:'',added:today(),__req:r.id,
-      revs:[{n:'00',date:today(),title:r.title,notes:r.notes||'',change:'First issue',preparedBy:'',reviewedBy:'',approvedBy:'',
-        approvalDate:'',effective:'',imgKey:'',status:'Draft'}]};
+    ui.docGen={type:'Procedure',process:docGenProcesses()[0]||'QA-P-01',title:r.title,owner:'',dept:r.dept||DOC_DEPTS[0],__req:r.id};
+    ui.docDraft=null;
     docSubSet('Documents','Documents');ui.tab='Documents';render();return}
 }
 
@@ -3418,6 +3487,301 @@ function viewQMS(){
   }
   return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and anything that fails becomes a non-conformity with an owner and an action. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
+/* ================= Document generator =================
+   One shell for every document the company writes: the same A4 page, the same
+   header and footer, the same place for the code, the revision and the issue
+   date. The type decides the structure inside, and a required section cannot be
+   skipped. The code is assigned here, never typed. */
+const DOC_GEN_CODE={'Procedure':'P','Process description':'PD','Work instruction':'W','Form':'F','Record':'R','Plan':'PL','Policy':'PO','Objective':'OB'};
+const DOC_GEN={
+  'Procedure':[
+    {k:'purpose',label:'Purpose',t:'text',req:true,help:'Why this procedure exists, in two or three sentences.'},
+    {k:'scope',label:'Scope',t:'text',req:true,help:'What it covers, and what it does not.'},
+    {k:'refs',label:'References',t:'list',req:true,help:'The standards, customer requirements and documents it is built on, one per line.'},
+    {k:'defs',label:'Definitions',t:'list',req:false,help:'Only the words a reader would otherwise take two ways.'},
+    {k:'resp',label:'Responsibilities and authorities',t:'table',cols:['Role','Responsibility'],req:true,help:'Who does what, by role.'},
+    {k:'steps',label:'The process steps',t:'steps',req:true,help:'Step by step, with the owner of each step and the measure that shows it worked.'},
+    {k:'records',label:'Records this procedure produces',t:'records',req:true,help:'Taken from the register, so the retention comes with them.'},
+    {k:'related',label:'Related documents',t:'list',req:false,help:'Codes and titles, one per line.'}
+  ],
+  'Process description':[
+    {k:'purpose',label:'Purpose',t:'text',req:true},
+    {k:'scope',label:'Scope',t:'text',req:true},
+    {k:'inputs',label:'Inputs',t:'list',req:true,help:'What comes into the process, from where.'},
+    {k:'outputs',label:'Outputs and who receives them',t:'table',cols:['Output','Received by'],req:true},
+    {k:'resp',label:'Responsibilities and authorities',t:'table',cols:['Role','Responsibility'],req:true},
+    {k:'steps',label:'The process steps',t:'steps',req:true},
+    {k:'criteria',label:'Criteria and measures',t:'table',cols:['Measure','Target','How often it is read'],req:true},
+    {k:'records',label:'Records this process produces',t:'records',req:true}
+  ],
+  'Work instruction':[
+    {k:'purpose',label:'Purpose',t:'text',req:true},
+    {k:'scope',label:'Scope',t:'text',req:true,help:'The machine, station or product this instruction is for.'},
+    {k:'safety',label:'Safety notes',t:'list',req:true,help:'What can hurt the operator, and the protection that is required.'},
+    {k:'steps',label:'The steps, with their parameters and tolerances',t:'table',cols:['Step','What is done','Parameters and tolerances'],req:true},
+    {k:'records',label:'Forms used with this instruction',t:'records',req:true},
+    {k:'related',label:'Related documents',t:'list',req:false}
+  ],
+  'Form':[
+    {k:'purpose',label:'What this form records',t:'text',req:true},
+    {k:'fields',label:'The fields on the form',t:'table',cols:['Field','Filled by','When'],req:true,help:'Every field the paper carries, who writes it, and when.'},
+    {k:'steps',label:'How it is used',t:'table',cols:['Step','What happens'],req:true},
+    {k:'related',label:'Related documents',t:'list',req:false}
+  ],
+  'Record':[
+    {k:'purpose',label:'What this record proves',t:'text',req:true},
+    {k:'fields',label:'The fields on the record',t:'table',cols:['Field','Filled by','When'],req:true},
+    {k:'steps',label:'How it is used',t:'table',cols:['Step','What happens'],req:true},
+    {k:'related',label:'Related documents',t:'list',req:false}
+  ],
+  'Plan':[
+    {k:'purpose',label:'Purpose',t:'text',req:true},
+    {k:'scope',label:'Scope and period',t:'text',req:true,help:'What the plan covers, and the period it runs for.'},
+    {k:'actions',label:'Actions',t:'table',cols:['Action','Owner','Due'],req:true},
+    {k:'criteria',label:'How progress is measured',t:'table',cols:['Measure','Target','How often it is read'],req:true},
+    {k:'related',label:'Related documents',t:'list',req:false}
+  ],
+  'Policy':[
+    {k:'purpose',label:'The policy statement',t:'text',req:true,help:'What the company commits to, in its own words.'},
+    {k:'scope',label:'Scope',t:'text',req:true},
+    {k:'commitments',label:'Commitments',t:'list',req:true,help:'One commitment per line.'},
+    {k:'resp',label:'Who is accountable',t:'table',cols:['Role','Responsibility'],req:true},
+    {k:'related',label:'Related documents',t:'list',req:false}
+  ],
+  'Objective':[
+    {k:'purpose',label:'The objective',t:'text',req:true},
+    {k:'scope',label:'Where it applies',t:'text',req:true},
+    {k:'criteria',label:'Measure, baseline and target',t:'table',cols:['Measure','Baseline','Target'],req:true},
+    {k:'steps',label:'What is done to reach it',t:'table',cols:['Action','Owner','Due'],req:true},
+    {k:'related',label:'Related documents',t:'list',req:false}
+  ]
+};
+/* Only a document written here has the fixed structure; a paper that came in as
+   a picture keeps its picture. */
+const docGenOf=d=>!!(d&&(d.origin==='app'||d.__gen));
+const docGenProcesses=()=>((typeof AUDIT_PROCESSES!=='undefined')?AUDIT_PROCESSES:[]).map(p=>p.code);
+/* The code carries the process, then the kind of document, then a serial. It is
+   read off the register itself, and a code that already exists is never issued. */
+function docGenCode(process,type){
+  const pre=String(process||'').split('-')[0].toUpperCase()||'DOC';
+  const t=DOC_GEN_CODE[type]||'D';
+  const stem=pre+'-'+t+'-';
+  /* The process register itself carries procedure codes, so it is part of the
+     set a new code must avoid: QA-P-01 is a procedure even when the master list
+     forgot to list it. */
+  const all=docGenProcesses().concat((DB.docs||[]).map(d=>String(d.code||'')));
+  const taken={};all.forEach(c=>{if(c)taken[String(c).toUpperCase()]=1});
+  let n=0;
+  all.forEach(c=>{const u=String(c||'').toUpperCase();
+    if(u.indexOf(stem)===0){const k=num(u.slice(stem.length));if(k>n)n=k}});
+  let code=stem+String(n+1).padStart(2,'0');
+  let guard=0;
+  while(taken[code]&&guard++<999){n++;code=stem+String(n+1).padStart(2,'0')}
+  return code;
+}
+const docCodeTaken=(code,exceptId)=>(DB.docs||[]).some(d=>d.id!==exceptId&&String(d.code||'').toUpperCase()===String(code||'').toUpperCase());
+const docGenBody=r=>{if(!r)return {};r.body=(r.body&&typeof r.body==='object')?r.body:{};return r.body};
+const docGenVal=(s,r)=>{const v=docGenBody(r)[s.k];return s.t==='text'?String(v==null?'':v):(Array.isArray(v)?v:[])};
+const docGenFilled=(s,r)=>{
+  const v=docGenVal(s,r);
+  if(s.t==='text')return !!String(v).trim();
+  return v.some(x=>Array.isArray(x)?x.some(c=>String(c==null?'':c).trim()):String(x==null?'':x).trim());
+};
+const docGenMissing=d=>{
+  const r=docDraftRev(d)||docCurRev(d);
+  return (DOC_GEN[d.type]||[]).filter(s=>s.req&&!docGenFilled(s,r)).map(s=>s.label);
+};
+const docGenDoc=(code)=>(DB.docs||[]).find(d=>String(d.code||'').toUpperCase()===String(code||'').toUpperCase());
+
+/* ---------- the editor: one fixed structure, no free body ---------- */
+function docGenViewHTML(s,r){
+  const v=docGenVal(s,r);
+  if(s.t==='text')return `<div class="gtext">${esc(String(v||''))}</div>`;
+  if(s.t==='list')return `<ul class="glist">${v.filter(x=>String(x||'').trim()).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  if(s.t==='records')return `<table class="plines"><thead><tr><th>Code</th><th>Document</th><th>Retention in force</th></tr></thead><tbody>${v.map(code=>{const dd=docGenDoc(code);const e=dd?docRetEffective(dd):null;return `<tr><td>${esc(code)}</td><td>${esc(dd?docTitle(dd):'(not in the register)')}</td><td>${esc(dd?docRetShort(e):'')}</td></tr>`}).join('')}</tbody></table>`;
+  const cols=s.cols||[];
+  return `<div class="scroll"><table class="plines"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${v.map(row=>`<tr>${cols.map((c,i)=>`<td>${esc((row&&row[i])||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function docGenSecHTML(s,r,ro){
+  const v=docGenVal(s,r);
+  const head=`<div class="h2" style="margin-top:14px">${esc(s.label)}${s.req?' <span style="color:var(--amber)">*</span>':''}</div>${s.help?`<div class="note">${esc(s.help)}</div>`:''}`;
+  if(ro)return head+docGenViewHTML(s,r);
+  if(s.t==='text')return head+`<textarea data-gen="${esc(s.k)}" rows="4" style="width:100%;background:var(--cream);border:1px solid #8fb0cf;border-radius:5px;padding:6px;font-size:12.5px">${esc(String(v||''))}</textarea>`;
+  if(s.t==='list')return head+`<textarea data-gen="${esc(s.k)}" rows="${Math.max(3,Math.min(9,(v.length||1)+1))}" style="width:100%;background:var(--cream);border:1px solid #8fb0cf;border-radius:5px;padding:6px;font-size:12.5px" placeholder="one per line">${esc(v.join('\n'))}</textarea>`;
+  if(s.t==='records'){
+    const pool=(DB.docs||[]).filter(d=>d.id!==r.__docId&&['Form','Record','Procedure','Work instruction'].indexOf(d.type)>=0&&d.code);
+    return head+`<div class="scroll"><table class="plines"><thead><tr><th>Code</th><th>Document</th><th>Retention in force</th><th></th></tr></thead><tbody>
+      ${(v.length?v.map((code,i)=>{const dd=docGenDoc(code);const e=dd?docRetEffective(dd):null;
+        return `<tr><td>${esc(code)}</td><td>${esc(dd?docTitle(dd):'(not in the register)')}</td><td>${esc(dd?docRetShort(e):'')}</td><td><button class="clr" data-genrow="rdel|${esc(s.k)}|${i}" title="Remove">✕</button></td></tr>`}).join(''):'<tr><td colspan="4" style="text-align:center;padding:8px">None yet</td></tr>')}
+    </tbody></table></div>
+    <div class="mini" style="margin-top:6px"><select data-genpick="${esc(s.k)}"><option value="">Add a document from the register…</option>${pool.filter(d=>v.indexOf(d.code)<0).map(d=>`<option value="${esc(d.code)}">${esc(d.code)} — ${esc(docTitle(d))}</option>`).join('')}</select></div>`;
+  }
+  const cols=s.cols||[];
+  const rows=v.length?v:[cols.map(()=>'')];
+  return head+`<div class="scroll"><table class="rectbl"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}<th></th></tr></thead><tbody>
+    ${rows.map((row,i)=>`<tr>${cols.map((c,ci)=>`<td><input data-gen="${esc(s.k)}|${i}|${ci}" value="${esc((row&&row[ci])||'')}"></td>`).join('')}<td><button class="clr" data-genrow="del|${esc(s.k)}|${i}" title="Remove this row">✕</button></td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="btns"><button class="btn sec" data-genrow="add|${esc(s.k)}">+ Add a row</button></div>`;
+}
+function docGenEditor(d,r,ro){
+  const sch=DOC_GEN[d.type]||[];
+  const missing=docGenMissing(d);
+  return `<div class="note">This document is written on the company template. The structure below is fixed by its type, and every section marked * has to be filled before it can be issued.</div>
+    ${missing.length?`<div class="note" style="color:var(--amber);font-weight:800">Still empty: ${missing.map(esc).join(' · ')}</div>`:`<div class="note" style="color:#7bd88f;font-weight:800">Every required section is filled.${ro?'':' Approve it when the names and the effective date are in.'}</div>`}
+    ${sch.map(s=>docGenSecHTML(s,r,ro)).join('')}`;
+}
+/* ---------- the wizard: type, process, title, owner ---------- */
+function docGenWizard(){
+  const g=ui.docGen||{};
+  const type=g.type||'Procedure', proc=g.process||(docGenProcesses()[0]||'');
+  const pre=docGenCode(proc,type);
+  return `<section class="panel" style="border:1px solid var(--acc)"><div class="phead">New document — on the company template</div><div class="pbody">
+    <div class="form">
+      <div class="fld"><label>Type *</label><select data-genw="type">${Object.keys(DOC_GEN).map(t=>`<option${type===t?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Process *</label><select data-genw="process">${docGenProcesses().map(c=>`<option${proc===c?' selected':''}>${esc(c)}</option>`).join('')}</select></div>
+      <div class="fld full"><label>Title *</label><input data-genw="title" value="${esc(g.title||'')}" placeholder="what the document is called"></div>
+      <div class="fld"><label>Owner *</label><input data-genw="owner" value="${esc(g.owner||'')}" placeholder="who is answerable for it"></div>
+      <div class="fld"><label>Department</label><select data-genw="dept">${DOC_DEPTS.map(x=>`<option${(g.dept||DOC_DEPTS[0])===x?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
+    </div>
+    <div class="note">The code is given by the system, never typed: the process, then the kind of document, then the next free number — <b>${esc(pre)}</b>. The structure comes from the type and the retention from the retention rule.</div>
+    <div class="btns"><button class="btn" data-act="docgen-create">Create the draft</button><button class="btn sec" data-act="docgen-cancel">Cancel</button></div>
+  </div></section>`;
+}
+
+/* ---------- the A4 shell: header and footer on every page ---------- */
+function docGenStamp(d,r){
+  if(!d)return null;
+  const st=docStatus(d);
+  if(st==='Obsolete')return {txt:'OBSOLETE — NOT FOR USE',cls:'bad'};
+  if(!r||r.status==='Superseded')return {txt:'SUPERSEDED — NOT FOR USE',cls:'bad'};
+  if(r.status!=='Approved')return {txt:'DRAFT — NOT APPROVED — NOT FOR USE',cls:'bad'};
+  return {txt:'CONTROLLED COPY · REV '+r.n+(r.effective?' · EFFECTIVE '+fmtD(r.effective):''),cls:'ok'};
+}
+function docGenHead(d,r){
+  const s=DB.settings||{};
+  const right=d
+    ? `<div class="a4tt">${esc(docTitle(d))}</div><div class="a4cd">${esc(d.code||'')} · REV ${esc(r?r.n:'')} · ${esc(r&&r.effective?'EFFECTIVE '+fmtD(r.effective):(d.issueDate?'ISSUED '+fmtD(d.issueDate):'NOT ISSUED'))}</div>`
+    : `<div class="a4tt">MASTER LIST</div><div class="a4cd">Printed ${esc(fmtD(new Date()))}</div>`;
+  return `<div class="a4head"><div class="a4hl">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="a4co">${esc(s.company||'')}</div><div class="a4ad">${esc(s.address||'')}${s.phone?' · '+esc(s.phone):''}</div></div><div class="a4hr">${right}</div></div>`;
+}
+function docGenFoot(d,r){
+  const st=docGenStamp(d,r);
+  return `<div class="a4foot"><span>Printed copy — check the current revision before use</span>${st?`<span class="a4st ${st.cls}">${esc(st.txt)}</span>`:`<span class="a4st">${esc((DB.settings||{}).company||'')}</span>`}<span class="pgno">Page 1 of 1</span></div>`;
+}
+function docGenNewPage(d,r){
+  const pd=$('#printdoc');
+  const el=document.createElement('div');el.className='a4sheet';
+  el.innerHTML=docGenHead(d,r)+'<div class="a4body"></div>'+docGenFoot(d,r);
+  pd.appendChild(el);
+  return {el,body:el.querySelector('.a4body')};
+}
+function docA4Fill(d,r,blocks){
+  const pd=$('#printdoc');if(!pd)return 0;
+  pd.className='genmeas';pd.innerHTML='';
+  let page=docGenNewPage(d,r);
+  const over=()=>page.body.scrollHeight>page.body.clientHeight+1;
+  const newPage=()=>{page=docGenNewPage(d,r)};
+  const fits=node=>{page.body.appendChild(node);if(!over())return true;page.body.removeChild(node);return false};
+  const cell=v=>esc(v==null?'':String(v));
+  const putTable=(cols,rows)=>{
+    let i=0,guard=0;
+    while(i<rows.length&&guard++<400){
+      const t=document.createElement('table');t.className='gtab';
+      t.innerHTML=`<thead><tr>${(cols||[]).map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody></tbody>`;
+      page.body.appendChild(t);
+      const tb=t.querySelector('tbody');
+      let placed=0;
+      while(i<rows.length){
+        const tr=document.createElement('tr');
+        tr.innerHTML=(rows[i]||[]).map(c=>`<td>${cell(c)}</td>`).join('');
+        tb.appendChild(tr);
+        if(over()){tb.removeChild(tr);break}
+        placed++;i++;
+      }
+      if(!placed){
+        if(page.body.childElementCount>1){t.remove();newPage();continue}
+        const tr=document.createElement('tr');
+        tr.innerHTML=(rows[i]||[]).map(c=>`<td>${cell(c)}</td>`).join('');
+        tb.appendChild(tr);i++;placed=1;
+      }
+      if(i<rows.length)newPage();
+    }
+  };
+  blocks.forEach(b=>{
+    if(b.table){putTable(b.table.cols,b.table.rows);return}
+    const node=document.createElement('div');
+    if(b.sec){node.className='gsec';node.textContent=b.sec}
+    else{node.className='gblock';node.innerHTML=b.html}
+    if(fits(node))return;
+    if(page.body.childElementCount>0){newPage();if(fits(node))return}
+    page.body.appendChild(node);
+  });
+  const pages=[].slice.call(pd.querySelectorAll('.a4sheet'));
+  pages.forEach((p,i)=>{const n=p.querySelector('.pgno');if(n)n.textContent='Page '+(i+1)+' of '+pages.length});
+  pd.className='genout';
+  return pages.length;
+}
+/* ---------- what a generated document prints ---------- */
+function docGenStrip(d,r){
+  const e=docRetEffective(d);
+  const cell=(l,v)=>`<div><span>${esc(l)}</span><b>${esc(v==null||v===''?'—':String(v))}</b></div>`;
+  return `<div class="gstrip">
+    ${cell('Department',d.dept)}${cell('Process',d.process||'')}${cell('Owner',d.owner||'')}
+    ${cell('Prepared by',r&&r.preparedBy)}${cell('Reviewed by',r&&r.reviewedBy)}${cell('Approved by',r&&r.approvedBy)}
+    ${cell('Effective',r&&r.effective?fmtD(r.effective):'')}${cell('Retention in force',docRetText(e)+(e&&e.source?' · '+e.source:''))}
+    ${cell('Storage',d.storage||'')}${cell('Review due',d.reviewDue?fmtD(d.reviewDue):'')}
+  </div>`;
+}
+function docGenBlocks(d,r){
+  const out=[{html:docGenStrip(d,r)}];
+  (DOC_GEN[d.type]||[]).forEach(sec=>{
+    const v=docGenVal(sec,r);
+    if(!docGenFilled(sec,r))return;
+    out.push({sec:sec.label});
+    if(sec.t==='text')out.push({html:`<div class="gtext">${esc(String(v))}</div>`});
+    else if(sec.t==='list')out.push({html:`<ul class="glist">${v.filter(x=>String(x||'').trim()).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`});
+    else if(sec.t==='records')out.push({table:{cols:['Code','Document','Retention in force','Source'],rows:v.map(code=>{
+      const dd=docGenDoc(code);const e=dd?docRetEffective(dd):null;
+      return [code,dd?docTitle(dd):'(not in the register)',dd?docRetShort(e):'',(e&&e.source)||'']})}});
+    else out.push({table:{cols:sec.cols||[],rows:v}});
+  });
+  out.push({sec:'Revision history'});
+  out.push({table:{cols:['Rev','Date','What changed','Prepared','Approved','Approval date','Status'],
+    rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',x.status])}});
+  const e=docRetEffective(d);
+  out.push({html:`<div class="gtext gsmall">Retention in force: ${esc(docRetText(e))}${e&&e.source?' · '+esc(e.source):''}. Printed ${esc(fmtD(new Date()))}.</div>`});
+  return out;
+}
+function docGenPrint(d,revN){
+  if(!d)return;
+  const r=revN?docRevList(d).find(x=>x.n===revN):docCurRev(d);
+  if(!docA4Fill(d,r,docGenBlocks(d,r)))return toast('Nothing to print');
+  window.print();
+}
+function docGenPreview(d,revN){
+  if(!d)return;
+  const r=revN?docRevList(d).find(x=>x.n===revN):docCurRev(d);
+  if(!docA4Fill(d,r,docGenBlocks(d,r)))return toast('Nothing to print');
+  document.body.classList.add('pv');
+  if(!document.getElementById('genbar')){
+    const bar=document.createElement('div');bar.id='genbar';
+    bar.innerHTML=`<button class="btn" data-act="docgen-pvprint">Print</button><button class="btn sec" data-act="docgen-pvclose">Close the preview</button>`;
+    document.body.appendChild(bar);
+  }
+  return;
+}
+function docPrintMasterList(){
+  const docs=(DB.docs||[]).filter(d=>!d.__new).slice().sort((a,b)=>String(a.code||'').localeCompare(String(b.code||'')));
+  const rows=docs.map(d=>{const r=docCurRev(d);const e=docRetEffective(d);
+    return [d.code||'',docTitle(d),d.type||'',d.process||'',d.dept||'',r?r.n:'',docStatus(d),
+      d.issueDate?fmtD(d.issueDate):'',(r&&r.effective)?fmtD(r.effective):'',d.owner||'',
+      (r&&r.preparedBy)||'',(r&&r.approvedBy)||'',docRetShort(e),d.storage||'']});
+  const blocks=[{sec:'Controlled documents — '+docs.length+' rows'},
+    {table:{cols:['Code','Document','Type','Process','Department','Rev','Status','Issued','Effective','Owner','Prepared','Approved','Retention','Storage'],rows:rows}}];
+  if(!docA4Fill(null,null,blocks))return toast('Nothing to print');
+  window.print();
+}
+
 /* ================= Internal audit (IATF 9.2, SI 14) =================
    The programme, the audit records and the auditor register. The processes are
    GSD's own, with the codes and owners from the quality manual (Appendices 3
@@ -5049,6 +5413,54 @@ document.addEventListener('change',e=>{
 load();
 /* Ctrl+P on an open order prints that order's sheet, not a blank page: the
    print stylesheet shows only #printdoc, so fill it first when it is empty. */
+/* The document generator's own fields, rows and wizard. Typing stays in the
+   draft until he presses Save, like every other field in the app. */
+document.addEventListener('input',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.genw!==undefined){ui.docGen=ui.docGen||{};ui.docGen[d.genw]=t.value;return}
+  if(d.gen===undefined)return;
+  const dr=ui.docDraft;if(!dr)return;
+  const r=docDraftRev(dr);if(!r)return;
+  const b=docGenBody(r),parts=d.gen.split('|'),k=parts[0];
+  if(parts.length===1){
+    const sec=(DOC_GEN[dr.type]||[]).find(x=>x.k===k);
+    if(sec&&sec.t==='list')b[k]=String(t.value||'').split('\n').map(x=>x.trim()).filter(Boolean);
+    else b[k]=t.value;
+    return;
+  }
+  const i=+parts[1],ci=+parts[2];
+  const rows=Array.isArray(b[k])?b[k]:[];
+  while(rows.length<=i)rows.push([]);
+  rows[i]=rows[i]||[];
+  rows[i][ci]=t.value;
+  b[k]=rows;
+});
+document.addEventListener('change',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.genw!==undefined){ui.docGen=ui.docGen||{};ui.docGen[d.genw]=t.value;render();return}
+  if(d.genpick===undefined)return;
+  const v=t.value;if(!v)return;
+  const dr=ui.docDraft;if(!dr)return;
+  const r=docDraftRev(dr);if(!r)return;
+  const b=docGenBody(r),k=d.genpick;
+  b[k]=Array.isArray(b[k])?b[k]:[];
+  if(b[k].indexOf(v)<0)b[k].push(v);
+  render();
+});
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-genrow]');
+  if(!g)return;
+  e.preventDefault();
+  const dr=ui.docDraft;if(!dr)return;
+  const r=docDraftRev(dr);if(!r)return;
+  const parts=g.dataset.genrow.split('|'),op=parts[0],k=parts[1];
+  const b=docGenBody(r);
+  const sec=(DOC_GEN[dr.type]||[]).find(x=>x.k===k);
+  if(op==='add'){b[k]=Array.isArray(b[k])?b[k]:[];b[k].push((sec&&sec.cols?sec.cols:['','']).map(()=>''))}
+  else if(op==='del'||op==='rdel'){if(Array.isArray(b[k])&&b[k][+parts[2]]!==undefined)b[k].splice(+parts[2],1)}
+  render();
+});
+
 window.addEventListener('beforeprint',()=>{
   const pd=document.getElementById('printdoc');
   if(!pd||pd.innerHTML.trim())return;
