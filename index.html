@@ -74,6 +74,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .pstamp.bad{background:#fadcd9;color:#a1271e;border:1px solid #a1271e}
 .psign{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:11.5px;margin:8px 0 2px}
 #printdoc .docpic{display:block;max-width:100%;max-height:230mm;margin:8px auto 0}
+#printdoc .ptext{white-space:pre-wrap;font-size:11.5px;line-height:1.45;margin:2px 0 9px}
+#printdoc .piso{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:#555;margin:2px 0 6px;text-align:center}
+#printdoc .plines td.pk{width:34%;vertical-align:top}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
 .form .full{grid-column:1/-1}
 .fld label{display:block;font-size:10.5px;font-weight:800;color:var(--acc-t);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
@@ -1414,7 +1417,37 @@ const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${es
    browser's own image store, one per revision, and only the document's own
    fields stay with the other records. */
 const DOC_DEPTS=['Products','Sales','Production','Stock','Purchasing','QMS','People','Reports','Admin'];
-const DOC_TYPES=['Procedure','Work instruction','Form','Policy','Quality manual','Certificate','Test report','Drawing','Contract','Permit','Invoice','Delivery note','ID / licence','Other'];
+const DOC_TYPES=['Quality manual','Policy','Procedure','Process description','Work instruction','Form','Record','External paper','Certificate','Contract','Permit','ID / licence','Invoice','Delivery note','Test report','Drawing','Other'];
+/* The type says what the paper is, and what it is expected to carry: a policy, a
+   manual, a procedure, a work instruction, a form, a record, or a paper that
+   came from outside. A record is evidence; a document is available as
+   documented information. The sections are the ones an auditor looks for, in
+   their order; the standard leaves the content itself to the company. */
+const DOC_KINDS={
+  'Quality manual':{kind:'Document',proc:false,sections:['purpose','scope','resp','defs','related']},
+  'Policy':{kind:'Document',proc:false,sections:['purpose','scope','resp','related']},
+  'Procedure':{kind:'Document',proc:true,sections:['purpose','scope','resp','defs','steps','related','records']},
+  'Process description':{kind:'Document',proc:true,sections:['purpose','scope','resp','defs','steps','related','records']},
+  'Work instruction':{kind:'Document',proc:true,sections:['purpose','scope','resp','steps','related','records']},
+  'Form':{kind:'Record',proc:false,sections:['purpose','related','records']},
+  'Record':{kind:'Record',proc:false,sections:['purpose','related','records']},
+  'Delivery note':{kind:'Record',proc:false,sections:['purpose','related','records']},
+  'Test report':{kind:'Record',proc:false,sections:['purpose','related','records']},
+  'Drawing':{kind:'Document',proc:false,sections:['purpose','scope','related']},
+  'External paper':{kind:'External',proc:false,sections:[]},
+  'Certificate':{kind:'External',proc:false,sections:[]},
+  'Contract':{kind:'External',proc:false,sections:[]},
+  'Permit':{kind:'External',proc:false,sections:[]},
+  'ID / licence':{kind:'External',proc:false,sections:[]},
+  'Invoice':{kind:'External',proc:false,sections:[]},
+  'Other':{kind:'Document',proc:false,sections:['purpose','scope','resp','related']}
+};
+const DOC_SECTIONS=[['purpose','Purpose'],['scope','Scope'],['resp','Responsibilities and authorities'],['defs','Definitions'],['steps','Procedure'],['related','Related documents'],['records','Records produced']];
+const DOC_PROCESS=[['owner','Process owner'],['inputs','Inputs'],['outputs','Outputs'],['receivers','Who receives the output'],['criteria','Criteria and methods (the measure, and how often it is read)'],['resources','Resources'],['risks','Risks and opportunities'],['interaction','Interaction with other processes']];
+const docKind=t=>(DOC_KINDS[t]||DOC_KINDS['Other']).kind;
+const docProc=t=>(DOC_KINDS[t]||DOC_KINDS['Other']).proc;
+const docNeeds=(t,k)=>((DOC_KINDS[t]||DOC_KINDS['Other']).sections||[]).indexOf(k)>=0;
+const docIsoLine=t=>(docKind(t)==='Record'?'Available as evidence of conformity':'Available as documented information')+' — ISO 9001:2026, 7.5';
 const DOC_PREFIX={Products:'PRO',Sales:'SAL',Production:'PRD',Stock:'STK',Purchasing:'PUR',QMS:'QMS',People:'HR',Reports:'RPT',Admin:'ADM'};
 const DOC_STATUSES=['Draft','Approved','Obsolete'];
 let DOCIMG={};
@@ -1522,7 +1555,7 @@ const docFieldRev=(label,name,val,o={})=>{
   o=o||{};
   let inp;
   if(o.opts)inp=`<select data-docv="${name}"${o.ro?' disabled':''}>${o.opts.map(x=>`<option value="${esc(x)}"${String(x)===String(val)?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
-  else if(o.area)inp=`<textarea data-docv="${name}"${o.ro?' readonly':''}>${esc(val||'')}</textarea>`;
+  else if(o.area)inp=`<textarea data-docv="${name}" rows="${o.rows||3}"${o.ro?' readonly':''}>${esc(val||'')}</textarea>`;
   else inp=`<input data-docv="${name}" type="${o.type||'text'}" value="${esc(val||'')}"${o.ro?' readonly':''}>`;
   return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
 };
@@ -1594,12 +1627,18 @@ function printDocImage(d,revN){
   if(!img)return toast('The picture of this revision is not in this browser');
   const s=DB.settings;
   const rows=docRevList(d).slice().reverse().map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(x.change||'')}</td><td>${esc(x.preparedBy||'')}</td><td>${esc(x.approvedBy||'')}</td><td>${esc(x.approvalDate?fmtD(x.approvalDate):'')}</td><td>${esc(x.status)}</td></tr>`).join('');
+  const secs=DOC_SECTIONS.filter(([k])=>String((r&&r[k])||'').trim())
+    .map(([k,label])=>`<div class="psec">${esc(label)}</div><div class="ptext">${esc(r[k])}</div>`).join('');
+  const procRows=DOC_PROCESS.filter(([k])=>String((r&&r[k])||'').trim())
+    .map(([k,label])=>`<tr><td class="pk"><b>${esc(label)}</b></td><td>${esc(r[k])}</td></tr>`).join('');
+  const procBlock=procRows?`<div class="psec">The process</div><table class="plines"><tbody>${procRows}</tbody></table>`:'';
   $('#printdoc').innerHTML=`<div class="phead2">
       <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div>
         <div class="paddr">${esc(s.address||'')}</div>
         <div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
       <div class="pright"><div class="ptitle">${esc(String(d.type||'DOCUMENT').toUpperCase())}</div><div class="pnum">${esc(d.code||'')} · REV ${esc(r?r.n:'')}</div></div></div>
     ${docPrintBand(d,r)}
+    <div class="piso">${esc(docIsoLine(d.type))}</div>
     <div class="pstrip">
       <div class="pcell"><span>Document</span><b>${esc((r&&r.title)||'')}</b></div>
       <div class="pcell"><span>Code</span><b>${esc(d.code||'')}</b></div>
@@ -1611,12 +1650,14 @@ function printDocImage(d,revN){
       <div class="pcell"><span>Review due</span><b>${esc(d.reviewDue?fmtD(d.reviewDue):'—')}</b></div>
     </div>
     <div class="psign"><div>Prepared by: <b>${esc(r&&r.preparedBy?r.preparedBy:'')}</b></div><div>Reviewed by: <b>${esc(r&&r.reviewedBy?r.reviewedBy:'')}</b></div><div>Approved by: <b>${esc(r&&r.approvedBy?r.approvedBy:'')}</b>${r&&r.approvalDate?' · '+esc(fmtD(r.approvalDate)):''}</div></div>
+    ${secs}${procBlock}
     <img class="docpic" src="${img}" alt="">
     <div class="psec">Revision history</div>
     <table class="plines"><thead><tr><th>Rev</th><th>Date</th><th>What changed</th><th>Prepared</th><th>Approved</th><th>Approval date</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7">No revisions</td></tr>'}</tbody></table>
     <div class="pfoot"><span>${esc(s.company)}</span><span>${esc(d.code||'')} · Rev ${esc(r?r.n:'')}</span><span>Printed ${esc(fmtD(new Date()))} — uncontrolled: check the current revision before use</span></div>`;
   window.print();
 }
+
 function printDocReq(r){
   if(!r)return;
   const s=DB.settings;
@@ -1662,12 +1703,16 @@ function docManagerBox(){
   const right=cur?docDetail(cur):panel('Document','<div class="empty">Select a document, or press New document</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
+/* ---- the document panel ---- */
 function docDetail(d){
   const st=docStatus(d), dr=docDraftRev(d), r=dr||docCurRev(d);
-  const isNew=!!d.__new;
-  const open=!!dr;
+  const isNew=!!d.__new, open=!!dr;
   const img=r&&r.imgKey?DOCIMG[r.imgKey]:'';
   const ro=!open;
+  const kind=docKind(d.type), proc=docProc(d.type);
+  const panes=['Details','Content'].concat(proc?['Process']:[]).concat(['Picture & history']);
+  let pane=ui.docPane||'Details';
+  if(panes.indexOf(pane)<0)pane='Details';
   const locked=ro?`<div class="note" style="color:var(--amber);font-weight:800">${st==='Obsolete'?'Obsolete — kept for the record, not for use.':'Approved and in circulation. The fields are locked: open a new revision to change them.'}</div>`:'';
   const acts=`<div class="toolbar">
       ${open?`<button class="btn" data-act="doc-save">Save</button>`:''}
@@ -1676,48 +1721,52 @@ function docDetail(d){
       ${!isNew?`<button class="btn sec" data-act="doc-print" data-doc="${d.id}">Print</button>`:''}
       ${st==='Draft'&&!isNew?`<button class="btn del" data-act="doc-del" data-doc="${d.id}">Delete</button>`:''}
       <button class="btn sec" data-act="doc-close">Close</button></div>`;
-  const hist=docRevList(d).slice().reverse().map(x=>`<tr class="${x===r?'sel':''}">
-      <td>${esc(x.n)}</td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(x.change||'')}</td>
-      <td>${esc(x.preparedBy||'')}</td><td>${esc(x.approvedBy||'')}</td>
-      <td><span class="tag t-${x.status==='Approved'?'OK':x.status==='Draft'?'EXPIRING':'SHORT'}">${esc(x.status)}</span></td>
-      <td>${x.imgKey&&DOCIMG[x.imgKey]?`<button class="btn sec" data-act="doc-print-rev" data-doc="${d.id}" data-rev="${esc(x.n)}">Print</button>`:''}</td></tr>`).join('');
-  const obsForm=ui.docObsoleteForm?`<div class="panel" style="border:1px solid #7d2620"><div class="phead">Mark obsolete</div><div class="pbody">
-      <div class="form"><div class="fld full"><label>Why is it obsolete? *</label><input data-doco="reason" value="${esc(ui.docObsoleteForm.reason||'')}" placeholder="for example replaced by QMS-004 Rev 02"></div>
-        <div class="fld"><label>By</label><input data-doco="by" value="${esc(ui.docObsoleteForm.by||'')}"></div>
-        <div class="fld"><label>Date</label><input data-doco="date" type="date" value="${esc(ui.docObsoleteForm.date||today())}"></div></div>
-      <div class="btns"><button class="btn del" data-act="doc-obsolete-yes" data-doc="${d.id}">Mark obsolete</button><button class="btn sec" data-act="doc-obsolete-no">Cancel</button></div>
-      <div class="note">The document and its picture stay in the file, marked obsolete, so an auditor can still see it. Nothing is deleted.</div></div></div>`:'';
+  const tabs=`<div class="tabs">${panes.map(x=>`<button data-act="doc-pane" data-pane="${esc(x)}" class="${pane===x?'on':''}">${esc(x)}</button>`).join('')}</div>`;
   const legacy=r&&r.legacy?`<div class="note" style="color:var(--amber);font-weight:800">Recorded before the ISO control: who prepared, reviewed and approved this is not written. Open a revision, fill the three names and approve it.</div>`:'';
-  return `<section class="panel"><div class="phead">${isNew?'New document':esc(d.code||'')+' · '+esc(docTitle(d))}</div>
-    ${acts}
-    <div class="pbody">
-      ${locked}${legacy}
-      <div class="form">
-        ${docField('Document code *','code',d.code,{req:1,ro})}
-        ${docField('Type','type',d.type,{opts:DOC_TYPES,ro})}
-        ${docFieldRev('Title *','title',r?r.title:'',{req:1,full:1,ro})}
-        ${docField('Department','dept',d.dept,{opts:DOC_DEPTS})}
-        ${docField('Origin','category',d.category||'Internal',{opts:['Internal','External']})}
-        ${docField('Issued by (external papers)','issuer',d.issuer)}
-        ${docField('Their reference','ref',d.ref,{ro})}
-      </div>
+  let body='';
+  if(pane==='Details'){
+    body=`${docField('Document code *','code',d.code,{req:1,ro})}
+      ${docField('Type','type',d.type,{opts:DOC_TYPES,ro})}
+      <div class="note full">${kind==='Record'?'A record: kept as evidence, not rewritten.':kind==='External'?'A paper that came from outside: record who issued it, then accept it here.':'A document: available as documented information.'}</div>
+      ${docFieldRev('Title *','title',r?r.title:'',{req:1,full:1,ro})}
+      ${docField('Department','dept',d.dept,{opts:DOC_DEPTS})}
+      ${docField('Origin','category',d.category||'Internal',{opts:['Internal','External']})}
+      ${docField('Issued by (external papers)','issuer',d.issuer)}
+      ${docField('Their reference','ref',d.ref,{ro})}
       ${isNew&&docReqsOpen().length?`<div class="fld"><label>Answers a request</label><select data-docreqsel="1"><option value=""></option>${docReqsOpen().map(q=>`<option value="${q.id}"${d.__req===q.id?' selected':''}>${esc(q.dept)} — ${esc(q.title)}</option>`).join('')}</select></div>`:''}
-      <div class="fld"><label>Distribution — other departments that hold it</label>
+      <div class="fld full"><label>Distribution — other departments that hold it</label>
         <div class="mini">${DOC_DEPTS.filter(x=>x!==d.dept).map(x=>`<button class="btn ${((d.dist||[]).indexOf(x)>=0)?'':'sec'}" style="padding:5px 10px;font-size:11px" data-act="doc-dist" data-dep="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
-      <div class="form">
-        ${docField('Retention (years)','retentionYears',d.retentionYears,{type:'number'})}
-        ${docField('Review due','reviewDue',d.reviewDue,{type:'date'})}
-        ${docFieldRev('Revision','n',r?r.n:'',{ro:true})}
-        ${docFieldRev('Revision date','date',r?r.date:'',{type:'date',ro:true})}
-        ${docFieldRev('Effective date *','effective',r?r.effective:'',{type:'date',ro})}
-        ${docFieldRev('What changed in this revision','change',r?r.change:'',{area:1,full:1,ro})}
-        ${docFieldRev('Prepared by *','preparedBy',r?r.preparedBy:'',{ro})}
-        ${docFieldRev('Reviewed by *','reviewedBy',r?r.reviewedBy:'',{ro})}
-        ${docFieldRev('Approved by *','approvedBy',r?r.approvedBy:'',{ro})}
-        ${docFieldRev('Approval date','approvalDate',r?r.approvalDate:'',{type:'date',ro})}
-        ${docFieldRev('Notes','notes',r?r.notes:'',{area:1,full:1,ro})}
-      </div>
-      <div class="mini">
+      ${docField('Retention (years)','retentionYears',d.retentionYears,{type:'number'})}
+      <div class="note full">IATF 16949 asks for at least the product's active life plus one calendar year, unless the customer or a regulator asks for longer.</div>
+      ${docField('Review due','reviewDue',d.reviewDue,{type:'date'})}
+      ${docFieldRev('Revision','n',r?r.n:'',{ro:true})}
+      ${docFieldRev('Revision date','date',r?r.date:'',{type:'date',ro:true})}
+      ${docFieldRev('Effective date *','effective',r?r.effective:'',{type:'date',ro})}
+      ${docFieldRev('What changed in this revision','change',r?r.change:'',{area:1,rows:2,full:1,ro})}
+      ${docFieldRev('Prepared by *','preparedBy',r?r.preparedBy:'',{ro})}
+      ${docFieldRev('Reviewed by *','reviewedBy',r?r.reviewedBy:'',{ro})}
+      ${docFieldRev('Approved by *','approvedBy',r?r.approvedBy:'',{ro})}
+      ${docFieldRev('Approval date','approvalDate',r?r.approvalDate:'',{type:'date',ro})}
+      ${docFieldRev('Notes','notes',r?r.notes:'',{area:1,rows:2,full:1,ro})}`;
+  }else if(pane==='Content'){
+    body=`<div class="note">The sections in the order an auditor expects them. The ones marked * are the ones a ${esc((d.type||'document').toLowerCase())} usually carries; the rest can stay empty.</div>
+      ${DOC_SECTIONS.map(([k,label])=>docFieldRev(label+(docNeeds(d.type,k)?' *':''),k,r?r[k]:'',{area:1,rows:4,full:1,ro})).join('')}`;
+  }else if(pane==='Process'){
+    body=`<div class="note">A process document shows the process itself: who owns it, what goes in and comes out, who takes the output, how it is measured and how often, what it needs, what can go wrong, and how it meets the other processes.</div>
+      ${DOC_PROCESS.map(([k,label])=>docFieldRev(label,k,r?r[k]:'',{area:1,rows:3,full:1,ro})).join('')}`;
+  }else{
+    const hist=docRevList(d).slice().reverse().map(x=>`<tr class="${x===r?'sel':''}">
+        <td>${esc(x.n)}</td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(x.change||'')}</td>
+        <td>${esc(x.preparedBy||'')}</td><td>${esc(x.approvedBy||'')}</td>
+        <td><span class="tag t-${x.status==='Approved'?'OK':x.status==='Draft'?'EXPIRING':'SHORT'}">${esc(x.status)}</span></td>
+        <td>${x.imgKey&&DOCIMG[x.imgKey]?`<button class="btn sec" data-act="doc-print-rev" data-doc="${d.id}" data-rev="${esc(x.n)}">Print</button>`:''}</td></tr>`).join('');
+    const obsForm=ui.docObsoleteForm?`<div class="panel" style="border:1px solid #7d2620"><div class="phead">Mark obsolete</div><div class="pbody">
+        <div class="form"><div class="fld full"><label>Why is it obsolete? *</label><input data-doco="reason" value="${esc(ui.docObsoleteForm.reason||'')}" placeholder="for example replaced by QMS-004 Rev 02"></div>
+          <div class="fld"><label>By</label><input data-doco="by" value="${esc(ui.docObsoleteForm.by||'')}"></div>
+          <div class="fld"><label>Date</label><input data-doco="date" type="date" value="${esc(ui.docObsoleteForm.date||today())}"></div></div>
+        <div class="btns"><button class="btn del" data-act="doc-obsolete-yes" data-doc="${d.id}">Mark obsolete</button><button class="btn sec" data-act="doc-obsolete-no">Cancel</button></div>
+        <div class="note">The document and its picture stay in the file, marked obsolete, so an auditor can still see it. Nothing is deleted.</div></div></div>`:'';
+    body=`<div class="mini">
         ${open?`<button class="btn sec" data-act="doc-pick">${img?'Replace the picture':'Choose the picture'}</button>`:''}
         ${open&&docRevList(d).length>1?`<button class="btn sec" data-act="doc-copyimg">Use the picture of the previous revision</button>`:''}
         <span class="note">${img?'The picture of this revision is here.':'The picture is the document: a photo or a scan.'}</span></div>
@@ -1725,9 +1774,13 @@ function docDetail(d){
       ${obsForm}
       <div class="h2">Revision history</div>
       <div class="scroll"><table><thead><tr><th>Rev</th><th>Date</th><th>What changed</th><th>Prepared</th><th>Approved</th><th>Status</th><th></th></tr></thead><tbody>${hist||'<tr><td colspan="7" style="text-align:center;padding:10px">No revision yet</td></tr>'}</tbody></table></div>
-      ${d.obsolete?`<div class="note">Obsolete from ${esc(fmtD(d.obsolete.date))}${d.obsolete.by?' by '+esc(d.obsolete.by):''}: ${esc(d.obsolete.reason||'')}</div>`:''}
-    </div></section>`;
+      ${d.obsolete?`<div class="note">Obsolete from ${esc(fmtD(d.obsolete.date))}${d.obsolete.by?' by '+esc(d.obsolete.by):''}: ${esc(d.obsolete.reason||'')}</div>`:''}`;
+  }
+  return `<section class="panel"><div class="phead">${isNew?'New document':esc(d.code||'')+' · '+esc(docTitle(d))}</div>
+    ${acts}${tabs}
+    <div class="pbody">${locked}${legacy}${pane==='Picture & history'?body:'<div class="form">'+body+'</div>'}</div></section>`;
 }
+
 function docCommit(d){
   const rec=JSON.parse(JSON.stringify(d));
   delete rec.__new;delete rec.__req;
@@ -1786,6 +1839,7 @@ function docAct(a,d){
       revs:[{n:'00',date:today(),title:'',notes:'',change:'First issue',preparedBy:'',reviewedBy:'',approvedBy:'',
         approvalDate:'',effective:'',imgKey:'',status:'Draft'}]};
     docSubSet('Documents','Documents');ui.tab='Documents';render();return}
+  if(a==='doc-pane'){ui.docPane=d.pane;render();return}
   if(a==='doc-open'){const rec=docById(d.doc);if(!rec)return;ui.docOpen=rec.id;render();return}
   if(a==='doc-open2'){const rec=docById(d.doc);if(!rec)return;ui.docOpen=rec.id;
     const dep=rec.dept;
@@ -1836,6 +1890,9 @@ function docAct(a,d){
     if(!(r.imgKey&&DOCIMG[r.imgKey]))return toast('Choose the picture of this revision');
     docRevList(draft).forEach(x=>{if(x.status==='Approved')x.status='Superseded'});
     r.status='Approved';r.legacy=false;r.approvalDate=r.approvalDate||today();
+    /* A document that was obsolete and is issued again comes back into use; the
+       obsolete entry stays in the file as history. */
+    if(draft.obsolete){draft.obsoleteLog=(draft.obsoleteLog||[]).concat([draft.obsolete]);draft.obsolete=null}
     if(!String(draft.code||'').trim())draft.code=nextDocCode(draft.dept);
     docCommit(draft);render();toast('Rev '+r.n+' approved — the earlier revision is marked superseded');return}
   if(a==='doc-newrev'){
@@ -1847,7 +1904,7 @@ function docAct(a,d){
     rec.revs.push({n,date:today(),title:cur?cur.title:'',notes:cur?cur.notes:'',change:'',
       preparedBy:cur?cur.preparedBy:'',reviewedBy:'',approvedBy:'',approvalDate:'',effective:'',imgKey:'',status:'Draft'});
     docCommit(rec);render();toast('Rev '+n+' opened — write what changed, then approve it');return}
-  if(a==='doc-obsolete'){ui.docObsoleteForm={reason:'',by:'',date:today()};render();return}
+  if(a==='doc-obsolete'){ui.docObsoleteForm={reason:'',by:'',date:today()};ui.docPane='Picture & history';render();return}
   if(a==='doc-obsolete-no'){ui.docObsoleteForm=null;render();return}
   if(a==='doc-obsolete-yes'){
     const rec=ui.docDraft;if(!rec||!ui.docObsoleteForm)return;
