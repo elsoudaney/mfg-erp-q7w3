@@ -3600,7 +3600,7 @@ function viewQMS(){
       <div class="btns"><button class="btn" data-act="qms-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
       :panel('Non-conformity','<div class="empty">Select a record or press New</div>');
   }
-  return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and anything that fails becomes a non-conformity with an owner and an action. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+  return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and a failed test is recorded here as a failed test. Nothing links a failed test to a non-conformity yet, so the non-conformity has to be raised by hand in the Non-conformities tab. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 /* ================= Document generator =================
    One shell for every document the company writes: the same A4 page, the same
@@ -4227,6 +4227,21 @@ function docPrintMasterList(){
 const AUDIT_TYPES=['System','Manufacturing process','Product'];
 const AUDIT_STATUS=['Planned','Done','Report issued','Closed'];
 const AUDITOR_TYPES=['QMS auditor','Manufacturing process auditor','Product auditor'];
+/* The competences IATF 16949 7.2.3 names. The first five are its minimum for any
+   internal auditor; the last two are the extra the clause asks of an auditor of
+   that kind. Nothing here is a certificate: each one is recorded because the
+   auditor holds it. */
+const AUD_COMP=[
+  {k:'pa',label:'Process approach and risk-based thinking'},
+  {k:'csr',label:'Customer-specific requirements'},
+  {k:'std',label:'ISO 9001 and IATF 16949 requirements'},
+  {k:'ct',label:'Core tools (APQP, FMEA, MSA, SPC, PPAP)'},
+  {k:'rep',label:'Planning an audit and reporting its findings'},
+  {k:'tech',label:'Technical understanding of the process audited',only:'Manufacturing process auditor'},
+  {k:'prod',label:'Product and measurement competence',only:'Product auditor'}
+];
+const audCompList=type=>AUD_COMP.filter(c=>!c.only||c.only===type);
+const audCompCount=a=>audCompList(a&&a.type).filter(c=>a&&a.comp&&a.comp[c.k]).length;
 const FINDING_TYPES=['Major','Minor','Observation','Opportunity'];
 const AUDIT_SHIFTS=['All shifts','Shift 1','Shift 2','Shift 3','Day shift','Night shift'];
 /* The process register, from the manual. PU-P-01 is the code Appendix 2 uses for
@@ -4316,7 +4331,7 @@ function nextAuditNum(){
   const n=(DB.audits||[]).map(a=>parseInt(String(a.num||'').replace(/[^0-9]/g,''),10)||0);
   return 'AUD-'+((n.length?Math.max.apply(null,n):999)+1);
 }
-function blankAuditor(){return {id:'',name:'',emp:'',type:AUDITOR_TYPES[0],cert:'',expires:'',knowledge:'',notes:''}}
+function blankAuditor(){return {id:'',name:'',emp:'',type:AUDITOR_TYPES[0],comp:{},cert:'',expires:'',knowledge:'',notes:''}}
 
 function auditKpis(){
   const tg=auditTargets();
@@ -4393,7 +4408,7 @@ function viewAudits(){
 }
 function viewAuditors(){
   const cur=ui.draft.auditors,sel=ui.sel.auditors;
-  const cols=[{k:'name',label:'Auditor'},{k:'type',label:'Qualified as'},{k:'cert',label:'Certificate'},{k:'expires',label:'Expires',fmt:fmtD},
+  const cols=[{k:'name',label:'Auditor'},{k:'type',label:'Qualified as'},{k:'comp',label:'Competences',get:a=>audCompCount(a)+' of '+audCompList(a.type).length},{k:'expires',label:'Certificate expires',fmt:fmtD},
     {k:'y',label:'Audits this year',num:1,get:x=>auditsThisYear(x.name)}];
   const left=panel('Auditor register',`<div class="pbody tight">${table('auditors',cols,DB.auditors||[])}
     <div class="toolbar"><button class="btn" data-act="auditor-new">+ New auditor</button><span class="note">${(DB.auditors||[]).length} auditors · click a row to edit</span></div></div>`);
@@ -4404,10 +4419,15 @@ function viewAuditors(){
       ${fld('Name','name',cur.name,{req:1,full:1})}
       <div class="fld"><label>Employee record</label><select data-f="emp"><option value=""></option>${(DB.employees||[]).map(e=>`<option value="${esc(e.id)}"${e.id===cur.emp?' selected':''}>${esc(e.name)}</option>`).join('')}</select></div>
       ${fld('Qualified as','type',cur.type,{opts:AUDITOR_TYPES})}
-      ${fld('Certificate (VDA 6.3 or equivalent)','cert',cur.cert)}
+      ${fld('Certificate, if one is held','cert',cur.cert)}
       ${fld('Certificate expires','expires',cur.expires,{type:'date'})}
       ${fld('Knowledge last updated','knowledge',cur.knowledge,{type:'date'})}
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+      <div class="h2">Competences the standard names (IATF 16949 7.2.3)</div>
+      <div class="mini" style="display:flex;flex-direction:column;gap:5px">
+        ${audCompList(cur.type).map(c=>`<label class="note" style="display:flex;gap:8px;align-items:center;font-weight:700;color:var(--text)"><input type="checkbox" data-audc="${c.k}"${(cur.comp&&cur.comp[c.k])?' checked':''}> ${esc(c.label)}</label>`).join('')}
+      </div>
+      <div class="note">${audCompCount(cur)} of ${audCompList(cur.type).length} recorded. The first five are the minimum the clause names for every internal auditor; the last depends on what this auditor is qualified to audit, so it changes with the qualification above. A certificate is evidence, not a requirement.</div>
       <div class="h2">Competence</div>
       <div class="row2"><span>Audits executed this year</span><b>${thisYear} ${thisYear>=2?'<span class="tag t-OK">kept up</span>':'<span class="tag t-SHORT">2 a year needed</span>'}</b></div>
       <div class="note">An internal auditor keeps their competence by executing at least two audits a year and keeping their knowledge current (IATF 7.2.3, SI 4). An auditor never audits their own work: the app refuses an audit where the auditor owns the process being audited.</div>
@@ -4418,7 +4438,7 @@ function viewAuditors(){
 function viewAudit(){
   const tab=ui.atab||'Programme';
   const tabs=`<div class="tabs">${['Programme','Audits','Auditors'].map(x=>`<button data-atab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
-  const head=`<section class="panel"><div class="phead">Internal audit</div><div class="pbody"><div class="note">The whole system is audited over a three-year cycle: every QMS process, every manufacturing process on every shift it runs, and the product. Each process carries its own reason for the frequency it is audited at, and every finding names its clause, its type and the corrective action that came out of it.</div></div></section>`;
+  const head=`<section class="panel"><div class="phead">Internal audit</div><div class="pbody"><div class="note">The programme covers every QMS process and every manufacturing process on every shift it runs, over a three-year cycle. Each process carries its own reason for the frequency it is audited at, and every finding names its clause, its type and the corrective action that came out of it.</div></div></section>`;
   if(tab==='Audits')return head+tabs+viewAudits();
   if(tab==='Auditors')return head+tabs+viewAuditors();
   return head+tabs+viewProgramme();
@@ -5813,6 +5833,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
+  if(d.audc!==undefined){const a=ui.draft.auditors;if(a){a.comp=a.comp||{};a.comp[d.audc]=!!e.target.checked;render()}return}
   if(d.docf!==undefined){if(ui.docDraft)ui.docDraft[d.docf]=e.target.value;return}
   if(d.docv!==undefined){if(ui.docDraft){const r=docDraftRev(ui.docDraft);if(r)r[d.docv]=e.target.value}return}
   if(d.docret!==undefined){if(ui.docDraft){ui.docDraft.retention=ui.docDraft.retention||{};ui.docDraft.retention[d.docret]=e.target.value;ui.docDraft.retentionSource=ui.docDraft.retentionSource||'typed here'}return}
