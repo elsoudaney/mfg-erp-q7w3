@@ -3971,7 +3971,7 @@ function onClick(e){
   else if(a==='audit-finding-ncr'){const au=ui.draft.audits;if(!au)return;
     const f=(au.findings||[])[+d.fi];if(!f||f.ncr)return;
     DB.ncrs=DB.ncrs||[];
-    const n={id:uid('n'),date:today(),source:'Internal audit',ref:au.num,severity:(f.type==='Major'?'Critical':(f.type==='Minor'?'Major':'Minor')),status:'Open',
+    const n={id:uid('n'),date:today(),source:'Internal audit',ref:au.num,severity:(f.type==='Major'?'Major':'Minor'),status:'Open',
       desc:(f.clause?('Clause '+f.clause+': '):'')+f.text,action:f.action||'',closed:'',by:f.owner||''};
     DB.ncrs.push(n);f.ncr=n.id;
     if(au.id)DB.audits[DB.audits.findIndex(x=>x.id===au.id)]=JSON.parse(JSON.stringify(au));
