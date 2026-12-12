@@ -423,6 +423,11 @@ main{padding:10px}
 /* A column heading in the generator's own tables wraps instead of being cut, so
    "how often it is measured" reads in full. */
 .gentbl th{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15}
+#printdoc .a4hr{display:flex;gap:10px;align-items:flex-start;justify-content:flex-end}
+#printdoc .a4hrt{text-align:right}
+#printdoc .a4qrw{text-align:center}
+#printdoc .a4qrw svg{width:20mm;height:20mm;display:block}
+#printdoc .a4qrc{font-size:6.5px;letter-spacing:.04em;text-transform:uppercase;color:#777;margin-top:1px}
 #genbar{position:fixed;top:8px;right:8px;z-index:20;display:flex;gap:8px;background:#111;padding:6px 8px;border-radius:8px}
 @media print{.a4sheet{margin:0;box-shadow:none;page-break-after:always;break-after:page}#genbar{display:none !important}@page{size:A4;margin:0}}
 
@@ -1661,6 +1666,7 @@ function migrateDocRegister(){
     added++;
   });
   DB.docRegister={loaded:true,at:today(),source:'master_list.xlsx',count:added,total:DOC_REGISTER.length};
+  docRenumberToScheme();
   save();
   return true;
 }
@@ -1914,6 +1920,7 @@ function docRegisterBox(){
     ${merged.length?`<div class="note">Built from several lines: ${merged.map(d=>esc(d.code)+' rows '+d.src.map(x=>x.row).join(', ')+(d.src.some(x=>x.ret&&x.ret!==(d.src[0]||{}).ret)?' — the lines disagree on the retention':'' )).join(' · ')}.</div>`:''}
     <div class="note">Codes are not renumbered and nothing is filled in. A code missing from the run (F-04-09, between F-04-08 and F-04-10) stays missing.</div>
     <div class="note">This register is the master list. A document written in the app lands here with its code, revision, owner and approval the moment it is issued, so the two cannot drift apart.</div>
+    ${docRenumberBox()}
     <div class="h2">Retention rules — who governs how long</div>
     <div class="scroll"><table><thead><tr><th>Applies to</th><th class="num">Value</th><th>Unit</th><th>Basis</th><th>Source</th><th></th></tr></thead><tbody>
       ${rules.map((r,i)=>`<tr><td><input data-docrule="who|${i}" value="${esc(r.who||'')}"${r.floor?' style="font-weight:800"':''}></td>
@@ -1923,10 +1930,25 @@ function docRegisterBox(){
         <td><input data-docrule="source|${i}" value="${esc(r.source||'')}"></td>
         <td><button class="clr" data-act="docrule-del" data-i="${i}" title="Remove this rule">✕</button></td></tr>`).join('')}
     </tbody></table></div>
-    <div class="btns"><button class="btn sec" data-act="docrule-add">+ Add a rule</button><button class="btn sec" data-act="docml-print">Print the master list</button></div>
+    <div class="btns"><button class="btn sec" data-act="docrule-add">+ Add a rule</button><button class="btn sec" data-act="docml-print">Print the master list</button>${(DB.docRenumber&&DB.docRenumber.map&&DB.docRenumber.map.length)?'<button class="btn sec" data-act="docmap-print">Print the old-to-new code table</button>':''}</div>
     ${rules.some(r=>r.floor)?`<div class="note"><b>IATF 16949 7.5.3.2.1 — the period the clause sets.</b> ${esc(DOC_RET_MANDATE)}</div>
     <div class="note"><b>Company policy — the same period, applied wider.</b> ${esc(DOC_RET_POLICY)} A customer named in a rule below overrides it with its own contractual term.</div>`:`<div class="note">No rule is set, so each document uses the figure written in the master list, and the ten that have none read “not set”.</div>`}
   </div></section>`;
+}
+/* What the move to one scheme did, row by row, so every paper in the factory can
+   be found by the code printed on it. */
+function docRenumberBox(){
+  const r=DB.docRenumber;
+  if(!r||!r.map||!r.map.length)return '';
+  const moved=r.map.filter(m=>m.old!==m.next);
+  const kept=r.map.filter(m=>m.old===m.next);
+  const un=r.unmapped||[];
+  return `<div class="h2">Codes — the move to one scheme, ${esc(fmtD(r.at))}</div>
+    <div class="note">${r.map.length} documents carry a code in the one scheme, ${moved.length} of them changed, ${kept.length} already matched it. Every changed document keeps the code that was printed on it in its "previous code" field, so a paper can still be found by the old number.</div>
+    ${un.length?`<div class="note" style="color:var(--amber);font-weight:800">${un.length} left on their old code because they do not map cleanly: ${un.map(u=>esc(u.code||'(no code)')+' — '+esc(u.title||'')+' ('+esc(u.why)+')').join(' · ')}</div>`:'<div class="note" style="color:#7bd88f;font-weight:800">Every document mapped cleanly onto one of the department codes.</div>'}
+    <div class="scroll" style="max-height:260px"><table class="plines"><thead><tr><th>Old code</th><th>New code</th><th>Document</th><th>Department</th></tr></thead><tbody>
+      ${r.map.slice().sort((a,b)=>String(a.next).localeCompare(String(b.next),'en',{numeric:true})).map(m=>`<tr><td>${esc(m.old||'')}</td><td><b>${esc(m.next)}</b></td><td>${esc(m.title||'')}</td><td>${esc(m.dept||'')}</td></tr>`).join('')}
+    </tbody></table></div>`;
 }
 function docManagerBox(){
   const cur=ui.docDraft;
@@ -1985,6 +2007,9 @@ function docDetail(d){
       ${docField('Origin','category',d.category||'Internal',{opts:['Internal','External']})}
       ${docField('Issued by (external papers)','issuer',d.issuer)}
       ${docField('Their reference','ref',d.ref,{ro})}
+      ${docField('Previous code (as printed on the paper)','prevCode',d.prevCode,{ro:!open})}
+      ${d.instance?`<div class="fld"><label>Instance number</label><div class="note" style="font-weight:800;color:var(--text)">${esc(d.instance)}</div></div>`:''}
+      ${(!d.process&&open)?`<div class="fld full"><label>Process</label><select data-docf="process"><option value="">—</option>${docGenProcesses().map(c=>`<option value="${esc(c)}"${d.process===c?' selected':''}>${esc(c)}${docProcName(c)?' — '+esc(docProcName(c)):''}</option>`).join('')}</select><div class="note">The code follows the process: ${esc(docDeptCode({process:d.process})||'—')}${docDeptCode({process:d.process})?'-'+esc(docTypeCode(d.type)||'—')+'-NN':' '}</div></div>`:''}
       ${isNew&&docReqsOpen().length?`<div class="fld"><label>Answers a request</label><select data-docreqsel="1"><option value=""></option>${docReqsOpen().map(q=>`<option value="${q.id}"${d.__req===q.id?' selected':''}>${esc(q.dept)} — ${esc(q.title)}</option>`).join('')}</select></div>`:''}
       <div class="fld full"><label>Distribution — other departments that hold it</label>
         <div class="mini">${DOC_DEPTS.filter(x=>x!==d.dept).map(x=>`<button class="btn ${((d.dist||[]).indexOf(x)>=0)?'':'sec'}" style="padding:5px 10px;font-size:11px" data-act="doc-dist" data-dep="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
@@ -2069,7 +2094,8 @@ function docSave(){
      the paper and the signature are what approval asks for, not the record. */
   const img=r.imgKey?DOCIMG[r.imgKey]:'';
   if(img)docImgPut(r.imgKey,img).catch(()=>{});
-  if(!String(d.code||'').trim())d.code=nextDocCode(d.dept);
+  if(!String(d.code||'').trim())d.code=docGenCode(d.process,d.type)||nextDocCode(d.dept);
+  if(docIsInstance(d)&&!String(d.instance||'').trim())d.instance=docInstanceNext(d);
   d.added=d.added||today();
   const reqId=d.__req;
   const rec=docCommit(d);
@@ -2160,7 +2186,9 @@ function docAct(a,d){
     /* A document that was obsolete and is issued again comes back into use; the
        obsolete entry stays in the file as history. */
     if(draft.obsolete){draft.obsoleteLog=(draft.obsoleteLog||[]).concat([draft.obsolete]);draft.obsolete=null}
-    if(!String(draft.code||'').trim())draft.code=nextDocCode(draft.dept);
+    if(!String(draft.code||'').trim())draft.code=docGenCode(draft.process,draft.type)||nextDocCode(draft.dept);
+    if(docIsInstance(draft)&&!String(draft.instance||'').trim())draft.instance=docInstanceNext(draft);
+    DB.docCodeUsed=DB.docCodeUsed||{};if(draft.code)DB.docCodeUsed[String(draft.code).toUpperCase()]=1;
     docCommit(draft);render();toast('Rev '+r.n+' approved — the earlier revision is marked superseded');return}
   if(a==='doc-newrev'){
     const rec=ui.docDraft;if(!rec)return;
@@ -2223,6 +2251,7 @@ function docAct(a,d){
   if(a==='docgen-pvprint'){window.print();return}
   if(a==='docgen-pvclose'){document.body.classList.remove('pv');const b=document.getElementById('genbar');if(b)b.remove();render();return}
   if(a==='docml-print'){docPrintMasterList();return}
+  if(a==='docmap-print'){docPrintMapping();return}
   if(a==='docreq-new'){ui.docReqDraft={dept:d.dept||'',title:'',who:'',needBy:'',notes:''};render();return}
   if(a==='docreq-cancel'){ui.docReqDraft=null;render();return}
   if(a==='docreq-save'){const r=ui.docReqDraft||{};
@@ -3582,24 +3611,310 @@ const docProcName=code=>{const p=((typeof AUDIT_PROCESSES!=='undefined')?AUDIT_P
 const docDeptOfProcess=code=>{const d=(DB.docs||[]).find(x=>String(x.process||'')===String(code||'')&&x.dept);return d?d.dept:''};
 /* The code carries the process, then the kind of document, then a serial. It is
    read off the register itself, and a code that already exists is never issued. */
-function docGenCode(process,type){
-  const pre=String(process||'').split('-')[0].toUpperCase()||'DOC';
-  const t=DOC_GEN_CODE[type]||'D';
-  const stem=pre+'-'+t+'-';
-  /* The process register itself carries procedure codes, so it is part of the
-     set a new code must avoid: QA-P-01 is a procedure even when the master list
-     forgot to list it. */
-  const all=docGenProcesses().concat((DB.docs||[]).map(d=>String(d.code||'')));
-  const taken={};all.forEach(c=>{if(c)taken[String(c).toUpperCase()]=1});
+/* ================= Numbering =================
+   DEPARTMENT-TYPE-NUMBER. The department letters are the ones his process codes
+   already use; the type is one or two letters; the number is a sequence inside
+   that department and type and is never handed out twice, so a retired document
+   keeps its number. Nothing that can change goes into a code: the title, the
+   year and the person are fields of their own, and the revision never enters it. */
+const DOC_DEPT_CODE={LS:'LS',SA:'SA',PR:'PR',PD:'PD',MN:'MN',WH:'WH',ST:'WH',QA:'QA',QC:'QC',EP:'EP',PU:'EP',HR:'HR',AD:'HR',IT:'IT'};
+const DOC_TYPE_CODE={'Procedure':'P','Process description':'P','Work instruction':'W','Form':'F','Record':'R','Plan':'PL','Policy':'PO','Objective':'OB','Quality manual':'M'};
+const docDeptCode=d=>{const pre=String((d&&(d.process||d.processMaster))||'').split('-')[0].toUpperCase();return DOC_DEPT_CODE[pre]||''};
+const docTypeCode=t=>DOC_TYPE_CODE[t]||'';
+const docCodeShape=c=>/^[A-Z]{2}-(P|W|F|R|PL|PO|OB|M)-\d{2,}$/.test(String(c||'').toUpperCase());
+/* every code ever issued, so a number is never reused even after a draft goes */
+const docCodeUsedSet=()=>{
+  const s={};
+  (((DB.docCodeUsed)||{}));
+  Object.keys(DB.docCodeUsed||{}).forEach(k=>{s[k.toUpperCase()]=1});
+  (DB.docs||[]).forEach(d=>{if(d.code)s[String(d.code).toUpperCase()]=1;if(d.prevCode)s[String(d.prevCode).toUpperCase()]=1});
+  ((typeof AUDIT_PROCESSES!=='undefined')?AUDIT_PROCESSES:[]).forEach(p=>{if(p.code)s[String(p.code).toUpperCase()]=1});
+  return s;
+};
+function docNextCodeFor(deptCode,typeCode){
+  const stem=deptCode+'-'+typeCode+'-';
+  const used=docCodeUsedSet();
   let n=0;
-  all.forEach(c=>{const u=String(c||'').toUpperCase();
-    if(u.indexOf(stem)===0){const k=num(u.slice(stem.length));if(k>n)n=k}});
+  Object.keys(used).forEach(c=>{
+    if(c.indexOf(stem)===0){const k=num(c.slice(stem.length));if(k>n)n=k}
+  });
   let code=stem+String(n+1).padStart(2,'0');
   let guard=0;
-  while(taken[code]&&guard++<999){n++;code=stem+String(n+1).padStart(2,'0')}
+  while(used[code]&&guard++<999){n++;code=stem+String(n+1).padStart(2,'0')}
   return code;
 }
+/* the one place the app gives a code out */
+function docGenCode(process,type){
+  const dept=DOC_DEPT_CODE[String(process||'').split('-')[0].toUpperCase()]||'';
+  const tc=docTypeCode(type);
+  if(!dept||!tc)return '';
+  return docNextCodeFor(dept,tc);
+}
 const docCodeTaken=(code,exceptId)=>(DB.docs||[]).some(d=>d.id!==exceptId&&String(d.code||'').toUpperCase()===String(code||'').toUpperCase());
+/* a record is an instance of a form: the form carries the code, the filled copy
+   carries the code plus its own instance number */
+function docInstanceNext(d){
+  const y=String((new Date()).getFullYear());
+  DB.docInst=DB.docInst||{};
+  DB.docInst[y]=(DB.docInst[y]||0)+1;
+  return String(d.code||'')+'/'+y+'-'+String(DB.docInst[y]).padStart(4,'0');
+}
+const docIsInstance=d=>!!(d&&d.type==='Record');
+/* ---------- the move to one scheme, done once ---------- */
+function docRenumberPlan(){
+  const rows=(DB.docs||[]).filter(d=>!d.__new);
+  const mapped=[],unmapped=[];
+  rows.forEach(d=>{
+    const dept=docDeptCode(d), tc=docTypeCode(d.type);
+    if(!dept||!tc){unmapped.push({id:d.id,code:d.code||'',title:docTitle(d),dept:d.dept||'',process:d.process||d.processMaster||'',why:!dept?'no department code for its process':'no type code for '+d.type});return}
+    mapped.push({d,dept,tc});
+  });
+  const groups={};
+  mapped.forEach(m=>{const k=m.dept+'-'+m.tc;(groups[k]=groups[k]||[]).push(m)});
+  const plan=[];
+  Object.keys(groups).forEach(k=>{
+    const list=groups[k].sort((a,b)=>String(a.d.code||'').localeCompare(String(b.d.code||''),'en',{numeric:true}));
+    const taken={};
+    list.forEach(m=>{
+      const old=String(m.d.code||'').toUpperCase();
+      const mm=old.match(/^([A-Z]{2})-(P|W|F|R|PL|PO|OB|M)-(\d{2,})$/);
+      if(mm&&mm[1]===m.dept&&mm[2]===m.tc){const n=num(mm[3]);if(!taken[n]){taken[n]=m;m.keep=n}}
+    });
+    let n=0;
+    list.forEach(m=>{
+      if(m.keep){plan.push({d:m.d,old:m.d.code||'',next:m.dept+'-'+m.tc+'-'+String(m.keep).padStart(2,'0'),title:docTitle(m.d),dept:m.d.dept||''});return}
+      do{n++}while(taken[n]);
+      taken[n]=m;
+      plan.push({d:m.d,old:m.d.code||'',next:m.dept+'-'+m.tc+'-'+String(n).padStart(2,'0'),title:docTitle(m.d),dept:m.d.dept||''});
+    });
+  });
+  return {plan,unmapped};
+}
+function docRenumberToScheme(){
+  if(!DB)return false;
+  if(DB.docRenumber&&DB.docRenumber.done)return false;
+  if(!(DB.docs||[]).length)return false;
+  const {plan,unmapped}=docRenumberPlan();
+  const map=[];
+  plan.forEach(p=>{
+    const d=p.d;
+    if(p.old&&p.old!==p.next){d.prevCode=d.prevCode||p.old}
+    if(d.code!==p.next){d.renumberedAt=today();d.code=p.next}
+    map.push({old:p.old,next:p.next,title:p.title,dept:p.dept,id:d.id});
+  });
+  DB.docCodeUsed=DB.docCodeUsed||{};
+  map.forEach(m=>{if(m.next)DB.docCodeUsed[m.next.toUpperCase()]=1});
+  DB.docRenumber={done:true,at:today(),map,unmapped};
+  save();
+  return true;
+}
+const QR_ECC={"1":{"L":[[1,26,19]],"M":[[1,26,16]],"Q":[[1,26,13]],"H":[[1,26,9]]},"2":{"L":[[1,44,34]],"M":[[1,44,28]],"Q":[[1,44,22]],"H":[[1,44,16]]},"3":{"L":[[1,70,55]],"M":[[1,70,44]],"Q":[[2,35,17]],"H":[[2,35,13]]},"4":{"L":[[1,100,80]],"M":[[2,50,32]],"Q":[[2,50,24]],"H":[[4,25,9]]},"5":{"L":[[1,134,108]],"M":[[2,67,43]],"Q":[[2,33,15],[2,34,16]],"H":[[2,33,11],[2,34,12]]},"6":{"L":[[2,86,68]],"M":[[4,43,27]],"Q":[[4,43,19]],"H":[[4,43,15]]},"7":{"L":[[2,98,78]],"M":[[4,49,31]],"Q":[[2,32,14],[4,33,15]],"H":[[4,39,13],[1,40,14]]},"8":{"L":[[2,121,97]],"M":[[2,60,38],[2,61,39]],"Q":[[4,40,18],[2,41,19]],"H":[[4,40,14],[2,41,15]]},"9":{"L":[[2,146,116]],"M":[[3,58,36],[2,59,37]],"Q":[[4,36,16],[4,37,17]],"H":[[4,36,12],[4,37,13]]},"10":{"L":[[2,86,68],[2,87,69]],"M":[[4,69,43],[1,70,44]],"Q":[[6,43,19],[2,44,20]],"H":[[6,43,15],[2,44,16]]},"11":{"L":[[4,101,81]],"M":[[1,80,50],[4,81,51]],"Q":[[4,50,22],[4,51,23]],"H":[[3,36,12],[8,37,13]]},"12":{"L":[[2,116,92],[2,117,93]],"M":[[6,58,36],[2,59,37]],"Q":[[4,46,20],[6,47,21]],"H":[[7,42,14],[4,43,15]]},"13":{"L":[[4,133,107]],"M":[[8,59,37],[1,60,38]],"Q":[[8,44,20],[4,45,21]],"H":[[12,33,11],[4,34,12]]},"14":{"L":[[3,145,115],[1,146,116]],"M":[[4,64,40],[5,65,41]],"Q":[[11,36,16],[5,37,17]],"H":[[11,36,12],[5,37,13]]},"15":{"L":[[5,109,87],[1,110,88]],"M":[[5,65,41],[5,66,42]],"Q":[[5,54,24],[7,55,25]],"H":[[11,36,12],[7,37,13]]},"16":{"L":[[5,122,98],[1,123,99]],"M":[[7,73,45],[3,74,46]],"Q":[[15,43,19],[2,44,20]],"H":[[3,45,15],[13,46,16]]},"17":{"L":[[1,135,107],[5,136,108]],"M":[[10,74,46],[1,75,47]],"Q":[[1,50,22],[15,51,23]],"H":[[2,42,14],[17,43,15]]},"18":{"L":[[5,150,120],[1,151,121]],"M":[[9,69,43],[4,70,44]],"Q":[[17,50,22],[1,51,23]],"H":[[2,42,14],[19,43,15]]},"19":{"L":[[3,141,113],[4,142,114]],"M":[[3,70,44],[11,71,45]],"Q":[[17,47,21],[4,48,22]],"H":[[9,39,13],[16,40,14]]},"20":{"L":[[3,135,107],[5,136,108]],"M":[[3,67,41],[13,68,42]],"Q":[[15,54,24],[5,55,25]],"H":[[15,43,15],[10,44,16]]}};
+const QR_ALIGN={"1":[],"2":[6,18],"3":[6,22],"4":[6,26],"5":[6,30],"6":[6,34],"7":[6,22,38],"8":[6,24,42],"9":[6,26,46],"10":[6,28,50],"11":[6,30,54],"12":[6,32,58],"13":[6,34,62],"14":[6,26,46,66],"15":[6,26,48,70],"16":[6,26,50,74],"17":[6,30,54,78],"18":[6,30,56,82],"19":[6,30,58,86],"20":[6,34,62,90]};
+/* ================= QR code =================
+   Byte mode, drawn in the sheet itself: no library, no request, no canvas. The
+   tables are the QR standard's own; the encoder is here so the app stays one
+   file with no dependencies. */
+function qrGF(){
+  const exp=new Array(512),log=new Array(256);
+  let x=1;
+  for(let i=0;i<255;i++){exp[i]=x;log[x]=i;x<<=1;if(x&0x100)x^=0x11D}
+  for(let i=255;i<512;i++)exp[i]=exp[i-255];
+  return {exp,log,mul:(a,b)=>(a===0||b===0)?0:exp[log[a]+log[b]]};
+}
+function qrRS(data,n){
+  const {exp,mul}=qrGF();
+  let g=[1];
+  for(let i=0;i<n;i++){
+    const ng=new Array(g.length+1).fill(0);
+    for(let j=0;j<g.length;j++){ng[j]^=g[j];ng[j+1]^=mul(g[j],exp[i])}
+    g=ng;
+  }
+  const res=data.concat(new Array(n).fill(0));
+  for(let i=0;i<data.length;i++){
+    const f=res[i];
+    if(!f)continue;
+    for(let j=1;j<g.length;j++)res[i+j]^=mul(g[j],f);
+  }
+  return res.slice(data.length);
+}
+function qrBCH(data,gen,genBits){
+  let d=data<<(genBits-1);
+  const digits=v=>{let n=0;while(v){n++;v>>>=1}return n};
+  while(digits(d)-digits(gen)>=0)d^=gen<<(digits(d)-digits(gen));
+  return (data<<(genBits-1))|d;
+}
+const QR_MASK=[
+  (i,j)=>(i+j)%2===0,
+  (i,j)=>i%2===0,
+  (i,j)=>j%3===0,
+  (i,j)=>(i+j)%3===0,
+  (i,j)=>(Math.floor(i/2)+Math.floor(j/3))%2===0,
+  (i,j)=>(i*j)%2+(i*j)%3===0,
+  (i,j)=>((i*j)%2+(i*j)%3)%2===0,
+  (i,j)=>((i*j)%3+(i+j)%2)%2===0
+];
+const QR_ECC_ORD={L:1,M:0,Q:3,H:2};
+function qrBuild(text,ecc,version,mask){
+  const bytes=Array.prototype.slice.call(new TextEncoder().encode(String(text)));
+  const spec=QR_ECC[version][ecc];
+  const dataCw=spec.reduce((a,b)=>a+b[0]*b[2],0);
+  const bits=[];
+  const push=(val,len)=>{for(let i=len-1;i>=0;i--)bits.push((val>>i)&1)};
+  push(4,4);
+  push(bytes.length,version<10?8:16);
+  bytes.forEach(b=>push(b,8));
+  const cap=dataCw*8;
+  if(bits.length+4<=cap)push(0,4);
+  /* pad to the codeword boundary; the reference implementation pads a whole
+     zero codeword when the stream already ends on the boundary, and matching it
+     keeps this encoder byte-for-byte identical to a known-good one */
+  for(let k=0;k<8-(bits.length%8);k++)bits.push(0);
+  const cw=[];
+  for(let i=0;i<bits.length;i+=8){let b=0;for(let j=0;j<8;j++)b=(b<<1)|bits[i+j];cw.push(b)}
+  const pad=[0xEC,0x11];let p=0;
+  while(cw.length<dataCw)cw.push(pad[p++%2]);
+  const blocks=[];let off=0;
+  spec.forEach(g=>{for(let i=0;i<g[0];i++){blocks.push(cw.slice(off,off+g[2]));off+=g[2]}});
+  const eccLen=spec[0][1]-spec[0][2];
+  const rs=blocks.map(b=>qrRS(b,eccLen));
+  const out=[];
+  const maxLen=Math.max.apply(null,blocks.map(b=>b.length));
+  for(let i=0;i<maxLen;i++)blocks.forEach(b=>{if(i<b.length)out.push(b[i])});
+  for(let i=0;i<eccLen;i++)rs.forEach(b=>{if(i<b.length)out.push(b[i])});
+  const size=version*4+17;
+  const mod=[];for(let i=0;i<size;i++)mod.push(new Array(size).fill(null));
+  const set=(r,c,v)=>{if(r>=0&&r<size&&c>=0&&c<size)mod[r][c]=v};
+  const finder=(r,c)=>{
+    for(let i=-1;i<=7;i++)for(let j=-1;j<=7;j++){
+      const rr=r+i,cc=c+j;if(rr<0||rr>=size||cc<0||cc>=size)continue;
+      let v=0;
+      if(i>=0&&i<=6&&j>=0&&j<=6){const edge=(i===0||i===6||j===0||j===6);const core=(i>=2&&i<=4&&j>=2&&j<=4);v=(edge||core)?1:0}
+      set(rr,cc,v);
+    }
+  };
+  finder(0,0);finder(0,size-7);finder(size-7,0);
+  for(let i=8;i<size-8;i++){const v=(i%2===0)?1:0;set(6,i,v);set(i,6,v)}
+  const al=QR_ALIGN[version]||[];
+  al.forEach(r=>al.forEach(c=>{
+    if((r<=8&&c<=8)||(r<=8&&c>=size-9)||(r>=size-9&&c<=8))return;
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+      const d=Math.max(Math.abs(i),Math.abs(j));
+      set(r+i,c+j,(d===1)?0:1);
+    }
+  }));
+  /* reserve the format and version areas so the data never lands there */
+  for(let i=0;i<9;i++){if(mod[8][i]===null)mod[8][i]=0;if(mod[i][8]===null)mod[i][8]=0}
+  for(let i=0;i<8;i++){if(mod[8][size-1-i]===null)mod[8][size-1-i]=0;if(mod[size-1-i][8]===null)mod[size-1-i][8]=0}
+  if(version>=7){
+    for(let i=0;i<6;i++)for(let j=0;j<3;j++){set(size-11+j,i,0);set(i,size-11+j,0)}
+  }
+  let inc=-1,row=size-1,bitIndex=7,byteIndex=0;
+  for(let col=size-1;col>0;col-=2){
+    if(col===6)col--;
+    for(;;){
+      for(let c=0;c<2;c++){
+        if(mod[row][col-c]===null){
+          let dark=false;
+          if(byteIndex<out.length)dark=((out[byteIndex]>>bitIndex)&1)===1;
+          if(QR_MASK[mask](row,col-c))dark=!dark;
+          mod[row][col-c]=dark?1:0;
+          bitIndex--;
+          if(bitIndex===-1){byteIndex++;bitIndex=7}
+        }
+      }
+      row+=inc;
+      if(row<0||row>=size){row-=inc;inc=-inc;break}
+    }
+  }
+  const fmt=qrBCH((QR_ECC_ORD[ecc]<<3)|mask,0x537,11)^0x5412;
+  for(let i=0;i<15;i++){
+    const b=(fmt>>i)&1;
+    if(i<6)mod[i][8]=b;
+    else if(i<8)mod[i+1][8]=b;
+    else mod[size-15+i][8]=b;
+  }
+  for(let i=0;i<15;i++){
+    const b=(fmt>>i)&1;
+    if(i<8)mod[8][size-i-1]=b;
+    else if(i<9)mod[8][15-i-1+1]=b;
+    else mod[8][15-i-1]=b;
+  }
+  mod[size-8][8]=1;
+  if(version>=7){
+    const vi=qrBCH(version,0x1F25,13);
+    for(let i=0;i<18;i++){
+      const b=(vi>>i)&1;
+      mod[Math.floor(i/3)][i%3+size-8-3]=b;
+      mod[i%3+size-8-3][Math.floor(i/3)]=b;
+    }
+  }
+  return mod;
+}
+function qrPenalty(m){
+  const n=m.length;let score=0;
+  const runScore=(get)=>{
+    for(let i=0;i<n;i++){
+      let run=1;
+      for(let j=1;j<n;j++){
+        if(get(i,j)===get(i,j-1))run++;else{if(run>=5)score+=3+(run-5);run=1}
+      }
+      if(run>=5)score+=3+(run-5);
+    }
+  };
+  runScore((i,j)=>m[i][j]);
+  runScore((i,j)=>m[j][i]);
+  for(let i=0;i<n-1;i++)for(let j=0;j<n-1;j++){
+    const v=m[i][j];
+    if(v===m[i][j+1]&&v===m[i+1][j]&&v===m[i+1][j+1])score+=3;
+  }
+  const pat1=[1,0,1,1,1,0,1,0,0,0,0],pat2=[0,0,0,0,1,0,1,1,1,0,1];
+  const scan=(get)=>{
+    for(let i=0;i<n;i++)for(let j=0;j<=n-11;j++){
+      let a=true,b=true;
+      for(let k=0;k<11;k++){const v=get(i,j+k);if(v!==pat1[k])a=false;if(v!==pat2[k])b=false}
+      if(a)score+=40;if(b)score+=40;
+    }
+  };
+  scan((i,j)=>m[i][j]);
+  scan((i,j)=>m[j][i]);
+  let dark=0;
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(m[i][j])dark++;
+  const pct=dark*100/(n*n);
+  score+=10*Math.floor(Math.abs(pct-50)/5);
+  return score;
+}
+function qrMatrix(text,ecc){
+  ecc=(QR_ECC_ORD[ecc]===undefined)?'M':ecc;
+  const bytes=Array.prototype.slice.call(new TextEncoder().encode(String(text)));
+  let version=0;
+  for(let v=1;v<=20;v++){
+    const spec=QR_ECC[v][ecc];
+    const dataCw=spec.reduce((a,b)=>a+b[0]*b[2],0);
+    const cap=dataCw*8-(4+(v<10?8:16));
+    if(bytes.length*8<=cap){version=v;break}
+  }
+  if(!version)return null;
+  let best=null,bestScore=Infinity,bestMask=0;
+  for(let mask=0;mask<8;mask++){
+    const m=qrBuild(text,ecc,version,mask);
+    const s=qrPenalty(m);
+    if(s<bestScore){bestScore=s;best=m;bestMask=mask}
+  }
+  return {version,mask:bestMask,size:best.length,modules:best};
+}
+/* the sheet carries the code as one path of squares, so it prints crisply */
+function qrSVG(text,opts){
+  const o=opts||{};
+  const q=qrMatrix(text,o.ecc||'M');
+  if(!q)return '';
+  const quiet=2,size=q.size+quiet*2;
+  let d='';
+  for(let r=0;r<q.size;r++)for(let c=0;c<q.size;c++){
+    if(q.modules[r][c])d+='M'+(c+quiet)+' '+(r+quiet)+'h1v1h-1z';
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${o.px||96}" height="${o.px||96}" shape-rendering="crispEdges" role="img" aria-label="QR code for this document"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
 const docGenBody=r=>{if(!r)return {};r.body=(r.body&&typeof r.body==='object')?r.body:{};return r.body};
 const docGenCols=s=>s.cols&&s.cols.length?s.cols:(s.t==='steps'?['Step','What is done','Owner']:[]);
 /* A row written before a column was taken out still prints in its columns. */
@@ -3682,12 +3997,17 @@ function docGenStamp(d,r){
   if(r.status!=='Approved')return {txt:'DRAFT — NOT APPROVED — NOT FOR USE',cls:'bad'};
   return {txt:'CONTROLLED COPY · REV '+r.n+(r.effective?' · EFFECTIVE '+fmtD(r.effective):''),cls:'ok'};
 }
+const docDeepLink=d=>{
+  try{return location.origin+location.pathname+'#doc='+encodeURIComponent(String(d.id||''))}
+  catch(e){return '#doc='+String(d.id||'')}
+};
 function docGenHead(d,r){
   const s=DB.settings||{};
   const right=d
     ? `<div class="a4tt">${esc(docTitle(d))}</div><div class="a4cd">${esc(d.code||'')} · REV ${esc(r?r.n:'')} · ${esc((r&&r.approvalDate)||d.issueDate?'ISSUED '+fmtD((r&&r.approvalDate)||d.issueDate):'NOT ISSUED')}${r&&r.effective?' · EFFECTIVE '+esc(fmtD(r.effective)):''}</div>`
     : `<div class="a4tt">MASTER LIST</div><div class="a4cd">Printed ${esc(fmtD(new Date()))}</div>`;
-  return `<div class="a4head"><div class="a4hl">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="a4co">${esc(s.company||'')}</div><div class="a4ad">${esc(s.address||'')}${s.phone?' · '+esc(s.phone):''}</div></div><div class="a4hr">${right}</div></div>`;
+  const qr=d?`<div class="a4qrw">${qrSVG(docDeepLink(d),{px:120})}<div class="a4qrc">Scan to open</div></div>`:'';
+  return `<div class="a4head"><div class="a4hl">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="a4co">${esc(s.company||'')}</div><div class="a4ad">${esc(s.address||'')}${s.phone?' · '+esc(s.phone):''}</div></div><div class="a4hr"><div class="a4hrt">${right}</div>${qr}</div></div>`;
 }
 function docGenFoot(d,r){
   const st=docGenStamp(d,r);
@@ -3796,6 +4116,19 @@ function docGenPreview(d,revN){
     document.body.appendChild(bar);
   }
   return;
+}
+function docPrintMapping(){
+  const r=DB.docRenumber;
+  if(!r||!r.map||!r.map.length)return toast('There is no code table yet');
+  const rows=r.map.slice().sort((a,b)=>String(a.next).localeCompare(String(b.next),'en',{numeric:true}))
+    .map(m=>[m.old||'',m.next,m.title||'',m.dept||'']);
+  const blocks=[{sec:'Codes — old to new, '+esc(fmtD(r.at))},
+    {html:`<div class="gtext gsmall">${r.map.length} documents. A paper that carries an old code is found by the "previous code" field of the document that carries the new one.</div>`},
+    {table:{cols:['Old code','New code','Document','Department'],rows}}];
+  if((r.unmapped||[]).length)blocks.push({sec:'Left on their old code'});
+  if((r.unmapped||[]).length)blocks.push({table:{cols:['Code','Document','Why'],rows:(r.unmapped||[]).map(u=>[u.code||'',u.title||'',u.why||''])}});
+  if(!docA4Fill(null,null,blocks))return toast('Nothing to print');
+  window.print();
 }
 function docPrintMasterList(){
   const docs=(DB.docs||[]).filter(d=>!d.__new).slice().sort((a,b)=>String(a.code||'').localeCompare(String(b.code||'')));
@@ -5490,6 +5823,21 @@ document.addEventListener('click',e=>{
   render();
 });
 
+/* The QR carries #doc=<id>. The app reads it on load, and again whenever the
+   hash changes, and opens that document. Nothing is sent anywhere: the link is
+   this page's own address plus the document's id. */
+function docOpenFromHash(){
+  const m=String(location.hash||'').match(/doc=([^&]+)/);
+  if(!m)return false;
+  const id=decodeURIComponent(m[1]);
+  const rec=docById(id);
+  if(!rec){toast('That document is not in this browser');return false}
+  ui.tab='Documents';ui.docOpen=rec.id;ui.docDraft=null;ui.docPane='Details';
+  if(typeof docSubSet==='function')docSubSet('Documents','Documents');
+  render();
+  return true;
+}
+window.addEventListener('hashchange',()=>{docOpenFromHash()});
 window.addEventListener('beforeprint',()=>{
   const pd=document.getElementById('printdoc');
   if(!pd||pd.innerHTML.trim())return;
