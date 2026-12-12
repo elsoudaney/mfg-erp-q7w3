@@ -1535,7 +1535,7 @@ function docManagerBox(){
   const rows=docsOf(f);
   const left=panel('All documents',`<div class="pbody tight">
     <div class="toolbar"><span class="lbl">Department</span><select data-docdept="1"><option value="">All</option>${DOC_DEPTS.map(x=>`<option value="${x}"${f===x?' selected':''}>${x}</option>`).join('')}</select><span class="note">${rows.length} document${rows.length===1?'':'s'}</span></div>
-    ${table('docs',cols,rows)}
+    ${(!rows.length&&!f)?'<div class="empty">No document yet. Press New document and choose its picture.</div>':table('docs',cols,rows)}
     <div class="toolbar"><button class="btn" data-act="doc-new">+ New document</button><span class="note">A document is its picture: a photo or a scan.</span></div></div>`);
   const right=cur?docDetail(cur):panel('Document','<div class="empty">Select a document, or press New document</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
@@ -1593,7 +1593,7 @@ function docRequestsBox(){
   const cols=[{k:'title',label:'Document'},{k:'dept',label:'Department'},{k:'who',label:'Asked from'},
     {k:'added',label:'Requested',fmt:fmtD},{k:'needBy',label:'Needed by',fmt:fmtD},
     {k:'status',label:'Status',html:r=>`<span class="tag t-${r.status==='Requested'?'EXPIRING':r.status==='Received'?'OK':'SHORT'}">${esc(r.status)}</span>`},
-    {k:'go',label:'',nosearch:1,html:r=>r.status==='Requested'?`<button class="btn sec" data-act="docreq-answer" data-req="${r.id}">Add the document</button> <button class="btn sec" data-act="docreq-slip" data-req="${r.id}">Slip</button> <button class="btn sec" data-act="docreq-drop" data-req="${r.id}">✕</button>`:(r.docId&&docById(r.docId)?`<button class="btn sec" data-act="doc-open2" data-doc="${r.docId}">Open</button>`:'')}];
+    {k:'go',label:'Action',nosearch:1,html:r=>r.status==='Requested'?`<button class="btn sec" data-act="docreq-answer" data-req="${r.id}">Add the document</button> <button class="btn sec" data-act="docreq-slip" data-req="${r.id}">Slip</button> <button class="btn sec" data-act="docreq-drop" data-req="${r.id}">✕</button>`:(r.docId&&docById(r.docId)?`<button class="btn sec" data-act="doc-open2" data-doc="${r.docId}">Open</button>`:'')}];
   const form=ui.docReqDraft&&!ui.docReqDraft.dept?docReqForm():'';
   return `<section class="panel"><div class="phead">Document requests — ${open.length} still missing</div><div class="pbody">
       <div class="toolbar" style="border:0;padding:0;background:transparent"><button class="btn" data-act="docreq-new">+ Request a new document</button><span class="note">Every request, from any department, lands in this list until its paper arrives.</span></div>
