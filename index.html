@@ -2762,7 +2762,7 @@ function woShortages(o){
   const short=[];
   if(!o)return short;
   woNeed(o).forEach(n=>{const net=woIssuedNet(o.id,n.item.id);
-    if(net+1e-9<num(n.need))short.push({item:n.item.name,need:num(n.need),issued:net})});
+    if(net+1e-9<num(n.need))short.push({item:n.item.name,need:num(n.need),issued:net,ever:issueRows(o.id).some(x=>x.item===n.item.id)})});
   return short;
 }
 function batchPosted(o){return !!o&&(num(o.receivedQty)>0||batchDelivered(o.id)>0)}
@@ -2770,7 +2770,7 @@ function batchTraceable(o){return !!o&&issueRows(o.id).length>0&&woShortages(o).
 function shortageText(o){
   const sh=woShortages(o);
   if(!sh.length)return '';
-  return sh.map(x=>x.item+(x.issued>0?' (issued '+qtyFmt(x.issued)+' of '+qtyFmt(x.need)+')':' (never issued)')).join(', ');
+  return sh.map(x=>x.item+(x.issued>0.0001?' (issued '+qtyFmt(x.issued)+' of '+qtyFmt(x.need)+')':(x.ever?' (issued then reversed)':' (never issued)'))).join(', ');
 }
 function batchTableHtml(it){
   const bs=batchesOf(it.id);
@@ -2804,7 +2804,7 @@ function traceFwdRows(q){
   const s=String(q||'').trim().toLowerCase();if(!s)return [];
   const rows=[];
   (DB.receipts||[]).filter(r=>String(r.num).toLowerCase().indexOf(s)>=0||String(r.invoiceNo||'').toLowerCase().indexOf(s)>=0).forEach(r=>{
-    const mat=byId(DB.items,r.item),iss=lotIssues(r.id);
+    const mat=byId(DB.items,r.item),iss=issueRowsOfLot(r.id);
     const base={lot:r.num,invoice:r.invoiceNo||'',supplier:supplierName(r.supplier),material:mat?mat.name:'',invDate:r.invoiceDate||''};
     if(!iss.length){rows.push(Object.assign({},base,{issued:0,wo:'',dn:'',customer:'',so:''}));return}
     iss.forEach(x=>{
