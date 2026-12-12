@@ -55,6 +55,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tabs button{appearance:none;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:12px;padding:8px 12px;border-radius:6px 6px 0 0;cursor:pointer;font-family:inherit}
 .tabs button.on{background:var(--acc);color:#fff}
 /* Documents: the picture is the record, so the grid shows the picture itself. */
+/* A locked document field is a fact, not a box: the app draws read-only fields
+   as plain text, so on the dark panel the text has to be light. */
+.fld input[readonly],.fld textarea[readonly],.fld select[disabled]{color:var(--text)!important;opacity:1}
 .docgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .doccell{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer}
 .doccell:hover{border-color:var(--acc)}
@@ -1747,6 +1750,10 @@ function docSave(){
   if(!r.effective)return toast('Set the effective date of this revision');
   const img=r.imgKey?DOCIMG[r.imgKey]:'';
   if(!img)return toast('Choose the picture of this revision');
+  /* The picture goes into the browser's image store as soon as it is chosen;
+     this writes it again so a document never points at a picture that exists
+     only in memory. */
+  docImgPut(r.imgKey,img).catch(()=>{});
   if(!String(d.code||'').trim())d.code=nextDocCode(d.dept);
   d.retentionYears=num(d.retentionYears);
   d.added=d.added||today();
