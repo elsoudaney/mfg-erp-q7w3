@@ -5832,7 +5832,7 @@ function docOpenFromHash(){
   const id=decodeURIComponent(m[1]);
   const rec=docById(id);
   if(!rec){toast('That document is not in this browser');return false}
-  ui.tab='Documents';ui.docOpen=rec.id;ui.docDraft=null;ui.docPane='Details';
+  ui.tab='Documents';ui.docOpen=rec.id;ui.docDraft=JSON.parse(JSON.stringify(rec));ui.docPane='Details';
   if(typeof docSubSet==='function')docSubSet('Documents','Documents');
   render();
   return true;
