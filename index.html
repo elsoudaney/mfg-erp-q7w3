@@ -2626,7 +2626,13 @@ function nextReceiptNum(){
 function lotsOf(itemId){return (DB.receipts||[]).filter(r=>r.item===itemId)}
 function lotById(id){return (DB.receipts||[]).find(r=>r.id===id)}
 function lotIssues(receiptId){return (DB.issues||[]).filter(x=>x.receipt===receiptId)}
-function lotIssued(receiptId){return lotIssues(receiptId).reduce((a,x)=>a+num(x.qty),0)}
+/* A reversal never erases an issue: it is its own row against the same lot,
+   so the lot's net figure falls by both, while the original link stays. */
+function lotIssued(receiptId){return lotIssues(receiptId).reduce((a,x)=>a+(x.reversal?-num(x.qty):num(x.qty)),0)}
+function issueRows(woId){return issuesOf(woId).filter(x=>!x.reversal)}
+function issueRowsOfLot(receiptId){return lotIssues(receiptId).filter(x=>!x.reversal)}
+function isReversed(issueId){return (DB.issues||[]).some(y=>y.reversal&&y.reverses===issueId)}
+function woIssuedNet(woId,itemId){return issuesOf(woId).filter(x=>x.item===itemId).reduce((a,x)=>a+(x.reversal?-num(x.qty):num(x.qty)),0)}
 function lotRemaining(r){return num(r.qty)-lotIssued(r.id)}
 function supplierName(id){const s=byId(DB.suppliers,id);return s?s.name:''}
 
@@ -2635,7 +2641,7 @@ function stockMovements(it){
   const rows=[];
   lotsOf(it.id).forEach(r=>rows.push({date:r.date||r.invoiceDate||'',doc:'Purchase receipt '+r.num+(r.invoiceNo?' · invoice '+r.invoiceNo:''),din:num(r.qty),dout:0,unit:r.unit||it.unit,lot:r.id}));
   (DB.issues||[]).forEach(x=>{const r=lotById(x.receipt);if(!r||r.item!==it.id)return;
-    rows.push({date:x.date||'',doc:'Issued to work order '+(x.woNum||''),din:0,dout:num(x.qty),unit:r.unit||it.unit,lot:r.id})});
+    rows.push({date:x.date||'',doc:(x.reversal?'Reversal of issue ':'Issued to work order ')+(x.woNum||''),din:x.reversal?num(x.qty):0,dout:x.reversal?0:num(x.qty),unit:r.unit||it.unit,lot:r.id})});
   (DB.orders||[]).filter(o=>o.type==='Work Order'&&num(o.receivedQty)&&(o.lines||[]).some(l=>l.item===it.id))
     .forEach(o=>{const q=(o.lines||[]).filter(l=>l.item===it.id).reduce((a,l)=>a+num(l.qty),0);
       rows.push({date:o.receivedOn||o.date||'',doc:'Production '+o.num,din:num(o.receivedQty)||q,dout:0,unit:stockUnitLabel(it),wo:o.id})});
@@ -2655,7 +2661,7 @@ function traceHtml(it){
   const lots=lotsOf(it.id);
   const lotsTbl=lots.length?`<div class="h2" style="margin-top:12px">Purchase receipts, one lot each</div>
     <div class="scroll"><table><thead><tr><th>Lot</th><th>Supplier</th><th>Invoice</th><th>Invoice date</th><th class="num">Received</th><th class="num">Remaining</th><th>Issued to work orders</th><th>Invoice picture</th></tr></thead><tbody>
-    ${lots.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(supplierName(r.supplier))}</td><td>${esc(r.invoiceNo||'')}</td><td>${esc(r.invoiceDate?fmtD(r.invoiceDate):'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||it.unit))}</td><td class="num">${qtyFmt(lotRemaining(r))} ${esc(ucode(r.unit||it.unit))}</td><td>${(function(){const is=lotIssues(r.id);return is.length?is.map(x=>esc(x.woNum||'')+' <span class="note">'+esc(qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit))+'</span>').join('<br>'):'<span class="note">not issued yet</span>'})()}</td><td>${r.img?`<span class="tag t-OK" title="An invoice picture is attached" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}
+    ${lots.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(supplierName(r.supplier))}</td><td>${esc(r.invoiceNo||'')}</td><td>${esc(r.invoiceDate?fmtD(r.invoiceDate):'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||it.unit))}</td><td class="num">${qtyFmt(lotRemaining(r))} ${esc(ucode(r.unit||it.unit))}</td><td>${(function(){const is=issueRowsOfLot(r.id);return is.length?is.map(x=>esc(x.woNum||'')+' <span class="note">'+esc(qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit))+'</span>'+(isReversed(x.id)?' <span class="tag t-MADE">reversed</span>':'')).join('<br>'):'<span class="note">not issued yet</span>'})()}</td><td>${r.img?`<span class="tag t-OK" title="An invoice picture is attached" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}
     </tbody></table></div>`:'';
   const movesTbl=`<div class="h2" style="margin-top:12px">Stock movements</div>
     <div class="scroll"><table><thead><tr><th>Date</th><th>Document</th><th class="num">In</th><th class="num">Out</th></tr></thead><tbody>
@@ -2702,7 +2708,7 @@ function issueCardHtml(o){
   if(!o||o.type!=='Work Order'||!o.id)return '';
   const needs=woNeed(o);
   const issued=issuesOf(o.id);
-  const got={};issued.forEach(x=>{got[x.item]=(got[x.item]||0)+num(x.qty)});
+  const got={};issued.forEach(x=>{got[x.item]=(got[x.item]||0)+(x.reversal?-num(x.qty):num(x.qty))});
   const openLots=it=>lotsOf(it.id).filter(r=>lotRemaining(r)>0.0001);
   const lotSel=(it,id)=>openLots(it).length
     ? `<select ${id?`id="${id}"`:`data-isslot="${esc(it.id)}"`}>${openLots(it).map(r=>`<option value="${esc(r.id)}">${esc(lotLabel(r,it))}</option>`).join('')}</select>`
@@ -2716,7 +2722,8 @@ function issueCardHtml(o){
   const issuedTbl=issued.length?`<div class="h2" style="margin-top:12px">Issued to this order (${issued.length})</div>
     <div class="scroll"><table><thead><tr><th>Issue</th><th>Date</th><th>Material</th><th>Lot</th><th>Invoice</th><th class="num">Qty</th><th></th></tr></thead><tbody>
     ${issued.map(x=>{const it=byId(DB.items,x.item),r=lotById(x.receipt);
-      return `<tr><td><b>${esc(x.num||'')}</b></td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(it?it.name:'?')}</td><td>${esc(r?r.num:'')}</td><td>${esc(r&&r.invoiceNo?r.invoiceNo:'')}</td><td class="num">${esc(qtyFmt(num(x.qty))+' '+ucode(x.unit||(it?it.unit:'')))}</td><td class="acts"><button class="clr" data-act="iss-del" data-issdel="${esc(x.id)}" title="Take this issue back">✕</button></td></tr>`}).join('')}
+      const rev=isReversed(x.id);
+      return `<tr${x.reversal?' style="opacity:.8"':''}><td><b>${esc(x.num||'')}</b></td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(it?it.name:'?')}${x.reversal?' <span class="tag t-MADE">reversal</span>':(rev?' <span class="tag t-MADE">reversed</span>':'')}</td><td>${esc(r?r.num:'')}</td><td>${esc(r&&r.invoiceNo?r.invoiceNo:'')}</td><td class="num">${esc((x.reversal?'−':'')+qtyFmt(num(x.qty))+' '+ucode(x.unit||(it?it.unit:'')))}</td><td class="acts">${(x.reversal||rev)?'':`<button class="clr" data-act="iss-del" data-issdel="${esc(x.id)}" title="${batchPosted(o)?'Record a reversal against this issue':'Take this issue back'}">✕</button>`}</td></tr>`}).join('')}
     </tbody></table></div>`:'';
   return `<div class="panel" style="container-type:normal;margin-bottom:10px"><div class="phead">Material issued to this order</div><div class="pbody">
     <div class="note">Material leaves stock here and nowhere else, and every issue names the lot it came out of. That is the link that later takes you from a cone at the customer back to the supplier's invoice.</div>
@@ -2749,12 +2756,28 @@ function batchLotsText(woId){
   const seen=[];ls.forEach(x=>{const t=x.lot.num+(x.lot.invoiceNo?' ('+x.lot.invoiceNo+')':'');if(seen.indexOf(t)<0)seen.push(t)});
   return seen.join(', ');
 }
+/* What a batch was short of when it was received: material the order needed
+   that was never issued. A batch that is short is not traceable, and says so. */
+function woShortages(o){
+  const short=[];
+  if(!o)return short;
+  woNeed(o).forEach(n=>{const net=woIssuedNet(o.id,n.item.id);
+    if(net+1e-9<num(n.need))short.push({item:n.item.name,need:num(n.need),issued:net})});
+  return short;
+}
+function batchPosted(o){return !!o&&(num(o.receivedQty)>0||batchDelivered(o.id)>0)}
+function batchTraceable(o){return !!o&&issueRows(o.id).length>0&&woShortages(o).length===0}
+function shortageText(o){
+  const sh=woShortages(o);
+  if(!sh.length)return '';
+  return sh.map(x=>x.item+(x.issued>0?' (issued '+qtyFmt(x.issued)+' of '+qtyFmt(x.need)+')':' (never issued)')).join(', ');
+}
 function batchTableHtml(it){
   const bs=batchesOf(it.id);
   if(!bs.length)return '';
   return `<div class="h2" style="margin-top:12px">Finished batches, one per work order</div>
-    <div class="scroll"><table><thead><tr><th>Batch</th><th class="num">Produced</th><th class="num">Delivered</th><th class="num">Remaining</th><th>Made from</th></tr></thead><tbody>
-    ${bs.map(b=>`<tr><td><b>${esc(b.wo.num)}</b></td><td class="num">${esc(qtyFmt(b.produced)+' '+ucode(stockUnitLabel(it)))}</td><td class="num">${b.delivered?esc(qtyFmt(b.delivered)+' '+ucode(stockUnitLabel(it))):''}</td><td class="num">${esc(qtyFmt(b.remaining)+' '+ucode(stockUnitLabel(it)))}</td><td>${esc(batchLotsText(b.wo.id))}</td></tr>`).join('')}
+    <div class="scroll"><table><thead><tr><th>Batch</th><th class="num">Produced</th><th class="num">Delivered</th><th class="num">Remaining</th><th>Made from</th><th>Traceable</th></tr></thead><tbody>
+    ${bs.map(b=>`<tr><td><b>${esc(b.wo.num)}</b></td><td class="num">${esc(qtyFmt(b.produced)+' '+ucode(stockUnitLabel(it)))}</td><td class="num">${b.delivered?esc(qtyFmt(b.delivered)+' '+ucode(stockUnitLabel(it))):''}</td><td class="num">${esc(qtyFmt(b.remaining)+' '+ucode(stockUnitLabel(it)))}</td><td>${esc(batchLotsText(b.wo.id))}</td><td>${batchTraceable(b.wo)?'<span class="tag t-OK">complete</span>':`<span class="tag t-MADE" style="background:#c93a30;color:#fff" title="Material this order needed was never issued, so this batch cannot be traced back to an invoice">not traceable</span> <span class="note">${esc(shortageText(b.wo))}</span>`}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
 
@@ -2767,11 +2790,12 @@ function traceBackRows(q){
     const hay=[d.num,so?so.num:'',c?c.name:'',d.against||''].map(v=>String(v||'').toLowerCase());
     if(!hay.some(v=>v&&v.indexOf(s)>=0))return;
     (d.lines||[]).forEach(l=>{
-      const it=byId(DB.items,l.item),wo=(DB.orders||[]).find(o=>o.id===l.wo),iss=wo?issuesOf(wo.id):[];
+      const it=byId(DB.items,l.item),wo=(DB.orders||[]).find(o=>o.id===l.wo),iss=wo?issueRows(wo.id):[];
       const base={dn:d.num,date:d.date,customer:c?c.name:'',item:it?it.name:'',qty:num(l.qty),unit:it?ucode(stockUnitLabel(it)):'',batch:wo?wo.num:''};
-      if(!iss.length){rows.push(Object.assign({},base,{material:'',lot:'',invoice:'',supplier:'',invDate:''}));return}
+      const trace=!wo?'no batch behind this line':(batchTraceable(wo)?'complete':'not traceable: '+shortageText(wo));
+      if(!iss.length){rows.push(Object.assign({},base,{material:'material was never issued',lot:'',invoice:'',supplier:'',invDate:'',trace}));return}
       iss.forEach(x=>{const r=lotById(x.receipt),m=byId(DB.items,x.item);
-        rows.push(Object.assign({},base,{material:m?m.name:'',lot:r?r.num:'',invoice:r?(r.invoiceNo||''):'',supplier:r?supplierName(r.supplier):'',invDate:r?(r.invoiceDate||''):''}))});
+        rows.push(Object.assign({},base,{material:m?m.name:'',lot:r?r.num:'',invoice:r?(r.invoiceNo||''):'',supplier:r?supplierName(r.supplier):'',invDate:r?(r.invoiceDate||''):'',trace}))});
     });
   });
   return rows;
@@ -2798,7 +2822,7 @@ function traceView(){
   const tbl=(cols,rows,empty)=>`<div class="scroll"><table><thead><tr>${cols.map(c=>`<th${c.num?' class="num"':''}>${esc(c.label)}</th>`).join('')}</tr></thead><tbody>
     ${rows.length?rows.map(r=>`<tr>${cols.map(c=>`<td${c.num?' class="num"':''}>${esc(c.fmt?c.fmt(r[c.k]):r[c.k])}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cols.length}" style="text-align:center;padding:14px">${esc(empty)}</td></tr>`}
     </tbody></table></div>`;
-  const backCols=[{k:'dn',label:'Delivery'},{k:'date',label:'Date',fmt:fmtD},{k:'customer',label:'Customer'},{k:'item',label:'Product'},{k:'qty',label:'Qty',num:1},{k:'batch',label:'Batch'},{k:'material',label:'Material'},{k:'lot',label:'Lot'},{k:'invoice',label:'Supplier invoice'},{k:'invDate',label:'Invoice date',fmt:fmtD},{k:'supplier',label:'Supplier'}];
+  const backCols=[{k:'dn',label:'Delivery'},{k:'date',label:'Date',fmt:fmtD},{k:'customer',label:'Customer'},{k:'item',label:'Product'},{k:'qty',label:'Qty',num:1},{k:'batch',label:'Batch'},{k:'material',label:'Material'},{k:'lot',label:'Lot'},{k:'invoice',label:'Supplier invoice'},{k:'invDate',label:'Invoice date',fmt:fmtD},{k:'supplier',label:'Supplier'},{k:'trace',label:'Traceable'}];
   const fwdCols=[{k:'lot',label:'Lot'},{k:'invoice',label:'Supplier invoice'},{k:'invDate',label:'Invoice date',fmt:fmtD},{k:'supplier',label:'Supplier'},{k:'material',label:'Material'},{k:'issued',label:'Issued',num:1},{k:'wo',label:'Work order'},{k:'dn',label:'Delivery'},{k:'customer',label:'Customer'},{k:'so',label:'Sales order'}];
   return `<section class="panel"><div class="phead">Backwards: from the customer to the supplier</div><div class="pbody">
       <div class="note">Type a delivery note number, a sales order number or a customer name. Every product on it is followed back through its batch and the material issued to that order, to the supplier's invoice.</div>
@@ -3707,7 +3731,20 @@ function onClick(e){
     save();ui.draft.orders=JSON.parse(JSON.stringify(o));render();
     toast('Issued '+qtyFmt(q)+' '+ucode(rec.unit)+' of '+it.name+' from lot '+r.num+' to '+o.num)}
   else if(a==='iss-del'){const o=ui.draft.orders;const x=(DB.issues||[]).find(y=>y.id===d.issdel);if(!x)return;
+    if(x.reversal)return toast('This row is a reversal; it cannot be reversed again');
+    if(isReversed(x.id))return toast('This issue has already been reversed');
     const it=byId(DB.items,x.item),r=lotById(x.receipt);const snap=snapDB();
+    const wo=(DB.orders||[]).find(z=>z.id===x.wo)||null;
+    /* Once the batch is in finished stock or has been delivered, the issue is
+       part of a posted chain: it is never deleted. A reversal is posted against
+       it, so the lot, the order and the customer stay linked for ever. */
+    if(batchPosted(wo)){
+      ask('Post a reversal against this issue?','This issue belongs to '+wo.num+', which is already in finished stock or delivered, so it cannot be taken out of the record. The issue stays exactly as it is and a reversal is posted against it: lot '+(r?r.num:'')+' and the trace from the customer back to it both stay in place.','Post the reversal',
+        ()=>{DB.issues.push({id:uid('i'),num:String(x.num||'')+'-R',date:todayStr(),wo:x.wo,woNum:x.woNum,item:x.item,receipt:x.receipt,qty:num(x.qty),unit:x.unit,notes:'',reversal:true,reverses:x.id});
+          if(it)it.open=num(it.open)+num(x.qty);save();if(o&&o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));render();
+          toast('Reversal posted against '+x.num+'; the original issue and its lot stay on the record')},{cancel:'Leave it'});
+      return;
+    }
     ask('Take this issue back?','The '+qtyFmt(num(x.qty))+' '+ucode(x.unit||'')+' of '+(it?it.name:'')+' returns to lot '+(r?r.num:'')+' and goes back into stock.','Take it back',
       ()=>{DB.issues=DB.issues.filter(y=>y.id!==x.id);if(it)it.open=num(it.open)+num(x.qty);save();if(o&&o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));render();undoBar('Issue taken back',snap)},{cancel:'Keep it'})}
   else if(a==='wo-receive'){const o=ui.draft.orders;
@@ -3717,9 +3754,13 @@ function onClick(e){
     let n=0;
     (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(it){it.open=num(it.open)+num(l.qty);n+=num(l.qty)}});
     o.receivedQty=n;o.receivedOn=today();
+    /* A batch received without its material issued is not traceable, and the
+       batch says so from the moment it is posted. */
+    const short=woShortages(o);
+    o.batchShort=short.map(x=>x.item);
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
     ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
-    toast('Received '+num(n)+' into stock')}
+    toast(short.length?('Received '+num(n)+' into stock, but this batch is not traceable: '+short.map(x=>x.item).join(', ')+' was never issued'):('Received '+num(n)+' into stock'))}
   else if(a==='wo-complete'){const o=ui.draft.orders;(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
   else if(a==='voc-new'){ui.sel.voc='new';
     ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',rating:'',desc:'',action:'',closed:'',by:''};render()}
