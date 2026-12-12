@@ -56,16 +56,21 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tabs button.on{background:var(--acc);color:#fff}
 /* Documents: the picture is the record, so the grid shows the picture itself. */
 .docgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.doccell{background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer}
+.doccell{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer}
 .doccell:hover{border-color:var(--acc)}
 .doccell img{display:block;width:100%;height:160px;object-fit:contain;background:#fff}
 .doccell .dnoimg{height:160px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;text-align:center;padding:8px}
 .doccell .dcap{padding:6px 8px;font-size:11.5px;font-weight:800;color:var(--text);line-height:1.3}
 .doccell .dcap span{display:block;font-weight:600;color:var(--muted);font-size:10px;margin-top:2px}
+.docflag{position:absolute;top:6px;right:6px;background:#7d2620;color:#fff;font-size:9.5px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:4px}
 .docview{background:#fff;border-radius:8px;padding:8px;text-align:center}
 .docview img{display:block;max-width:100%;max-height:70vh;margin:0 auto}
 .docreq{border-left:3px solid var(--amber);background:var(--panel2);border-radius:0 6px 6px 0;padding:7px 10px;margin-bottom:6px;font-size:12.5px}
-#printdoc .docpic{display:block;max-width:100%;max-height:250mm;margin:10px auto 0}
+.pstamp{margin:10px 0 4px;padding:6px 10px;border-radius:5px;font-weight:800;font-size:11px;letter-spacing:.08em;text-align:center;text-transform:uppercase}
+.pstamp.ok{background:#d8f0df;color:#17633a;border:1px solid #17633a}
+.pstamp.bad{background:#fadcd9;color:#a1271e;border:1px solid #a1271e}
+.psign{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:11.5px;margin:8px 0 2px}
+#printdoc .docpic{display:block;max-width:100%;max-height:230mm;margin:8px auto 0}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
 .form .full{grid-column:1/-1}
 .fld label{display:block;font-size:10.5px;font-weight:800;color:var(--acc-t);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
@@ -980,7 +985,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
+      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -1395,13 +1400,20 @@ function fld(label,name,val,o={}){
 const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${esc(t)}</div>${b}</section>`;
 
 /* ================= Documents =================
-   A department's papers are kept as pictures: a photo or a scan, shown as the
-   picture itself and printed as it is. Nothing is retyped, so the picture is the
-   record. Pictures are far bigger than the rest of the data, so they live in the
-   browser's own image store and only the name, department, reference and date
-   stay with the other records. */
+   ISO 9001:2015, 7.5 Documented information. A paper is identified (code,
+   title, revision, effective date), reviewed and approved by name, and
+   controlled: an approved document is not edited and is never deleted - a
+   change is a new revision, the old one stays in the file marked superseded or
+   obsolete. Papers that come from outside (a supplier's certificate, a
+   calibration certificate) are marked External and controlled the same way.
+   The picture is the record: it is kept as the picture itself and printed as
+   it is. Pictures are far bigger than the rest of the data, so they live in the
+   browser's own image store, one per revision, and only the document's own
+   fields stay with the other records. */
 const DOC_DEPTS=['Products','Sales','Production','Stock','Purchasing','QMS','People','Reports','Admin'];
-const DOC_TYPES=['Invoice','Delivery note','Certificate','Test report','Drawing','Contract','Permit','ID / licence','Other'];
+const DOC_TYPES=['Procedure','Work instruction','Form','Policy','Quality manual','Certificate','Test report','Drawing','Contract','Permit','Invoice','Delivery note','ID / licence','Other'];
+const DOC_PREFIX={Products:'PRO',Sales:'SAL',Production:'PRD',Stock:'STK',Purchasing:'PUR',QMS:'QMS',People:'HR',Reports:'RPT',Admin:'ADM'};
+const DOC_STATUSES=['Draft','Approved','Obsolete'];
 let DOCIMG={};
 let docStoreP=null;
 function docStore(){
@@ -1425,14 +1437,37 @@ function docImgLoadAll(){
     c.onerror=()=>rej(c.error);
   })).catch(()=>DOCIMG);
 }
+/* ---- the shape of a document ----
+   The document holds its identity and its file of revisions; each revision
+   holds what that issue says (title, notes, picture) and who signed it. The
+   current revision is the last one that was approved. */
 const docById=id=>(DB.docs||[]).find(x=>x.id===id);
-const docsOf=dept=>(DB.docs||[]).filter(x=>!dept||x.dept===dept);
+const docRevList=d=>(d&&Array.isArray(d.revs))?d.revs:[];
+const docCurRev=d=>{const a=docRevList(d).filter(r=>r.status==='Approved');return a.length?a[a.length-1]:(docRevList(d).slice(-1)[0]||null)};
+const docDraftRev=d=>{const l=docRevList(d);const r=l[l.length-1];return r&&r.status==='Draft'?r:null};
+const docStatus=d=>!d?'':(d.obsolete?'Obsolete':(docRevList(d).some(r=>r.status==='Approved')?'Approved':'Draft'));
+const docTitle=d=>{const r=docCurRev(d);return (r&&r.title)||''};
+const docDepts=d=>{const l=[d.dept].concat(d.dist||[]).filter(Boolean);return l.filter((x,i)=>l.indexOf(x)===i)};
+const docShownIn=(d,dep)=>!dep||docDepts(d).indexOf(dep)>=0;
+const docsOf=dept=>(DB.docs||[]).filter(d=>docShownIn(d,dept));
 const docReqsOpen=dept=>(DB.docReqs||[]).filter(x=>x.status==='Requested'&&(!dept||x.dept===dept));
 const docReqById=id=>(DB.docReqs||[]).find(x=>x.id===id);
+const docDays=dt=>{if(!dt)return null;const a=new Date(dt+'T00:00:00'),b=new Date(today()+'T00:00:00');if(isNaN(a)||isNaN(b))return null;return Math.round((a-b)/86400000)};
+const docReviewState=d=>{const n=docDays(d.reviewDue);return n===null?'':(n<0?'overdue':(n<=30?'due':'ok'))};
+const docRetentionUntil=d=>{const r=docCurRev(d),y=num(d.retentionYears);if(!y||!r||!r.effective)return '';const dt=new Date(r.effective+'T00:00:00');if(isNaN(dt))return '';dt.setFullYear(dt.getFullYear()+y);return ymd(dt)};
 function docSub(dept){const s=ui.dsub||(ui.dsub={});return s[dept]||''}
 function docSubSet(dept,v){const s=ui.dsub||(ui.dsub={});s[dept]=v}
-/* A photo taken with a phone is bigger than a sheet of paper needs: it is scaled
-   down once, on the way in, and kept as a JPEG. */
+function nextDocCode(dept){
+  const pre=DOC_PREFIX[dept]||'DOC';
+  const used=(DB.docs||[]).map(d=>String(d.code||'')).filter(c=>c.indexOf(pre+'-')===0).map(c=>num(String(c).replace(/\D/g,'')));
+  const n=(used.length?Math.max.apply(null,used):0)+1;
+  return pre+'-'+String(n).padStart(3,'0');
+}
+const docChip=d=>{const s=docStatus(d);
+  const cls=s==='Approved'?'t-OK':s==='Draft'?'t-EXPIRING':'t-SHORT';
+  return `<span class="tag ${cls}">${esc(s)}</span>`};
+/* A picture taken with a phone is bigger than a sheet of paper needs: it is
+   scaled down once, on the way in, and kept as a JPEG. */
 function docShrink(file,cb){
   const fr=new FileReader();
   fr.onerror=()=>toast('That file could not be read');
@@ -1451,42 +1486,80 @@ function docShrink(file,cb){
   };
   fr.readAsDataURL(file);
 }
+/* Records saved before the ISO control existed keep their picture and their
+   place in the app: they become revision 00, in circulation as they already
+   were, and the screen asks for the names that were never written. */
+function migrateDocsISO(){
+  if(!DB||!DB.settings)return false;
+  if(!Array.isArray(DB.docs))DB.docs=[];
+  if(!Array.isArray(DB.docReqs))DB.docReqs=[];
+  let did=false;
+  DB.docs.forEach(d=>{
+    if(!d||Array.isArray(d.revs)&&d.revs.length)return;
+    if(!d.code)d.code=nextDocCode(d.dept);
+    if(!d.category)d.category='Internal';
+    if(!Array.isArray(d.dist))d.dist=[];
+    d.revs=[{n:'00',date:d.date||d.added||today(),title:d.title||'',notes:d.notes||'',
+      change:'Recorded before the ISO control was added',preparedBy:'',reviewedBy:'',approvedBy:'',
+      approvalDate:'',effective:d.date||'',imgKey:d.id,status:'Approved',legacy:true}];
+    did=true;
+  });
+  return did;
+}
+/* ---- fields ---- */
 const docField=(label,name,val,o={})=>{
   o=o||{};
   let inp;
-  if(o.opts)inp=`<select data-docf="${name}">${o.opts.map(x=>`<option value="${esc(x)}"${String(x)===String(val)?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
-  else if(o.area)inp=`<textarea data-docf="${name}">${esc(val||'')}</textarea>`;
-  else inp=`<input data-docf="${name}" type="${o.type||'text'}" value="${esc(val||'')}">`;
+  if(o.opts)inp=`<select data-docf="${name}"${o.ro?' disabled':''}>${o.opts.map(x=>`<option value="${esc(x)}"${String(x)===String(val)?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  else if(o.area)inp=`<textarea data-docf="${name}"${o.ro?' readonly':''}>${esc(val||'')}</textarea>`;
+  else inp=`<input data-docf="${name}" type="${o.type||'text'}" value="${esc(val||'')}"${o.ro?' readonly':''}>`;
   return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
 };
-/* The department's Documents tab: the pictures of that department's papers, and
-   printing them. Nothing is edited here - a picture is added from the Documents
-   tab, so this screen only ever shows what the paper says. */
+const docFieldRev=(label,name,val,o={})=>{
+  o=o||{};
+  let inp;
+  if(o.opts)inp=`<select data-docv="${name}"${o.ro?' disabled':''}>${o.opts.map(x=>`<option value="${esc(x)}"${String(x)===String(val)?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
+  else if(o.area)inp=`<textarea data-docv="${name}"${o.ro?' readonly':''}>${esc(val||'')}</textarea>`;
+  else inp=`<input data-docv="${name}" type="${o.type||'text'}" value="${esc(val||'')}"${o.ro?' readonly':''}>`;
+  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
+};
+/* ---- a department's Documents tab: the approved papers of that department,
+   printed as they are. Nothing is edited here. ---- */
 function deptDocs(dept){
   const peek=ui.docOpen?docById(ui.docOpen):null;
-  if(peek&&peek.dept===dept)return docViewer(peek);
-  const docs=docsOf(dept),reqs=docReqsOpen(dept);
+  if(peek&&docShownIn(peek,dept))return docViewer(peek);
+  const all=docsOf(dept);
+  const live=all.filter(d=>docStatus(d)==='Approved');
+  const old=all.filter(d=>docStatus(d)!=='Approved');
+  const reqs=docReqsOpen(dept);
   const drafting=ui.docReqDraft&&ui.docReqDraft.dept===dept;
+  const cell=d=>{
+    const r=docCurRev(d),st=docStatus(d),img=r&&r.imgKey?DOCIMG[r.imgKey]:'';
+    return `<div class="doccell" data-act="doc-open" data-doc="${d.id}" title="${esc((d.code||'')+' · '+docTitle(d))}">
+      ${img?`<img src="${img}" alt="">`:'<div class="dnoimg">the picture is not in this browser</div>'}
+      ${st!=='Approved'?`<div class="docflag">${esc(st==='Obsolete'?'OBSOLETE':'NOT APPROVED')}</div>`:''}
+      <div class="dcap">${esc(d.code||'')} · ${esc(docTitle(d))}<span>Rev ${esc(r?r.n:'')}${r&&r.effective?' · '+esc(fmtD(r.effective)):''}${d.reviewDue?' · review '+esc(fmtD(d.reviewDue)):''}</span></div></div>`;
+  };
   const head=`<div class="toolbar" style="border:0;padding:0;background:transparent">
       <button class="btn" data-act="docreq-new" data-dept="${esc(dept)}">+ Request a new document</button>
-      <span class="note">${docs.length} document${docs.length===1?'':'s'}${reqs.length?' · '+reqs.length+' requested':''} · press a picture to print it</span></div>`;
+      <span class="note">${live.length} document${live.length===1?'':'s'} in circulation${reqs.length?' · '+reqs.length+' requested':''} · press a picture to print it</span></div>`;
   const reqHtml=reqs.length?`<div class="note" style="color:var(--amber);font-weight:800">${reqs.length} document${reqs.length===1?'':'s'} requested for this department and not here yet — the list is under Documents, in Document requests.</div>`:'';
-  const grid=docs.length?`<div class="docgrid">${docs.map(d=>`<div class="doccell" data-act="doc-open" data-doc="${d.id}" title="${esc(d.title)}">
-      ${DOCIMG[d.id]?`<img src="${DOCIMG[d.id]}" alt="${esc(d.title)}">`:'<div class="dnoimg">the picture is not in this browser</div>'}
-      <div class="dcap">${esc(d.title)}<span>${esc(d.type||'')}${d.ref?' · '+esc(d.ref):''}${d.date?' · '+esc(fmtD(d.date)):''}</span></div></div>`).join('')}</div>`
-    :`<div class="empty">No ${esc(dept)} document picture yet.</div>`;
+  const grid=live.length?`<div class="docgrid">${live.map(cell).join('')}</div>`
+    :`<div class="empty">No approved ${esc(dept)} document yet.</div>`;
+  const oldBlock=old.length?`<div class="mini" style="margin-top:4px"><button class="btn sec" data-act="doc-old" data-dept="${esc(dept)}">${ui.docShowOld?'Hide':'Show'} drafts, superseded and obsolete (${old.length})</button></div>
+    ${ui.docShowOld?`<div class="docgrid" style="margin-top:8px">${old.map(cell).join('')}</div>`:''}`:'';
   return `<section class="panel"><div class="phead">${esc(dept)} documents</div><div class="pbody">
-    ${head}${drafting?docReqForm():''}${reqHtml}${grid}</div></section>`;
+    ${head}${drafting?docReqForm():''}${reqHtml}${grid}${oldBlock}</div></section>`;
 }
 /* One document, as large as the screen allows, with Print as the only thing you
    can do to it. */
 function docViewer(d){
-  const img=DOCIMG[d.id];
-  return `<section class="panel"><div class="phead">${esc(d.dept)} · ${esc(d.title)}</div>
+  const r=docCurRev(d),img=r&&r.imgKey?DOCIMG[r.imgKey]:'';
+  return `<section class="panel"><div class="phead">${esc(d.code||'')} · ${esc(docTitle(d))} · Rev ${esc(r?r.n:'')}</div>
     <div class="toolbar"><button class="btn" data-act="doc-print" data-doc="${d.id}">Print</button>
       <button class="btn sec" data-act="doc-close">Close</button>
-      <span class="note">${esc(d.type||'')}${d.ref?' · '+esc(d.ref):''}${d.date?' · '+esc(fmtD(d.date)):''}${d.notes?' · '+esc(d.notes):''}</span></div>
-    <div class="pbody">${img?`<div class="docview"><img src="${img}" alt="${esc(d.title)}"></div>`:'<div class="empty">The picture of this document is not in this browser.</div>'}</div></section>`;
+      <span class="note">${docChip(d)}${r&&r.effective?' · effective '+esc(fmtD(r.effective)):''}${d.reviewDue?' · review due '+esc(fmtD(d.reviewDue)):''}</span></div>
+    <div class="pbody">${img?`<div class="docview"><img src="${img}" alt=""></div>`:'<div class="empty">The picture of this document is not in this browser.</div>'}</div></section>`;
 }
 function docReqForm(){
   const r=ui.docReqDraft||{};
@@ -1499,24 +1572,46 @@ function docReqForm(){
       <div class="fld full"><label>Notes</label><textarea data-docrf="notes">${esc(r.notes||'')}</textarea></div>
     </div>
     <div class="btns"><button class="btn" data-act="docreq-save">Save the request</button><button class="btn sec" data-act="docreq-cancel">Cancel</button></div>
-    <div class="note">The request sits on this department's Documents tab and under Documents &gt; Requests, with a slip you can print and hand to whoever keeps the paper. Nothing leaves the app on its own.</div>
+    <div class="note">The request sits in Document requests on the Documents tab, with a slip you can print and hand to whoever keeps the paper. Nothing leaves the app on its own.</div>
   </div></div>`;
 }
-function printDocImage(d){
+/* ---- printing: the paper as it is, stamped with its revision and whether it
+   may be used ---- */
+function docPrintBand(d,r){
+  const st=docStatus(d);
+  if(st==='Obsolete')return `<div class="pstamp bad">OBSOLETE${d.obsolete&&d.obsolete.date?' from '+esc(fmtD(d.obsolete.date)):''} — NOT FOR USE</div>`;
+  if(!r||r.status==='Superseded')return `<div class="pstamp bad">SUPERSEDED — NOT FOR USE</div>`;
+  if(r.status!=='Approved')return `<div class="pstamp bad">DRAFT — NOT APPROVED — NOT FOR USE</div>`;
+  return `<div class="pstamp ok">CONTROLLED COPY · REV ${esc(r.n)}${r.effective?' · EFFECTIVE '+esc(fmtD(r.effective)):''}</div>`;
+}
+function printDocImage(d,revN){
   if(!d)return;
-  const img=DOCIMG[d.id];
-  if(!img)return toast('The picture of this document is not in this browser');
+  const r=revN?docRevList(d).find(x=>x.n===revN):docCurRev(d);
+  const img=r&&r.imgKey?DOCIMG[r.imgKey]:'';
+  if(!img)return toast('The picture of this revision is not in this browser');
   const s=DB.settings;
+  const rows=docRevList(d).slice().reverse().map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(x.change||'')}</td><td>${esc(x.preparedBy||'')}</td><td>${esc(x.approvedBy||'')}</td><td>${esc(x.approvalDate?fmtD(x.approvalDate):'')}</td><td>${esc(x.status)}</td></tr>`).join('');
   $('#printdoc').innerHTML=`<div class="phead2">
       <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div>
         <div class="paddr">${esc(s.address||'')}</div>
         <div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
-      <div class="pright"><div class="ptitle">${esc(String(d.type||'DOCUMENT').toUpperCase())}</div><div class="pnum">${esc(d.title)}</div></div></div>
-    <div class="pstrip"><div class="pcell"><span>Department</span><b>${esc(d.dept)}</b></div>
-      ${d.ref?`<div class="pcell"><span>Reference</span><b>${esc(d.ref)}</b></div>`:''}
-      ${d.date?`<div class="pcell"><span>Date</span><b>${esc(fmtD(d.date))}</b></div>`:''}
-      ${d.notes?`<div class="pcell"><span>Notes</span><b>${esc(d.notes)}</b></div>`:''}</div>
-    <img class="docpic" src="${img}" alt="">`;
+      <div class="pright"><div class="ptitle">${esc(String(d.type||'DOCUMENT').toUpperCase())}</div><div class="pnum">${esc(d.code||'')} · REV ${esc(r?r.n:'')}</div></div></div>
+    ${docPrintBand(d,r)}
+    <div class="pstrip">
+      <div class="pcell"><span>Document</span><b>${esc((r&&r.title)||'')}</b></div>
+      <div class="pcell"><span>Code</span><b>${esc(d.code||'')}</b></div>
+      <div class="pcell"><span>Revision</span><b>${esc(r?r.n:'')}</b></div>
+      <div class="pcell"><span>Effective</span><b>${esc(r&&r.effective?fmtD(r.effective):'—')}</b></div>
+      <div class="pcell"><span>Department</span><b>${esc((d.dept||'')+(d.dist&&d.dist.length?' · '+d.dist.join(', '):''))}</b></div>
+      <div class="pcell"><span>Origin</span><b>${esc(d.category||'Internal')}${d.issuer?' · '+esc(d.issuer):''}</b></div>
+      <div class="pcell"><span>Retention</span><b>${esc(d.retentionYears?d.retentionYears+' years':'')}${docRetentionUntil(d)?' · until '+esc(fmtD(docRetentionUntil(d))):''}</b></div>
+      <div class="pcell"><span>Review due</span><b>${esc(d.reviewDue?fmtD(d.reviewDue):'—')}</b></div>
+    </div>
+    <div class="psign"><div>Prepared by: <b>${esc(r&&r.preparedBy?r.preparedBy:'')}</b></div><div>Reviewed by: <b>${esc(r&&r.reviewedBy?r.reviewedBy:'')}</b></div><div>Approved by: <b>${esc(r&&r.approvedBy?r.approvedBy:'')}</b>${r&&r.approvalDate?' · '+esc(fmtD(r.approvalDate)):''}</div></div>
+    <img class="docpic" src="${img}" alt="">
+    <div class="psec">Revision history</div>
+    <table class="plines"><thead><tr><th>Rev</th><th>Date</th><th>What changed</th><th>Prepared</th><th>Approved</th><th>Approval date</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7">No revisions</td></tr>'}</tbody></table>
+    <div class="pfoot"><span>${esc(s.company)}</span><span>${esc(d.code||'')} · Rev ${esc(r?r.n:'')}</span><span>Printed ${esc(fmtD(new Date()))} — uncontrolled: check the current revision before use</span></div>`;
   window.print();
 }
 function printDocReq(r){
@@ -1536,71 +1631,129 @@ function printDocReq(r){
     <div style="margin-top:30px;display:flex;gap:40px;font-size:11.5px"><div>Requested by ____________________</div><div>Received by ______________________</div></div>`;
   window.print();
 }
-/* The Documents tab: every picture in the app, with its name, department,
-   reference and date, and the requests for papers that have not arrived. */
+/* ---- the Documents tab: the controlled file, and the requests ---- */
 function viewDocuments(){
   return docManagerBox()+`<div style="margin-top:12px">${docRequestsBox()}</div>`;
 }
 function docManagerBox(){
   const cur=ui.docDraft;
-  const f=ui.docDept||'';
-  const cols=[{k:'title',label:'Document'},{k:'dept',label:'Department'},{k:'type',label:'Type'},
-    {k:'ref',label:'Reference'},{k:'date',label:'Date',fmt:fmtD},
-    {k:'pic',label:'Picture',get:d=>DOCIMG[d.id]?'yes':'—'}];
-  const rows=docsOf(f);
-  const left=panel('All documents',`<div class="pbody tight">
-    <div class="toolbar"><span class="lbl">Department</span><select data-docdept="1"><option value="">All</option>${DOC_DEPTS.map(x=>`<option value="${x}"${f===x?' selected':''}>${x}</option>`).join('')}</select><span class="note">${rows.length} document${rows.length===1?'':'s'}</span></div>
-    ${(!rows.length&&!f)?'<div class="empty">No document yet. Press New document and choose its picture.</div>':table('docs',cols,rows)}
-    <div class="toolbar"><button class="btn" data-act="doc-new">+ New document</button><span class="note">A document is its picture: a photo or a scan.</span></div></div>`);
+  const f=ui.docDept||'', sf=ui.docStat||'All';
+  const cols=[{k:'code',label:'Code'},
+    {k:'title',label:'Document',get:d=>docTitle(d)},
+    {k:'dept',label:'Department'},
+    {k:'type',label:'Type'},
+    {k:'rev',label:'Rev',get:d=>{const r=docCurRev(d);return r?r.n:''}},
+    {k:'st',label:'Status',get:d=>docStatus(d),html:d=>docChip(d)},
+    {k:'eff',label:'Effective',get:d=>{const r=docCurRev(d);return (r&&r.effective)||''},fmt:fmtD},
+    {k:'revd',label:'Review due',get:d=>d.reviewDue||'',html:d=>{
+      const s=docReviewState(d);
+      if(!d.reviewDue)return '—';
+      return `<span style="${s==='overdue'?'color:#ff9a90;font-weight:800':s==='due'?'color:var(--amber);font-weight:800':''}">${esc(fmtD(d.reviewDue))}${s==='overdue'?' · overdue':s==='due'?' · due':''}</span>`}}];
+  const rows=docsOf(null).filter(d=>!f||docShownIn(d,f)).filter(d=>sf==='All'||docStatus(d)===sf);
+  const left=panel('Controlled documents',`<div class="pbody tight">
+    <div class="toolbar"><span class="lbl">Department</span><select data-docdept="1"><option value="">All</option>${DOC_DEPTS.map(x=>`<option value="${x}"${f===x?' selected':''}>${x}</option>`).join('')}</select>
+      <span class="lbl">Status</span><select data-docstat="1">${['All'].concat(DOC_STATUSES).map(x=>`<option value="${x}"${sf===x?' selected':''}>${x}</option>`).join('')}</select>
+      <span class="note">${rows.length} document${rows.length===1?'':'s'}</span></div>
+    ${(!rows.length&&!f&&sf==='All')?'<div class="empty">No document yet. Press New document and choose its picture.</div>':table('docs',cols,rows)}
+    <div class="toolbar"><button class="btn" data-act="doc-new">+ New document</button><span class="note">A document is its picture, plus the code, revision and the names that approved it.</span></div></div>`);
   const right=cur?docDetail(cur):panel('Document','<div class="empty">Select a document, or press New document</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
 function docDetail(d){
-  const img=d.__img||(d.id?DOCIMG[d.id]:'');
+  const st=docStatus(d), dr=docDraftRev(d), r=dr||docCurRev(d);
   const isNew=!!d.__new;
-  const open=docReqsOpen();
-  return `<section class="panel"><div class="phead">${isNew?'New document':esc(d.title||'Document')}</div>
-    <div class="toolbar"><button class="btn" data-act="doc-save">Save</button>
-      ${isNew?'':`<button class="btn sec" data-act="doc-print" data-doc="${d.id}">Print</button><button class="btn del" data-act="doc-del" data-doc="${d.id}">Delete</button>`}
-      <button class="btn sec" data-act="doc-close">Close</button></div>
+  const open=!!dr;
+  const img=r&&r.imgKey?DOCIMG[r.imgKey]:'';
+  const ro=!open;
+  const locked=ro?`<div class="note" style="color:var(--amber);font-weight:800">${st==='Obsolete'?'Obsolete — kept for the record, not for use.':'Approved and in circulation. The fields are locked: open a new revision to change them.'}</div>`:'';
+  const acts=`<div class="toolbar">
+      ${open?`<button class="btn" data-act="doc-save">Save</button>`:''}
+      ${open?`<button class="btn" data-act="doc-approve">Approve Rev ${esc(r?r.n:'')}</button>`:`<button class="btn sec" data-act="doc-newrev" data-doc="${d.id}">New revision</button>`}
+      ${st==='Approved'?`<button class="btn sec" data-act="doc-obsolete" data-doc="${d.id}">Mark obsolete</button>`:''}
+      ${!isNew?`<button class="btn sec" data-act="doc-print" data-doc="${d.id}">Print</button>`:''}
+      ${st==='Draft'&&!isNew?`<button class="btn del" data-act="doc-del" data-doc="${d.id}">Delete</button>`:''}
+      <button class="btn sec" data-act="doc-close">Close</button></div>`;
+  const hist=docRevList(d).slice().reverse().map(x=>`<tr class="${x===r?'sel':''}">
+      <td>${esc(x.n)}</td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(x.change||'')}</td>
+      <td>${esc(x.preparedBy||'')}</td><td>${esc(x.approvedBy||'')}</td>
+      <td><span class="tag t-${x.status==='Approved'?'OK':x.status==='Draft'?'EXPIRING':'SHORT'}">${esc(x.status)}</span></td>
+      <td>${x.imgKey&&DOCIMG[x.imgKey]?`<button class="btn sec" data-act="doc-print-rev" data-doc="${d.id}" data-rev="${esc(x.n)}">Print</button>`:''}</td></tr>`).join('');
+  const obsForm=ui.docObsoleteForm?`<div class="panel" style="border:1px solid #7d2620"><div class="phead">Mark obsolete</div><div class="pbody">
+      <div class="form"><div class="fld full"><label>Why is it obsolete? *</label><input data-doco="reason" value="${esc(ui.docObsoleteForm.reason||'')}" placeholder="for example replaced by QMS-004 Rev 02"></div>
+        <div class="fld"><label>By</label><input data-doco="by" value="${esc(ui.docObsoleteForm.by||'')}"></div>
+        <div class="fld"><label>Date</label><input data-doco="date" type="date" value="${esc(ui.docObsoleteForm.date||today())}"></div></div>
+      <div class="btns"><button class="btn del" data-act="doc-obsolete-yes" data-doc="${d.id}">Mark obsolete</button><button class="btn sec" data-act="doc-obsolete-no">Cancel</button></div>
+      <div class="note">The document and its picture stay in the file, marked obsolete, so an auditor can still see it. Nothing is deleted.</div></div></div>`:'';
+  const legacy=r&&r.legacy?`<div class="note" style="color:var(--amber);font-weight:800">Recorded before the ISO control: who prepared, reviewed and approved this is not written. Open a revision, fill the three names and approve it.</div>`:'';
+  return `<section class="panel"><div class="phead">${isNew?'New document':esc(d.code||'')+' · '+esc(docTitle(d))}</div>
+    ${acts}
     <div class="pbody">
+      ${locked}${legacy}
       <div class="form">
-        ${docField('Document name','title',d.title,{req:1,full:1})}
+        ${docField('Document code *','code',d.code,{req:1,ro})}
+        ${docField('Type','type',d.type,{opts:DOC_TYPES,ro})}
+        ${docFieldRev('Title *','title',r?r.title:'',{req:1,full:1,ro})}
         ${docField('Department','dept',d.dept,{opts:DOC_DEPTS})}
-        ${docField('Type','type',d.type,{opts:DOC_TYPES})}
-        ${docField('Reference','ref',d.ref)}
-        ${docField('Date','date',d.date,{type:'date'})}
-        ${docField('Notes','notes',d.notes,{area:1,full:1})}
+        ${docField('Origin','category',d.category||'Internal',{opts:['Internal','External']})}
+        ${docField('Issued by (external papers)','issuer',d.issuer)}
+        ${docField('Their reference','ref',d.ref,{ro})}
       </div>
-      ${isNew&&open.length?`<div class="fld"><label>Answers a request</label><select data-docreqsel="1"><option value=""></option>${open.map(r=>`<option value="${r.id}"${d.__req===r.id?' selected':''}>${esc(r.dept)} — ${esc(r.title)}</option>`).join('')}</select></div>`:''}
-      <div class="mini"><button class="btn sec" data-act="doc-pick">${img?'Replace the picture':'Choose the picture'}</button>
-        <span class="note">${img?'A picture is on this document.':'The picture is the document: choose a photo or a scan.'}</span></div>
+      ${isNew&&docReqsOpen().length?`<div class="fld"><label>Answers a request</label><select data-docreqsel="1"><option value=""></option>${docReqsOpen().map(q=>`<option value="${q.id}"${d.__req===q.id?' selected':''}>${esc(q.dept)} — ${esc(q.title)}</option>`).join('')}</select></div>`:''}
+      <div class="fld"><label>Distribution — other departments that hold it</label>
+        <div class="mini">${DOC_DEPTS.filter(x=>x!==d.dept).map(x=>`<button class="btn ${((d.dist||[]).indexOf(x)>=0)?'':'sec'}" style="padding:5px 10px;font-size:11px" data-act="doc-dist" data-dep="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
+      <div class="form">
+        ${docField('Retention (years)','retentionYears',d.retentionYears,{type:'number'})}
+        ${docField('Review due','reviewDue',d.reviewDue,{type:'date'})}
+        ${docFieldRev('Revision','n',r?r.n:'',{ro:true})}
+        ${docFieldRev('Revision date','date',r?r.date:'',{type:'date',ro:true})}
+        ${docFieldRev('Effective date *','effective',r?r.effective:'',{type:'date',ro})}
+        ${docFieldRev('What changed in this revision','change',r?r.change:'',{area:1,full:1,ro})}
+        ${docFieldRev('Prepared by *','preparedBy',r?r.preparedBy:'',{ro})}
+        ${docFieldRev('Reviewed by *','reviewedBy',r?r.reviewedBy:'',{ro})}
+        ${docFieldRev('Approved by *','approvedBy',r?r.approvedBy:'',{ro})}
+        ${docFieldRev('Approval date','approvalDate',r?r.approvalDate:'',{type:'date',ro})}
+        ${docFieldRev('Notes','notes',r?r.notes:'',{area:1,full:1,ro})}
+      </div>
+      <div class="mini">
+        ${open?`<button class="btn sec" data-act="doc-pick">${img?'Replace the picture':'Choose the picture'}</button>`:''}
+        ${open&&docRevList(d).length>1?`<button class="btn sec" data-act="doc-copyimg">Use the picture of the previous revision</button>`:''}
+        <span class="note">${img?'The picture of this revision is here.':'The picture is the document: a photo or a scan.'}</span></div>
       ${img?`<div class="docview"><img src="${img}" alt=""></div>`:''}
+      ${obsForm}
+      <div class="h2">Revision history</div>
+      <div class="scroll"><table><thead><tr><th>Rev</th><th>Date</th><th>What changed</th><th>Prepared</th><th>Approved</th><th>Status</th><th></th></tr></thead><tbody>${hist||'<tr><td colspan="7" style="text-align:center;padding:10px">No revision yet</td></tr>'}</tbody></table></div>
+      ${d.obsolete?`<div class="note">Obsolete from ${esc(fmtD(d.obsolete.date))}${d.obsolete.by?' by '+esc(d.obsolete.by):''}: ${esc(d.obsolete.reason||'')}</div>`:''}
     </div></section>`;
+}
+function docCommit(d){
+  const rec=JSON.parse(JSON.stringify(d));
+  delete rec.__new;delete rec.__req;
+  DB.docs=DB.docs||[];
+  const i=DB.docs.findIndex(x=>x.id===rec.id);
+  if(i>=0)DB.docs[i]=rec;else DB.docs.push(rec);
+  save();
+  ui.docDraft=JSON.parse(JSON.stringify(rec));
+  ui.sel.docs=rec.id;
+  return rec;
 }
 function docSave(){
   const d=ui.docDraft;
   if(!d)return;
-  const title=String(d.title||'').trim();
-  if(!title)return toast('Give the document a name');
+  const r=docDraftRev(d);
+  if(!r)return toast('Open a revision to change this document');
+  const title=String(r.title||'').trim();
+  if(!title)return toast('Give the document a title');
   if(!d.dept)return toast('Choose the department');
-  const img=d.__img||(d.id?DOCIMG[d.id]:'');
-  if(!img)return toast('Choose the picture of the document');
-  const rec={id:d.id||uid('doc'),dept:d.dept,title,type:d.type||DOC_TYPES[DOC_TYPES.length-1],
-    ref:String(d.ref||'').trim(),date:d.date||today(),notes:String(d.notes||'').trim(),
-    added:d.added||today(),w:d.w||0,h:d.h||0};
-  DB.docs=DB.docs||[];
-  const i=DB.docs.findIndex(x=>x.id===rec.id);
-  if(i>=0)DB.docs[i]=rec;else DB.docs.push(rec);
-  const done=()=>{
-    if(d.__img)DOCIMG[rec.id]=d.__img;
-    if(d.__req){const r=docReqById(d.__req);if(r){r.status='Received';r.docId=rec.id;r.receivedOn=today()}}
-    ui.docDraft=Object.assign({},rec,{__open:true,__img:''});
-    ui.sel.docs=rec.id;
-    save();render();toast('Saved');
-  };
-  if(d.__img)docImgPut(rec.id,d.__img).then(done).catch(()=>toast('This browser refused to store the picture'));
-  else done();
+  if(!r.effective)return toast('Set the effective date of this revision');
+  const img=r.imgKey?DOCIMG[r.imgKey]:'';
+  if(!img)return toast('Choose the picture of this revision');
+  if(!String(d.code||'').trim())d.code=nextDocCode(d.dept);
+  d.retentionYears=num(d.retentionYears);
+  d.added=d.added||today();
+  const reqId=d.__req;
+  const rec=docCommit(d);
+  if(reqId){const q=docReqById(reqId);if(q){q.status='Received';q.docId=rec.id;q.receivedOn=today()}}
+  save();render();toast('Saved');
 }
 function docRequestsBox(){
   const all=(DB.docReqs||[]).slice().sort((a,b)=>String(b.added||'').localeCompare(String(a.added||'')));
@@ -1617,7 +1770,15 @@ function docRequestsBox(){
     </div></section>`;
 }
 function docAct(a,d){
-  if(a==='doc-new'){ui.docOpen=null;ui.docDraft={__new:true,dept:ui.docDept||DOC_DEPTS[0],type:DOC_TYPES[0],title:'',ref:'',date:today(),notes:'',__img:''};docSubSet('Documents','Documents');ui.tab='Documents';render();return}
+  const draft=ui.docDraft;
+  if(a==='doc-new'){
+    const dep=ui.docDept||DOC_DEPTS[0];
+    ui.docOpen=null;
+    ui.docDraft={__new:true,id:uid('doc'),code:nextDocCode(dep),dept:dep,dist:[],category:'Internal',type:DOC_TYPES[0],ref:'',issuer:'',
+      retentionYears:3,reviewDue:'',added:today(),
+      revs:[{n:'00',date:today(),title:'',notes:'',change:'First issue',preparedBy:'',reviewedBy:'',approvedBy:'',
+        approvalDate:'',effective:'',imgKey:'',status:'Draft'}]};
+    docSubSet('Documents','Documents');ui.tab='Documents';render();return}
   if(a==='doc-open'){const rec=docById(d.doc);if(!rec)return;ui.docOpen=rec.id;render();return}
   if(a==='doc-open2'){const rec=docById(d.doc);if(!rec)return;ui.docOpen=rec.id;
     const dep=rec.dept;
@@ -1627,18 +1788,79 @@ function docAct(a,d){
     else if(dep==='QMS'){ui.tab='QMS';ui.qtab='Documents'}
     else{ui.tab=dep;docSubSet(dep,'Documents')}
     render();return}
-  if(a==='doc-close'){ui.docOpen=null;ui.docDraft=null;render();return}
-  if(a==='doc-pick'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;
-      docShrink(file,(url,w,h)=>{ui.docDraft=ui.docDraft||{};ui.docDraft.__img=url;ui.docDraft.w=w;ui.docDraft.h=h;render()})};f.click();return}
+  if(a==='doc-close'){
+    if(draft&&draft.__new&&!(DB.docs||[]).some(x=>x.id===draft.id)){
+      docRevList(draft).forEach(r=>{if(r.imgKey){docImgDel(r.imgKey);delete DOCIMG[r.imgKey]}});
+    }
+    ui.docOpen=null;ui.docDraft=null;ui.docObsoleteForm=null;render();return}
+  if(a==='doc-old'){ui.docShowOld=!ui.docShowOld;render();return}
+  if(a==='doc-dist'){if(!draft)return;draft.dist=draft.dist||[];
+    const i=draft.dist.indexOf(d.dep);
+    if(i>=0)draft.dist.splice(i,1);else draft.dist.push(d.dep);
+    render();return}
+  if(a==='doc-pick'){
+    if(!draft)return;const r=docDraftRev(draft);
+    if(!r)return toast('Open a revision first');
+    const f=document.createElement('input');f.type='file';f.accept='image/*';
+    f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;
+      docShrink(file,(url,w,h)=>{
+        const key=draft.id+'|'+r.n;
+        r.imgKey=key;r.w=w;r.h=h;DOCIMG[key]=url;
+        docImgPut(key,url).then(()=>render()).catch(()=>toast('This browser refused to store the picture'));
+      })};
+    f.click();return}
+  if(a==='doc-copyimg'){
+    if(!draft)return;const r=docDraftRev(draft);
+    if(!r)return toast('Open a revision first');
+    const prev=docRevList(draft).filter(x=>x!==r&&x.imgKey&&DOCIMG[x.imgKey]).slice(-1)[0];
+    if(!prev)return toast('There is no earlier picture to copy');
+    const key=draft.id+'|'+r.n;
+    DOCIMG[key]=DOCIMG[prev.imgKey];r.imgKey=key;
+    docImgPut(key,DOCIMG[key]).then(()=>render()).catch(()=>toast('This browser refused to store the picture'));
+    return}
   if(a==='doc-save'){docSave();return}
-  if(a==='doc-print'){printDocImage(docById(d.doc));return}
-  if(a==='doc-del'){const rec=docById(d.doc);if(!rec)return;
-    ask('Delete this document?','The picture of '+rec.title+' ('+rec.dept+') is removed from this browser. The request that asked for it, if there is one, goes back to waiting.','Delete it',()=>{
+  if(a==='doc-approve'){
+    if(!draft)return;const r=docDraftRev(draft);
+    if(!r)return toast('There is no open revision to approve');
+    if(!String(r.title||'').trim())return toast('Write the title first');
+    if(!r.effective)return toast('Set the effective date');
+    if(!String(r.preparedBy||'').trim()||!String(r.reviewedBy||'').trim()||!String(r.approvedBy||'').trim())
+      return toast('Write who prepared, reviewed and approved it');
+    if(!(r.imgKey&&DOCIMG[r.imgKey]))return toast('Choose the picture of this revision');
+    docRevList(draft).forEach(x=>{if(x.status==='Approved')x.status='Superseded'});
+    r.status='Approved';r.legacy=false;r.approvalDate=r.approvalDate||today();
+    if(!String(draft.code||'').trim())draft.code=nextDocCode(draft.dept);
+    docCommit(draft);render();toast('Rev '+r.n+' approved — the earlier revision is marked superseded');return}
+  if(a==='doc-newrev'){
+    const rec=ui.docDraft;if(!rec)return;
+    if(docDraftRev(rec))return toast('A revision is already open');
+    const cur=docCurRev(rec);
+    rec.revs=rec.revs||[];
+    const n=String(rec.revs.length).padStart(2,'0');
+    rec.revs.push({n,date:today(),title:cur?cur.title:'',notes:cur?cur.notes:'',change:'',
+      preparedBy:cur?cur.preparedBy:'',reviewedBy:'',approvedBy:'',approvalDate:'',effective:'',imgKey:'',status:'Draft'});
+    docCommit(rec);render();toast('Rev '+n+' opened — write what changed, then approve it');return}
+  if(a==='doc-obsolete'){ui.docObsoleteForm={reason:'',by:'',date:today()};render();return}
+  if(a==='doc-obsolete-no'){ui.docObsoleteForm=null;render();return}
+  if(a==='doc-obsolete-yes'){
+    const rec=ui.docDraft;if(!rec||!ui.docObsoleteForm)return;
+    const reason=String(ui.docObsoleteForm.reason||'').trim();
+    if(!reason)return toast('Write why it is obsolete');
+    if(docDraftRev(rec))return toast('Finish or discard the open revision first');
+    rec.obsolete={reason,by:String(ui.docObsoleteForm.by||'').trim(),date:ui.docObsoleteForm.date||today()};
+    docRevList(rec).forEach(x=>{if(x.status==='Approved')x.status='Obsolete'});
+    ui.docObsoleteForm=null;docCommit(rec);render();toast('Marked obsolete — kept in the file');return}
+  if(a==='doc-del'){
+    const rec=docById(d.doc);if(!rec)return;
+    if(docStatus(rec)!=='Draft'||docRevList(rec).some(r=>r.status!=='Draft'))
+      return toast('This document has been approved: it cannot be deleted, only marked obsolete');
+    ask('Delete this draft?','The picture and the record of '+((rec.code||'')+' '+(docTitle(rec)||''))+' are removed from this browser. A document that has ever been approved is never deleted.','Delete it',()=>{
+      docRevList(rec).forEach(r=>{if(r.imgKey){docImgDel(r.imgKey);delete DOCIMG[r.imgKey]}});
       DB.docs=(DB.docs||[]).filter(x=>x.id!==rec.id);
-      (DB.docReqs||[]).forEach(r=>{if(r.docId===rec.id){r.status='Requested';r.docId='';delete r.receivedOn}});
-      docImgDel(rec.id);delete DOCIMG[rec.id];
-      ui.docDraft=null;ui.docOpen=null;save();render();toast('Document deleted');
+      ui.docDraft=null;ui.docOpen=null;save();render();toast('Draft deleted');
     },{cancel:'Keep it'});return}
+  if(a==='doc-print'){printDocImage(docById(d.doc));return}
+  if(a==='doc-print-rev'){printDocImage(docById(d.doc),d.rev);return}
   if(a==='docreq-new'){ui.docReqDraft={dept:d.dept||'',title:'',who:'',needBy:'',notes:''};render();return}
   if(a==='docreq-cancel'){ui.docReqDraft=null;render();return}
   if(a==='docreq-save'){const r=ui.docReqDraft||{};
@@ -1654,7 +1876,10 @@ function docAct(a,d){
     },{cancel:'Keep it'});return}
   if(a==='docreq-answer'){const r=docReqById(d.req);if(!r)return;
     ui.docOpen=null;
-    ui.docDraft={__new:true,dept:r.dept,title:r.title,type:DOC_TYPES[0],ref:'',date:today(),notes:r.notes||'',__img:'',__req:r.id};
+    ui.docDraft={__new:true,id:uid('doc'),code:nextDocCode(r.dept),dept:r.dept,dist:[],category:'Internal',type:DOC_TYPES[0],ref:'',issuer:'',
+      retentionYears:3,reviewDue:'',added:today(),__req:r.id,
+      revs:[{n:'00',date:today(),title:r.title,notes:r.notes||'',change:'First issue',preparedBy:'',reviewedBy:'',approvedBy:'',
+        approvalDate:'',effective:'',imgKey:'',status:'Draft'}]};
     docSubSet('Documents','Documents');ui.tab='Documents';render();return}
 }
 
@@ -4313,6 +4538,8 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
   if(d.docf!==undefined){if(ui.docDraft)ui.docDraft[d.docf]=t.value;return}
+  if(d.docv!==undefined){if(ui.docDraft){const r=docDraftRev(ui.docDraft);if(r)r[d.docv]=t.value}return}
+  if(d.doco!==undefined){if(ui.docObsoleteForm)ui.docObsoleteForm[d.doco]=t.value;return}
   if(d.docrf!==undefined){if(ui.docReqDraft)ui.docReqDraft[d.docrf]=t.value;return}
   /* Typing in the new-colour form counts as unsaved work, so leaving it asks
      before the typing is lost. */
@@ -4350,8 +4577,11 @@ document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
   if(d.docf!==undefined){if(ui.docDraft)ui.docDraft[d.docf]=e.target.value;return}
+  if(d.docv!==undefined){if(ui.docDraft){const r=docDraftRev(ui.docDraft);if(r)r[d.docv]=e.target.value}return}
+  if(d.doco!==undefined){if(ui.docObsoleteForm)ui.docObsoleteForm[d.doco]=e.target.value;return}
   if(d.docrf!==undefined){if(ui.docReqDraft)ui.docReqDraft[d.docrf]=e.target.value;return}
   if(d.docdept!==undefined){ui.docDept=e.target.value;render();return}
+  if(d.docstat!==undefined){ui.docStat=e.target.value;render();return}
   if(d.docreqsel!==undefined){if(ui.docDraft)ui.docDraft.__req=e.target.value;return}
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
   if(d.specp!==undefined||d.specv!==undefined||d.specu!==undefined||d.specn!==undefined){
