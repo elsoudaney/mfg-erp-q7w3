@@ -3500,7 +3500,7 @@ const DOC_GEN={
     {k:'refs',label:'References',t:'list',req:true,help:'The standards, customer requirements and documents it is built on, one per line.'},
     {k:'defs',label:'Definitions',t:'list',req:false,help:'Only the words a reader would otherwise take two ways.'},
     {k:'resp',label:'Responsibilities and authorities',t:'table',cols:['Role','Responsibility'],req:true,help:'Who does what, by role.'},
-    {k:'steps',label:'The process steps',t:'steps',req:true,help:'Step by step, with the owner of each step and the measure that shows it worked.'},
+    {k:'steps',label:'The process steps',t:'steps',cols:['Step','What is done','Owner','KPI'],req:true,help:'Step by step, with the owner of each step and the measure that shows it worked.'},
     {k:'records',label:'Records this procedure produces',t:'records',req:true,help:'Taken from the register, so the retention comes with them.'},
     {k:'related',label:'Related documents',t:'list',req:false,help:'Codes and titles, one per line.'}
   ],
@@ -3510,7 +3510,7 @@ const DOC_GEN={
     {k:'inputs',label:'Inputs',t:'list',req:true,help:'What comes into the process, from where.'},
     {k:'outputs',label:'Outputs and who receives them',t:'table',cols:['Output','Received by'],req:true},
     {k:'resp',label:'Responsibilities and authorities',t:'table',cols:['Role','Responsibility'],req:true},
-    {k:'steps',label:'The process steps',t:'steps',req:true},
+    {k:'steps',label:'The process steps',t:'steps',cols:['Step','What is done','Owner','KPI'],req:true},
     {k:'criteria',label:'Criteria and measures',t:'table',cols:['Measure','Target','How often it is read'],req:true},
     {k:'records',label:'Records this process produces',t:'records',req:true}
   ],
@@ -3585,6 +3585,7 @@ function docGenCode(process,type){
 }
 const docCodeTaken=(code,exceptId)=>(DB.docs||[]).some(d=>d.id!==exceptId&&String(d.code||'').toUpperCase()===String(code||'').toUpperCase());
 const docGenBody=r=>{if(!r)return {};r.body=(r.body&&typeof r.body==='object')?r.body:{};return r.body};
+const docGenCols=s=>s.cols&&s.cols.length?s.cols:(s.t==='steps'?['Step','What is done','Owner','KPI']:[]);
 const docGenVal=(s,r)=>{const v=docGenBody(r)[s.k];return s.t==='text'?String(v==null?'':v):(Array.isArray(v)?v:[])};
 const docGenFilled=(s,r)=>{
   const v=docGenVal(s,r);
@@ -3603,7 +3604,7 @@ function docGenViewHTML(s,r){
   if(s.t==='text')return `<div class="gtext">${esc(String(v||''))}</div>`;
   if(s.t==='list')return `<ul class="glist">${v.filter(x=>String(x||'').trim()).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
   if(s.t==='records')return `<table class="plines"><thead><tr><th>Code</th><th>Document</th><th>Retention in force</th></tr></thead><tbody>${v.map(code=>{const dd=docGenDoc(code);const e=dd?docRetEffective(dd):null;return `<tr><td>${esc(code)}</td><td>${esc(dd?docTitle(dd):'(not in the register)')}</td><td>${esc(dd?docRetShort(e):'')}</td></tr>`}).join('')}</tbody></table>`;
-  const cols=s.cols||[];
+  const cols=docGenCols(s);
   return `<div class="scroll"><table class="plines"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${v.map(row=>`<tr>${cols.map((c,i)=>`<td>${esc((row&&row[i])||'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function docGenSecHTML(s,r,ro){
@@ -3622,7 +3623,7 @@ function docGenSecHTML(s,r,ro){
     </tbody></table></div>
     <div class="mini" style="margin-top:6px"><select data-genpick="${esc(s.k)}"><option value="">Add a document from the register…</option>${pool.filter(d=>v.indexOf(d.code)<0).map(d=>`<option value="${esc(d.code)}">${esc(d.code)} — ${esc(docTitle(d))}</option>`).join('')}</select></div>`+tail;
   }
-  const cols=s.cols||[];
+  const cols=docGenCols(s);
   const rows=v.length?v:[cols.map(()=>'')];
   return head+`<div class="scroll"><table class="rectbl"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}<th></th></tr></thead><tbody>
     ${rows.map((row,i)=>`<tr>${cols.map((c,ci)=>`<td><input data-gen="${esc(s.k)}|${i}|${ci}" value="${esc((row&&row[ci])||'')}"></td>`).join('')}<td><button class="clr" data-genrow="del|${esc(s.k)}|${i}" title="Remove this row">✕</button></td></tr>`).join('')}
@@ -3749,7 +3750,7 @@ function docGenBlocks(d,r){
     else if(sec.t==='records')out.push({table:{cols:['Code','Document','Retention in force','Source'],rows:v.map(code=>{
       const dd=docGenDoc(code);const e=dd?docRetEffective(dd):null;
       return [code,dd?docTitle(dd):'(not in the register)',dd?docRetShort(e):'',(e&&e.source)||'']})}});
-    else out.push({table:{cols:sec.cols||[],rows:v}});
+    else out.push({table:{cols:docGenCols(sec),rows:v}});
   });
   out.push({sec:'Revision history'});
   out.push({table:{cols:['Rev','Date','What changed','Prepared','Approved','Approval date','Status'],
@@ -5464,7 +5465,7 @@ document.addEventListener('click',e=>{
   const parts=g.dataset.genrow.split('|'),op=parts[0],k=parts[1];
   const b=docGenBody(r);
   const sec=(DOC_GEN[dr.type]||[]).find(x=>x.k===k);
-  if(op==='add'){b[k]=Array.isArray(b[k])?b[k]:[];b[k].push((sec&&sec.cols?sec.cols:['','']).map(()=>''))}
+  if(op==='add'){b[k]=Array.isArray(b[k])?b[k]:[];b[k].push((sec?docGenCols(sec):['','']).map(()=>''))}
   else if(op==='del'||op==='rdel'){if(Array.isArray(b[k])&&b[k][+parts[2]]!==undefined)b[k].splice(+parts[2],1)}
   render();
 });
