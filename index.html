@@ -1576,8 +1576,28 @@ const DOC_RET_POLICY='For every other record the same clause asks for a document
 const DOC_RET_SHORT='IATF 16949 7.5.3.2.1 for the record types it names · company policy for all other records';
 /* The list column carries the figure in a few words; the record and the printed
    sheet carry it in full with its source. */
-const docRetShort=e=>!e?'not set':(e.kind==='floor'?'product life + 1 year':docRetText(e));
-const docRetText=r=>!r?'not set':([(r.value?r.value+' '+(r.unit||'years'):''),(r.basis||'')].filter(Boolean).join(' ')||'not set');
+const docRetShort=e=>!e?'not set':(e.kind==='floor'?'product life + 1 year':(e.kind==='none'?'until superseded':docRetText(e)));
+const docRetText=r=>{
+  if(!r)return 'not set';
+  if(r.kind==='none')return 'no period of its own';
+  if(r.kind==='unset')return 'not set';
+  let u=r.unit||'years'; if(r.value===1&&/s$/.test(u))u=u.replace(/s$/,'');
+  return ([(r.value?r.value+' '+u:''),(r.basis||'')].filter(Boolean).join(' ')||'not set');
+};
+/* A period belongs to a form or a record. A procedure, a work instruction, a
+   policy, a plan, a manual, an objective: none of them expires, and their
+   obsolete copies are kept as long as the records they govern. */
+const docIsRecordKind=d=>docKind(d&&d.type)==='Record';
+const docProductAnswer=d=>{const v=d&&d.productRelated;return (v===true)?'yes':(v===false)?'no':'unanswered'};
+/* the records a document governs, as it lists them itself */
+function docGovernedRecords(d){
+  const out=[];
+  const r=docCurRev(d)||docDraftRev(d);
+  const b=r&&r.body;
+  if(b&&Array.isArray(b.records))b.records.forEach(c=>{if(c)out.push(String(c))});
+  if(d&&Array.isArray(d.recordsList))d.recordsList.forEach(c=>{if(c&&out.indexOf(String(c))<0)out.push(String(c))});
+  return out;
+}
 /* The figure in force, and where it comes from.
    The standard is the primary reference, so the IATF floor governs wherever the
    master list writes a shorter figure. A customer's stricter contractual term in
@@ -1590,6 +1610,14 @@ function docRetEffective(d){
   const cust=rules.find(r=>!r.floor&&String(r.who||'').trim())||null;
   const y=x=>(x&&x.value)?num(x.value):0;
   const term=(r,kind)=>({value:num(r.value),unit:r.unit||'',basis:r.basis||'',source:r.source||'',governed:true,stated,kind});
+  /* not a record: it stays in force until superseded */
+  if(!docIsRecordKind(d))return {kind:'none',value:0,unit:'',basis:'',source:'',stated:null,governed:false,records:docGovernedRecords(d)};
+  /* a record that does not relate to the product keeps the company's own period */
+  if(d&&d.productRelated===false){
+    if(stated&&y(stated))return {value:y(stated),unit:stated.unit||'',basis:stated.basis||'',source:(d.retentionSource||'the master list'),governed:false,stated,kind:'own'};
+    if(stated&&stated.basis)return {value:0,unit:'',basis:stated.basis,source:(d.retentionSource||'the master list'),governed:false,stated,kind:'own'};
+    return {kind:'unset',value:0,unit:'',basis:'',source:'',stated:null,governed:false};
+  }
   if(stated&&!y(stated)&&stated.basis)
     return {value:0,unit:'',basis:stated.basis,source:(d.retentionSource||'the master list'),governed:false,stated,kind:'stated'};
   if(cust)return term(cust,'customer');
@@ -1602,14 +1630,31 @@ const docRetentionUntil=d=>{const e=docRetEffective(d),r=docCurRev(d);if(!e||!e.
 function docRetLine(d){
   const e=docRetEffective(d);
   if(!e)return '<div class="note">No figure is written in the master list and no rule applies. Set the figure here, or set a rule in the rules table.</div>';
+  if(e.kind==='none'){
+    const recs=e.records||[];
+    const list=recs.length?recs.map(c=>{const dd=docGenDoc(c);const x=dd?docRetEffective(dd):null;return esc(c)+(dd?' ('+esc(docTitle(dd))+')':'')+(x&&x.value?' — '+esc(docRetShort(x)):'')}).join(' · '):'';
+    return `<div class="note" style="font-weight:800;color:var(--text)">No retention period of its own</div>
+      <div class="note">A ${esc(String(d.type||'document').toLowerCase())} stays in force until it is superseded, so it is not given a period. Its obsolete copies are kept for as long as the records it governs are kept${list?' — '+list:' — the records it names in its own text'}.</div>`;
+  }
+  if(e.kind==='unset'){
+    return `<div class="note" style="font-weight:800;color:var(--text)">Not set</div>
+      <div class="note">This record does not relate to the product, so the product-life period does not apply to it, and the master list gives no figure of its own. Set the period here.</div>`;
+  }
+  if(e.kind==='own'){
+    return `<div class="note" style="font-weight:800;color:var(--text)">${esc(docRetText(e))}${docRetentionUntil(d)?' · until '+esc(fmtD(docRetentionUntil(d))):''}</div>
+      <div class="note">${esc(e.source||'the master list')} · the company's own period: this record does not relate to the product, so the product-life period is not applied to it.</div>`;
+  }
   const stated=docRetText(e.stated), eff=docRetText(e);
   const until=docRetentionUntil(d);
   let why='';
   if(e.kind==='floor')why=e.stated?' · the master list says '+stated+', and the longer period applies':' · the master list sets no figure, so the policy applies to it';
   else if(e.kind==='customer')why=(e.stated&&stated!==eff?' · the master list says '+stated+' · ':'')+'the floor of the product’s active life + 1 calendar year still applies, whichever is longer';
   else if(e.kind==='stated')why=e.value?'':' · no end date';
+  const unanswered=(docProductAnswer(d)==='unanswered');
+  const flag=(e.kind==='floor'&&unanswered&&e.stated&&e.stated.value)
+    ?`<div class="note" style="color:var(--amber)">Not answered yet: if this record does not relate to the product, its period would fall to ${esc(docRetText(e.stated))}, the figure the master list gives it. Answer the question above and the figure follows; nothing changes until you do.</div>`:'';
   return `<div class="note" style="font-weight:800;color:var(--text)">${esc(eff)}${until?' · until '+esc(fmtD(until)):''}</div>
-    <div class="note">${esc(e.source||'')}${esc(why)}</div>`;
+    <div class="note">${esc(e.source||'')}${esc(why)}</div>${flag}`;
 }
 function docProcessOwner(code){
   try{
@@ -1876,7 +1921,11 @@ function printDocImage(d,revN){
     <img class="docpic" src="${img}" alt="">
     <div class="psec">Revision history</div>
     <table class="plines"><thead><tr><th>Rev</th><th>Date</th><th>What changed</th><th>Prepared</th><th>Approved</th><th>Approval date</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7">No revisions</td></tr>'}</tbody></table>
-    ${docRetEffective(d)&&docRetEffective(d).kind==='floor'?`<div class="pnotes"><b>Retention in force</b>${esc(docRetText(docRetEffective(d)))}. ${esc(DOC_RET_MANDATE)} ${esc(DOC_RET_POLICY)}</div>`:''}
+    ${(function(){const e=docRetEffective(d);if(!e)return '';
+      if(e.kind==='floor')return `<div class="pnotes"><b>Retention in force</b>${esc(docRetText(e))}. ${esc(DOC_RET_MANDATE)} ${esc(DOC_RET_POLICY)}</div>`;
+      if(e.kind==='none')return `<div class="pnotes"><b>Retention</b>This ${esc(String(d.type||'document').toLowerCase())} carries no retention period of its own: it stays in force until it is superseded, and its obsolete copies are kept for as long as the records it governs are kept.</div>`;
+      if(e.kind==='own')return `<div class="pnotes"><b>Retention in force</b>${esc(docRetText(e))} — the company's own period for this record, which does not relate to the product.</div>`;
+      return `<div class="pnotes"><b>Retention in force</b>${esc(docRetText(e))}</div>`})()}
     <div class="pfoot"><span>${esc(s.company)}</span><span>${esc(d.code||'')} · Rev ${esc(r?r.n:'')}</span><span>Printed ${esc(fmtD(new Date()))} — uncontrolled: check the current revision before use</span></div>`;
   window.print();
 }
@@ -1931,9 +1980,22 @@ function docRegisterBox(){
         <td><button class="clr" data-act="docrule-del" data-i="${i}" title="Remove this rule">✕</button></td></tr>`).join('')}
     </tbody></table></div>
     <div class="btns"><button class="btn sec" data-act="docrule-add">+ Add a rule</button><button class="btn sec" data-act="docml-print">Print the master list</button>${(DB.docRenumber&&DB.docRenumber.map&&DB.docRenumber.map.length)?'<button class="btn sec" data-act="docmap-print">Print the old-to-new code table</button>':''}</div>
-    ${rules.some(r=>r.floor)?`<div class="note"><b>IATF 16949 7.5.3.2.1 — the period the clause sets.</b> ${esc(DOC_RET_MANDATE)}</div>
-    <div class="note"><b>Company policy — the same period, applied wider.</b> ${esc(DOC_RET_POLICY)} A customer named in a rule below overrides it with its own contractual term.</div>`:`<div class="note">No rule is set, so each document uses the figure written in the master list, and the ten that have none read “not set”.</div>`}
+    ${rules.some(r=>r.floor)?`<div class="note"><b>IATF 16949 7.5.3.2.1 — the period the clause sets, for a record that relates to the product.</b> ${esc(DOC_RET_MANDATE)}</div>
+    <div class="note"><b>Company policy — the same period, for every other record that relates to the product.</b> ${esc(DOC_RET_POLICY)} A customer named in a rule below overrides it with its own contractual term.</div>
+    <div class="note"><b>A record that does not relate to the product</b> keeps the period the master list gives it, and the product-life period is not applied to it.</div>
+    <div class="note"><b>A procedure, a work instruction, a policy, a plan, a manual or an objective carries no period at all.</b> It stays in force until it is superseded, and its obsolete copies are kept for as long as the records it governs are kept.</div>
+    ${docRetAnswerBox()}`:`<div class="note">No rule is set, so each record uses the figure written in the master list, and the ten that have none read “not set”.</div>`}
   </div></section>`;
+}
+/* The one question the model asks about a record, and what is still waiting for
+   an answer. Nothing is shortened while it waits. */
+function docRetAnswerBox(){
+  const recs=(DB.docs||[]).filter(d=>docIsRecordKind(d)&&!d.__new);
+  const open=recs.filter(d=>d.productRelated===undefined);
+  const would=open.filter(d=>{const st=d.retention;return st&&st.value&&docRetEffective(d).kind==='floor'});
+  const no=recs.filter(d=>d.productRelated===false);
+  if(!recs.length)return '';
+  return `<div class="note"><b>${recs.length} forms and records</b> carry a period. ${recs.length-open.length-no.length} are answered as relating to the product, ${no.length} as not relating, and <b>${open.length} are not answered</b>${would.length?` — of those, answering "no" would shorten ${would.length} to the figure the master list already gives (${would.slice(0,3).map(d=>esc(d.code)).join(', ')}${would.length>3?' and '+(would.length-3)+' more':''})`:''}. Until an answer is given, the product-life period stays as it is: nothing has been shortened.</div>`;
 }
 /* What the move to one scheme did, row by row, so every paper in the factory can
    be found by the code printed on it. */
@@ -1960,7 +2022,8 @@ function docManagerBox(){
     {k:'rev',label:'Rev',get:d=>{const r=docCurRev(d);return r?r.n:''}},
     {k:'st',label:'Status',get:d=>docStatus(d),html:d=>docChip(d)},
     {k:'ret',label:'Retention in force',get:d=>docRetShort(docRetEffective(d)),html:d=>{const e=docRetEffective(d);
-      return `<span title="${esc(docRetText(e)+(e&&e.source?' · '+e.source:''))}">${esc(docRetShort(e))}</span>${e&&e.kind==='floor'?'<div class="note" style="margin:1px 0 0;font-size:9px;line-height:1.15">IATF for the types it names · policy for the rest</div>':''}`}},
+      const sub=e&&e.kind==='floor'?'IATF for the types it names · policy for the rest':(e&&e.kind==='none'?'stays in force until superseded':(e&&e.kind==='own'?'own period · not product-related':''));
+      return `<span title="${esc(docRetText(e)+(e&&e.source?' · '+e.source:''))}">${esc(docRetShort(e))}</span>${sub?'<div class="note" style="margin:1px 0 0;font-size:9px;line-height:1.15">'+esc(sub)+'</div>':''}`}},
     {k:'eff',label:'Effective',get:d=>{const r=docCurRev(d);return (r&&r.effective)||''},fmt:fmtD},
     {k:'revd',label:'Review due',get:d=>d.reviewDue||'',html:d=>{
       const s=docReviewState(d);
@@ -2009,6 +2072,8 @@ function docDetail(d){
       ${docField('Their reference','ref',d.ref,{ro})}
       ${docField('Previous code (as printed on the paper)','prevCode',d.prevCode,{ro:!open})}
       ${d.instance?`<div class="fld"><label>Instance number</label><div class="note" style="font-weight:800;color:var(--text)">${esc(d.instance)}</div></div>`:''}
+      ${docIsRecordKind(d)?`<div class="fld"><label>Relates to the product *</label><select data-docf="productRelated"${ro?' disabled':''}><option value=""${docProductAnswer(d)==='unanswered'?' selected':''}>not answered</option><option value="yes"${docProductAnswer(d)==='yes'?' selected':''}>yes — the product-life period applies</option><option value="no"${docProductAnswer(d)==='no'?' selected':''}>no — the company's own period</option></select>
+        <div class="note">${docProductAnswer(d)==='unanswered'?'Not answered: the product-life period applies until it is answered.':docProductAnswer(d)==='yes'?'The product-life period applies to this record.':'This record keeps its own period; the product-life period is not applied.'}</div></div>`:''}
       ${(!d.process&&open)?`<div class="fld full"><label>Process</label><select data-docf="process"><option value="">—</option>${docGenProcesses().map(c=>`<option value="${esc(c)}"${d.process===c?' selected':''}>${esc(c)}${docProcName(c)?' — '+esc(docProcName(c)):''}</option>`).join('')}</select><div class="note">The code follows the process: ${esc(docDeptCode({process:d.process})||'—')}${docDeptCode({process:d.process})?'-'+esc(docTypeCode(d.type)||'—')+'-NN':' '}</div></div>`:''}
       ${isNew&&docReqsOpen().length?`<div class="fld"><label>Answers a request</label><select data-docreqsel="1"><option value=""></option>${docReqsOpen().map(q=>`<option value="${q.id}"${d.__req===q.id?' selected':''}>${esc(q.dept)} — ${esc(q.title)}</option>`).join('')}</select></div>`:''}
       <div class="fld full"><label>Distribution — other departments that hold it</label>
@@ -4073,7 +4138,7 @@ function docGenStrip(d,r){
   return `<div class="gstrip">
     ${cell('Department',d.dept)}${cell('Process',d.process||'')}${cell('Owner',d.owner||'')}
     ${cell('Prepared by',r&&r.preparedBy)}${cell('Reviewed by',r&&r.reviewedBy)}${cell('Approved by',r&&r.approvedBy)}
-    ${cell('Effective',r&&r.effective?fmtD(r.effective):'')}<div><span>Retention in force</span><b>${esc(docRetText(e))}</b><i style="display:block;font-style:normal;font-size:8px;color:#555">${esc(e&&e.kind==='floor'?DOC_RET_SHORT:((e&&e.source)||''))}</i></div>
+    <div><span>Retention in force</span><b>${esc(docRetText(e))}</b><i style="display:block;font-style:normal;font-size:8px;color:#555">${esc(!e?'':e.kind==='floor'?DOC_RET_SHORT:(e.kind==='none'?'in force until superseded':(e.kind==='own'?'company period · not product-related':(e.source||''))))}</i></div>
     ${cell('Storage',d.storage||'')}${cell('Review due',d.reviewDue?fmtD(d.reviewDue):'')}
   </div>`;
 }
@@ -4094,8 +4159,17 @@ function docGenBlocks(d,r){
   out.push({table:{cols:['Rev','Date','What changed','Prepared','Approved','Approval date','Status'],
     rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',x.status])}});
   const e=docRetEffective(d);
+  const recs=e&&e.kind==='none'?(e.records||[]):[];
+  const retWhy=!e?''
+    :e.kind==='none'
+      ? `<div class="gtext gsmall"><b>Retention:</b> a ${esc(String(d.type||'document').toLowerCase())} carries no retention period of its own: it stays in force until it is superseded. Its obsolete copies are kept for as long as the records it governs are kept${recs.length?' ('+recs.map(c=>esc(c)).join(', ')+')':''}.</div>`
+      : e.kind==='floor'
+        ? `<div class="gtext gsmall">${esc(DOC_RET_MANDATE)} ${esc(DOC_RET_POLICY)}</div>`
+        : e.kind==='own'
+          ? `<div class="gtext gsmall"><b>Retention:</b> the company's own period for this record. It does not relate to the product, so the product-life period is not applied to it.</div>`
+          : `<div class="gtext gsmall"><b>Retention:</b> not set. This record does not relate to the product and the master list gives no period for it.</div>`;
   out.push({html:`<div class="gtext gsmall"><b>Retention in force:</b> ${esc(docRetText(e))}.</div>
-    ${e&&e.kind==='floor'?`<div class="gtext gsmall">${esc(DOC_RET_MANDATE)} ${esc(DOC_RET_POLICY)}</div>`:''}
+    ${retWhy}
     <div class="gtext gsmall">Printed ${esc(fmtD(new Date()))}.</div>`});
   return out;
 }
@@ -5698,7 +5772,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
-  if(d.docf!==undefined){if(ui.docDraft)ui.docDraft[d.docf]=t.value;return}
+  if(d.docf!==undefined){if(ui.docDraft){ui.docDraft[d.docf]=(d.docf==='productRelated')?(t.value===''?undefined:(t.value==='yes')):t.value}return}
   if(d.docv!==undefined){if(ui.docDraft){const r=docDraftRev(ui.docDraft);if(r)r[d.docv]=t.value}return}
   if(d.docret!==undefined){if(ui.docDraft){ui.docDraft.retention=ui.docDraft.retention||{};ui.docDraft.retention[d.docret]=t.value;ui.docDraft.retentionSource=ui.docDraft.retentionSource||'typed here'}return}
   if(d.docrule!==undefined){const[f,i]=d.docrule.split('|');const rs=(DB.docRetention&&DB.docRetention.rules)||[];if(rs[+i]){rs[+i][f]=(f==='value')?num(t.value):t.value;save()}return}
