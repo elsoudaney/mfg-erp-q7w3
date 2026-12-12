@@ -3608,30 +3608,32 @@ function docGenViewHTML(s,r){
 }
 function docGenSecHTML(s,r,ro){
   const v=docGenVal(s,r);
-  const head=`<div class="h2" style="margin-top:14px">${esc(s.label)}${s.req?' <span style="color:var(--amber)">*</span>':''}</div>${s.help?`<div class="note">${esc(s.help)}</div>`:''}`;
-  if(ro)return head+docGenViewHTML(s,r);
-  if(s.t==='text')return head+`<textarea data-gen="${esc(s.k)}" rows="4" style="width:100%;background:var(--cream);border:1px solid #8fb0cf;border-radius:5px;padding:6px;font-size:12.5px">${esc(String(v||''))}</textarea>`;
-  if(s.t==='list')return head+`<textarea data-gen="${esc(s.k)}" rows="${Math.max(3,Math.min(9,(v.length||1)+1))}" style="width:100%;background:var(--cream);border:1px solid #8fb0cf;border-radius:5px;padding:6px;font-size:12.5px" placeholder="one per line">${esc(v.join('\n'))}</textarea>`;
+  let head=`<div class="h2" style="margin-top:14px">${esc(s.label)}${s.req?' <span style="color:var(--amber)">*</span>':''}</div>${s.help?`<div class="note">${esc(s.help)}</div>`:''}`;
+  if(ro)return `<div class="full" style="grid-column:1/-1">${head+docGenViewHTML(s,r)}</div>`;
+  head=`<div class="full" style="grid-column:1/-1">${head}`;
+  const tail='</div>';
+  if(s.t==='text')return head+`<textarea data-gen="${esc(s.k)}" rows="4" style="width:100%;background:var(--cream);border:1px solid #8fb0cf;border-radius:5px;padding:6px;font-size:12.5px">${esc(String(v||''))}</textarea>`+tail;
+  if(s.t==='list')return head+`<textarea data-gen="${esc(s.k)}" rows="${Math.max(3,Math.min(9,(v.length||1)+1))}" style="width:100%;background:var(--cream);border:1px solid #8fb0cf;border-radius:5px;padding:6px;font-size:12.5px" placeholder="one per line">${esc(v.join('\n'))}</textarea>`+tail;
   if(s.t==='records'){
     const pool=(DB.docs||[]).filter(d=>d.id!==r.__docId&&['Form','Record','Procedure','Work instruction'].indexOf(d.type)>=0&&d.code);
     return head+`<div class="scroll"><table class="plines"><thead><tr><th>Code</th><th>Document</th><th>Retention in force</th><th></th></tr></thead><tbody>
       ${(v.length?v.map((code,i)=>{const dd=docGenDoc(code);const e=dd?docRetEffective(dd):null;
         return `<tr><td>${esc(code)}</td><td>${esc(dd?docTitle(dd):'(not in the register)')}</td><td>${esc(dd?docRetShort(e):'')}</td><td><button class="clr" data-genrow="rdel|${esc(s.k)}|${i}" title="Remove">✕</button></td></tr>`}).join(''):'<tr><td colspan="4" style="text-align:center;padding:8px">None yet</td></tr>')}
     </tbody></table></div>
-    <div class="mini" style="margin-top:6px"><select data-genpick="${esc(s.k)}"><option value="">Add a document from the register…</option>${pool.filter(d=>v.indexOf(d.code)<0).map(d=>`<option value="${esc(d.code)}">${esc(d.code)} — ${esc(docTitle(d))}</option>`).join('')}</select></div>`;
+    <div class="mini" style="margin-top:6px"><select data-genpick="${esc(s.k)}"><option value="">Add a document from the register…</option>${pool.filter(d=>v.indexOf(d.code)<0).map(d=>`<option value="${esc(d.code)}">${esc(d.code)} — ${esc(docTitle(d))}</option>`).join('')}</select></div>`+tail;
   }
   const cols=s.cols||[];
   const rows=v.length?v:[cols.map(()=>'')];
   return head+`<div class="scroll"><table class="rectbl"><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}<th></th></tr></thead><tbody>
     ${rows.map((row,i)=>`<tr>${cols.map((c,ci)=>`<td><input data-gen="${esc(s.k)}|${i}|${ci}" value="${esc((row&&row[ci])||'')}"></td>`).join('')}<td><button class="clr" data-genrow="del|${esc(s.k)}|${i}" title="Remove this row">✕</button></td></tr>`).join('')}
   </tbody></table></div>
-  <div class="btns"><button class="btn sec" data-genrow="add|${esc(s.k)}">+ Add a row</button></div>`;
+  <div class="btns"><button class="btn sec" data-genrow="add|${esc(s.k)}">+ Add a row</button></div>`+tail;
 }
 function docGenEditor(d,r,ro){
   const sch=DOC_GEN[d.type]||[];
   const missing=docGenMissing(d);
-  return `<div class="note">This document is written on the company template. The structure below is fixed by its type, and every section marked * has to be filled before it can be issued.</div>
-    ${missing.length?`<div class="note" style="color:var(--amber);font-weight:800">Still empty: ${missing.map(esc).join(' · ')}</div>`:`<div class="note" style="color:#7bd88f;font-weight:800">Every required section is filled.${ro?'':' Approve it when the names and the effective date are in.'}</div>`}
+  return `<div class="note full" style="grid-column:1/-1">This document is written on the company template. The structure below is fixed by its type, and every section marked * has to be filled before it can be issued.</div>
+    ${missing.length?`<div class="note full" style="grid-column:1/-1;color:var(--amber);font-weight:800">Still empty: ${missing.map(esc).join(' · ')}</div>`:`<div class="note full" style="grid-column:1/-1;color:#7bd88f;font-weight:800">Every required section is filled.${ro?'':' Approve it when the names and the effective date are in.'}</div>`}
     ${sch.map(s=>docGenSecHTML(s,r,ro)).join('')}`;
 }
 /* ---------- the wizard: type, process, title, owner ---------- */
