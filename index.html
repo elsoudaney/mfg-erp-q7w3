@@ -2023,7 +2023,7 @@ function docManagerBox(){
     {k:'st',label:'Status',get:d=>docStatus(d),html:d=>docChip(d)},
     {k:'ret',label:'Retention',get:d=>docRetShort(docRetEffective(d)),html:d=>{const e=docRetEffective(d);
       const sub=e&&e.kind==='floor'?'IATF or policy':(e&&e.kind==='none'?'kept with its records':(e&&e.kind==='own'?'own period, not product':'not set'));
-      return `<span title="${esc(docRetText(e)+(e&&e.source?' · '+e.source:''))}">${esc(docRetShort(e))}</span>${sub?'<div class="note" style="margin:1px 0 0;font-size:9px;line-height:1.15">'+esc(sub)+'</div>':''}`}},
+      return `<span style="display:inline-block;min-width:152px" title="${esc(docRetText(e)+(e&&e.source?' · '+e.source:''))}">${esc(docRetShort(e))}</span>${sub?'<div class="note" style="margin:1px 0 0;font-size:9px;line-height:1.15">'+esc(sub)+'</div>':''}`}},
     {k:'eff',label:'Effective',get:d=>{const r=docCurRev(d);return (r&&r.effective)||''},fmt:fmtD},
     {k:'revd',label:'Review due',get:d=>d.reviewDue||'',html:d=>{
       const s=docReviewState(d);
