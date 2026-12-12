@@ -1561,6 +1561,14 @@ const DOC_RET={
   'service':{basis:'the whole service life'}
 };
 const docRetRule=()=>((DB.docRetention&&DB.docRetention.rules)||[])[0]||null;
+/* Two things, kept apart. The clause sets the period for the record types it
+   names; for every other record it asks for a documented policy, and the company
+   applies the same period to them by its own decision. An auditor asking "which
+   requirement" gets one answer or the other, never a wrong one. */
+const DOC_RET_NAMED='production part approvals, tooling records including maintenance and ownership, product and process design records, and applicable purchase orders or contracts and their amendments';
+const DOC_RET_MANDATE='IATF 16949 7.5.3.2.1 sets this period for '+DOC_RET_NAMED+'.';
+const DOC_RET_POLICY='For every other record the same clause asks for a documented retention policy that meets statutory, regulatory, organisational and customer requirements. The company applies the same period to all of them by its own policy.';
+const DOC_RET_SHORT='IATF 16949 7.5.3.2.1 for the record types it names · company policy for all other records';
 /* The list column carries the figure in a few words; the record and the printed
    sheet carry it in full with its source. */
 const docRetShort=e=>!e?'not set':(e.kind==='floor'?'product life + 1 year':docRetText(e));
@@ -1592,7 +1600,7 @@ function docRetLine(d){
   const stated=docRetText(e.stated), eff=docRetText(e);
   const until=docRetentionUntil(d);
   let why='';
-  if(e.kind==='floor')why=e.stated?' · the master list says '+stated+', and the standard governs over a company figure':' · the master list sets no figure, so the floor applies';
+  if(e.kind==='floor')why=e.stated?' · the master list says '+stated+', and the longer period applies':' · the master list sets no figure, so the policy applies to it';
   else if(e.kind==='customer')why=(e.stated&&stated!==eff?' · the master list says '+stated+' · ':'')+'the floor of the product’s active life + 1 calendar year still applies, whichever is longer';
   else if(e.kind==='stated')why=e.value?'':' · no end date';
   return `<div class="note" style="font-weight:800;color:var(--text)">${esc(eff)}${until?' · until '+esc(fmtD(until)):''}</div>
@@ -1627,11 +1635,15 @@ function migrateDocRegister(){
      it governs wherever the master list writes a shorter figure. A customer's
      stricter contractual term overrides it from the rules table. */
   if(!DB.docRetention||!Array.isArray(DB.docRetention.rules))DB.docRetention={rules:[]};
+  if(DB.docRetention.attrib!==2){
+    DB.docRetention.attrib=2;
+    DB.docRetention.rules.forEach(r=>{if(r.floor){r.who='Every document (company policy)';r.source=DOC_RET_SHORT}});
+  }
   if(!DB.docRetention.floorSeeded){
     DB.docRetention.floorSeeded=true;
     if(!DB.docRetention.rules.some(r=>r.floor))DB.docRetention.rules.unshift({id:'rt-iatf',floor:true,
-      who:'All documents (IATF floor)',value:0,unit:'',
-      basis:"the product's active life + 1 calendar year",source:'IATF 16949 7.5.3.2.1'});
+      who:'Every document (company policy)',value:0,unit:'',
+      basis:"the product's active life + 1 calendar year",source:DOC_RET_SHORT});
   }
   if(!Array.isArray(DB.docs))DB.docs=[];
   if(DB.docRegister&&DB.docRegister.loaded)return false;
@@ -1858,6 +1870,7 @@ function printDocImage(d,revN){
     <img class="docpic" src="${img}" alt="">
     <div class="psec">Revision history</div>
     <table class="plines"><thead><tr><th>Rev</th><th>Date</th><th>What changed</th><th>Prepared</th><th>Approved</th><th>Approval date</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="7">No revisions</td></tr>'}</tbody></table>
+    ${docRetEffective(d)&&docRetEffective(d).kind==='floor'?`<div class="pnotes"><b>Retention in force</b>${esc(docRetText(docRetEffective(d)))}. ${esc(DOC_RET_MANDATE)} ${esc(DOC_RET_POLICY)}</div>`:''}
     <div class="pfoot"><span>${esc(s.company)}</span><span>${esc(d.code||'')} · Rev ${esc(r?r.n:'')}</span><span>Printed ${esc(fmtD(new Date()))} — uncontrolled: check the current revision before use</span></div>`;
   window.print();
 }
@@ -1911,7 +1924,8 @@ function docRegisterBox(){
         <td><button class="clr" data-act="docrule-del" data-i="${i}" title="Remove this rule">✕</button></td></tr>`).join('')}
     </tbody></table></div>
     <div class="btns"><button class="btn sec" data-act="docrule-add">+ Add a rule</button><button class="btn sec" data-act="docml-print">Print the master list</button></div>
-    <div class="note">${rules.some(r=>r.floor)?'The IATF floor applies to every document: the product’s active life + 1 calendar year, whichever figure in the list is shorter, because the standard governs over a company figure. A customer named in a rule below overrides the floor with its own contractual term.':'No floor is set, so each document uses the figure written in the master list, and the ten that have none read “not set”.'}</div>
+    ${rules.some(r=>r.floor)?`<div class="note"><b>IATF 16949 7.5.3.2.1 — the period the clause sets.</b> ${esc(DOC_RET_MANDATE)}</div>
+    <div class="note"><b>Company policy — the same period, applied wider.</b> ${esc(DOC_RET_POLICY)} A customer named in a rule below overrides it with its own contractual term.</div>`:`<div class="note">No rule is set, so each document uses the figure written in the master list, and the ten that have none read “not set”.</div>`}
   </div></section>`;
 }
 function docManagerBox(){
@@ -1923,7 +1937,8 @@ function docManagerBox(){
     {k:'type',label:'Type'},
     {k:'rev',label:'Rev',get:d=>{const r=docCurRev(d);return r?r.n:''}},
     {k:'st',label:'Status',get:d=>docStatus(d),html:d=>docChip(d)},
-    {k:'ret',label:'Retention in force',get:d=>docRetShort(docRetEffective(d)),html:d=>{const e=docRetEffective(d);return `<span title="${esc(docRetText(e)+(e&&e.source?' · '+e.source:''))}">${esc(docRetShort(e))}</span>`}},
+    {k:'ret',label:'Retention in force',get:d=>docRetShort(docRetEffective(d)),html:d=>{const e=docRetEffective(d);
+      return `<span title="${esc(docRetText(e)+(e&&e.source?' · '+e.source:''))}">${esc(docRetShort(e))}</span>${e&&e.kind==='floor'?'<div class="note" style="margin:1px 0 0;font-size:9px;line-height:1.15">IATF for the types it names · policy for the rest</div>':''}`}},
     {k:'eff',label:'Effective',get:d=>{const r=docCurRev(d);return (r&&r.effective)||''},fmt:fmtD},
     {k:'revd',label:'Review due',get:d=>d.reviewDue||'',html:d=>{
       const s=docReviewState(d);
@@ -3738,7 +3753,7 @@ function docGenStrip(d,r){
   return `<div class="gstrip">
     ${cell('Department',d.dept)}${cell('Process',d.process||'')}${cell('Owner',d.owner||'')}
     ${cell('Prepared by',r&&r.preparedBy)}${cell('Reviewed by',r&&r.reviewedBy)}${cell('Approved by',r&&r.approvedBy)}
-    ${cell('Effective',r&&r.effective?fmtD(r.effective):'')}${cell('Retention in force',docRetText(e)+(e&&e.source?' · '+e.source:''))}
+    ${cell('Effective',r&&r.effective?fmtD(r.effective):'')}<div><span>Retention in force</span><b>${esc(docRetText(e))}</b><i style="display:block;font-style:normal;font-size:8px;color:#555">${esc(e&&e.kind==='floor'?DOC_RET_SHORT:((e&&e.source)||''))}</i></div>
     ${cell('Storage',d.storage||'')}${cell('Review due',d.reviewDue?fmtD(d.reviewDue):'')}
   </div>`;
 }
@@ -3759,7 +3774,9 @@ function docGenBlocks(d,r){
   out.push({table:{cols:['Rev','Date','What changed','Prepared','Approved','Approval date','Status'],
     rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',x.status])}});
   const e=docRetEffective(d);
-  out.push({html:`<div class="gtext gsmall">Retention in force: ${esc(docRetText(e))}${e&&e.source?' · '+esc(e.source):''}. Printed ${esc(fmtD(new Date()))}.</div>`});
+  out.push({html:`<div class="gtext gsmall"><b>Retention in force:</b> ${esc(docRetText(e))}.</div>
+    ${e&&e.kind==='floor'?`<div class="gtext gsmall">${esc(DOC_RET_MANDATE)} ${esc(DOC_RET_POLICY)}</div>`:''}
+    <div class="gtext gsmall">Printed ${esc(fmtD(new Date()))}.</div>`});
   return out;
 }
 function docGenPrint(d,revN){
