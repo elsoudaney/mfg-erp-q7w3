@@ -4425,7 +4425,7 @@ function viewAuditors(){
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
       <div class="h2">Competences the standard names (IATF 16949 7.2.3)</div>
       <div class="mini" style="display:flex;flex-direction:column;gap:5px">
-        ${audCompList(cur.type).map(c=>`<label class="note" style="display:flex;gap:8px;align-items:center;font-weight:700;color:var(--text)"><input type="checkbox" data-audc="${c.k}"${(cur.comp&&cur.comp[c.k])?' checked':''}> ${esc(c.label)}</label>`).join('')}
+        ${audCompList(cur.type).map(c=>`<label class="note" style="display:flex;flex-direction:row;direction:ltr;justify-content:flex-start;text-align:left;gap:8px;align-items:center;font-weight:700;color:var(--text);margin:0"><input type="checkbox" data-audc="${c.k}"${(cur.comp&&cur.comp[c.k])?' checked':''}> ${esc(c.label)}</label>`).join('')}
       </div>
       <div class="note">${audCompCount(cur)} of ${audCompList(cur.type).length} recorded. The first five are the minimum the clause names for every internal auditor; the last depends on what this auditor is qualified to audit, so it changes with the qualification above. A certificate is evidence, not a requirement.</div>
       <div class="h2">Competence</div>
