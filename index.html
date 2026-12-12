@@ -77,6 +77,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 /* The tick beside a name means that person's sheet is written; no tick means it
    is still empty, so no worker is left out of the record. */
 .raon{color:var(--acc-t);font-weight:800;margin-left:6px}
+/* When the list is filtered by an authority, each person carries the line that
+   put them there, so the answer shows its own proof. */
+.whyline{font-size:11px;line-height:1.35;color:var(--muted);font-weight:600;margin-top:3px;white-space:normal}
+.wsrc{color:var(--acc-t);font-size:9px;letter-spacing:.05em;text-transform:uppercase;font-weight:800}
+.toolbar.authbar{border-bottom:1px solid var(--line)}
 .fld select{text-overflow:ellipsis}
 /* A value the user cannot type reads as plain text on the document, not as a
    box: no border, no fill, no shadow. Editable fields keep their boxes. */
@@ -2232,6 +2237,57 @@ function raLines(t){
     .filter(Boolean);
 }
 const raSet=e=>!!e&&(raLines(e.resp).length>0||raLines(e.auth).length>0);
+/* ---------- Who is authorised for what ----------
+   The ready-made entries below are not a fixed list he has to write to: a line
+   counts for an entry when it carries a word from every group, so his own
+   sentence ("Stops a machine or a lot when the quality is in doubt") is read
+   the same way a tidy one would be. Every authority line he writes also becomes
+   an entry of its own, so no wording he typed is out of reach. */
+const AUTH_STD=[
+  {k:'stop',label:'Stop production',groups:[['stop','halt','cease'],['production','line','shift','lot']]},
+  {k:'fix',label:'Fix a machine stop',groups:[['repair','fix','troubleshoot','maintenance'],['machine','equipment','breakdown','fault']]},
+  {k:'clean',label:'Clean machine interiors',groups:[['clean','wash','rinse','brush'],['machine','equipment','interior']]}
+];
+const wordsOf=s=>String(s==null?'':s).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const wordHit=(w,terms)=>terms.some(t=>w.startsWith(t));
+const lineHasGroups=(line,groups)=>{const ws=wordsOf(line);return groups.every(g=>ws.some(w=>wordHit(w,g)))};
+const authStdOf=f=>String(f||'').indexOf('std:')===0?AUTH_STD.find(x=>x.k===f.slice(4)):null;
+/* An authority may have been written in either box, so both are read and the
+   line itself says which one it came from. */
+const authLinesAll=e=>raLines(e&&e.auth).map(t=>({src:'auth',text:t}))
+  .concat(raLines(e&&e.resp).map(t=>({src:'resp',text:t})));
+function authHitsOf(e){
+  const f=ui.authF||'',q=(ui.authQ||'').trim().toLowerCase();
+  if(!f&&!q)return [];
+  const std=authStdOf(f),want=String(f).indexOf('line:')===0?f.slice(5).toLowerCase():'';
+  return authLinesAll(e).filter(x=>{
+    if(std&&!lineHasGroups(x.text,std.groups))return false;
+    if(want&&x.text.trim().toLowerCase()!==want)return false;
+    if(q&&x.text.toLowerCase().indexOf(q)<0)return false;
+    return true;
+  });
+}
+function authLabel(f,q){
+  const std=authStdOf(f);
+  if(std)return std.label;
+  if(String(f||'').indexOf('line:')===0)return f.slice(5);
+  return q.trim()?'\u201c'+q.trim()+'\u201d':'anyone';
+}
+function authPickList(){
+  const seen={},out=[];
+  (DB.employees||[]).forEach(e=>raLines(e.auth).forEach(t=>{const k=t.trim().toLowerCase();if(k&&!seen[k]){seen[k]=1;out.push(t.trim())}}));
+  return out.sort((a,b)=>a.localeCompare(b));
+}
+function authFilterBar(f,q,on){
+  const std=AUTH_STD.map(x=>`<option value="std:${x.k}"${f==='std:'+x.k?' selected':''}>${esc(x.label)}</option>`).join('');
+  const own=authPickList().map(t=>`<option value="line:${esc(t)}"${f==='line:'+t?' selected':''}>${esc(t.length>70?t.slice(0,67)+'\u2026':t)}</option>`).join('');
+  return `<div class="toolbar authbar"><span class="lbl">Authorised for</span><select data-authf="1">
+      <option value=""${f?'':' selected'}>Anyone</option>
+      <optgroup label="Ready-made">${std}</optgroup>
+      ${own?`<optgroup label="As written in Authorities">${own}</optgroup>`:''}
+    </select><input id="authq" data-authq="1" placeholder="or type a word" value="${esc(q)}">${on?`<button class="clr" data-act="auth-clear" title="Clear the authority filter">\u2715</button>`:''}</div>`;
+}
+const whyHtml=lines=>lines&&lines.length?`<div class="whyline">${lines.map(x=>`<span class="wsrc">${x.src==='auth'?'Authority':'Responsibility'}</span> ${esc(x.text)}`).join('<br>')}</div>`:'';
 /* The sheet an auditor asks for: who the person is, what they answer for, what
    they are allowed to decide, and the two signatures that make it a record. */
 function printPersonRA(p){
@@ -2260,12 +2316,19 @@ function viewPeople(){
   const dtabs=`<div class="tabs">${['People','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(dsub==='Documents')return dtabs+deptDocs('People');
   const sel=ui.sel.people,cur=ui.draft.people;
-  const cols=[{k:'name',label:'Employee Name',html:e=>esc(e.name)+(raSet(e)?'<span class="raon" title="Roles, responsibilities and authorities written">\u2713</span>':'')},{k:'role',label:'Role'},
+  const authF=ui.authF||'',authQ=ui.authQ||'',filtering=!!(authF||authQ.trim());
+  const whyMap={};
+  (DB.employees||[]).forEach(e=>{whyMap[e.id]=authHitsOf(e)});
+  const shown=filtering?DB.employees.filter(e=>whyMap[e.id].length):DB.employees;
+  const cols=[{k:'name',label:'Employee Name',html:e=>esc(e.name)+(raSet(e)?'<span class="raon" title="Roles, responsibilities and authorities written">\u2713</span>':'')+(filtering?whyHtml(whyMap[e.id]):'')},{k:'role',label:'Role'},
     {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
     {k:'start',label:'Start Date',fmt:fmtD},
     ];
   const raDone=(DB.employees||[]).filter(raSet).length;
-  const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${DB.employees.length} people \u00b7 ${raDone} with roles, responsibilities &amp; authorities \u00b7 click a row to edit</span></div></div>`);
+  const countNote=filtering
+    ?`${shown.length} of ${DB.employees.length} people: ${esc(authLabel(authF,authQ))} \u00b7 press a row to open the person`
+    :`${DB.employees.length} people \u00b7 ${raDone} with roles, responsibilities &amp; authorities \u00b7 click a row to edit`;
+  const left=panel('Employees',`<div class="pbody tight">${authFilterBar(authF,authQ,filtering)}${table('people',cols,shown)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${countNote}</span></div></div>`);
   /* A worker with the same job as someone already written up can start from
      that person's sheet instead of typing it again. */
   const raOthers=cur?(DB.employees||[]).filter(e=>e.id!==cur.id&&raSet(e)):[];
@@ -3579,6 +3642,9 @@ function viewAdmin(){
 /* ---------- shell ---------- */
 function render(){
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
+  /* The authority box is typed into, so it keeps its focus and caret while the
+     list under it is redrawn on each keystroke. */
+  const aq=ae&&ae.dataset&&ae.dataset.authq!==undefined,apos=ae&&ae.selectionStart;
   const VIEWS={Stock:viewStock,Customers:viewSales,Suppliers:viewSuppliers,QMS:viewQMS,Admin:viewAdmin,People:viewPeople,Production:viewProduction,Reports:viewReports,Products:viewProducts,Documents:viewDocuments};
   /* A tab saved by an older build may no longer exist (Pipeline now lives on
      the Orders screen). Fall back instead of leaving the screen dead. */
@@ -3597,6 +3663,7 @@ function render(){
   $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co"><img class="brand" src="${LOGO}" alt="GLOBE"><span>${esc(DB.settings.company)}</span></div><div class="title">Manufacturing ERP</div><div class="badge">${DB.settings.sampleMode==='Yes'?'Sample data':esc(DB.settings.company)}</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}</button>`).join('')}</nav><main>${v}</main></div>`;
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
+  if(aq){const e=$('#authq');if(e){e.focus();try{e.setSelectionRange(apos,apos)}catch(x){}}}
 }
 function pick(id,rid){
   ui.sel[id]=rid;ui.scrollTo=1;
@@ -3748,6 +3815,7 @@ function onClick(e){
       {cancel:'Keep '+p.name})}
   else if(a==='te-add'){const p=ui.draft.people;const h=num($('#tehours').value);if(!h){toast('Enter hours');return}
     (DB.timeEntries=DB.timeEntries||[]).push({id:uid('t'),emp:p.id,date:$('#tedate').value,order:$('#teorder').value,hours:h,notes:$('#tenotes').value});save();render();toast('Time entry added')}
+  else if(a==='auth-clear'){ui.authF='';ui.authQ='';render()}
   else if(a==='person-ra-print'){printPersonRA(ui.draft.people)}
   else if(a==='person-ra-copy'){const p=ui.draft.people,src=byId(DB.employees,($('#racopy')||{}).value||'');
     if(!p||!src)return;
@@ -4249,6 +4317,8 @@ document.addEventListener('input',e=>{
      before the typing is lost. */
   if(t&&t.id&&/^c-/.test(t.id)&&ui.cnew){ui.cnewTyped=true;markDirty()}
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
+  if(d.authq!==undefined){ui.authQ=t.value;render();return}
+  if(d.authf!==undefined){ui.authF=t.value;render();return}
   if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
     if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
     o[d.f]=t.value}
