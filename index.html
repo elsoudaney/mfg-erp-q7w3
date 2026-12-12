@@ -2178,7 +2178,7 @@ function docAct(a,d){
   if(a==='doc-print-rev'){printDocImage(docById(d.doc),d.rev);return}
   if(a==='docrule-add'){DB.docRetention=DB.docRetention||{rules:[]};DB.docRetention.rules.push({id:uid('rt'),floor:false,who:'',value:0,unit:'years',basis:'',source:''});save();render();return}
   if(a==='docrule-del'){const rs=(DB.docRetention&&DB.docRetention.rules)||[];const i=+d.i;if(rs[i]){rs.splice(i,1);save();render()}return}
-  if(a==='docgen-new'){ui.docGen={type:'Procedure',process:docGenProcesses()[0]||'QA-P-01',title:'',owner:'',dept:ui.docDept||DOC_DEPTS[0]};ui.docDraft=null;ui.docOpen=null;render();return}
+  if(a==='docgen-new'){const p0=docGenProcesses()[0]||'QA-P-01';ui.docGen={type:'Procedure',process:p0,title:'',owner:'',dept:docDeptOfProcess(p0)||ui.docDept||DOC_DEPTS[0]};ui.docDraft=null;ui.docOpen=null;render();return}
   if(a==='docgen-cancel'){ui.docGen=null;render();return}
   if(a==='docgen-create'){
     const g=ui.docGen||{};
@@ -2192,7 +2192,7 @@ function docAct(a,d){
     const code=docGenCode(proc,type);
     if(docCodeTaken(code))return toast('That code is already on another document');
     ui.docGen=null;
-    ui.docDraft={__new:true,__gen:true,__req:g.__req||undefined,id:uid('doc'),code,dept:g.dept||DOC_DEPTS[0],dist:[],category:'Internal',type,
+    ui.docDraft={__new:true,__gen:true,__req:g.__req||undefined,id:uid('doc'),code,dept:g.dept||docDeptOfProcess(proc)||DOC_DEPTS[0],dist:[],category:'Internal',type,
       process:proc,processMaster:proc,owner:String(g.owner||'').trim(),origin:'app',
       ref:'',issuer:'',storage:'Soft',reviewDue:'',added:today(),
       revs:[{n:'00',date:today(),title,notes:'',change:'First issue',preparedBy:'',reviewedBy:'',approvedBy:'',
@@ -3560,6 +3560,10 @@ const DOC_GEN={
    a picture keeps its picture. */
 const docGenOf=d=>!!(d&&(d.origin==='app'||d.__gen));
 const docGenProcesses=()=>((typeof AUDIT_PROCESSES!=='undefined')?AUDIT_PROCESSES:[]).map(p=>p.code);
+const docProcName=code=>{const p=((typeof AUDIT_PROCESSES!=='undefined')?AUDIT_PROCESSES:[]).find(x=>x.code===code);return p?p.name:''};
+/* The department a process already sits in, read from the register, so a new
+   document is not filed under the wrong one. */
+const docDeptOfProcess=code=>{const d=(DB.docs||[]).find(x=>String(x.process||'')===String(code||'')&&x.dept);return d?d.dept:''};
 /* The code carries the process, then the kind of document, then a serial. It is
    read off the register itself, and a code that already exists is never issued. */
 function docGenCode(process,type){
@@ -3638,10 +3642,10 @@ function docGenWizard(){
   return `<section class="panel" style="border:1px solid var(--acc)"><div class="phead">New document — on the company template</div><div class="pbody">
     <div class="form">
       <div class="fld"><label>Type *</label><select data-genw="type">${Object.keys(DOC_GEN).map(t=>`<option${type===t?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
-      <div class="fld"><label>Process *</label><select data-genw="process">${docGenProcesses().map(c=>`<option${proc===c?' selected':''}>${esc(c)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Process *</label><select data-genw="process">${docGenProcesses().map(c=>`<option value="${esc(c)}"${proc===c?' selected':''}>${esc(c)}${docProcName(c)?' — '+esc(docProcName(c)):''}</option>`).join('')}</select></div>
       <div class="fld full"><label>Title *</label><input data-genw="title" value="${esc(g.title||'')}" placeholder="what the document is called"></div>
       <div class="fld"><label>Owner *</label><input data-genw="owner" value="${esc(g.owner||'')}" placeholder="who is answerable for it"></div>
-      <div class="fld"><label>Department</label><select data-genw="dept">${DOC_DEPTS.map(x=>`<option${(g.dept||DOC_DEPTS[0])===x?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Department</label><select data-genw="dept">${DOC_DEPTS.map(x=>`<option${(g.dept||docDeptOfProcess(proc)||DOC_DEPTS[0])===x?' selected':''}>${esc(x)}</option>`).join('')}</select></div>
     </div>
     <div class="note">The code is given by the system, never typed: the process, then the kind of document, then the next free number — <b>${esc(pre)}</b>. The structure comes from the type and the retention from the retention rule.</div>
     <div class="btns"><button class="btn" data-act="docgen-create">Create the draft</button><button class="btn sec" data-act="docgen-cancel">Cancel</button></div>
@@ -5437,7 +5441,9 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
-  if(d.genw!==undefined){ui.docGen=ui.docGen||{};ui.docGen[d.genw]=t.value;render();return}
+  if(d.genw!==undefined){ui.docGen=ui.docGen||{};ui.docGen[d.genw]=t.value;
+    if(d.genw==='process')ui.docGen.dept=docDeptOfProcess(t.value)||ui.docGen.dept;
+    render();return}
   if(d.genpick===undefined)return;
   const v=t.value;if(!v)return;
   const dr=ui.docDraft;if(!dr)return;
