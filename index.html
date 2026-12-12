@@ -71,6 +71,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .fld label{display:block;font-size:10.5px;font-weight:800;color:var(--acc-t);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
 .fld input,.fld select,.fld textarea{width:100%;background:var(--cream);color:var(--ink);border:1px solid #8fb0cf;border-radius:5px;padding:7px 8px;font-size:13px;font-family:inherit}
 .fld textarea{min-height:60px;resize:vertical}
+/* A worker's duties are a list, not a note: the box is tall enough to read the
+   whole list back without scrolling it. */
+.fld textarea[data-f="resp"],.fld textarea[data-f="auth"]{min-height:120px}
+/* The tick beside a name means that person's sheet is written; no tick means it
+   is still empty, so no worker is left out of the record. */
+.raon{color:var(--acc-t);font-weight:800;margin-left:6px}
 .fld select{text-overflow:ellipsis}
 /* A value the user cannot type reads as plain text on the document, not as a
    box: no border, no fill, no shadow. Editable fields keep their boxes. */
@@ -2254,12 +2260,9 @@ function viewPeople(){
   const dtabs=`<div class="tabs">${['People','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(dsub==='Documents')return dtabs+deptDocs('People');
   const sel=ui.sel.people,cur=ui.draft.people;
-  const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
+  const cols=[{k:'name',label:'Employee Name',html:e=>esc(e.name)+(raSet(e)?'<span class="raon" title="Roles, responsibilities and authorities written">\u2713</span>':'')},{k:'role',label:'Role'},
     {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
     {k:'start',label:'Start Date',fmt:fmtD},
-    /* One glance says who still has no sheet written, so no worker is left out
-       of the record the auditor asks for. */
-    {k:'resp',label:'R & A',get:e=>raSet(e)?'Set':'\u2014'},
     ];
   const raDone=(DB.employees||[]).filter(raSet).length;
   const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${DB.employees.length} people \u00b7 ${raDone} with roles, responsibilities &amp; authorities \u00b7 click a row to edit</span></div></div>`);
