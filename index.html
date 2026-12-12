@@ -1526,6 +1526,9 @@ const DOC_RET={
   'service':{basis:'the whole service life'}
 };
 const docRetRule=()=>((DB.docRetention&&DB.docRetention.rules)||[])[0]||null;
+/* The list column carries the figure in a few words; the record and the printed
+   sheet carry it in full with its source. */
+const docRetShort=e=>!e?'not set':(e.kind==='floor'?'product life + 1 year':docRetText(e));
 const docRetText=r=>!r?'not set':([(r.value?r.value+' '+(r.unit||'years'):''),(r.basis||'')].filter(Boolean).join(' ')||'not set');
 /* The figure in force, and where it comes from.
    The standard is the primary reference, so the IATF floor governs wherever the
@@ -1865,9 +1868,9 @@ function docRegisterBox(){
     <div class="h2">Retention rules — who governs how long</div>
     <div class="scroll"><table><thead><tr><th>Applies to</th><th class="num">Value</th><th>Unit</th><th>Basis</th><th>Source</th><th></th></tr></thead><tbody>
       ${rules.map((r,i)=>`<tr><td><input data-docrule="who|${i}" value="${esc(r.who||'')}"${r.floor?' style="font-weight:800"':''}></td>
-        <td class="num"><input style="max-width:80px" type="number" data-docrule="value|${i}" value="${esc(r.value||'')}"></td>
-        <td><input style="max-width:90px" data-docrule="unit|${i}" value="${esc(r.unit||'')}"></td>
-        <td><input data-docrule="basis|${i}" value="${esc(r.basis||'')}"></td>
+        <td class="num">${r.floor?'<span title="A floor has no number of its own: it is written in the basis.">—</span>':`<input style="max-width:80px" type="number" data-docrule="value|${i}" value="${esc(r.value||'')}">`}</td>
+        <td>${r.floor?'':`<input style="max-width:90px" data-docrule="unit|${i}" value="${esc(r.unit||'')}">`}</td>
+        <td><input style="min-width:240px" data-docrule="basis|${i}" value="${esc(r.basis||'')}"></td>
         <td><input data-docrule="source|${i}" value="${esc(r.source||'')}"></td>
         <td><button class="clr" data-act="docrule-del" data-i="${i}" title="Remove this rule">✕</button></td></tr>`).join('')}
     </tbody></table></div>
@@ -1884,7 +1887,7 @@ function docManagerBox(){
     {k:'type',label:'Type'},
     {k:'rev',label:'Rev',get:d=>{const r=docCurRev(d);return r?r.n:''}},
     {k:'st',label:'Status',get:d=>docStatus(d),html:d=>docChip(d)},
-    {k:'ret',label:'Retention in force',get:d=>docRetText(docRetEffective(d)),html:d=>{const e=docRetEffective(d);return `<span title="${esc(e&&e.source||'')}">${esc(docRetText(e))}</span>`}},
+    {k:'ret',label:'Retention in force',get:d=>docRetShort(docRetEffective(d)),html:d=>{const e=docRetEffective(d);return `<span title="${esc(docRetText(e)+(e&&e.source?' · '+e.source:''))}">${esc(docRetShort(e))}</span>`}},
     {k:'eff',label:'Effective',get:d=>{const r=docCurRev(d);return (r&&r.effective)||''},fmt:fmtD},
     {k:'revd',label:'Review due',get:d=>d.reviewDue||'',html:d=>{
       const s=docReviewState(d);
