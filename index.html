@@ -976,7 +976,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocRegister();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
+      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -985,7 +985,7 @@ function load(){
       DB=seed();save();return;
     }
   }
-  DB=seed();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDocRegister();save();
+  DB=seed();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -1392,7 +1392,7 @@ function fld(label,name,val,o={}){
 const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${esc(t)}</div>${b}</section>`;
 
 /* ================= Documents =================
-   ISO 9001:2015, 7.5 Documented information. A paper is identified (code,
+   ISO 9001:2026, 7.5 Documented information. A paper is identified (code,
    title, revision, effective date), reviewed and approved by name, and
    controlled: an approved document is not edited and is never deleted - a
    change is a new revision, the old one stays in the file marked superseded or
@@ -1527,28 +1527,38 @@ const DOC_RET={
 };
 const docRetRule=()=>((DB.docRetention&&DB.docRetention.rules)||[])[0]||null;
 const docRetText=r=>!r?'not set':([(r.value?r.value+' '+(r.unit||'years'):''),(r.basis||'')].filter(Boolean).join(' ')||'not set');
-/* The figure in force: the longest of what the list says and what the customer
-   agreement demands, with the source written beside it. */
+/* The figure in force, and where it comes from.
+   The standard is the primary reference, so the IATF floor governs wherever the
+   master list writes a shorter figure. A customer's stricter contractual term in
+   the rules table overrides the floor. A figure in the list with no end to it
+   (continuous, the whole service life, until changed) outlasts every defined
+   term, so it stands as written. */
 function docRetEffective(d){
-  const stated=(d&&d.retention)||null, rule=docRetRule();
+  const stated=(d&&d.retention)||null, rules=(DB.docRetention&&DB.docRetention.rules)||[];
+  const floor=rules.find(r=>r.floor)||null;
+  const cust=rules.find(r=>!r.floor&&String(r.who||'').trim())||null;
   const y=x=>(x&&x.value)?num(x.value):0;
-  if(rule&&y(rule)>0&&y(stated)<=y(rule))
-    return {value:num(rule.value),unit:rule.unit||'years',basis:rule.basis||'',source:rule.source||'',governed:true,stated};
-  if(stated)
-    return {value:y(stated),unit:stated.unit||'',basis:stated.basis||'',source:(d.retentionSource||'the master list'),governed:false,stated};
-  if(rule)
-    return {value:num(rule.value),unit:rule.unit||'years',basis:rule.basis||'',source:rule.source||'',governed:true,stated:null};
+  const term=(r,kind)=>({value:num(r.value),unit:r.unit||'',basis:r.basis||'',source:r.source||'',governed:true,stated,kind});
+  if(stated&&!y(stated)&&stated.basis)
+    return {value:0,unit:'',basis:stated.basis,source:(d.retentionSource||'the master list'),governed:false,stated,kind:'stated'};
+  if(cust)return term(cust,'customer');
+  if(floor)return term(floor,'floor');
+  if(stated)return {value:y(stated),unit:stated.unit||'',basis:stated.basis||'',source:(d.retentionSource||'the master list'),governed:false,stated,kind:'stated'};
+  if(rules[0])return term(rules[0],'rule');
   return null;
 }
 const docRetentionUntil=d=>{const e=docRetEffective(d),r=docCurRev(d);if(!e||!e.value||!r||!r.effective)return '';const dt=new Date(r.effective+'T00:00:00');if(isNaN(dt))return '';dt.setFullYear(dt.getFullYear()+num(e.value));return ymd(dt)};
 function docRetLine(d){
   const e=docRetEffective(d);
-  if(!e)return '<div class="note">No retention is set and there is no rule to fall back on.</div>';
+  if(!e)return '<div class="note">No figure is written in the master list and no rule applies. Set the figure here, or set a rule in the rules table.</div>';
   const stated=docRetText(e.stated), eff=docRetText(e);
-  const shorter=e.governed&&e.stated&&stated!==eff;
   const until=docRetentionUntil(d);
+  let why='';
+  if(e.kind==='floor')why=e.stated?' · the master list says '+stated+', and the standard governs over a company figure':' · the master list sets no figure, so the floor applies';
+  else if(e.kind==='customer')why=(e.stated&&stated!==eff?' · the master list says '+stated+' · ':'')+'the floor of the product’s active life + 1 calendar year still applies, whichever is longer';
+  else if(e.kind==='stated')why=e.value?'':' · no end date';
   return `<div class="note" style="font-weight:800;color:var(--text)">${esc(eff)}${until?' · until '+esc(fmtD(until)):''}</div>
-    <div class="note">${esc(e.source||'')}${shorter?' · the master list says '+esc(stated)+', and the agreement governs':''}</div>`;
+    <div class="note">${esc(e.source||'')}${esc(why)}</div>`;
 }
 function docProcessOwner(code){
   try{
@@ -1558,13 +1568,32 @@ function docProcessOwner(code){
   }catch(e){return ''}
 }
 const docDupCount=code=>(DB.docs||[]).filter(x=>x.code&&x.code===code).length;
+/* The customer that rule came from has left and its agreements are cancelled, so
+   the rule that was written from it is removed from saved data. Nothing is put
+   in its place: the figures in the master list stand until he chooses a
+   replacement. */
+function migrateDropRetentionRule(){
+  if(!DB||!DB.docRetention)return false;
+  if(DB.docRetention.rev>=2)return false;          /* it runs once, then never again */
+  if(!Array.isArray(DB.docRetention.rules))DB.docRetention.rules=[];
+  DB.docRetention.rules=DB.docRetention.rules.filter(r=>!/g[üu]termann/i.test(String((r.who||'')+' '+(r.source||''))));
+  DB.docRetention.rev=2;
+  save();
+  return true;
+}
 /* The register is loaded once. After that the documents are his to edit, and a
    later build never overwrites them. */
 function migrateDocRegister(){
   if(!DB)return false;
-  if(!DB.docRetention||!Array.isArray(DB.docRetention.rules)||!DB.docRetention.rules.length){
-    DB.docRetention={rules:[{id:'rt-default',who:'Gütermann (main customer)',value:20,unit:'years',
-      basis:'from the last delivery',source:'Gütermann quality assurance agreement, Appendix 1, §3(7)'}]};
+  /* The IATF floor is the default rule: the standard is the primary reference, so
+     it governs wherever the master list writes a shorter figure. A customer's
+     stricter contractual term overrides it from the rules table. */
+  if(!DB.docRetention||!Array.isArray(DB.docRetention.rules))DB.docRetention={rules:[]};
+  if(!DB.docRetention.floorSeeded){
+    DB.docRetention.floorSeeded=true;
+    if(!DB.docRetention.rules.some(r=>r.floor))DB.docRetention.rules.unshift({id:'rt-iatf',floor:true,
+      who:'All documents (IATF floor)',value:0,unit:'',
+      basis:"the product's active life + 1 calendar year",source:'IATF 16949 7.5.3.2.1'});
   }
   if(!Array.isArray(DB.docs))DB.docs=[];
   if(DB.docRegister&&DB.docRegister.loaded)return false;
@@ -1782,7 +1811,7 @@ function printDocImage(d,revN){
       <div class="pcell"><span>Effective</span><b>${esc(r&&r.effective?fmtD(r.effective):'—')}</b></div>
       <div class="pcell"><span>Department</span><b>${esc((d.dept||'')+(d.dist&&d.dist.length?' · '+d.dist.join(', '):''))}</b></div>
       <div class="pcell"><span>Origin</span><b>${esc(d.category||'Internal')}${d.issuer?' · '+esc(d.issuer):''}</b></div>
-      <div class="pcell"><span>Retention</span><b>${esc(docRetText(docRetEffective(d)))}${docRetentionUntil(d)?' · until '+esc(fmtD(docRetentionUntil(d))):''}</b></div>
+      <div class="pcell"><span>Retention</span><b>${esc(docRetText(docRetEffective(d)))}${docRetentionUntil(d)?' · until '+esc(fmtD(docRetentionUntil(d))):''}${(docRetEffective(d)&&docRetEffective(d).governed&&docRetEffective(d).source)?' · '+esc(docRetEffective(d).source):''}</b></div>
       ${d.issueDate?`<div class="pcell"><span>Issue date</span><b>${esc(fmtD(d.issueDate))}</b></div>`:''}
       <div class="pcell"><span>Review due</span><b>${esc(d.reviewDue?fmtD(d.reviewDue):'—')}</b></div>
     </div>
@@ -1835,7 +1864,7 @@ function docRegisterBox(){
     <div class="note">Codes are not renumbered and nothing is filled in. A code missing from the run (F-04-09, between F-04-08 and F-04-10) stays missing.</div>
     <div class="h2">Retention rules — who governs how long</div>
     <div class="scroll"><table><thead><tr><th>Applies to</th><th class="num">Value</th><th>Unit</th><th>Basis</th><th>Source</th><th></th></tr></thead><tbody>
-      ${rules.map((r,i)=>`<tr><td><input data-docrule="who|${i}" value="${esc(r.who||'')}"></td>
+      ${rules.map((r,i)=>`<tr><td><input data-docrule="who|${i}" value="${esc(r.who||'')}"${r.floor?' style="font-weight:800"':''}></td>
         <td class="num"><input style="max-width:80px" type="number" data-docrule="value|${i}" value="${esc(r.value||'')}"></td>
         <td><input style="max-width:90px" data-docrule="unit|${i}" value="${esc(r.unit||'')}"></td>
         <td><input data-docrule="basis|${i}" value="${esc(r.basis||'')}"></td>
@@ -1843,7 +1872,7 @@ function docRegisterBox(){
         <td><button class="clr" data-act="docrule-del" data-i="${i}" title="Remove this rule">✕</button></td></tr>`).join('')}
     </tbody></table></div>
     <div class="btns"><button class="btn sec" data-act="docrule-add">+ Add a rule</button></div>
-    <div class="note">The first rule is the one in force. A document uses the longer of its own figure and that rule, and the record says which one is being used and where it comes from.</div>
+    <div class="note">${rules.some(r=>r.floor)?'The IATF floor applies to every document: the product’s active life + 1 calendar year, whichever figure in the list is shorter, because the standard governs over a company figure. A customer named in a rule below overrides the floor with its own contractual term.':'No floor is set, so each document uses the figure written in the master list, and the ten that have none read “not set”.'}</div>
   </div></section>`;
 }
 function docManagerBox(){
@@ -2100,7 +2129,7 @@ function docAct(a,d){
     },{cancel:'Keep it'});return}
   if(a==='doc-print'){printDocImage(docById(d.doc));return}
   if(a==='doc-print-rev'){printDocImage(docById(d.doc),d.rev);return}
-  if(a==='docrule-add'){DB.docRetention=DB.docRetention||{rules:[]};DB.docRetention.rules.push({id:uid('rt'),who:'',value:0,unit:'years',basis:'',source:''});save();render();return}
+  if(a==='docrule-add'){DB.docRetention=DB.docRetention||{rules:[]};DB.docRetention.rules.push({id:uid('rt'),floor:false,who:'',value:0,unit:'years',basis:'',source:''});save();render();return}
   if(a==='docrule-del'){const rs=(DB.docRetention&&DB.docRetention.rules)||[];const i=+d.i;if(rs[i]){rs.splice(i,1);save();render()}return}
   if(a==='docreq-new'){ui.docReqDraft={dept:d.dept||'',title:'',who:'',needBy:'',notes:''};render();return}
   if(a==='docreq-cancel'){ui.docReqDraft=null;render();return}
