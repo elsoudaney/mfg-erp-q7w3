@@ -2078,15 +2078,17 @@ function docDetail(d){
       ${isNew&&docReqsOpen().length?`<div class="fld"><label>Answers a request</label><select data-docreqsel="1"><option value=""></option>${docReqsOpen().map(q=>`<option value="${q.id}"${d.__req===q.id?' selected':''}>${esc(q.dept)} — ${esc(q.title)}</option>`).join('')}</select></div>`:''}
       <div class="fld full"><label>Distribution — other departments that hold it</label>
         <div class="mini">${DOC_DEPTS.filter(x=>x!==d.dept).map(x=>`<button class="btn ${((d.dist||[]).indexOf(x)>=0)?'':'sec'}" style="padding:5px 10px;font-size:11px" data-act="doc-dist" data-dep="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>
-      <div class="fld full"><label>Retention — what the master list says</label>
+      ${docIsRecordKind(d)?`<div class="fld full"><label>Retention — what the master list says</label>
         <div class="mini">
-          <input data-docret="value" type="number" style="max-width:90px" value="${d.retention&&d.retention.value?d.retention.value:''}" placeholder="value"${docIsRecordKind(d)?'':' disabled'}>
-          <input data-docret="unit" style="max-width:110px" value="${esc((d.retention&&d.retention.unit)||'')}" placeholder="unit"${docIsRecordKind(d)?'':' disabled'}>
-          <input data-docret="basis" style="flex:1 1 220px" value="${esc((d.retention&&d.retention.basis)||'')}" placeholder="counted from: creation, the last delivery, product life + 1 year"${docIsRecordKind(d)?'':' disabled'}>
+          <input data-docret="value" type="number" style="max-width:90px" value="${d.retention&&d.retention.value?d.retention.value:''}" placeholder="value">
+          <input data-docret="unit" style="max-width:110px" value="${esc((d.retention&&d.retention.unit)||'')}" placeholder="unit">
+          <input data-docret="basis" style="flex:1 1 220px" value="${esc((d.retention&&d.retention.basis)||'')}" placeholder="counted from: creation, the last delivery, product life + 1 year">
         </div>
         <div class="note">${d.retention?('Source: '+esc(d.retentionSource||'the master list')):'Not set in the list — left empty rather than invented.'}</div>
-        ${docIsRecordKind(d)?'':`<div class="note">This is not a record, so it takes no period of its own. The figure the list gives it, if any, is not used, and these boxes are shown but not edited.</div>`}
-      </div>
+      </div>`:`<div class="fld full"><label>Retention — what the master list says</label>
+        <div class="note" style="font-weight:800;color:var(--text)">${d.retention&&(d.retention.value||d.retention.basis)?('The list gives it '+esc(docRetText({kind:'stated',value:d.retention.value,unit:d.retention.unit,basis:d.retention.basis}))):'Nothing'}</div>
+        <div class="note">This document is not a record, so it takes no period of its own and no figure is written here${d.retention&&(d.retention.value||d.retention.basis)?'; the one the list gives it is not used':''}.</div>
+      </div>`}
       <div class="fld full"><label>Retention in force</label>${docRetLine(d)}</div>
       ${d.issueDate?docField('Issue date (master list)','issueDate',d.issueDate,{type:'date',ro:true}):''}
       ${d.storage?docField('Storage method (master list)','storage',d.storage,{ro:true}):''}
