@@ -178,6 +178,10 @@ table.rectbl td,table.rectbl th{overflow:hidden;text-overflow:ellipsis}
 #printdoc .pstrip{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0;padding:8px 0;border-bottom:1px solid #d5d5d5}
 #printdoc .pcell span{display:block;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#777;font-weight:700}
 #printdoc .pcell b{font-size:12px}
+#printdoc .h2{color:#000;border-bottom:1px solid #000;margin:16px 0 4px}
+#printdoc .ralist{margin:4px 0 0 18px;padding:0}
+#printdoc .ralist li{margin:3px 0;font-size:12px;line-height:1.45}
+#printdoc .raempty{font-size:11.5px;color:#777;font-style:italic;margin-top:4px}
 #printdoc .pbody2{display:flex;justify-content:space-between;gap:24px;margin:6px 0 14px}
 #printdoc .plabel{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#777;font-weight:700;margin-bottom:3px}
 #printdoc .pparty b{font-size:14px}
@@ -2213,6 +2217,38 @@ function viewOrderBoard(kind){
 /* ================= Phase 3: Planning, Ledger, People, Reports ================= */
 const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
 /* ---------- Ledger ---------- */
+/* Roles, responsibilities and authorities are kept as plain lines: one line is
+   one item, and the sheet prints each line as its own numbered point. A dash or
+   a number typed at the start of a line is dropped, so nothing is printed twice. */
+function raLines(t){
+  return String(t==null?'':t).split(/\r?\n/)
+    .map(x=>x.replace(/^\s*(?:[-\u2013\u2014\u2022*]|\d+[.)])\s*/,'').trim())
+    .filter(Boolean);
+}
+const raSet=e=>!!e&&(raLines(e.resp).length>0||raLines(e.auth).length>0);
+/* The sheet an auditor asks for: who the person is, what they answer for, what
+   they are allowed to decide, and the two signatures that make it a record. */
+function printPersonRA(p){
+  if(!p)return;
+  const resp=raLines(p.resp),auth=raLines(p.auth);
+  if(!resp.length&&!auth.length)return toast('Nothing written for '+(p.name||'this person')+' yet');
+  const s=DB.settings,w=byId(DB.workCenters,p.wc);
+  const list=(arr,empty)=>arr.length?`<ol class="ralist">${arr.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:`<div class="raempty">${esc(empty)}</div>`;
+  $('#printdoc').innerHTML=`<div class="phead2">
+      <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div>
+        <div class="paddr">${esc(s.address||'')}</div>
+        <div class="paddr">${esc(s.phone||'')}${s.email?' \u00b7 '+esc(s.email):''}</div></div>
+      <div class="pright"><div class="ptitle">ROLES, RESPONSIBILITIES &amp; AUTHORITIES</div><div class="pnum">${esc(p.name||'')}</div></div></div>
+    <div class="pstrip"><div class="pcell"><span>Employee</span><b>${esc(p.name||'')}</b></div>
+      <div class="pcell"><span>Role</span><b>${esc(p.role||'\u2014')}</b></div>
+      <div class="pcell"><span>Work centre</span><b>${esc(w?w.name:'\u2014')}</b></div>
+      ${p.start?`<div class="pcell"><span>Start date</span><b>${esc(fmtD(p.start))}</b></div>`:''}</div>
+    <div class="h2">Roles and responsibilities</div>${list(resp,'No responsibilities written for this person yet.')}
+    <div class="h2">Authorities</div>${list(auth,'No authorities written for this person yet.')}
+    <div style="margin-top:30px;display:flex;flex-wrap:wrap;gap:34px;font-size:11.5px">
+      <div>Employee ______________________</div><div>Department manager ______________________</div><div>Date ____________</div></div>`;
+  window.print();
+}
 function viewPeople(){
   const dsub=docSub('People')||'People';
   const dtabs=`<div class="tabs">${['People','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
@@ -2221,16 +2257,32 @@ function viewPeople(){
   const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
     {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
     {k:'start',label:'Start Date',fmt:fmtD},
+    /* One glance says who still has no sheet written, so no worker is left out
+       of the record the auditor asks for. */
+    {k:'resp',label:'R & A',get:e=>raSet(e)?'Set':'\u2014'},
     ];
-  const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${DB.employees.length} people · click a row to edit</span></div></div>`);
+  const raDone=(DB.employees||[]).filter(raSet).length;
+  const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${DB.employees.length} people \u00b7 ${raDone} with roles, responsibilities &amp; authorities \u00b7 click a row to edit</span></div></div>`);
+  /* A worker with the same job as someone already written up can start from
+     that person's sheet instead of typing it again. */
+  const raOthers=cur?(DB.employees||[]).filter(e=>e.id!==cur.id&&raSet(e)):[];
+  const copyRow=raOthers.length?`<div class="toolbar"><span class="lbl">Start from</span><select id="racopy">${raOthers.map(e=>`<option value="${e.id}">${esc(e.name)}${e.role?' \u00b7 '+esc(e.role):''}</option>`).join('')}</select><button class="btn sec" data-act="person-ra-copy" title="Copy that person's responsibilities and authorities into this form">Copy</button><span class="note">Nothing is saved until you press Save</span></div>`:'';
   const mid=cur?`<section class="panel"><div class="phead">Employee Details</div>
-    <div class="toolbar"><button class="btn" data-act="person-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
+    <div class="toolbar"><button class="btn" data-act="person-save">Save</button><button class="btn sec" data-act="person-ra-print" title="Print this person's roles, responsibilities and authorities">Print R&amp;R&amp;A</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
     <div class="pbody"><div class="form">
       ${fld('Employee Name','name',cur.name,{req:1,full:1})}
-      ${fld('Role','role',cur.role,{opts:DB.roles,blank:1,add:addListButton('roles','role')})}${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1,add:`<button type="button" class="addbtn" data-addwc="1" data-addtarget="wc" title="Add a new work center">+</button>`})}
+      ${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1,add:`<button type="button" class="addbtn" data-addwc="1" data-addtarget="wc" title="Add a new work center">+</button>`})}
       ${fld('Start Date','start',cur.start,{type:'date'})}
       ${fld('Phone','phone',cur.phone)}
-      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div></div></section>`
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+      <div class="h2">Roles, Responsibilities &amp; Authorities</div>
+      <div class="form">
+      ${fld('Role','role',cur.role,{opts:DB.roles,blank:1,add:addListButton('roles','role'),full:1})}
+      ${fld('Responsibilities','resp',cur.resp,{area:1,full:1})}
+      ${fld('Authorities','auth',cur.auth,{area:1,full:1})}</div>
+      <div class="note">One line per item: every line prints as its own numbered point on the R&amp;R&amp;A sheet.</div>
+      ${raSet(cur)?'':'<div class="note" style="color:var(--amber);font-weight:800">Nothing written for this person yet.</div>'}
+      ${copyRow}</div></section>`
     :panel('Employee Details','<div class="empty">Select a person, or press + New Employee under the list</div>');
   const te=(DB.timeEntries||[]).filter(t=>cur&&t.emp===cur.id).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const rows=te.map(t=>{const o=DB.orders.find(x=>x.id===t.order);return `<tr data-tesel="${t.id}" class="${ui.tesel===t.id?'sel':''}"><td>${fmtD(t.date)}</td><td>${esc(o?o.num:'')}</td><td class="num">${num(t.hours).toFixed(1)}</td><td>${esc(t.notes||'')}</td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No time entries yet</td></tr>';
@@ -3681,7 +3733,7 @@ function onClick(e){
   else if(a==='ledger-del'){const e=ui.draft.ledger;if(!e||!e.id)return;const snap=snapDB();
     ask('Delete this entry?','The '+(e.dir||'')+' entry'+(e.amount?' of '+money(num(e.amount)):'')+(e.date?' dated '+fmtD(e.date):'')+' is removed.','Delete it',
       ()=>{DB.ledger=DB.ledger.filter(x=>x.id!==e.id);ui.sel.ledger=null;ui.draft.ledger=null;save();render();undoBar('Entry deleted',snap)},{cancel:'Keep it'})}
-  else if(a==='person-new'){ui.tab='People';ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
+  else if(a==='person-new'){ui.tab='People';ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:'',resp:'',auth:''};render()}
   else if(a==='person-save'){const p=ui.draft.people;if(!p.name.trim()){toast('Name is required');return}
     if(ui.sel.people==='new'){p.id=uid('e');DB.employees.push(p);ui.sel.people=p.id}
     else DB.employees[DB.employees.findIndex(x=>x.id===p.id)]=p;
@@ -3693,6 +3745,11 @@ function onClick(e){
       {cancel:'Keep '+p.name})}
   else if(a==='te-add'){const p=ui.draft.people;const h=num($('#tehours').value);if(!h){toast('Enter hours');return}
     (DB.timeEntries=DB.timeEntries||[]).push({id:uid('t'),emp:p.id,date:$('#tedate').value,order:$('#teorder').value,hours:h,notes:$('#tenotes').value});save();render();toast('Time entry added')}
+  else if(a==='person-ra-print'){printPersonRA(ui.draft.people)}
+  else if(a==='person-ra-copy'){const p=ui.draft.people,src=byId(DB.employees,($('#racopy')||{}).value||'');
+    if(!p||!src)return;
+    ask('Start from '+src.name+'?','The responsibilities and authorities written for '+src.name+' replace what is in this form. Nothing is saved until you press Save.','Copy them',
+      ()=>{p.resp=src.resp||'';p.auth=src.auth||'';render();toast('Copied from '+src.name)},{cancel:'Keep what is here'})}
   else if(a==='print'){window.print()}
   else if(a==='order-email'){const o=ui.draft.orders;const p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
     const to=p&&p.email?p.email:'';location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(o.type+' '+o.num+' from '+DB.settings.company)}
