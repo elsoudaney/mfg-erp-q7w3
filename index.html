@@ -1455,11 +1455,7 @@ function deptDocs(dept){
   const head=`<div class="toolbar" style="border:0;padding:0;background:transparent">
       <button class="btn" data-act="docreq-new" data-dept="${esc(dept)}">+ Request a new document</button>
       <span class="note">${docs.length} document${docs.length===1?'':'s'}${reqs.length?' · '+reqs.length+' requested':''} · press a picture to print it</span></div>`;
-  const reqHtml=reqs.length?`<div class="panel" style="border:1px solid var(--line)"><div class="phead">Requested — not here yet</div><div class="pbody">
-      ${reqs.map(r=>`<div class="docreq"><b>${esc(r.title)}</b>${r.who?' · asked from '+esc(r.who):''}${r.needBy?' · needed by '+esc(fmtD(r.needBy)):''}
-        ${r.notes?'<div class="note">'+esc(r.notes)+'</div>':''}
-        <div class="mini" style="margin-top:6px"><button class="btn sec" data-act="docreq-slip" data-req="${r.id}">Print request slip</button><button class="btn sec" data-act="docreq-drop" data-req="${r.id}">Cancel request</button></div></div>`).join('')}
-    </div></div>`:'';
+  const reqHtml=reqs.length?`<div class="note" style="color:var(--amber);font-weight:800">${reqs.length} document${reqs.length===1?'':'s'} requested for this department and not here yet — the list is under Documents, in Document requests.</div>`:'';
   const grid=docs.length?`<div class="docgrid">${docs.map(d=>`<div class="doccell" data-act="doc-open" data-doc="${d.id}" title="${esc(d.title)}">
       ${DOCIMG[d.id]?`<img src="${DOCIMG[d.id]}" alt="${esc(d.title)}">`:'<div class="dnoimg">the picture is not in this browser</div>'}
       <div class="dcap">${esc(d.title)}<span>${esc(d.type||'')}${d.ref?' · '+esc(d.ref):''}${d.date?' · '+esc(fmtD(d.date)):''}</span></div></div>`).join('')}</div>`
@@ -1528,10 +1524,7 @@ function printDocReq(r){
 /* The Documents tab: every picture in the app, with its name, department,
    reference and date, and the requests for papers that have not arrived. */
 function viewDocuments(){
-  const sub=docSub('Documents')||'Documents';
-  const tabs=`<div class="tabs">${['Documents','Requests'].map(x=>`<button data-dsub="Documents|${x}" class="${sub===x?'on':''}">${x}</button>`).join('')}</div>`;
-  if(sub==='Requests')return tabs+docRequestsBox();
-  return tabs+docManagerBox();
+  return docManagerBox()+`<div style="margin-top:12px">${docRequestsBox()}</div>`;
 }
 function docManagerBox(){
   const cur=ui.docDraft;
@@ -1602,12 +1595,11 @@ function docRequestsBox(){
     {k:'status',label:'Status',html:r=>`<span class="tag t-${r.status==='Requested'?'EXPIRING':r.status==='Received'?'OK':'SHORT'}">${esc(r.status)}</span>`},
     {k:'go',label:'',nosearch:1,html:r=>r.status==='Requested'?`<button class="btn sec" data-act="docreq-answer" data-req="${r.id}">Add the document</button> <button class="btn sec" data-act="docreq-slip" data-req="${r.id}">Slip</button> <button class="btn sec" data-act="docreq-drop" data-req="${r.id}">✕</button>`:(r.docId&&docById(r.docId)?`<button class="btn sec" data-act="doc-open2" data-doc="${r.docId}">Open</button>`:'')}];
   const form=ui.docReqDraft&&!ui.docReqDraft.dept?docReqForm():'';
-  return `<div class="grid">
-    <div class="panel" style="grid-column:1/-1"><div class="phead">Requests — ${open.length} still missing</div><div class="pbody">
-      <div class="toolbar" style="border:0;padding:0;background:transparent"><button class="btn" data-act="docreq-new">+ Request a new document</button><span class="note">A request is a note to yourself and a slip to print. It appears on its department's Documents tab until the paper arrives.</span></div>
+  return `<section class="panel"><div class="phead">Document requests — ${open.length} still missing</div><div class="pbody">
+      <div class="toolbar" style="border:0;padding:0;background:transparent"><button class="btn" data-act="docreq-new">+ Request a new document</button><span class="note">Every request, from any department, lands in this list until its paper arrives.</span></div>
       ${form}
       ${table('docreqs',cols,all)}
-    </div></div></div>`;
+    </div></section>`;
 }
 function docAct(a,d){
   if(a==='doc-new'){ui.docOpen=null;ui.docDraft={__new:true,dept:ui.docDept||DOC_DEPTS[0],type:DOC_TYPES[0],title:'',ref:'',date:today(),notes:'',__img:''};docSubSet('Documents','Documents');ui.tab='Documents';render();return}
