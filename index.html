@@ -2320,10 +2320,11 @@ function viewPeople(){
   const whyMap={};
   (DB.employees||[]).forEach(e=>{whyMap[e.id]=authHitsOf(e)});
   const shown=filtering?DB.employees.filter(e=>whyMap[e.id].length):DB.employees;
+  /* While an authority is picked, the room the start date took goes to the line
+     that answers the question, so the reason is readable in the row itself. */
   const cols=[{k:'name',label:'Employee Name',html:e=>esc(e.name)+(raSet(e)?'<span class="raon" title="Roles, responsibilities and authorities written">\u2713</span>':'')+(filtering?whyHtml(whyMap[e.id]):'')},{k:'role',label:'Role'},
-    {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
-    {k:'start',label:'Start Date',fmt:fmtD},
-    ];
+    {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}}
+    ].concat(filtering?[]:[{k:'start',label:'Start Date',fmt:fmtD}]);
   const raDone=(DB.employees||[]).filter(raSet).length;
   const countNote=filtering
     ?`${shown.length} of ${DB.employees.length} people: ${esc(authLabel(authF,authQ))} \u00b7 press a row to open the person`
