@@ -3765,9 +3765,9 @@ function docGenBlocks(d,r){
     out.push({sec:sec.label});
     if(sec.t==='text')out.push({html:`<div class="gtext">${esc(String(v))}</div>`});
     else if(sec.t==='list')out.push({html:`<ul class="glist">${v.filter(x=>String(x||'').trim()).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`});
-    else if(sec.t==='records')out.push({table:{cols:['Code','Document','Retention in force','Source'],rows:v.map(code=>{
+    else if(sec.t==='records')out.push({table:{cols:['Code','Document','Retention in force'],rows:v.map(code=>{
       const dd=docGenDoc(code);const e=dd?docRetEffective(dd):null;
-      return [code,dd?docTitle(dd):'(not in the register)',dd?docRetShort(e):'',(e&&e.source)||'']})}});
+      return [code,dd?docTitle(dd):'(not in the register)',dd?docRetShort(e):'']})}});
     else out.push({table:{cols:docGenCols(sec),rows:v.map(row=>docGenRow(row,docGenCols(sec)))}});
   });
   out.push({sec:'Revision history'});
