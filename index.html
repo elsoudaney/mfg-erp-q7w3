@@ -5771,6 +5771,8 @@ document.addEventListener('change',e=>{
   if(d.f&&d.f.startsWith('s:'))render();
 });
 load();
+/* a link from the QR opens its document as soon as the app has loaded */
+docOpenFromHash();
 /* Ctrl+P on an open order prints that order's sheet, not a blank page: the
    print stylesheet shows only #printdoc, so fill it first when it is empty. */
 /* The document generator's own fields, rows and wizard. Typing stays in the
