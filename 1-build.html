@@ -483,9 +483,10 @@ main{padding:10px}
    keeps the sheet it has until he has seen this one. */
 #printdoc .a4sheet.gs{padding:0;display:flex;flex-direction:row;overflow:hidden}
 #printdoc .a4sheet.gs.gscover{background:#fff}
-.gs-spine{flex:0 0 13mm;background:#1f3864;position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:12mm;gap:3mm}
-.gs-spine .gs-logo{writing-mode:vertical-rl;transform:rotate(180deg);color:#fff;font-weight:800;font-size:26px;letter-spacing:.14em;font-family:Arial,Helvetica,sans-serif}
-.gs-spine .gs-strap{writing-mode:vertical-rl;transform:rotate(180deg);color:#c9d6ea;font-size:5.5px;letter-spacing:.08em;font-family:Arial,Helvetica,sans-serif}
+.gs-spine{flex:0 0 13mm;background:#1f3864;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;align-self:stretch;padding:10mm 0}
+.gs-spine-in{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:1.6mm;height:100%}
+.gs-spine .gs-logo{writing-mode:vertical-rl;transform:rotate(180deg);color:#fff;font-weight:800;font-size:44px;letter-spacing:.16em;font-family:Arial,Helvetica,sans-serif;line-height:1}
+.gs-spine .gs-strap{writing-mode:vertical-rl;transform:rotate(180deg);color:#dbe4f2;font-size:6px;letter-spacing:.1em;font-family:Arial,Helvetica,sans-serif}
 .gs-vline{flex:0 0 0;border-right:1.2pt solid #1f3864;margin:0 0 0 2mm}
 .gs-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;padding:8mm 9mm 7mm 6mm}
 .gs-box{display:grid;grid-template-columns:1fr 1.7fr 1fr;gap:2mm;align-items:center;border:1.6pt solid #1f3864;border-radius:2.5mm;background:#fdf6e0;padding:2.2mm 3mm;margin-bottom:3mm}
@@ -527,13 +528,17 @@ main{padding:10px}
 .gs-foot .bad{color:#a1271e}
 .gs-foot .ok{color:#17633a}
 .gs-cover{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 4mm}
-.gs-cov-ar{font-size:34px;font-weight:800;color:#1f3864;line-height:1.3;direction:rtl}
-.gs-cov-en{font-size:30px;font-weight:800;color:#1f3864;font-family:Georgia,'Times New Roman',serif;line-height:1.25;margin-top:10mm}
-.gs-cov-gold{font-size:11px;font-weight:800;color:#1f3864;margin-top:8mm;letter-spacing:.02em}
+.gs-cov-ar{font-size:54px;font-weight:800;color:#1f3864;line-height:1.3;direction:rtl}
+.gs-cov-en{font-size:46px;font-weight:800;color:#1f3864;font-family:Georgia,'Times New Roman',serif;line-height:1.2;margin-top:12mm}
+.gs-cov-gold{font-size:12.5px;font-weight:800;color:#1f3864;margin-top:10mm;letter-spacing:.02em}
 .gs-cov-gold:after{content:"";display:block;height:1.6pt;background:#c9a227;margin:2.5mm auto 0;width:150mm}
 .gs-cov-appr{margin-top:16mm;width:110mm;border-top:2.2pt solid #1f3864;border-bottom:2.2pt solid #1f3864;padding:5mm 0}
 .gs-cov-h{font-size:12px;font-style:italic;font-weight:700;color:#1f3864}
 .gs-cov-n{font-size:11.5px;font-style:italic;color:#1f3864;margin-top:1.4mm}
+.gs-cov-row{display:flex;justify-content:space-between;align-items:baseline;gap:6mm;font-size:10.5px;color:#1f3864;margin-top:2mm}
+.gs-cov-row span{font-weight:700}
+.gs-cov-row b{font-weight:400;font-style:italic;border-bottom:.6pt dotted #1f3864;min-width:60mm;text-align:center;padding-bottom:.6mm}
+.gs-ul.ltr{direction:ltr;text-align:left;padding:0 0 0 5mm}
 #genbar{position:fixed;top:8px;right:8px;z-index:20;display:flex;gap:8px;background:#111;padding:6px 8px;border-radius:8px}
 @media print{.a4sheet{margin:0;box-shadow:none;page-break-after:always;break-after:page}#genbar{display:none !important}@page{size:A4;margin:0}}
 
@@ -2391,7 +2396,7 @@ function docDetail(d){
       ${open?`<button class="btn" data-act="doc-save">Save</button>`:''}
       ${open?`<button class="btn" data-act="doc-approve">Approve Rev ${esc(r?r.n:'')}</button>`:`<button class="btn sec" data-act="doc-newrev" data-doc="${d.id}">New revision</button>`}
       ${st==='Approved'?`<button class="btn sec" data-act="doc-obsolete" data-doc="${d.id}">Mark obsolete</button>`:''}
-      ${!isNew&&docGenOf(d)?`<button class="btn sec" data-act="docgen-preview" data-doc="${d.id}">Preview the page</button>`:''}
+      ${!isNew&&(docGenOf(d)||gsSheetType(d))?`<button class="btn sec" data-act="docgen-preview" data-doc="${d.id}">Preview the page</button>`:''}
       ${!isNew?`<button class="btn sec" data-act="doc-print" data-doc="${d.id}">Print</button>`:''}
       ${st==='Draft'&&!isNew?`<button class="btn del" data-act="doc-del" data-doc="${d.id}">Delete</button>`:''}
       <button class="btn sec" data-act="doc-close">Close</button></div>`;
@@ -6604,12 +6609,16 @@ function gsTitlePair(d){
   return {ar,en};
 }
 function gsSpine(){
-  return `<div class="gs-spine"><div class="gs-strap">Spinning &amp; Dyeing S&amp;E Private Free Zone Co.</div><div class="gs-logo">GLOBE</div></div><div class="gs-vline"></div>`;
+  return `<div class="gs-spine"><div class="gs-spine-in"><div class="gs-logo">GLOBE</div><div class="gs-strap">Spinning &amp; Dyeing S&amp;E Private Free Zone Co.</div></div></div><div class="gs-vline"></div>`;
 }
+const gsDocDate=(d,r)=>{
+  const v=(r&&r.effective)||(d&&d.issueDate)||'';
+  return v?fmtD(v):fmtD(new Date());
+};
 function gsHeadBox(d,r,pg){
   const p=gsTitlePair(d);
   return `<div class="gs-box">
-    <div class="gs-z gs-zl"><div class="gs-date">${esc(fmtD(new Date()))}</div><div class="gs-pg gs-pageno">${pg?'\u0631\u0642\u0645 \u0627\u0644\u0635\u0641\u062d\u0629 '+pg:'\u0631\u0642\u0645 \u0627\u0644\u0635\u0641\u062d\u0629'}</div></div>
+    <div class="gs-z gs-zl"><div class="gs-date">\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0625\u0635\u062f\u0627\u0631 : ${esc(gsDocDate(d,r))}</div><div class="gs-pg gs-pageno">\u0631\u0642\u0645 \u0627\u0644\u0635\u0641\u062d\u0629</div></div>
     <div class="gs-z gs-zc"><div class="gs-ar">${esc(p.ar)}</div><div class="gs-en">${esc(p.en)}</div></div>
     <div class="gs-z gs-zr"><div class="gs-brand">GLOBE <i>S&amp;D</i></div><div class="gs-sub">${GS_HEAD_AR}</div></div>
   </div>`;
@@ -6631,17 +6640,16 @@ function gsFoot(d,r){
 function gsCoverPage(d,r){
   const p=gsTitlePair(d);
   const sub=[d.process?('Process '+d.process):'',docIsoLine(d.type)].filter(Boolean).join(' \u00b7 ');
-  const names=[[d.owner||'','Owner'],[r&&r.preparedBy?r.preparedBy:'','Prepared by'],[r&&r.reviewedBy?r.reviewedBy:'','Reviewed by'],[r&&r.approvedBy?r.approvedBy:'','Approved by']].filter(x=>x[0]);
   const approved=r&&r.status==='Approved';
   return `<div class="a4sheet gs gscover">${gsSpine()}<div class="gs-main">
     ${gsHeadBox(d,r,'')}
+    ${gsControlBand(d,r)}
     <div class="gs-cover">
       <div class="gs-cov-ar">${esc(p.ar)}</div>
       <div class="gs-cov-en">${esc(p.en)}</div>
       <div class="gs-cov-gold">${esc(sub)}</div>
       <div class="gs-cov-appr"><div class="gs-cov-h">${approved?'Reviewed and Approved':'Approval'}</div>
-        ${names.map(n=>`<div class="gs-cov-n">${esc(n[0])}${n[1]&&n[1]!=='Owner'?' \u00b7 '+esc(n[1]):''}</div>`).join('')}
-        ${names.length?'':'<div class="gs-cov-n">Not signed yet</div>'}</div>
+        ${[['Prepared by',r&&r.preparedBy],['Reviewed by',r&&r.reviewedBy],['Approved by',r&&r.approvedBy]].map(x=>`<div class="gs-cov-row"><span>${x[0]}</span><b>${x[1]?esc(x[1]):'&nbsp;'}</b></div>`).join('')}</div>
     </div>
     ${gsFoot(d,r)}</div></div>`;
 }
@@ -6657,7 +6665,8 @@ function gsBlocks(d,r){
     const v=docGenVal(sec,r);
     out.push({sec:sec.label});
     if(sec.t==='text')out.push({html:`<div class="gs-tx${gsIsAr(v)?' ar':''}">${esc(String(v))}</div>`});
-    else if(sec.t==='list')out.push({html:`<ul class="gs-ul">${v.filter(x=>String(x||'').trim()).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`});
+    else if(sec.t==='list'){const items=v.filter(x=>String(x||'').trim());const ar=items.some(x=>gsIsAr(x));
+      out.push({html:`<ul class="gs-ul${ar?'':' ltr'}">${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`})}
     else if(sec.t==='records')out.push({table:{cols:['\u0627\u0644\u0643\u0648\u062f','\u0627\u0644\u0645\u0633\u062a\u0646\u062f','\u0645\u062f\u0629 \u0627\u0644\u0627\u062d\u062a\u0641\u0627\u0638'],rows:v.map(code=>{
       const dd=docGenDoc(code);const e=dd?docRetEffective(dd):null;
       return [code,dd?docTitle(dd):'(not in the register)',dd?docRetShort(e):'']})}});
@@ -6691,7 +6700,7 @@ function gsFill(d,r,blocks){
       const tb=t.querySelector('tbody');let placed=0;
       while(i<rows.length){
         const tr=document.createElement('tr');
-        tr.innerHTML=(rows[i]||[]).map(c=>`<td>${esc(c==null?'':String(c))}</td>`).join('');
+        tr.innerHTML=(rows[i]||[]).map(c=>{const v=c==null?'':String(c);return `<td${gsIsAr(v)?'':' class="en"'}>${esc(v)}</td>`}).join('');
         tb.appendChild(tr);
         if(over()){tb.removeChild(tr);break}
         placed++;i++;
@@ -6699,7 +6708,7 @@ function gsFill(d,r,blocks){
       if(!placed){
         if(page.body.childElementCount>1){t.remove();newPage();continue}
         const tr=document.createElement('tr');
-        tr.innerHTML=(rows[i]||[]).map(c=>`<td>${esc(c==null?'':String(c))}</td>`).join('');
+        tr.innerHTML=(rows[i]||[]).map(c=>{const v=c==null?'':String(c);return `<td${gsIsAr(v)?'':' class="en"'}>${esc(v)}</td>`}).join('');
         tb.appendChild(tr);i++;placed=1;
       }
       if(i<rows.length)newPage();
