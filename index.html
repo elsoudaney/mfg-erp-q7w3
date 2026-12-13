@@ -1016,7 +1016,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
+      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -1025,7 +1025,7 @@ function load(){
       DB=seed();save();return;
     }
   }
-  DB=seed();migrateQMS();migrateNCR();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();docRenumberToScheme();save();
+  DB=seed();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();docRenumberToScheme();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -1152,6 +1152,27 @@ function migrateQMS(){
 function migrateCP(){
   if(!DB)return false;
   if(!Array.isArray(DB.controlPlans))DB.controlPlans=[];
+  return true;
+}
+/* Competence arrives with the three awareness items the clause names, and with
+   nothing else: what each role must hold is the plant's own decision, so the
+   lists start empty and the screen says where to fill them. */
+function migrateCompetence(){
+  if(!DB)return false;
+  if(!Array.isArray(DB.competences))DB.competences=[];
+  if(!Array.isArray(DB.roleComp))DB.roleComp=[];
+  if(!Array.isArray(DB.assess))DB.assess=[];
+  if(!Array.isArray(DB.training))DB.training=[];
+  DB.settings=DB.settings||{};
+  if(DB.settings.compRev>=1)return false;
+  DB.settings.compRev=1;
+  const seed=[
+    {code:'A-01',name:'Awareness of the quality policy and the objectives',kind:'Awareness',method:'Interview',months:12,evidence:'Signed record of the briefing',notes:'IATF 16949 7.3.1 with SI 22'},
+    {code:'A-02',name:'Recognising the symptoms of equipment failure',kind:'Awareness',method:'Interview',months:12,evidence:'Signed record of the briefing',notes:'SI 22'},
+    {code:'A-03',name:'Recognising a cyber attack and what to do about it',kind:'Awareness',method:'Interview',months:12,evidence:'Signed record of the briefing',notes:'SI 22 with 7.1.3.1'}
+  ];
+  seed.forEach(c=>{if(!DB.competences.some(x=>rkey(x.name)===rkey(c.name)))DB.competences.push(Object.assign({id:uid('c')},c))});
+  (DB.employees||[]).forEach(e=>{if(e.contract===undefined)e.contract='Direct'});
   return true;
 }
 function migrateNCR(){
@@ -1475,6 +1496,18 @@ function nfld(label,path,val,o={}){
     inp=`<select data-ncf="${path}">${o.blank?'<option value=""></option>':''}${keep?`<option value="${esc(v)}" selected>${esc(v)}</option>`:''}${opts.map(x=>`<option value="${esc(x.v)}"${String(x.v)===String(v)?' selected':''}>${esc(x.l)}</option>`).join('')}</select>`}
   else if(o.area)inp=`<textarea data-ncf="${path}">${esc(v)}</textarea>`;
   else inp=`<input data-ncf="${path}" type="${o.type||'text'}" value="${esc(v)}">`;
+  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
+}
+/* A field that writes into a named draft (the competence, the training action,
+   the assessment), because those forms are not the tab's own record. */
+function fld2(k,label,name,val,o={}){
+  const v=(val===undefined||val===null)?'':val;
+  let inp;
+  if(o.opts){const opts=o.opts.map(x=>({v:Array.isArray(x)?x[0]:x,l:Array.isArray(x)?x[1]:x}));
+    const keep=String(v)!==''&&!opts.some(x=>String(x.v)===String(v));
+    inp=`<select data-f2="${k}|${name}">${o.blank?'<option value=""></option>':''}${keep?`<option value="${esc(v)}" selected>${esc(v)}</option>`:''}${opts.map(x=>`<option value="${esc(x.v)}"${String(x.v)===String(v)?' selected':''}>${esc(x.l)}</option>`).join('')}</select>`}
+  else if(o.area)inp=`<textarea data-f2="${k}|${name}">${esc(v)}</textarea>`;
+  else inp=`<input data-f2="${k}|${name}" type="${o.type||'text'}" value="${esc(v)}">`;
   return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
 }
 function nchk(label,path,val){
@@ -2968,13 +3001,204 @@ function viewOrderBoard(kind){
 /* ================= Phase 3: Planning, Ledger, People, Reports ================= */
 const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
 /* ---------- Ledger ---------- */
+/* ================= Competence and training =================
+   IATF 16949 7.2.1 with SI 22 and ISO 9001 7.2, read through ISO 10015:
+   the role says which competences it must hold, the person is assessed against
+   each one by a named assessor on a date, the result is kept with its evidence,
+   and the competence expires unless it is renewed. Awareness is required of
+   every role, and the clause names what it covers: the quality policy and
+   objectives, the symptoms of equipment failure, and recognising a cyber
+   attack.
+   7.2.2 wants the training to be planned from a need, with a date, and then
+   evaluated for its effect. That evaluation is the confirmation step: an action
+   is not finished when the training happens, it is finished when somebody looks
+   at the work and says it worked.
+   The point of the whole thing is the gap: a person with a competence missing,
+   expired or failed is named on the People list before an auditor asks. */
+const COMP_KINDS=['Competence','Awareness'];
+const COMP_METHODS=['Assessment','Observation','Test','Interview'];
+const ASSESS_RESULTS=['Competent','Not yet competent'];
+const TRAIN_SOURCES=['Nonconformity','Audit finding','Customer complaint','New starter','New process','Competence gap','Customer requirement','Other'];
+const CONTRACT_TYPES=['Direct','Contract','Agency'];
+function compById(id){return byId(DB.competences||[],id)}
+function compName(id){const c=compById(id);return c?c.name:''}
+function nextCompCode(){
+  const nums=(DB.competences||[]).map(c=>/^C-(\d+)$/.exec(String(c.code||''))).filter(Boolean).map(m=>+m[1]);
+  return 'C-'+String((nums.length?Math.max.apply(null,nums):0)+1).padStart(2,'0');
+}
+function roleCompFor(role){return (DB.roleComp||[]).filter(r=>rkey(r.role)===rkey(role)).map(r=>compById(r.comp)).filter(Boolean)}
+/* Awareness is required of everybody, whatever the role, because the clause
+   asks it of every person doing work that affects conformity. */
+function requiredFor(emp){
+  if(!emp)return [];
+  const list=roleCompFor(emp.role).slice();
+  (DB.competences||[]).filter(c=>c.kind==='Awareness').forEach(c=>{if(!list.some(x=>x.id===c.id))list.push(c)});
+  return list;
+}
+function assessLatest(emp,comp){
+  const a=(DB.assess||[]).filter(x=>x.emp===emp&&x.comp===comp).sort((x,y)=>String(y.date).localeCompare(String(x.date)));
+  return a[0]||null;
+}
+function assessExpiry(a,comp){
+  if(!a)return '';
+  if(String(a.expiry||'').trim())return a.expiry;
+  const m=num((compById(comp)||{}).months);
+  if(!m||!a.date)return '';
+  const d=new Date(String(a.date)+'T00:00:00');d.setMonth(d.getMonth()+m);return ymd(d);
+}
+function compState(empId,compId){
+  const a=assessLatest(empId,compId);
+  if(!a)return {state:'missing',a:null,exp:''};
+  if(String(a.result||'')!=='Competent')return {state:'failed',a,exp:assessExpiry(a,compId)};
+  const exp=assessExpiry(a,compId);
+  if(!exp)return {state:'valid',a,exp};
+  if(String(exp)<today())return {state:'expired',a,exp};
+  const soon=new Date(today()+'T00:00:00');soon.setDate(soon.getDate()+60);
+  if(String(exp)<=ymd(soon))return {state:'expiring',a,exp};
+  return {state:'valid',a,exp};
+}
+const COMP_STATE_TAG={valid:['OK','valid'],expiring:['EXPIRING','expires soon'],expired:['SHORT','expired'],missing:['SHORT','not assessed'],failed:['SHORT','not competent']};
+function compTag(st){
+  const t=COMP_STATE_TAG[st.state]||COMP_STATE_TAG.missing;
+  return `<span class="tag t-${t[0]}">${t[1]}</span>`;
+}
+function empGaps(emp){return requiredFor(emp).filter(c=>['missing','expired','failed'].includes(compState(emp.id,c.id).state))}
+function empValid(emp){return requiredFor(emp).filter(c=>compState(emp.id,c.id).state==='valid').length}
+function nextTrainNum(){
+  const nums=(DB.training||[]).map(t=>/^TR-(\d+)$/.exec(String(t.num||''))).filter(Boolean).map(m=>+m[1]);
+  return 'TR-'+String((nums.length?Math.max.apply(null,nums):0)+1).padStart(3,'0');
+}
+function trainStatus(t){
+  if(!t)return 'Open';
+  if(String(t.evalDate||'').trim())return 'Evaluated';
+  if(String(t.doneOn||'').trim())return 'Done, waiting for the evaluation';
+  if(String(t.due||'').trim()&&String(t.due)<today())return 'Overdue';
+  return 'Open';
+}
+function trainTag(t){
+  const s=trainStatus(t);
+  const cls=s==='Evaluated'?'OK':(s==='Overdue'?'SHORT':'EXPIRING');
+  return `<span class="tag t-${cls}">${esc(s)}</span>`;
+}
+function compBox(){
+  const emps=DB.employees||[];
+  const comps=DB.competences||[];
+  const gaps=emps.filter(e=>empGaps(e).length).length;
+  const soon=emps.filter(e=>requiredFor(e).some(c=>compState(e.id,c.id).state==='expiring')).length;
+  const month=today().slice(0,7);
+  const thisMonth=(DB.assess||[]).filter(a=>String(a.date||'').slice(0,7)===month).length;
+  const kpis=`<div class="kpis" style="margin-bottom:8px">
+    <div class="kpi"><b>${emps.length}</b><span>People</span></div>
+    <div class="kpi"${gaps?' style="border-color:#a1271e"':''}><b>${gaps}</b><span>With a missing, expired or failed competence</span></div>
+    <div class="kpi"><b>${soon}</b><span>Expiring within 60 days</span></div>
+    <div class="kpi"><b>${thisMonth}</b><span>Assessments this month</span></div></div>`;
+  const cCols=[{k:'code',label:'Code'},{k:'name',label:'Competence'},{k:'kind',label:'Type'},{k:'method',label:'How it is shown'},
+    {k:'months',label:'Valid for (months)',num:1},
+    {k:'holders',label:'People holding it',get:c=>(DB.employees||[]).filter(e=>compState(e.id,c.id).state==='valid').length}];
+  const compList=panel('Competences and awareness',`<div class="pbody tight">${table('comps',cCols,comps)}
+    <div class="toolbar"><button class="btn" data-act="comp-new">+ New competence</button><span class="note">${comps.length} competences · the three awareness items are required of everybody</span></div></div>`);
+  const rCols=[{k:'role',label:'Role'},{k:'comp',label:'Must hold',get:r=>compName(r.comp)},
+    {k:'kind',label:'Type',get:r=>(compById(r.comp)||{}).kind||''},
+    {k:'del',label:'',html:r=>`<button class="clr" data-act="rolecomp-del" data-rc="${esc(r.id)}" title="Remove this requirement">✕</button>`}];
+  const roleList=panel('What each role must hold',`<div class="pbody tight">${table('rolecomps',rCols,DB.roleComp||[])}
+    <div class="toolbar"><select id="rcrole">${(DB.roles||[]).map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('')}</select>
+      <select id="rccomp">${comps.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>
+      <button class="btn" data-act="rolecomp-add">Add</button></div></div>`);
+  let curComp=null;
+  if(ui.sel.comps==='new')curComp=ui.draft.comp||null;
+  else if(ui.sel.comps)curComp=compById(ui.sel.comps);
+  const compForm=curComp?`<section class="panel"><div class="phead">${esc(curComp.code||'')} · ${esc(curComp.name||'')}</div><div class="pbody"><div class="form">
+    ${fld2('comp','Code','code',curComp.code)}${fld2('comp','Name','name',curComp.name,{req:1})}
+    ${fld2('comp','Type','kind',curComp.kind,{opts:COMP_KINDS})}${fld2('comp','How it is shown','method',curComp.method,{opts:COMP_METHODS})}
+    ${fld2('comp','Valid for (months)','months',curComp.months,{type:'number'})}
+    ${fld2('comp','Evidence kept','evidence',curComp.evidence,{full:1})}
+    ${fld2('comp','Notes','notes',curComp.notes,{area:1,full:1})}</div>
+    <div class="btns" style="margin-top:10px"><button class="btn" data-act="comp-save">Save</button><button class="btn del" data-act="comp-del">Delete</button></div>
+    <div class="note" style="margin-top:6px">Validity is counted from the assessment date. A competence with no months never expires; an awareness item should carry twelve.</div>
+  </div></section>`:'';
+  const pCols=[{k:'name',label:'Person'},{k:'role',label:'Role'},
+    {k:'contract',label:'Contract',get:e=>e.contract||'Direct'},
+    {k:'req',label:'Required',get:e=>requiredFor(e).length},
+    {k:'ok',label:'Valid',get:e=>empValid(e)},
+    {k:'gap',label:'Gap',html:e=>{const g=empGaps(e).length;return g?`<span class="tag t-SHORT">${g} to close</span>`:'<span class="tag t-OK">complete</span>'}}];
+  const pList=panel('People and their competences',`<div class="pbody tight">${table('compemps',pCols,emps)}
+    <div class="toolbar"><span class="note">${emps.length} people · press a row to see every competence and record an assessment</span></div></div>`);
+  const emp=ui.sel.compEmp?byId(emps,ui.sel.compEmp):null;
+  let matrix=panel('Competence record','<div class="empty">Select a person</div>');
+  if(emp){
+    const req=requiredFor(emp);
+    const rows=req.map(c=>{const st=compState(emp.id,c.id);const a=st.a||{};
+      return `<tr><td>${esc(c.name||'')}</td><td>${esc(c.kind||'')}</td>
+        <td>${esc(c.kind==='Awareness'?'every role':(emp.role||''))}</td>
+        <td>${a.date?esc(fmtD(a.date)):''}</td><td>${esc(a.assessor||'')}</td><td>${esc(a.result||'')}</td>
+        <td>${st.exp?esc(fmtD(st.exp)):''}</td><td>${esc(a.evidence||'')}</td><td>${compTag(st)}</td>
+        <td class="acts"><button class="clr" data-act="assess-new" data-comp="${esc(c.id)}" title="Record an assessment">assess</button></td></tr>`}).join('')
+      ||`<tr><td colspan="10" style="text-align:center;padding:12px">${esc(emp.name)}'s role holds no competence yet. Add what ${esc(emp.role||'the role')} must hold above.</td></tr>`;
+    const d=ui.assessDraft;
+    const form=d?`<div class="h2" style="margin-top:12px">Record an assessment · ${esc(compName(d.comp))}</div><div class="form">
+      ${fld2('assessDraft','Assessed on','date',d.date,{type:'date'})}${fld2('assessDraft','Assessor','assessor',d.assessor,empPick({req:1}))}
+      ${fld2('assessDraft','Result','result',d.result,{opts:ASSESS_RESULTS})}${fld2('assessDraft','Expires on','expiry',d.expiry,{type:'date'})}
+      ${fld2('assessDraft','Evidence','evidence',d.evidence,{full:1})}
+      </div><div class="btns" style="margin-top:8px"><button class="btn" data-act="assess-save">Save the assessment</button><button class="btn sec" data-act="assess-cancel">Cancel</button></div>
+      <div class="note">Leave the expiry empty and it is counted from the competence's own validity: ${num((compById(d.comp)||{}).months)||0} months.</div>`:'';
+    matrix=`<section class="panel"><div class="phead">${esc(emp.name)} · ${esc(emp.role||'')}</div><div class="pbody">
+      <div class="note">${empGaps(emp).length?('Gaps to close: '+empGaps(emp).map(c=>esc(c.name)).join(', ')+'.'):'Every competence this role must hold is valid.'}</div>
+      <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Competence</th><th>Type</th><th>Required because</th><th>Assessed</th><th>Assessor</th><th>Result</th><th>Expires</th><th>Evidence</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${form}</div></section>`;
+  }
+  return `<section class="panel"><div class="phead">Competence</div><div class="pbody">${kpis}
+    <div class="note">A role says which competences it must hold; each person is assessed against each one by a named assessor, with the evidence kept and an expiry. Awareness is required of every role: the quality policy and objectives, the symptoms of equipment failure, and recognising a cyber attack. A person with a missing, expired or failed competence is named on this screen before an auditor asks.</div></div></section>
+    <div class="cols"><div class="c1">${compList}${roleList}${compForm}</div><div class="c2">${pList}${matrix}</div></div>`;
+}
+function trainBox(){
+  const list=DB.training||[];
+  const open=list.filter(t=>trainStatus(t)!=='Evaluated');
+  const over=open.filter(t=>trainStatus(t)==='Overdue').length;
+  const waitEval=list.filter(t=>String(t.doneOn||'').trim()&&!String(t.evalDate||'').trim()).length;
+  const kpis=`<div class="kpis" style="margin-bottom:8px">
+    <div class="kpi"><b>${list.length}</b><span>Actions in the plan</span></div>
+    <div class="kpi"${over?' style="border-color:#a1271e"':''}><b>${over}</b><span>Past their due date</span></div>
+    <div class="kpi"><b>${waitEval}</b><span>Done, waiting for the evaluation</span></div>
+    <div class="kpi"><b>${list.filter(t=>trainStatus(t)==='Evaluated').length}</b><span>Evaluated</span></div></div>`;
+  const cols=[{k:'num',label:'Number'},{k:'need',label:'Need'},{k:'source',label:'Where the need came from'},
+    {k:'who',label:'Who',get:t=>t.emp?((byId(DB.employees,t.emp)||{}).name||''):(t.role||'')},
+    {k:'due',label:'Due',fmt:fmtD},{k:'doneOn',label:'Done on',fmt:fmtD},
+    {k:'evalDate',label:'Evaluated on',fmt:fmtD},
+    {k:'status',label:'Status',html:t=>trainTag(t)}];
+  const left=panel('Training plan',`<div class="pbody tight">${table('training',cols,list)}
+    <div class="toolbar"><button class="btn" data-act="train-new">+ New action</button><span class="note">${list.length} actions · an action is finished when its effect is evaluated, not when the training happens</span></div></div>`);
+  const cur=ui.draft.training;
+  const body=cur?`<section class="panel"><div class="phead">${cur.id?esc(cur.num):'New action'}</div><div class="pbody"><div class="form">
+    ${fld2('training','Number','num',cur.num)}${fld2('training','Due','due',cur.due,{type:'date'})}
+    ${fld2('training','The need','need',cur.need,{area:1,full:1,req:1})}
+    ${fld2('training','Where the need came from','source',cur.source,{opts:TRAIN_SOURCES})}
+    ${fld2('training','Who it is for','emp',cur.emp,{opts:(DB.employees||[]).map(e=>[e.id,e.name]),blank:1})}
+    ${fld2('training','Or the role','role',cur.role,{opts:DB.roles,blank:1})}
+    ${fld2('training','What is done about it','action',cur.action,{area:1,full:1,req:1})}
+    ${fld2('training','Completed on','doneOn',cur.doneOn,{type:'date'})}
+    ${fld2('training','Effect evaluated on','evalDate',cur.evalDate,{type:'date'})}
+    ${fld2('training','Evaluated by','evalBy',cur.evalBy,empPick())}
+    ${fld2('training','What the evaluation found','evalResult',cur.evalResult,{area:1,full:1})}
+    </div>
+    <div class="btns" style="margin-top:10px"><button class="btn" data-act="train-save">Save</button>
+      ${cur.id?'<button class="btn sec" data-act="train-eval">Record the evaluation</button><button class="btn del" data-act="train-del">Delete</button>':''}</div>
+    <div class="note" style="margin-top:6px">${String(cur.evalDate||'').trim()?'Evaluated on '+fmtD(cur.evalDate)+'. This action is closed.':(String(cur.doneOn||'').trim()?'The training is done. It stays open until somebody looks at the work and records what the evaluation found.':'Not done yet.')}</div>
+    </div></section>`:panel('Action','<div class="empty">Select an action, or press + New action</div>');
+  return `<section class="panel"><div class="phead">Training</div><div class="pbody">${kpis}
+    <div class="note">7.2.2 asks for training planned from a need, with a date, and then evaluated for its effect. An action here is not finished when the training happens: it is finished when the evaluation is recorded, and the count above says how many are waiting for exactly that.</div></div></section>
+    <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+}
 function viewPeople(){
   const dsub=docSub('People')||'People';
-  const dtabs=`<div class="tabs">${['People','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['People','Competence','Training plan','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(dsub==='Documents')return dtabs+deptDocs('People');
+  if(dsub==='Competence')return dtabs+compBox();
+  if(dsub==='Training plan')return dtabs+trainBox();
   const sel=ui.sel.people,cur=ui.draft.people;
   const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
     {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
+    {k:'contract',label:'Contract',get:e=>e.contract||'Direct'},
+    {k:'comp',label:'Competence',html:e=>{const g=empGaps(e).length;return g?`<span class="tag t-SHORT">${g} to close</span>`:'<span class="tag t-OK">complete</span>'}},
     {k:'start',label:'Start Date',fmt:fmtD},
     ];
   const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${DB.employees.length} people · click a row to edit</span></div></div>`);
@@ -2984,6 +3208,7 @@ function viewPeople(){
       ${fld('Employee Name','name',cur.name,{req:1,full:1})}
       ${fld('Role','role',cur.role,{opts:DB.roles,blank:1,add:addListButton('roles','role')})}${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1,add:`<button type="button" class="addbtn" data-addwc="1" data-addtarget="wc" title="Add a new work center">+</button>`})}
       ${fld('Start Date','start',cur.start,{type:'date'})}
+      ${fld('Contract','contract',cur.contract,{opts:CONTRACT_TYPES})}
       ${fld('Phone','phone',cur.phone)}
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div></div></section>`
     :panel('Employee Details','<div class="empty">Select a person, or press + New Employee under the list</div>');
@@ -5557,6 +5782,9 @@ function onClick(e){
     if(w)w.document.write('<title>Invoice '+(r.invoiceNo||r.num)+'</title><body style="margin:0;background:#111"><img src="'+r.img+'" style="max-width:100%"></body>');
     return}
   if(d.clr){ui.q[d.clr]='';render();return}
+  if(d.row&&/^compemps\|/.test(d.row)){ui.sel.compEmp=d.row.split('|')[1];ui.assessDraft=null;render();return}
+  if(d.row&&/^comps\|/.test(d.row)){const cid=d.row.split('|')[1];ui.sel.comps=cid;ui.draft.comp=JSON.parse(JSON.stringify(compById(cid)||{}));render();return}
+  if(d.row&&/^training\|/.test(d.row)){const t=byId(DB.training||[],d.row.split('|')[1]);if(t){ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()}return}
   if(d.row&&/^cps\|/.test(d.row)){const rid=d.row.split('|')[1];guardThen(()=>{const pl=byId(DB.controlPlans||[],rid);if(!pl)return;ui.sel.cp=rid;ui.draft.cp=JSON.parse(JSON.stringify(pl));render()});return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){const it=PR();if(!it)return;const b=it.bom[+d.bomdel];if(!b)return;const snap=snapDB();
@@ -6124,6 +6352,49 @@ function onClick(e){
     if(ui.sel[k]==='new'){r.id=uid(k==='qmsTests'?'q':'n');DB[k].push(r);ui.sel[k]=r.id}
     else DB[k][DB[k].findIndex(x=>x.id===r.id)]=r;
     ui.draft[k]=JSON.parse(JSON.stringify(r));save();render();toast('Saved')}
+  else if(a==='comp-new'){ui.sel.comps='new';ui.draft.comp={id:'',code:nextCompCode(),name:'',kind:'Competence',method:'Assessment',months:12,evidence:'',notes:''};render()}
+  else if(a==='comp-save'){const c=ui.draft.comp;if(!c)return;
+    if(!String(c.name||'').trim()){toast('Name the competence');return}
+    if(!String(c.code||'').trim())c.code=nextCompCode();
+    DB.competences=DB.competences||[];
+    if(!c.id||ui.sel.comps==='new'){c.id=uid('c');DB.competences.push(c);ui.sel.comps=c.id}
+    else DB.competences[DB.competences.findIndex(x=>x.id===c.id)]=c;
+    ui.draft.comp=JSON.parse(JSON.stringify(c));save();render();toast('Competence saved')}
+  else if(a==='comp-del'){const c=ui.draft.comp;if(!c||!c.id)return;const snap=snapDB();
+    const used=(DB.roleComp||[]).filter(r=>r.comp===c.id).length+(DB.assess||[]).filter(x=>x.comp===c.id).length;
+    if(used){popup('Still in use','"'+c.name+'" is required by '+used+' record'+(used===1?'':'s')+' (a role, an assessment, or both). Remove those first.');return}
+    ask('Delete this competence?',c.name+' comes off the list.','Delete it',()=>{
+      DB.competences=(DB.competences||[]).filter(x=>x.id!==c.id);ui.sel.comps=null;ui.draft.comp=null;save();render();undoBar('Competence deleted',snap)},{cancel:'Keep it'})}
+  else if(a==='rolecomp-add'){const role=(($('#rcrole')||{}).value||''),comp=(($('#rccomp')||{}).value||'');
+    if(!role||!comp){toast('Choose the role and the competence');return}
+    DB.roleComp=DB.roleComp||[];
+    if(DB.roleComp.some(r=>rkey(r.role)===rkey(role)&&r.comp===comp)){toast('That role already holds it');return}
+    DB.roleComp.push({id:uid('rc'),role,comp});save();render();toast('Added to '+role)}
+  else if(a==='rolecomp-del'){const r=byId(DB.roleComp||[],d.rc);if(!r)return;DB.roleComp=DB.roleComp.filter(x=>x.id!==r.id);save();render()}
+  else if(a==='assess-new'){ui.assessDraft={id:'',emp:ui.sel.compEmp,comp:d.comp,date:today(),assessor:'',result:ASSESS_RESULTS[0],expiry:'',evidence:''};render()}
+  else if(a==='assess-cancel'){ui.assessDraft=null;render()}
+  else if(a==='assess-save'){const x=ui.assessDraft;if(!x)return;
+    if(!String(x.date||'').trim()){toast('Give the date the assessment was made');return}
+    DB.assess=DB.assess||[];
+    if(!x.id){x.id=uid('as');DB.assess.push(x)}else DB.assess[DB.assess.findIndex(y=>y.id===x.id)]=x;
+    save();ui.assessDraft=null;render();toast('Assessment recorded')}
+  else if(a==='train-new'){ui.sel.training='new';ui.draft.training={id:'',num:nextTrainNum(),need:'',source:TRAIN_SOURCES[0],emp:'',role:'',action:'',due:'',doneOn:'',evalDate:'',evalBy:'',evalResult:'',notes:''};render()}
+  else if(a==='train-save'){const t=ui.draft.training;if(!t)return;
+    if(!String(t.need||'').trim()){toast('Write the need');return}
+    if(!String(t.action||'').trim()){toast('Write what is done about it');return}
+    if(!String(t.num||'').trim())t.num=nextTrainNum();
+    DB.training=DB.training||[];
+    if(!t.id||ui.sel.training==='new'){t.id=uid('tr');DB.training.push(t);ui.sel.training=t.id}
+    else DB.training[DB.training.findIndex(x=>x.id===t.id)]=t;
+    ui.draft.training=JSON.parse(JSON.stringify(t));save();render();toast('Action saved')}
+  else if(a==='train-eval'){const t=ui.draft.training;if(!t||!t.id)return;
+    if(!String(t.doneOn||'').trim()){popup('Not yet','Record the date the training was completed first. The evaluation follows it.');return}
+    if(!String(t.evalDate||'').trim()){popup('Not yet','Fill the evaluation date, who evaluated it and what was found, then press this again.');return}
+    DB.training[DB.training.findIndex(x=>x.id===t.id)]=JSON.parse(JSON.stringify(t));
+    save();render();toast('Evaluation recorded: the action is closed')}
+  else if(a==='train-del'){const t=ui.draft.training;if(!t||!t.id)return;const snap=snapDB();
+    ask('Delete this action?',t.num+' comes off the training plan.','Delete it',()=>{
+      DB.training=(DB.training||[]).filter(x=>x.id!==t.id);ui.sel.training=null;ui.draft.training=null;save();render();undoBar('Training action deleted',snap)},{cancel:'Keep it'})}
   else if(a==='cp-new'){ui.sel.cp='new';const c=cpBlank();c.rows=cpBuildRows(c.yarn,c.colour);ui.draft.cp=c;render()}
   else if(a==='cp-rebuild'){const c=ui.draft.cp;if(!c)return;
     ask('Build the rows again?','The rows are replaced by a fresh set built from the route, the customer specifications and the colour recipe. Anything typed into the rows now is lost; the header stays.','Build them',()=>{
@@ -6287,6 +6558,7 @@ document.addEventListener('input',e=>{
   /* Typing in the new-colour form counts as unsaved work, so leaving it asks
      before the typing is lost. */
   if(t&&t.id&&/^c-/.test(t.id)&&ui.cnew){ui.cnewTyped=true;markDirty()}
+  if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=ui.draft[kf[0]];if(o){o[kf[1]]=t.value;markDirty();if(kf[1]==='kind'||kf[1]==='result')render()}return}
   if(d.ncf!==undefined){const r=ncrDraft();if(r){const f=String(d.ncf).split('.');if(f[1]){r[f[0]]=r[f[0]]||{};r[f[0]][f[1]]=t.value}else r[f[0]]=t.value}markDirty();return}
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
   if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
@@ -6318,6 +6590,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
+  if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=ui.draft[kf[0]];if(o){o[kf[1]]=e.target.value;markDirty();if(kf[1]==='kind'||kf[1]==='result')render()}return}
   if(d.ncc!==undefined){const r=ncrDraft();if(r){const f=String(d.ncc).split('.');if(f[1]){r[f[0]]=r[f[0]]||{};r[f[0]][f[1]]=!!e.target.checked}else r[f[0]]=!!e.target.checked}markDirty();return}
   if(d.audc!==undefined){const a=ui.draft.auditors;if(a){a.comp=a.comp||{};a.comp[d.audc]=!!e.target.checked;render()}return}
   if(d.docf!==undefined){if(ui.docDraft)ui.docDraft[d.docf]=e.target.value;return}
