@@ -1166,6 +1166,8 @@ function migrateCompetence(){
   if(!Array.isArray(DB.objectives))DB.objectives=[];
   if(!Array.isArray(DB.objActuals))DB.objActuals=[];
   if(!Array.isArray(DB.reviews))DB.reviews=[];
+  if(!Array.isArray(DB.instruments))DB.instruments=[];
+  if(!Array.isArray(DB.calibrations))DB.calibrations=[];
   DB.settings=DB.settings||{};
   if(DB.settings.compRev>=1)return false;
   DB.settings.compRev=1;
@@ -3305,6 +3307,8 @@ function indicators(period){
     {k:'cp',label:'Control plans approved',value:cps.length?cpOk+' of '+cps.length:'no plan yet',note:cps.length-cpOk+' still a draft',warn:cps.length>0&&cpOk<cps.length},
     {k:'audit',label:'Audits run this year',value:audits.length,note:findings+' findings raised · '+fOpen+' still open',warn:fOpen>0},
     {k:'scrap',label:'Product scrapped, reworked or regraded',value:scrapQty?qtyFmt(scrapQty):'0',note:scrap.length+' nonconformities with a quantity'},
+    {k:'cal',label:'Instruments in calibration',value:(DB.instruments||[]).length?((DB.instruments||[]).filter(i=>calState(i.id).state==='valid'||calState(i.id).state==='due').length+' of '+(DB.instruments||[]).length):'no instrument yet',
+      note:(DB.instruments||[]).filter(i=>calState(i.id).state==='overdue').length+' overdue',warn:(DB.instruments||[]).some(i=>calState(i.id).state==='overdue')},
     {k:'po',label:'Purchase orders past their due date',value:poLate,note:pos.length+' purchase orders in the app',warn:poLate>0}
   ];
   return rows;
@@ -3492,7 +3496,7 @@ function indBox(){
     <div class="toolbar"><span class="lbl">Month</span><button class="btn sec" data-rmonth="-1">◀</button><b>${esc(monthLabel(period))}</b><button class="btn sec" data-rmonth="1">▶</button></div>
     <div class="scroll"><table><thead><tr><th>Indicator</th><th class="num">This month</th><th>What it says</th></tr></thead><tbody>${tableRows}</tbody></table></div>
     <div class="note" style="margin-top:8px">Every figure is read from the records as the screen draws: tests and their results, nonconformities and their dates, delivery notes against the order due date, competence coverage, training, control plans, audits and purchase orders. ${objs.length?('Objectives met this month: '+met+' of '+objs.length+'.'):'No objective is set yet: Reports &gt; Objectives.'}</div>
-    <div class="note">Calibration on time joins this list with the instrument register, in the next slice.</div>
+    <div class="note">Calibration on time is read from the instrument register, QMS &gt; Instruments.</div>
   </div></section>`;
 }
 /* ---------- Reports ---------- */
@@ -4106,6 +4110,11 @@ function purchaseOrdersBox(){
    comes out of a failed test or a customer complaint. */
 const QTEST_KINDS=['Incoming yarn','Dye lot','Final yarn','Customer return'];
 const QTEST_RESULTS=['Pass','Hold','Fail'];
+/* IATF 16949 7.1.5.2.1 with SI 10 and ISO 10017 7.1.5.1: a measurement is only
+   evidence when it names the instrument, the method, the sample size and the lot,
+   and when the instrument's own calibration was in date. A role is not a person,
+   so the operator is a name. */
+const CAL_RESULTS=['Pass','Adjusted and passed','Fail'];
 const NC_SOURCES=['Incoming','Dyeing','Lab','Winding','Packing','Customer','Internal audit','Supplier audit'];
 const NC_SEVERITY=['Minor','Major','Critical'];
 const NC_STATUS=['Open','Under review','Closed'];
@@ -4257,6 +4266,31 @@ function ncrButtons(r,sel,delAct){
     ${sel==='new'?'':`<button class="btn del" data-act="${delAct}">Delete</button>`}</div>
     <div class="note" style="margin-top:6px">${ncrCloseNote(r)}</div>`;
 }
+/* The measurements behind a test, and the state of the instrument they were
+   taken on. A test with rows computes its own result; a test without rows keeps
+   the result somebody chose. */
+function testEvidenceBlock(t){
+  if(!t)return '';
+  const rows=t.measurements||[];
+  const ins=t.instrument?instById(t.instrument):null;
+  const st=ins?calState(ins.id):null;
+  const insLine=ins
+    ? `<div class="note">Instrument: <b>${esc(ins.code+' · '+ins.name)}</b> · ${calTag(ins.id)}${st&&st.next?' (next '+esc(fmtD(st.next))+')':''}${st&&st.state==='overdue'?' · <b>a measurement taken on it now cannot be relied on until it is calibrated</b>':''}</div>`
+    : `<div class="note">No instrument named. A measurement without its instrument is a number without evidence.</div>`;
+  const calc=testResultOf(t);
+  return `<div class="h2" style="margin-top:12px">Measurements (${rows.length})${rows.length?' · result '+esc(calc):''}</div>
+    <div class="scroll"><table><thead><tr><th>Property</th><th>Measured</th><th>Lower limit</th><th>Upper limit</th><th>Unit</th><th>Result</th><th></th></tr></thead><tbody>
+    ${rows.map((r,i)=>`<tr><td><input data-tm="${i}|property" value="${esc(r.property||'')}" style="width:130px"></td>
+      <td><input data-tm="${i}|measured" value="${esc(r.measured||'')}" style="width:80px"></td>
+      <td><input data-tm="${i}|lower" value="${esc(r.lower||'')}" style="width:70px"></td>
+      <td><input data-tm="${i}|upper" value="${esc(r.upper||'')}" style="width:70px"></td>
+      <td><input data-tm="${i}|unit" value="${esc(r.unit||'')}" style="width:55px"></td>
+      <td>${(function(){const x=measResult(r);return x==='pass'?'<span class="tag t-OK">Pass</span>':x==='fail'?'<span class="tag t-SHORT">Fail</span>':x==='recorded'?'<span class="tag t-MADE">recorded</span>':'<span class="note">not measured</span>'})()}</td>
+      <td class="acts"><button class="clr" data-act="tm-del" data-i="${i}">✕</button></td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;padding:10px">No measurement yet. Add one for each property the test checks, and the result is computed instead of chosen.</td></tr>'}
+    </tbody></table></div>
+    <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="tm-add">+ Measurement</button></div>
+    ${insLine}`;
+}
 /* The link back to the test a non-conformity came from, and the one press that
    raises it when a test fails. */
 function testNcrBlock(t,sel){
@@ -4266,6 +4300,118 @@ function testNcrBlock(t,sel){
   if(t.result!=='Fail')return '';
   return `<div class="note" style="margin-top:8px">This test failed and no non-conformity is raised against it yet.</div>
     <div class="btns" style="margin-top:6px"><button class="btn" data-act="ncr-from-test">Raise non-conformity from this test</button></div>`;
+}
+/* ================= Instruments and calibration =================
+   7.1.5.2.1 and SI 10: the register holds the instrument, its range and
+   resolution, the method it is used for, its calibration interval, the last
+   calibration and the next due date, the certificate, the laboratory and whether
+   that laboratory is accredited. Each calibration is its own record, so the
+   history is kept rather than overwritten.
+   A test names its instrument, and the app says on the test whether that
+   instrument was in calibration on the day. That is the difference between a
+   measurement and a number. */
+const CAL_WARN_DAYS=30;
+function nextInsCode(){
+  const nums=(DB.instruments||[]).map(i=>/^INS-(\d+)$/.exec(String(i.code||''))).filter(Boolean).map(m=>+m[1]);
+  return 'INS-'+String((nums.length?Math.max.apply(null,nums):0)+1).padStart(2,'0');
+}
+function instById(id){return byId(DB.instruments||[],id)}
+function instName(id){const i=instById(id);return i?i.name:''}
+function calRecords(inst){return (DB.calibrations||[]).filter(c=>c.inst===inst).sort((a,b)=>String(b.date).localeCompare(String(a.date)))}
+function calLast(inst){return calRecords(inst)[0]||null}
+function calNextOf(inst){
+  const i=instById(inst);
+  const last=calLast(inst);
+  if(last&&String(last.nextDue||'').trim())return last.nextDue;
+  const base=(last&&last.date)||(i&&i.lastCal)||'';
+  const m=num(i&&i.intervalMonths);
+  if(!base||!m)return '';
+  const d=new Date(String(base)+'T00:00:00');d.setMonth(d.getMonth()+m);return ymd(d);
+}
+function calState(inst){
+  const next=calNextOf(inst);
+  if(!next)return {state:'none',next:''};
+  if(String(next)<today())return {state:'overdue',next};
+  const soon=new Date(today()+'T00:00:00');soon.setDate(soon.getDate()+CAL_WARN_DAYS);
+  if(String(next)<=ymd(soon))return {state:'due',next};
+  return {state:'valid',next};
+}
+function calTag(inst){
+  const st=calState(inst);
+  const cls=st.state==='valid'?'OK':(st.state==='overdue'?'SHORT':'EXPIRING');
+  const txt=st.state==='valid'?'in calibration':(st.state==='due'?'due '+fmtD(st.next):(st.state==='overdue'?'calibration overdue':'never calibrated'));
+  return `<span class="tag t-${cls}">${esc(txt)}</span>`;
+}
+/* A measurement row passes inside its limits, and "min" or "max" in the lower or
+   upper box makes it one-sided. No limits means it is recorded, not judged. */
+function measResult(r){
+  const m=String((r||{}).measured||'').trim();
+  if(!m)return '';
+  const v=num(m);
+  const lo=String((r||{}).lower||'').trim(), hi=String((r||{}).upper||'').trim();
+  if(!lo&&!hi)return 'recorded';
+  if(lo&&v<num(lo))return 'fail';
+  if(hi&&v>num(hi))return 'fail';
+  return 'pass';
+}
+function testResultOf(t){
+  const rows=(t&&t.measurements)||[];
+  if(!rows.length)return t&&t.result?t.result:'';
+  const res=rows.map(measResult);
+  if(res.some(x=>x==='fail'))return 'Fail';
+  if(res.every(x=>x==='pass'||x==='recorded'))return 'Pass';
+  return 'Hold';
+}
+function instBox(){
+  const list=DB.instruments||[];
+  const over=list.filter(i=>calState(i.id).state==='overdue').length;
+  const due=list.filter(i=>calState(i.id).state==='due').length;
+  const month=today().slice(0,7);
+  const tests=(DB.qmsTests||[]).filter(t=>String(t.date||'').slice(0,7)===month);
+  const noIns=tests.filter(t=>!String(t.instrument||'').trim()).length;
+  const kpis=`<div class="kpis" style="margin-bottom:8px">
+    <div class="kpi"><b>${list.length}</b><span>Instruments</span></div>
+    <div class="kpi"${over?' style="border-color:#a1271e"':''}><b>${over}</b><span>Calibration overdue</span></div>
+    <div class="kpi"><b>${due}</b><span>Due within ${CAL_WARN_DAYS} days</span></div>
+    <div class="kpi"><b>${noIns}</b><span>Tests this month with no instrument named</span></div></div>`;
+  const cols=[{k:'code',label:'Code'},{k:'name',label:'Instrument'},{k:'range',label:'Range'},
+    {k:'method',label:'Used for'},{k:'intervalMonths',label:'Interval (months)',num:1},
+    {k:'next',label:'Next calibration',get:i=>{const n=calNextOf(i.id);return n?fmtD(n):''}},
+    {k:'state',label:'Calibration',html:i=>calTag(i.id)}];
+  const left=panel('Instruments',`<div class="pbody tight">${table('instruments',cols,list)}
+    <div class="toolbar"><button class="btn" data-act="ins-new">+ New instrument</button><span class="note">${list.length} instruments · a test that names an instrument carries its calibration state</span></div></div>`);
+  const cur=ui.draft.inst;
+  let body=panel('Instrument','<div class="empty">Select an instrument, or press + New instrument</div>');
+  if(cur){
+    const recs=calRecords(cur.id);
+    body=`<section class="panel"><div class="phead">${esc(cur.code||'')} · ${esc(cur.name||'')}</div><div class="pbody"><div class="form">
+      ${fld2('inst','Code','code',cur.code)}${fld2('inst','Name','name',cur.name,{req:1})}
+      ${fld2('inst','Model','model',cur.model)}${fld2('inst','Serial number','serial',cur.serial)}
+      ${fld2('inst','Location','location',cur.location)}${fld2('inst','Used for','method',cur.method)}
+      ${fld2('inst','Range','range',cur.range)}${fld2('inst','Resolution','resolution',cur.resolution)}
+      ${fld2('inst','Calibration interval (months)','intervalMonths',cur.intervalMonths,{type:'number'})}
+      ${fld2('inst','Notes','notes',cur.notes,{area:1,full:1})}
+      </div>
+      <div class="h2" style="margin-top:12px">Calibration records (${recs.length})</div>
+      <div class="scroll"><table><thead><tr><th>Date</th><th>Next due</th><th>Result</th><th>Certificate</th><th>Laboratory</th><th>Accredited</th><th>By</th></tr></thead><tbody>
+      ${recs.map(c=>`<tr><td>${esc(fmtD(c.date))}</td><td>${esc(c.nextDue?fmtD(c.nextDue):'')}</td><td>${esc(c.result||'')}</td><td>${esc(c.certificate||'')}</td><td>${esc(c.lab||'')}</td><td>${c.accredited?'yes':''}</td><td>${esc(c.by||'')}</td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;padding:10px">No calibration recorded yet</td></tr>'}
+      </tbody></table></div>
+      ${ui.calDraft?`<div class="h2" style="margin-top:12px">Record a calibration</div><div class="form">
+        ${fld2('calDraft','Calibrated on','date',ui.calDraft.date,{type:'date'})}${fld2('calDraft','Next due','nextDue',ui.calDraft.nextDue,{type:'date'})}
+        ${fld2('calDraft','Result','result',ui.calDraft.result,{opts:CAL_RESULTS})}${fld2('calDraft','Certificate','certificate',ui.calDraft.certificate)}
+        ${fld2('calDraft','Laboratory','lab',ui.calDraft.lab)}${fld2('calDraft','Accredited laboratory','accredited',ui.calDraft.accredited,{opts:[['yes','yes'],['no','no']]})}
+        ${fld2('calDraft','Calibrated by','by',ui.calDraft.by,empPick())}
+        ${fld2('calDraft','Notes','notes',ui.calDraft.notes,{area:1,full:1})}
+      </div><div class="btns" style="margin-top:8px"><button class="btn" data-act="cal-save">Save the calibration</button><button class="btn sec" data-act="cal-cancel">Cancel</button></div>
+      <div class="note">The next due date is what the certificate says. Leave it empty and it is counted from the date plus the instrument's interval.</div>`:''}
+      <div class="btns" style="margin-top:10px"><button class="btn" data-act="ins-save">Save</button>
+        ${cur.id?'<button class="btn sec" data-act="cal-new">Record a calibration</button><button class="btn del" data-act="ins-del">Delete</button>':''}</div>
+      <div class="note" style="margin-top:6px">${cur.id?(calState(cur.id).next?('Next calibration '+fmtD(calState(cur.id).next)+' · '+calTag(cur.id)):'No calibration recorded: this instrument cannot evidence a measurement yet.'):'Save the instrument first.'}</div>
+    </div></section>`;
+  }
+  return `<section class="panel"><div class="phead">Instruments and calibration</div><div class="pbody">${kpis}
+    <div class="note">7.1.5.2.1 with SI 10 asks for the instrument, its range and resolution, the method, the calibration interval and the laboratory. Each calibration is kept as its own record, and the app works out the next due date and whether it is overdue, so a measurement can say whether the instrument was in calibration on the day it was taken.</div></div></section>
+    <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 /* ================= Control plan =================
    IATF 16949 8.5.1.1 and Annex A.2 with SI 25: the plan is a record, not a form
@@ -4482,9 +4628,10 @@ function viewQMS(){
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Tests','Non-conformities','Control plans','Traceability','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Tests','Non-conformities','Control plans','Instruments','Traceability','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('QMS');
   if(tab==='Control plans')return tabs+cpBox();
+  if(tab==='Instruments')return tabs+instBox();
   if(tab==='Traceability')return `<section class="panel"><div class="phead">Traceability</div><div class="pbody"><div class="note">A complaint arrives about a cone. Follow the delivery note back to the batch, the work order, the material issued to it and the supplier's invoice. Or start from a supplier's invoice and see every customer who received product made with it.</div></div></section>${tabs}${traceView()}`;
   const cols=isT
     ? [{k:'date',label:'Date',fmt:fmtD},{k:'kind',label:'Test'},{k:'ref',label:'Reference'},{k:'checks',label:'What was checked'},{k:'ptype',label:'Yarn'},{k:'shade',label:'Colour'},
@@ -4502,8 +4649,13 @@ function viewQMS(){
       ${fld('Reference','ref',cur.ref)}${fld('Colour','shade',cur.shade,{opts:shadesList(),blank:1})}
       ${fld('Yarn','ptype',cur.ptype,{opts:DB.productTypes,blank:1})}
       ${fld('What was checked','checks',cur.checks,{area:1,full:1})}
-      ${fld('Result','result',cur.result,{opts:QTEST_RESULTS})}${fld('Checked by','by',cur.by,{opts:DB.roles,blank:1})}
+      ${fld('Lot / batch','lot',cur.lot)}${fld('Sample size','sampleSize',cur.sampleSize)}
+      ${fld('Instrument','instrument',cur.instrument,{opts:(DB.instruments||[]).map(i=>[i.id,i.code+' · '+i.name]),blank:1})}
+      ${fld('Method','method',cur.method)}
+      ${fld('Operator','operator',cur.operator,empPick())}${fld('Checked by (role)','by',cur.by,{opts:DB.roles,blank:1})}
+      ${fld('Result','result',cur.result,{opts:QTEST_RESULTS})}
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+      ${testEvidenceBlock(cur)}
       ${testNcrBlock(cur,sel)}
       <div class="btns"><button class="btn" data-act="qms-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
       :panel('Test','<div class="empty">Select a test or press New</div>');
@@ -6076,6 +6228,7 @@ function onClick(e){
     if(w)w.document.write('<title>Invoice '+(r.invoiceNo||r.num)+'</title><body style="margin:0;background:#111"><img src="'+r.img+'" style="max-width:100%"></body>');
     return}
   if(d.clr){ui.q[d.clr]='';render();return}
+  if(d.row&&/^instruments\|/.test(d.row)){const i=instById(d.row.split('|')[1]);if(i){ui.sel.insts=i.id;ui.draft.inst=JSON.parse(JSON.stringify(i));ui.calDraft=null;render()}return}
   if(d.row&&/^objs\|/.test(d.row)){const o=byId(DB.objectives||[],d.row.split('|')[1]);if(o){ui.sel.objs=o.id;ui.draft.obj=JSON.parse(JSON.stringify(o));render()}return}
   if(d.row&&/^reviews\|/.test(d.row)){const r=byId(DB.reviews||[],d.row.split('|')[1]);if(r){ui.sel.reviews=r.id;ui.draft.review=JSON.parse(JSON.stringify(r));render()}return}
   if(d.row&&/^compemps\|/.test(d.row)){ui.sel.compEmp=d.row.split('|')[1];ui.assessDraft=null;render();return}
@@ -6629,11 +6782,16 @@ function onClick(e){
   else if(a==='qms-new'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs';
     ui.sel[k]='new';
     ui.draft[k]=(k==='qmsTests')
-      ?{id:'',date:today(),kind:QTEST_KINDS[0],ref:'',ptype:(DB.productTypes||[])[0]||'',shade:'',checks:'',result:'Pass',by:'',notes:''}
+      ?{id:'',date:today(),kind:QTEST_KINDS[0],ref:'',ptype:(DB.productTypes||[])[0]||'',shade:'',checks:'',result:'Pass',by:'',notes:'',
+        lot:'',sampleSize:'',instrument:'',method:'',operator:'',measurements:[]}
       :blankNCR();
     render()}
   else if(a==='qms-save'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
     if(!r.date){toast('A date is required');return}
+    if(k==='qmsTests'){
+      if((r.measurements||[]).length)r.result=testResultOf(r);
+      if(r.instrument){const st=calState(r.instrument);r.calAtTest=st.state;r.calNext=r.instrument?calNextOf(r.instrument):''}
+    }
     if(k==='qmsTests'&&!r.shade){toast('Choose the colour this test was made on');return}
     if(k==='qmsTests'&&r.shade&&!(DB.colours||[]).some(c=>rkey(c)===rkey(r.shade))){toast('That colour is not in the colour list. Add it under Products first.');return}
     if(k==='ncrs'){
@@ -6727,6 +6885,33 @@ function onClick(e){
   else if(a==='train-del'){const t=ui.draft.training;if(!t||!t.id)return;const snap=snapDB();
     ask('Delete this action?',t.num+' comes off the training plan.','Delete it',()=>{
       DB.training=(DB.training||[]).filter(x=>x.id!==t.id);ui.sel.training=null;ui.draft.training=null;save();render();undoBar('Training action deleted',snap)},{cancel:'Keep it'})}
+  else if(a==='ins-new'){ui.sel.insts='new';ui.calDraft=null;ui.draft.inst={id:'',code:nextInsCode(),name:'',model:'',serial:'',location:'',method:'',range:'',resolution:'',intervalMonths:12,notes:''};render()}
+  else if(a==='ins-save'){const i=ui.draft.inst;if(!i)return;
+    if(!String(i.name||'').trim()){toast('Name the instrument');return}
+    if(!String(i.code||'').trim())i.code=nextInsCode();
+    DB.instruments=DB.instruments||[];
+    if(!i.id||ui.sel.insts==='new'){i.id=uid('ins');DB.instruments.push(JSON.parse(JSON.stringify(i)));ui.sel.insts=i.id}
+    else{const k=DB.instruments.findIndex(x=>x.id===i.id);if(k>=0)DB.instruments[k]=JSON.parse(JSON.stringify(i))}
+    clearDirty();save();render();toast('Instrument saved')}
+  else if(a==='ins-del'){const i=ui.draft.inst;if(!i||!i.id)return;const snap=snapDB();
+    const used=(DB.qmsTests||[]).filter(t=>t.instrument===i.id).length;
+    if(used){popup('Still in use','This instrument is named on '+used+' test'+(used===1?'':'s')+'. A record of a measurement keeps its instrument, so it cannot be removed.');return}
+    ask('Delete this instrument?',i.name+' comes off the register with its calibration records.','Delete it',()=>{
+      DB.instruments=(DB.instruments||[]).filter(x=>x.id!==i.id);DB.calibrations=(DB.calibrations||[]).filter(c=>c.inst!==i.id);
+      ui.sel.insts=null;ui.draft.inst=null;save();render();undoBar('Instrument deleted',snap)},{cancel:'Keep it'})}
+  else if(a==='cal-new'){const i=ui.draft.inst;if(!i||!i.id)return;
+    ui.calDraft={id:'',inst:i.id,date:today(),nextDue:'',result:CAL_RESULTS[0],certificate:'',lab:'',accredited:'yes',by:'',notes:''};render()}
+  else if(a==='cal-cancel'){ui.calDraft=null;render()}
+  else if(a==='cal-save'){const c=ui.calDraft;if(!c)return;
+    if(!String(c.date||'').trim()){toast('Give the date of the calibration');return}
+    DB.calibrations=DB.calibrations||[];
+    if(!c.nextDue){const i=instById(c.inst);const m=num(i&&i.intervalMonths);
+      if(m){const d=new Date(String(c.date)+'T00:00:00');d.setMonth(d.getMonth()+m);c.nextDue=ymd(d)}}
+    DB.calibrations.push(c);
+    const i=instById(c.inst);if(i){i.lastCal=c.date;save()}
+    save();ui.calDraft=null;render();toast('Calibration recorded'+(c.nextDue?', next due '+fmtD(c.nextDue):''))}
+  else if(a==='tm-add'){const t=ui.draft.qmsTests;if(!t)return;t.measurements=t.measurements||[];t.measurements.push({property:'',measured:'',lower:'',upper:'',unit:''});markDirty();render()}
+  else if(a==='tm-del'){const t=ui.draft.qmsTests;if(!t||!t.measurements||!t.measurements[+d.i])return;t.measurements.splice(+d.i,1);markDirty();render()}
   else if(a==='cp-new'){ui.sel.cp='new';const c=cpBlank();c.rows=cpBuildRows(c.yarn,c.colour);ui.draft.cp=c;render()}
   else if(a==='cp-rebuild'){const c=ui.draft.cp;if(!c)return;
     ask('Build the rows again?','The rows are replaced by a fresh set built from the route, the customer specifications and the colour recipe. Anything typed into the rows now is lost; the header stays.','Build them',()=>{
@@ -6891,6 +7076,7 @@ document.addEventListener('input',e=>{
      before the typing is lost. */
   if(t&&t.id&&/^c-/.test(t.id)&&ui.cnew){ui.cnewTyped=true;markDirty()}
   if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=ui.draft[kf[0]];if(o){o[kf[1]]=t.value;markDirty();if(kf[1]==='kind'||kf[1]==='result'||kf[1]==='ind'||kf[1]==='direction')render()}return}
+  if(d.tm!==undefined){const t=ui.draft.qmsTests;if(t){const f=String(d.tm).split('|');t.measurements=t.measurements||[];if(t.measurements[+f[0]]){t.measurements[+f[0]][f[1]]=t.value;markDirty();render()}}return}
   if(d.objact!==undefined){const o=ui.draft.obj;if(o&&o.id){DB.objActuals=DB.objActuals||[];
     const p=indMonth(ui.rmonth);const ex=DB.objActuals.find(x=>x.obj===o.id&&String(x.period)===p);
     if(ex)ex.value=t.value;else DB.objActuals.push({id:uid('oa'),obj:o.id,period:p,value:t.value});markDirty()}return}
