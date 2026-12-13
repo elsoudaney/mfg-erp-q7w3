@@ -5350,6 +5350,15 @@ function auditTargets(){
   const rows=[];
   procList().forEach(p=>rows.push({key:p.code,code:p.code,name:p.name,owner:p.owner||'',kind:'QMS process',alias:p.alias||''}));
   (DB.workCenters||[]).forEach(w=>rows.push({key:'wc:'+w.id,code:'PR-P-01',name:w.name,owner:'',kind:'Manufacturing process',wc:w.id}));
+  /* 9.2.2.4: a product audit is its own category, on the product itself. Each
+     finished product the plant makes is a target with its own frequency, so the
+     programme covers the product and not only the processes that make it. */
+  const seen={};
+  (DB.items||[]).filter(x=>x.type==='Finished product').forEach(it=>{
+    const k=rkey(it.ptype)+'|'+rkey(it.shade);
+    if(seen[k])return;seen[k]=1;
+    rows.push({key:'pd:'+k,code:'9.2.2.4',name:[it.ptype,it.shade].filter(Boolean).join(' · ')||it.name,owner:'',kind:'Product'});
+  });
   return rows;
 }
 function auditTargetName(key){
@@ -5452,8 +5461,17 @@ function viewAudits(){
   const left=panel('Audits',`<div class="pbody tight">${table('audits',cols,DB.audits||[])}
     <div class="toolbar"><button class="btn" data-act="audit-new">+ New audit</button><span class="note">${(DB.audits||[]).length} audits · click a row to open it</span></div></div>`);
   const targets=auditTargets();
-  const fRows=(cur&&cur.findings||[]).map((f,i)=>`<tr><td>${esc(f.clause||'')}</td><td>${esc(f.type||'')}</td><td>${esc(f.text||'')}</td><td>${esc(f.action||'')}</td><td>${esc(f.owner||'')}</td><td>${f.due?esc(fmtD(f.due)):''}</td><td>${f.closed?'<span class="tag t-OK">closed</span>':(f.ncr?'<span class="tag t-SHORT">raised</span>':'<span class="note">open</span>')}</td>
-    <td class="acts">${f.ncr?'':`<button class="clr" data-act="audit-finding-ncr" data-fi="${i}" title="Raise a non-conformity from this finding">NC</button>`}<button class="clr" data-act="audit-finding-del" data-fi="${i}" title="Remove">✕</button></td></tr>`).join('');
+  const fRows=(cur&&cur.findings||[]).map((f,i)=>`<tr><td>${esc(f.clause||'')}</td><td>${esc(f.type||'')}</td><td>${esc(f.text||'')}</td><td>${esc(f.action||'')}</td><td>${esc(f.owner||'')}</td><td>${f.due?esc(fmtD(f.due)):''}</td><td>${esc(f.evidence||'')}</td><td>${f.closed?`<span class="tag t-OK">closed ${esc(fmtD(f.closed))}</span>`:(f.ncr?'<span class="tag t-SHORT">raised</span>':'<span class="note">open</span>')}</td>
+    <td class="acts">${f.closed?'':`<button class="clr" data-act="audit-finding-close" data-fi="${i}" title="Close this finding with its verification">close</button>`}${f.ncr?'':`<button class="clr" data-act="audit-finding-ncr" data-fi="${i}" title="Raise a non-conformity from this finding">NC</button>`}<button class="clr" data-act="audit-finding-del" data-fi="${i}" title="Remove">✕</button></td></tr>`).join('');
+  const fc=ui.fCloseDraft;
+  const fCloseForm=(fc&&cur)?`<div class="h2" style="margin-top:10px">Close finding ${fc.fi+1} · verification of effectiveness</div>
+    <div class="form">
+      <div class="fld"><label>Verified on *</label><input data-fc="date" type="date" value="${esc(fc.date||'')}"></div>
+      <div class="fld"><label>Verified by *</label><input data-fc="by" value="${esc(fc.by||'')}" placeholder="who checked it worked"></div>
+      <div class="fld full"><label>Evidence *</label><input data-fc="evidence" value="${esc(fc.evidence||'')}" placeholder="the record that proves it"></div>
+    </div>
+    <div class="btns" style="margin-top:6px"><button class="btn" data-act="audit-finding-closed">Close the finding</button><button class="btn sec" data-act="audit-finding-cancel">Cancel</button></div>
+    <div class="note">ISO 19011 6.7: a finding is closed when somebody has verified that the action worked, not when the action was taken. The date, the person and the evidence are what the audit report has to show.</div>`:'';
   const right=cur?`<section class="panel"><div class="phead">${cur.id?'Audit '+esc(cur.num):'New audit'}</div>
     <div class="toolbar"><button class="btn" data-act="audit-save">Save</button>${cur.id?'<button class="btn del" data-act="audit-del">Delete</button>':''}</div>
     <div class="pbody"><div class="form">
@@ -5464,16 +5482,21 @@ function viewAudits(){
       ${fld('Auditee','auditee',cur.auditee)}
       ${fld('Criteria','criteria',cur.criteria,{full:1})}
       ${fld('Scope','scope',cur.scope,{area:1,full:1})}
+      ${fld('Report issued on','reportDate',cur.reportDate,{type:'date'})}
+      ${fld('Report sent to','reportTo',cur.reportTo)}
+      ${fld('Report summary','reportSummary',cur.reportSummary,{area:1,full:1})}
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+      <div class="note">ISO 19011 6.5 and 9.2.2.1: the results are reported and communicated. The app will not let the status say the report was issued until the report has a date and a summary, and the recipients are named here.</div>
       <div class="h2">Auditor</div>
       <div class="form"><div class="fld"><label>Auditor *</label><select data-f="auditorName">${(DB.auditors||[]).map(x=>`<option value="${esc(x.name)}"${x.name===cur.auditorName?' selected':''}>${esc(x.name)} — ${esc(x.type)}</option>`).join('')||'<option value="">add an auditor first</option>'}</select></div>
         <div class="fld"><label>Qualified as</label><input value="${esc((auditorRecord(cur.auditorName)||{}).type||'not in the register')}" readonly tabindex="-1"></div></div>
       <div class="h2">Findings (${(cur.findings||[]).length})</div>
-      <div class="scroll"><table><thead><tr><th>Clause</th><th>Type</th><th>Finding</th><th>Corrective action</th><th>Owner</th><th>Due</th><th>State</th><th></th></tr></thead>
-      <tbody>${fRows||'<tr><td colspan="8" style="text-align:center;padding:12px">No findings recorded</td></tr>'}
+      <div class="scroll"><table><thead><tr><th>Clause</th><th>Type</th><th>Finding</th><th>Corrective action</th><th>Owner</th><th>Due</th><th>Evidence</th><th>State</th><th></th></tr></thead>
+      <tbody>${fRows||'<tr><td colspan="9" style="text-align:center;padding:12px">No findings recorded</td></tr>'}
       <tr class="addrow"><td><input data-af-clause placeholder="9.2.2" style="width:70px"></td><td><select data-af-type>${FINDING_TYPES.map(t=>`<option>${esc(t)}</option>`).join('')}</select></td>
-        <td><input data-af-text placeholder="What was found"></td><td><input data-af-action placeholder="Corrective action"></td><td><input data-af-owner placeholder="Owner" style="width:90px"></td><td><input data-af-due type="date"></td><td></td>
+        <td><input data-af-text placeholder="What was found"></td><td><input data-af-action placeholder="Corrective action"></td><td><input data-af-owner placeholder="Owner" style="width:90px"></td><td><input data-af-due type="date"></td><td></td><td></td>
         <td class="acts"><button class="btn" data-act="audit-finding-add" title="Add this finding">+</button></td></tr></tbody></table></div>
+      ${fCloseForm}
       <div class="note" style="margin-top:8px">A finding carries its clause and its type (major, minor, observation, opportunity). NC raises a non-conformity from it in the QMS, so the corrective action is followed where every other non-conformity is.</div>
     </div></section>`
     :panel('Audit','<div class="empty">Select an audit, or press + New audit under the list</div>');
@@ -6654,7 +6677,10 @@ function onClick(e){
     const first=(DB.auditors||[])[0];b.auditorName=first?first.name:'';
     b.criteria='IATF 16949:2016, ISO 9001:2015 and the GSD quality manual rev 7';
     ui.draft.audits=b;render()}
-  else if(a==='audit-save'){const au=ui.draft.audits;
+  else if(a==='audit-save'){const _au=ui.draft.audits;
+    if(_au&&/report|closed|done/i.test(String(_au.status||''))&&(!String(_au.reportDate||'').trim()||!String(_au.reportSummary||'').trim())){
+      popup('Not yet','The status cannot say the report was issued until the report has a date and a summary. Fill Report issued on and Report summary, or set the status back.');return}
+    ui.fCloseDraft=null;const au=ui.draft.audits;
     if(!au)return;
     if(!au.date)return toast('Write the audit date');
     if(!au.target)return toast('Choose the process being audited');
@@ -6683,6 +6709,16 @@ function onClick(e){
     au.findings.push({id:uid('f'),clause:g('clause'),type:g('type')||FINDING_TYPES[0],text,action:g('action'),owner:g('owner'),due:g('due'),closed:'',ncr:''});
     if(au.id){DB.audits[DB.audits.findIndex(x=>x.id===au.id)]=JSON.parse(JSON.stringify(au));save()}
     render();toast('Finding added')}
+  else if(a==='audit-finding-close'){const au=ui.draft.audits;const f=au&&(au.findings||[])[+d.fi];if(!f)return;
+    ui.fCloseDraft={fi:+d.fi,date:today(),by:'',evidence:f.evidence||''};render()}
+  else if(a==='audit-finding-cancel'){ui.fCloseDraft=null;render()}
+  else if(a==='audit-finding-closed'){const au=ui.draft.audits,x=ui.fCloseDraft;if(!au||!x)return;
+    const f=(au.findings||[])[x.fi];if(!f)return;
+    if(!String(x.date||'').trim()||!String(x.by||'').trim()||!String(x.evidence||'').trim()){
+      popup('Not yet','A finding closes with its verification: the date it was checked, who checked it, and the evidence that proves the action worked.');return}
+    f.closed=x.date;f.verifiedBy=x.by;f.evidence=x.evidence;
+    if(au.id)DB.audits[DB.audits.findIndex(y=>y.id===au.id)]=JSON.parse(JSON.stringify(au));
+    ui.fCloseDraft=null;save();render();toast('Finding closed on '+fmtD(f.closed))}
   else if(a==='audit-finding-del'){const au=ui.draft.audits;if(!au)return;
     au.findings=(au.findings||[]).filter((f,i)=>i!==+d.fi);
     if(au.id){DB.audits[DB.audits.findIndex(x=>x.id===au.id)]=JSON.parse(JSON.stringify(au));save()}
@@ -7076,6 +7112,7 @@ document.addEventListener('input',e=>{
      before the typing is lost. */
   if(t&&t.id&&/^c-/.test(t.id)&&ui.cnew){ui.cnewTyped=true;markDirty()}
   if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=ui.draft[kf[0]];if(o){o[kf[1]]=t.value;markDirty();if(kf[1]==='kind'||kf[1]==='result'||kf[1]==='ind'||kf[1]==='direction')render()}return}
+  if(d.fc!==undefined){if(ui.fCloseDraft)ui.fCloseDraft[d.fc]=t.value;markDirty();return}
   if(d.tm!==undefined){const t=ui.draft.qmsTests;if(t){const f=String(d.tm).split('|');t.measurements=t.measurements||[];if(t.measurements[+f[0]]){t.measurements[+f[0]][f[1]]=t.value;markDirty();render()}}return}
   if(d.objact!==undefined){const o=ui.draft.obj;if(o&&o.id){DB.objActuals=DB.objActuals||[];
     const p=indMonth(ui.rmonth);const ex=DB.objActuals.find(x=>x.obj===o.id&&String(x.period)===p);
