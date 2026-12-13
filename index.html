@@ -1163,6 +1163,9 @@ function migrateCompetence(){
   if(!Array.isArray(DB.roleComp))DB.roleComp=[];
   if(!Array.isArray(DB.assess))DB.assess=[];
   if(!Array.isArray(DB.training))DB.training=[];
+  if(!Array.isArray(DB.objectives))DB.objectives=[];
+  if(!Array.isArray(DB.objActuals))DB.objActuals=[];
+  if(!Array.isArray(DB.reviews))DB.reviews=[];
   DB.settings=DB.settings||{};
   if(DB.settings.compRev>=1)return false;
   DB.settings.compRev=1;
@@ -3227,11 +3230,279 @@ function viewPeople(){
     </div></section>`:panel('Time Entries','<div class="empty">Select a person first</div>');
   return dtabs+`<div class="peoplegrid"><div class="pg1">${left}</div><div class="pg2">${mid}</div><div class="pg3">${right}</div></div>`;
 }
+/* ================= Indicators, objectives and management review ==========
+   ISO 9001 9.1.3 with IATF 9.1.3.1 asks for analysis at planned intervals;
+   6.2.1 and 6.2.2 ask for objectives with targets, a way to measure them and an
+   action plan behind each one; 9.3.2 with IATF 9.3.2.1 and SI 13 and SI 16 ask
+   for a review that takes a named set of inputs and produces decisions with
+   owners and dates.
+   The indicators here are computed from records the app already holds, so a
+   review input is a figure with a date on it rather than a sentence. Where the
+   app cannot know a figure - the cost of poor quality, the adequacy of
+   resources - the review says where the figure came from instead of leaving a
+   blank that reads like zero.
+   A review cannot be signed until every input either carries its figure or
+   names its outside source, and its actions carry an owner and a date. */
+const OBJ_DIRECTIONS=['at least','at most'];
+const OBJ_FREQ=['Monthly','Quarterly','Annually'];
+const MR_INPUTS=[
+  {k:'prev',label:'Status of the actions from the previous review'},
+  {k:'changes',label:'Changes in external and internal issues'},
+  {k:'customer',label:'Customer satisfaction and feedback'},
+  {k:'objectives',label:'The extent to which the quality objectives are met'},
+  {k:'process',label:'Process performance and product conformity'},
+  {k:'ncr',label:'Nonconformities and corrective actions'},
+  {k:'monitor',label:'Monitoring and measurement results'},
+  {k:'audit',label:'Audit results'},
+  {k:'supplier',label:'Supplier performance'},
+  {k:'resources',label:'Adequacy of resources'},
+  {k:'risk',label:'Effectiveness of actions taken on risks and opportunities'},
+  {k:'improve',label:'Opportunities for improvement'},
+  {k:'copq',label:'Cost of poor quality'},
+  {k:'delivery',label:'Conformity of product and delivery performance'}
+];
+function indMonth(p){return (p||today().slice(0,7))}
+function monthLabel(p){return MON[+String(p).slice(5,7)-1]+' '+String(p).slice(0,4)}
+/* Every figure is read from the records at the moment the screen draws, so it
+   follows the work without anybody re-keying it. */
+function indicators(period){
+  const p=indMonth(period);
+  const inP=d=>String(d||'').slice(0,7)===p;
+  const tests=(DB.qmsTests||[]).filter(t=>inP(t.date));
+  const pass=tests.filter(t=>t.result==='Pass').length;
+  const ncrs=DB.ncrs||[];
+  const raised=ncrs.filter(n=>inP(n.date));
+  const closedP=ncrs.filter(n=>n.status==='Closed'&&inP(n.closed));
+  const openN=ncrs.filter(n=>n.status!=='Closed');
+  const late=openN.filter(n=>ncrLate(n));
+  const comp=ncrs.filter(n=>n.source==='Customer'&&inP(n.date));
+  const compClosed=ncrs.filter(n=>n.source==='Customer'&&n.status==='Closed'&&inP(n.closed));
+  const dvs=(DB.deliveries||[]).filter(d=>inP(d.date));
+  const onTime=dvs.filter(d=>{const so=byId(DB.orders,d.soId);if(!so||!so.due)return false;return String(d.date)<=String(so.due)}).length;
+  const emps=DB.employees||[];
+  const full=emps.filter(e=>empGaps(e).length===0).length;
+  const tr=DB.training||[];
+  const trOver=tr.filter(t=>trainStatus(t)==='Overdue').length;
+  const trWait=tr.filter(t=>trainStatus(t)==='Done, waiting for the evaluation').length;
+  const cps=DB.controlPlans||[];
+  const cpOk=cps.filter(c=>c.status==='Approved').length;
+  const yr=String(today()).slice(0,4);
+  const audits=(DB.audits||[]).filter(a=>String(a.date||'').slice(0,4)===yr);
+  const findings=(DB.audits||[]).reduce((a,x)=>a+((x.findings||[]).length),0);
+  const fOpen=(DB.audits||[]).reduce((a,x)=>a+((x.findings||[]).filter(f=>!f.closed).length),0);
+  const scrap=ncrs.filter(n=>inP(n.date)&&['Scrap','Rework','Regrade / sort'].includes(n.disposition));
+  const scrapQty=scrap.reduce((a,n)=>a+num(n.qty),0);
+  const pos=(DB.orders||[]).filter(o=>o.type==='Purchase Order');
+  const poLate=pos.filter(o=>String(o.due||'')&&String(o.due)<today()&&!/received|done/i.test(String(o.status||''))).length;
+  const rows=[
+    {k:'tests',label:'Tests recorded',value:tests.length,note:tests.length?(pass+' passed · '+Math.round(pass*100/tests.length)+'% pass'):'no test this month'},
+    {k:'ncrs',label:'Nonconformities raised',value:raised.length,note:closedP.length+' closed this month · '+openN.length+' open now'},
+    {k:'late',label:'Corrective actions past their due date',value:late.length,note:late.length?late.map(n=>n.num||n.id).join(', '):'none',warn:late.length>0},
+    {k:'complaints',label:'Customer complaints received',value:comp.length,note:compClosed.length+' closed this month'},
+    {k:'otd',label:'Delivery notes on time',value:dvs.length?Math.round(onTime*100/dvs.length)+'%':'—',note:dvs.length?(onTime+' of '+dvs.length+' against the order due date'):'no delivery this month'},
+    {k:'competence',label:'People holding every competence their role needs',value:emps.length?Math.round(full*100/emps.length)+'%':'—',note:full+' of '+emps.length+' people'},
+    {k:'training',label:'Training actions open',value:trOver+trWait,note:trOver+' past due · '+trWait+' waiting for the evaluation',warn:trOver>0},
+    {k:'cp',label:'Control plans approved',value:cps.length?cpOk+' of '+cps.length:'no plan yet',note:cps.length-cpOk+' still a draft',warn:cps.length>0&&cpOk<cps.length},
+    {k:'audit',label:'Audits run this year',value:audits.length,note:findings+' findings raised · '+fOpen+' still open',warn:fOpen>0},
+    {k:'scrap',label:'Product scrapped, reworked or regraded',value:scrapQty?qtyFmt(scrapQty):'0',note:scrap.length+' nonconformities with a quantity'},
+    {k:'po',label:'Purchase orders past their due date',value:poLate,note:pos.length+' purchase orders in the app',warn:poLate>0}
+  ];
+  return rows;
+}
+function indByKey(period){const m={};(indicators(period)||[]).forEach(r=>m[r.k]=r);return m}
+function objNum(){
+  const nums=(DB.objectives||[]).map(o=>/^OBJ-(\d+)$/.exec(String(o.num||''))).filter(Boolean).map(m=>+m[1]);
+  return 'OBJ-'+String((nums.length?Math.max.apply(null,nums):0)+1).padStart(2,'0');
+}
+function objActualOf(o,period){
+  if(!o)return null;
+  if(String(o.ind||'').trim()){const r=indByKey(period)[o.ind];return r?{value:r.value,from:'the app, '+monthLabel(period),raw:r.value}:null}
+  const a=(DB.objActuals||[]).filter(x=>x.obj===o.id&&String(x.period)===String(period)).sort((x,y)=>String(y.id).localeCompare(String(x.id)))[0];
+  return a?{value:a.value,from:'entered for '+monthLabel(period),raw:a.value}:null;
+}
+function objMet(o,period){
+  const a=objActualOf(o,period);
+  if(!a)return {state:'no data',a:null};
+  const t=num(String(o.target).replace(/[^0-9.\-]/g,''));
+  const v=num(String(a.value).replace(/[^0-9.\-]/g,''));
+  if(!String(o.target||'').trim())return {state:'no target',a};
+  const ok=(o.direction==='at most')?(v<=t):(v>=t);
+  return {state:ok?'met':'not met',a,v,t};
+}
+function objTag(o,period){
+  const m=objMet(o,period);
+  const cls=m.state==='met'?'OK':(m.state==='not met'?'SHORT':'EXPIRING');
+  return `<span class="tag t-${cls}">${esc(m.state)}</span>`;
+}
+function objBox(){
+  const period=indMonth(ui.rmonth);
+  const list=DB.objectives||[];
+  const met=list.filter(o=>objMet(o,period).state==='met').length;
+  const kpis=`<div class="kpis" style="margin-bottom:8px">
+    <div class="kpi"><b>${list.length}</b><span>Quality objectives</span></div>
+    <div class="kpi"><b>${met}</b><span>Met in ${esc(monthLabel(period))}</span></div>
+    <div class="kpi"><b>${list.filter(o=>objMet(o,period).state==='no data').length}</b><span>With no figure yet</span></div>
+    <div class="kpi"><b>${list.reduce((a,o)=>a+((o.actions||[]).filter(x=>!x.done).length),0)}</b><span>Action plan steps still open</span></div></div>`;
+  const cols=[{k:'num',label:'Number'},{k:'objective',label:'Objective'},
+    {k:'process',label:'Process'},{k:'owner',label:'Owner'},
+    {k:'target',label:'Target',get:o=>(o.direction==='at most'?'at most ':'at least ')+(o.target||'')+(o.unit?' '+o.unit:'')},
+    {k:'actual',label:'Actual '+monthLabel(period),get:o=>{const a=objActualOf(o,period);return a?a.value:'—'}},
+    {k:'state',label:'Status',html:o=>objTag(o,period)}];
+  const left=panel('Quality objectives',`<div class="pbody tight">${table('objs',cols,list)}
+    <div class="toolbar"><button class="btn" data-act="obj-new">+ New objective</button><span class="note">${list.length} objectives · the actual is read from the app where an indicator is chosen, otherwise it is entered for the month</span></div></div>`);
+  const cur=ui.draft.obj;
+  let body=panel('Objective','<div class="empty">Select an objective, or press + New objective</div>');
+  if(cur){
+    const m=objMet(cur,period);
+    const acts=(cur.actions||[]).map((a,i)=>`<tr><td><input data-oa="${i}|what" value="${esc(a.what||'')}" style="width:100%"></td>
+      <td><input data-oa="${i}|owner" value="${esc(a.owner||'')}" style="width:100%"></td>
+      <td><input data-oa="${i}|due" type="date" value="${esc(a.due||'')}"></td>
+      <td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-oac="${i}"${a.done?' checked':''} style="width:auto"> done</label></td>
+      <td><button class="clr" data-act="obj-actdel" data-i="${i}">✕</button></td></tr>`).join('');
+    body=`<section class="panel"><div class="phead">${esc(cur.num||'')} · ${esc(cur.objective||'')}</div><div class="pbody"><div class="form">
+      ${fld2('obj','Number','num',cur.num)}${fld2('obj','Process','process',cur.process,{opts:(typeof AUDIT_PROCESSES!=='undefined'?AUDIT_PROCESSES:[]),blank:1})}
+      ${fld2('obj','Objective','objective',cur.objective,{area:1,full:1,req:1})}
+      ${fld2('obj','Owner','owner',cur.owner,empPick())}
+      ${fld2('obj','Measured by','kpi',cur.kpi,{full:1})}
+      ${fld2('obj','Read from an indicator in this app','ind',cur.ind,{opts:[['','nothing - the figure is entered by hand']].concat(indicators(period).map(r=>[r.k,r.label])),full:1})}
+      ${fld2('obj','Target','target',cur.target)}${fld2('obj','Direction','direction',cur.direction,{opts:OBJ_DIRECTIONS})}
+      ${fld2('obj','Unit','unit',cur.unit)}${fld2('obj','Frequency','frequency',cur.frequency,{opts:OBJ_FREQ})}
+      </div>
+      <div class="h2" style="margin-top:12px">Monitoring · ${esc(monthLabel(period))}</div>
+      <div class="form">
+        <div class="fld"><label>Actual for ${esc(monthLabel(period))}</label><input data-objact="1" value="${esc((objActualOf(cur,period)||{}).value!==undefined?String((objActualOf(cur,period)||{}).value):'')}"${cur.ind?' readonly':''}></div>
+        <div class="fld"><label>Status</label><div style="padding-top:7px">${objTag(cur,period)} ${m.a?'<span class="note">from '+(cur.ind?'the app':'the figure entered')+'</span>':''}</div></div>
+      </div>
+      <div class="h2" style="margin-top:12px">Action plan</div>
+      <div class="scroll"><table><thead><tr><th>What</th><th>Owner</th><th>Due</th><th>Done</th><th></th></tr></thead><tbody>${acts||'<tr><td colspan="5" style="text-align:center;padding:10px">No action yet</td></tr>'}</tbody></table></div>
+      <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="obj-actadd">+ Action</button></div>
+      <div class="btns" style="margin-top:10px"><button class="btn" data-act="obj-save">Save</button><button class="btn del" data-act="obj-del">Delete</button></div>
+      <div class="note" style="margin-top:6px">An objective without a target, or without a figure for the month, shows as such rather than as met.</div>
+    </div></section>`;
+  }
+  return `<section class="panel"><div class="phead">Objectives</div><div class="pbody">${kpis}
+    <div class="note">6.2.1 and 6.2.2 ask for objectives that are measurable, with a target, a way to read them at planned intervals, and an action plan behind each one. Choose an indicator from this app and the figure follows the records; leave it blank and the figure is entered by hand for the month, which is what a figure the app cannot know needs.</div></div></section>
+    <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+}
+function mrNum(){
+  const n=(DB.reviews||[]).length+1;
+  return 'MR-'+String(today()).slice(0,4)+'-'+String(n).padStart(2,'0');
+}
+function mrAuto(k,period,prev){
+  const m=indByKey(period);
+  if(k==='prev'){
+    const openA=((prev&&prev.actions)||[]).filter(a=>!a.done);
+    if(!prev)return '';
+    return openA.length?(openA.length+' of '+((prev.actions||[]).length)+' actions from '+prev.num+' are still open'):('every action from '+prev.num+' is closed');
+  }
+  if(k==='customer')return m.complaints?(m.complaints.value+' complaints this month, '+m.complaints.note):'';
+  if(k==='objectives'){
+    const list=DB.objectives||[];if(!list.length)return '';
+    const met=list.filter(o=>objMet(o,period).state==='met').length;
+    return met+' of '+list.length+' objectives met in '+monthLabel(period);
+  }
+  if(k==='process')return m.tests?(m.tests.value+' tests, '+m.tests.note):'';
+  if(k==='ncr')return m.ncrs?(m.ncrs.value+' raised, '+m.ncrs.note):'';
+  if(k==='monitor')return m.otd?('delivery on time '+m.otd.value+' · '+m.otd.note):'';
+  if(k==='audit')return m.audit?(m.audit.value+' audits this year, '+m.audit.note):'';
+  if(k==='supplier')return m.po?(m.po.value+' purchase orders past due'):'';
+  if(k==='delivery')return m.otd?m.otd.value+' of deliveries on time':'';
+  return '';
+}
+function mrCovered(r,k,period,prev){
+  const auto=mrAuto(k,period,prev);
+  const inp=((r.inputs||{})[k])||{};
+  return {auto,inp,ok:!!(String(auto||'').trim()||String(inp.source||'').trim()||String(inp.note||'').trim())};
+}
+function mrGaps(r,period,prev){
+  const g=[];
+  if(!r)return g;
+  if(!String(r.date||'').trim())g.push('the date of the review');
+  if(!String(r.chair||'').trim())g.push('who chaired it');
+  MR_INPUTS.forEach(x=>{if(!mrCovered(r,x.k,period,prev).ok)g.push('the input: '+x.label)});
+  if(!(r.actions||[]).length)g.push('at least one decision or action');
+  (r.actions||[]).forEach((a,i)=>{if(!String(a.what||'').trim())g.push('action '+(i+1)+': what is decided');
+    if(!String(a.owner||'').trim())g.push('action '+(i+1)+': who owns it');
+    if(!String(a.due||'').trim())g.push('action '+(i+1)+': its date')});
+  return g;
+}
+function mrBox(){
+  const period=indMonth(ui.rmonth);
+  const list=DB.reviews||[];
+  const cols=[{k:'num',label:'Review'},{k:'date',label:'Date',fmt:fmtD},{k:'chair',label:'Chaired by'},
+    {k:'acts',label:'Actions',get:r=>((r.actions||[]).length)},
+    {k:'open',label:'Still open',get:r=>((r.actions||[]).filter(a=>!a.done).length)},
+    {k:'signed',label:'Signed',html:r=>r.signedOn?`<span class="tag t-OK">${esc(fmtD(r.signedOn))}</span>`:'<span class="tag t-EXPIRING">not signed</span>'}];
+  const left=panel('Management review',`<div class="pbody tight">${table('reviews',cols,list)}
+    <div class="toolbar"><button class="btn" data-act="mr-new">+ New review</button><span class="note">${list.length} reviews · a review is signed only when every input carries its figure or names its source</span></div></div>`);
+  const cur=ui.draft.review;
+  let body=panel('Review','<div class="empty">Select a review, or press + New review</div>');
+  if(cur){
+    const prev=(DB.reviews||[]).filter(x=>x.id!==cur.id).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]||null;
+    const gaps=mrGaps(cur,period,prev);
+    const inpRows=MR_INPUTS.map(x=>{
+      const c=mrCovered(cur,x.k,period,prev);
+      const v=(cur.inputs||{})[x.k]||{};
+      return `<tr><td>${esc(x.label)}</td>
+        <td>${c.auto?esc(c.auto):'<span class="note">the app cannot know this one</span>'}</td>
+        <td><input data-mri="${x.k}|source" value="${esc(v.source||'')}" placeholder="where it came from" style="width:100%"></td>
+        <td><input data-mri="${x.k}|note" value="${esc(v.note||'')}" placeholder="what it says" style="width:100%"></td>
+        <td>${c.ok?'<span class="tag t-OK">covered</span>':'<span class="tag t-SHORT">missing</span>'}</td></tr>`}).join('');
+    const acts=(cur.actions||[]).map((a,i)=>`<tr><td><input data-ra="${i}|what" value="${esc(a.what||'')}" style="width:100%"></td>
+      <td><input data-ra="${i}|owner" value="${esc(a.owner||'')}" style="width:100%"></td>
+      <td><input data-ra="${i}|due" type="date" value="${esc(a.due||'')}"></td>
+      <td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rac="${i}"${a.done?' checked':''} style="width:auto"> done</label></td>
+      <td><button class="clr" data-act="mr-actdel" data-i="${i}">✕</button></td></tr>`).join('');
+    const copq=cur.copq||{};
+    body=`<section class="panel"><div class="phead">${esc(cur.num||'')} · ${cur.date?esc(fmtD(cur.date)):'not dated'}</div><div class="pbody"><div class="form">
+      ${fld2('review','Number','num',cur.num)}${fld2('review','Date','date',cur.date,{type:'date'})}
+      ${fld2('review','Chaired by','chair',cur.chair,empPick({req:1}))}${fld2('review','Attendees','attendees',cur.attendees,{full:1})}
+      ${fld2('review','Next review','nextReview',cur.nextReview,{type:'date'})}
+      ${fld2('review','Signed by','signedBy',cur.signedBy,empPick())}
+      </div>
+      <div class="h2" style="margin-top:12px">The inputs · 9.3.2 with SI 13 and SI 16</div>
+      <div class="scroll"><table><thead><tr><th>Input</th><th>What the app holds</th><th>Where it came from</th><th>What it says</th><th></th></tr></thead><tbody>${inpRows}</tbody></table></div>
+      <div class="h2" style="margin-top:12px">Cost of poor quality · SI 13, no prices in this app by his decision</div>
+      <div class="form">
+        <div class="fld"><label>Figure</label><input data-copq="value" value="${esc(copq.value||'')}"></div>
+        <div class="fld"><label>Where the figure came from</label><input data-copq="source" value="${esc(copq.source||'')}" placeholder="the account, the report, who produced it"></div>
+        <div class="fld full"><label>What it covers</label><textarea data-copq="note">${esc(copq.note||'')}</textarea></div>
+      </div>
+      <div class="note">The app holds the quantities: ${esc(String((indicators(period).find(r=>r.k==='scrap')||{}).note||''))}. The money figure is entered here with its source, because nothing in this app carries a price.</div>
+      <div class="h2" style="margin-top:12px">Decisions and actions</div>
+      <div class="scroll"><table><thead><tr><th>What is decided</th><th>Owner</th><th>Date</th><th>Done</th><th></th></tr></thead><tbody>${acts||'<tr><td colspan="5" style="text-align:center;padding:10px">No decision recorded yet</td></tr>'}</tbody></table></div>
+      <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="mr-actadd">+ Action</button></div>
+      <div class="btns" style="margin-top:10px"><button class="btn" data-act="mr-save">Save</button>
+        <button class="btn sec" data-act="mr-sign">Sign the review</button>
+        ${cur.id?'<button class="btn sec" data-act="mr-print">Print</button><button class="btn del" data-act="mr-del">Delete</button>':''}</div>
+      <div class="note" style="margin-top:6px">${cur.signedOn?('Signed on '+fmtD(cur.signedOn)+'. Its open actions are carried into the next review as the first input.'):(gaps.length?('Cannot be signed yet. Still missing: '+gaps.join('; ')+'.'):'Every input is covered and every action has an owner and a date. Press Sign the review.')}</div>
+    </div></section>`;
+  }
+  return `<section class="panel"><div class="phead">Management review</div><div class="pbody">
+    <div class="note">9.3.2 with IATF 9.3.2.1 and SI 13 and SI 16 names the inputs a review has to take. This screen holds each one: where the app can compute it, the figure is there with its month; where it cannot, the review names where the figure came from, so a blank never reads as zero. A review is signed only when every input is covered and every action has an owner and a date, and its open actions become the first input of the next review.</div></div></section>
+    <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+}
+function indBox(){
+  const period=indMonth(ui.rmonth);
+  const rows=indicators(period);
+  const objs=DB.objectives||[];
+  const met=objs.filter(o=>objMet(o,period).state==='met').length;
+  const tableRows=rows.map(r=>`<tr><td>${esc(r.label)}</td><td class="num"${r.warn?' style="color:#e0453c;font-weight:800"':''}>${esc(String(r.value))}</td><td>${esc(r.note)}</td></tr>`).join('');
+  return `<section class="panel"><div class="phead">Indicators</div><div class="pbody">
+    <div class="toolbar"><span class="lbl">Month</span><button class="btn sec" data-rmonth="-1">◀</button><b>${esc(monthLabel(period))}</b><button class="btn sec" data-rmonth="1">▶</button></div>
+    <div class="scroll"><table><thead><tr><th>Indicator</th><th class="num">This month</th><th>What it says</th></tr></thead><tbody>${tableRows}</tbody></table></div>
+    <div class="note" style="margin-top:8px">Every figure is read from the records as the screen draws: tests and their results, nonconformities and their dates, delivery notes against the order due date, competence coverage, training, control plans, audits and purchase orders. ${objs.length?('Objectives met this month: '+met+' of '+objs.length+'.'):'No objective is set yet: Reports &gt; Objectives.'}</div>
+    <div class="note">Calibration on time joins this list with the instrument register, in the next slice.</div>
+  </div></section>`;
+}
 /* ---------- Reports ---------- */
 function viewReports(){
   const dsub=docSub('Reports')||'Reports';
-  const dtabs=`<div class="tabs">${['Reports','Documents'].map(x=>`<button data-dsub="Reports|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Reports','Indicators','Objectives','Management review','Documents'].map(x=>`<button data-dsub="Reports|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(dsub==='Documents')return dtabs+deptDocs('Reports');
+  if(dsub==='Indicators')return dtabs+indBox();
+  if(dsub==='Objectives')return dtabs+objBox();
+  if(dsub==='Management review')return dtabs+mrBox();
   const base=ui.rmonth||today().slice(0,7);
   const months=[];
   for(let i=5;i>=0;i--){const d=new Date(base+'-01T12:00:00');d.setMonth(d.getMonth()-i);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
@@ -4159,6 +4430,29 @@ function cpBox(){
     </div></section>`;
   }else body=panel('Control plan','<div class="empty">Select a plan, or press + New control plan</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+}
+function printMR(r){
+  const s=DB.settings;
+  const period=indMonth(r.date||ui.rmonth);
+  const prev=(DB.reviews||[]).filter(x=>x.id!==r.id).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]||null;
+  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div></div>
+    <div class="pright"><div class="ptitle">MANAGEMENT REVIEW</div><div class="pnum">${esc(r.num)}</div></div></div>
+    <div class="pstrip">
+      <div class="pcell"><span>Date</span><b>${esc(fmtD(r.date))}</b></div>
+      <div class="pcell"><span>Chaired by</span><b>${esc(r.chair||'')}</b></div>
+      <div class="pcell"><span>Next review</span><b>${esc(r.nextReview?fmtD(r.nextReview):'')}</b></div>
+      <div class="pcell"><span>Signed</span><b>${esc(r.signedOn?fmtD(r.signedOn):'not signed')}</b></div>
+    </div>
+    <div class="psec">The inputs</div>
+    <table class="plines"><thead><tr><th>Input</th><th>What it says</th><th>Where it came from</th></tr></thead><tbody>
+    ${MR_INPUTS.map(x=>{const c=mrCovered(r,x.k,period,prev);const v=(r.inputs||{})[x.k]||{};return `<tr><td>${esc(x.label)}</td><td>${esc(c.auto||v.note||'')}</td><td>${esc(v.source||(c.auto?'this app':''))}</td></tr>`}).join('')}</tbody></table>
+    <div class="psec">Cost of poor quality</div>
+    <div class="pbody2"><div class="pdetails"><div><span>Figure</span><b>${esc((r.copq||{}).value||'')}</b></div><div><span>Source</span><b>${esc((r.copq||{}).source||'')}</b></div></div><div>${esc((r.copq||{}).note||'')}</div></div>
+    <div class="psec">Decisions and actions</div>
+    <table class="plines"><thead><tr><th>What is decided</th><th>Owner</th><th>Date</th><th>Done</th></tr></thead><tbody>
+    ${(r.actions||[]).map(a=>`<tr><td>${esc(a.what||'')}</td><td>${esc(a.owner||'')}</td><td>${esc(a.due?fmtD(a.due):'')}</td><td>${a.done?'yes':''}</td></tr>`).join('')||'<tr><td colspan="4">No decision recorded</td></tr>'}</tbody></table>
+    <div class="pfoot"><span>${esc(s.company)}</span><span>Management review ${esc(r.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`;
+  window.print();
 }
 function printCP(plan){
   const s=DB.settings;
@@ -5782,6 +6076,8 @@ function onClick(e){
     if(w)w.document.write('<title>Invoice '+(r.invoiceNo||r.num)+'</title><body style="margin:0;background:#111"><img src="'+r.img+'" style="max-width:100%"></body>');
     return}
   if(d.clr){ui.q[d.clr]='';render();return}
+  if(d.row&&/^objs\|/.test(d.row)){const o=byId(DB.objectives||[],d.row.split('|')[1]);if(o){ui.sel.objs=o.id;ui.draft.obj=JSON.parse(JSON.stringify(o));render()}return}
+  if(d.row&&/^reviews\|/.test(d.row)){const r=byId(DB.reviews||[],d.row.split('|')[1]);if(r){ui.sel.reviews=r.id;ui.draft.review=JSON.parse(JSON.stringify(r));render()}return}
   if(d.row&&/^compemps\|/.test(d.row)){ui.sel.compEmp=d.row.split('|')[1];ui.assessDraft=null;render();return}
   if(d.row&&/^comps\|/.test(d.row)){const cid=d.row.split('|')[1];ui.sel.comps=cid;ui.draft.comp=JSON.parse(JSON.stringify(compById(cid)||{}));render();return}
   if(d.row&&/^training\|/.test(d.row)){const t=byId(DB.training||[],d.row.split('|')[1]);if(t){ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()}return}
@@ -6352,6 +6648,42 @@ function onClick(e){
     if(ui.sel[k]==='new'){r.id=uid(k==='qmsTests'?'q':'n');DB[k].push(r);ui.sel[k]=r.id}
     else DB[k][DB[k].findIndex(x=>x.id===r.id)]=r;
     ui.draft[k]=JSON.parse(JSON.stringify(r));save();render();toast('Saved')}
+  else if(a==='obj-new'){ui.sel.objs='new';ui.draft.obj={id:'',num:objNum(),objective:'',process:'',owner:'',kpi:'',ind:'',target:'',direction:'at least',unit:'',frequency:'Monthly',actions:[],notes:''};render()}
+  else if(a==='obj-save'){const o=ui.draft.obj;if(!o)return;
+    if(!String(o.objective||'').trim()){toast('Write the objective');return}
+    if(!String(o.num||'').trim())o.num=objNum();
+    DB.objectives=DB.objectives||[];
+    if(!o.id||ui.sel.objs==='new'){o.id=uid('ob');DB.objectives.push(JSON.parse(JSON.stringify(o)));ui.sel.objs=o.id}
+    else{const k=DB.objectives.findIndex(x=>x.id===o.id);if(k>=0)DB.objectives[k]=JSON.parse(JSON.stringify(o))}
+    clearDirty();save();render();toast('Objective saved')}
+  else if(a==='obj-del'){const o=ui.draft.obj;if(!o||!o.id)return;const snap=snapDB();
+    ask('Delete this objective?',o.num+' comes off the list.','Delete it',()=>{
+      DB.objectives=(DB.objectives||[]).filter(x=>x.id!==o.id);DB.objActuals=(DB.objActuals||[]).filter(x=>x.obj!==o.id);
+      ui.sel.objs=null;ui.draft.obj=null;save();render();undoBar('Objective deleted',snap)},{cancel:'Keep it'})}
+  else if(a==='obj-actadd'){const o=ui.draft.obj;if(!o)return;o.actions=o.actions||[];o.actions.push({what:'',owner:'',due:'',done:false});markDirty();render()}
+  else if(a==='obj-actdel'){const o=ui.draft.obj;if(!o||!o.actions||!o.actions[+d.i])return;o.actions.splice(+d.i,1);markDirty();render()}
+  else if(a==='mr-new'){ui.sel.reviews='new';
+    ui.draft.review={id:'',num:mrNum(),date:today(),chair:'',attendees:'',inputs:{},copq:{value:'',source:'',note:''},actions:[],nextReview:'',signedBy:'',signedOn:'',notes:''};render()}
+  else if(a==='mr-save'){const r=ui.draft.review;if(!r)return;
+    if(!String(r.num||'').trim())r.num=mrNum();
+    DB.reviews=DB.reviews||[];
+    if(!r.id||ui.sel.reviews==='new'){r.id=uid('mr');DB.reviews.push(JSON.parse(JSON.stringify(r)));ui.sel.reviews=r.id}
+    else{const k=DB.reviews.findIndex(x=>x.id===r.id);if(k>=0)DB.reviews[k]=JSON.parse(JSON.stringify(r))}
+    clearDirty();save();render();toast('Review saved')}
+  else if(a==='mr-sign'){const r=ui.draft.review;if(!r)return;
+    const prev=(DB.reviews||[]).filter(x=>x.id!==r.id).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]||null;
+    const gaps=mrGaps(r,indMonth(ui.rmonth),prev);
+    if(gaps.length){popup('Not yet','A review is signed only when every input is covered and every action has an owner and a date. Still missing: '+gaps.join('; ')+'.');return}
+    if(!r.id){toast('Save the review first');return}
+    r.signedOn=r.signedOn||today();
+    const k=DB.reviews.findIndex(x=>x.id===r.id);if(k>=0)DB.reviews[k]=JSON.parse(JSON.stringify(r));
+    ui.draft.review=JSON.parse(JSON.stringify(r));save();render();toast('Review signed on '+fmtD(r.signedOn))}
+  else if(a==='mr-actadd'){const r=ui.draft.review;if(!r)return;r.actions=r.actions||[];r.actions.push({what:'',owner:'',due:'',done:false});markDirty();render()}
+  else if(a==='mr-actdel'){const r=ui.draft.review;if(!r||!r.actions||!r.actions[+d.i])return;r.actions.splice(+d.i,1);markDirty();render()}
+  else if(a==='mr-print'){const r=ui.draft.review;if(r)printMR(r)}
+  else if(a==='mr-del'){const r=ui.draft.review;if(!r||!r.id)return;const snap=snapDB();
+    ask('Delete this review?',r.num+' comes off the register.','Delete it',()=>{
+      DB.reviews=(DB.reviews||[]).filter(x=>x.id!==r.id);ui.sel.reviews=null;ui.draft.review=null;save();render();undoBar('Review deleted',snap)},{cancel:'Keep it'})}
   else if(a==='comp-new'){ui.sel.comps='new';ui.draft.comp={id:'',code:nextCompCode(),name:'',kind:'Competence',method:'Assessment',months:12,evidence:'',notes:''};render()}
   else if(a==='comp-save'){const c=ui.draft.comp;if(!c)return;
     if(!String(c.name||'').trim()){toast('Name the competence');return}
@@ -6558,7 +6890,14 @@ document.addEventListener('input',e=>{
   /* Typing in the new-colour form counts as unsaved work, so leaving it asks
      before the typing is lost. */
   if(t&&t.id&&/^c-/.test(t.id)&&ui.cnew){ui.cnewTyped=true;markDirty()}
-  if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=ui.draft[kf[0]];if(o){o[kf[1]]=t.value;markDirty();if(kf[1]==='kind'||kf[1]==='result')render()}return}
+  if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=ui.draft[kf[0]];if(o){o[kf[1]]=t.value;markDirty();if(kf[1]==='kind'||kf[1]==='result'||kf[1]==='ind'||kf[1]==='direction')render()}return}
+  if(d.objact!==undefined){const o=ui.draft.obj;if(o&&o.id){DB.objActuals=DB.objActuals||[];
+    const p=indMonth(ui.rmonth);const ex=DB.objActuals.find(x=>x.obj===o.id&&String(x.period)===p);
+    if(ex)ex.value=t.value;else DB.objActuals.push({id:uid('oa'),obj:o.id,period:p,value:t.value});markDirty()}return}
+  if(d.oa!==undefined){const o=ui.draft.obj;if(o){const f=String(d.oa).split('|');o.actions=o.actions||[];if(o.actions[+f[0]])o.actions[+f[0]][f[1]]=t.value}markDirty();return}
+  if(d.mri!==undefined){const r=ui.draft.review;if(r){const f=String(d.mri).split('|');r.inputs=r.inputs||{};r.inputs[f[0]]=r.inputs[f[0]]||{};r.inputs[f[0]][f[1]]=t.value}markDirty();return}
+  if(d.ra!==undefined){const r=ui.draft.review;if(r){const f=String(d.ra).split('|');r.actions=r.actions||[];if(r.actions[+f[0]])r.actions[+f[0]][f[1]]=t.value}markDirty();return}
+  if(d.copq!==undefined){const r=ui.draft.review;if(r){r.copq=r.copq||{};r.copq[d.copq]=t.value}markDirty();return}
   if(d.ncf!==undefined){const r=ncrDraft();if(r){const f=String(d.ncf).split('.');if(f[1]){r[f[0]]=r[f[0]]||{};r[f[0]][f[1]]=t.value}else r[f[0]]=t.value}markDirty();return}
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
   if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
@@ -6591,6 +6930,8 @@ document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
   if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=ui.draft[kf[0]];if(o){o[kf[1]]=e.target.value;markDirty();if(kf[1]==='kind'||kf[1]==='result')render()}return}
+  if(d.oac!==undefined){const o=ui.draft.obj;if(o&&o.actions&&o.actions[+d.oac])o.actions[+d.oac].done=!!e.target.checked;markDirty();return}
+  if(d.rac!==undefined){const r=ui.draft.review;if(r&&r.actions&&r.actions[+d.rac])r.actions[+d.rac].done=!!e.target.checked;markDirty();return}
   if(d.ncc!==undefined){const r=ncrDraft();if(r){const f=String(d.ncc).split('.');if(f[1]){r[f[0]]=r[f[0]]||{};r[f[0]][f[1]]=!!e.target.checked}else r[f[0]]=!!e.target.checked}markDirty();return}
   if(d.audc!==undefined){const a=ui.draft.auditors;if(a){a.comp=a.comp||{};a.comp[d.audc]=!!e.target.checked;render()}return}
   if(d.docf!==undefined){if(ui.docDraft)ui.docDraft[d.docf]=e.target.value;return}
