@@ -1016,7 +1016,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
+      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -1149,6 +1149,11 @@ function migrateQMS(){
    for. Nothing already written is changed: the record keeps its own values, gets
    a number in the NCR- series, and the blocks it does not have yet arrive empty
    so the form can show what is still missing. */
+function migrateCP(){
+  if(!DB)return false;
+  if(!Array.isArray(DB.controlPlans))DB.controlPlans=[];
+  return true;
+}
 function migrateNCR(){
   if(!DB||!Array.isArray(DB.ncrs))return false;
   DB.settings=DB.settings||{};
@@ -2616,9 +2621,11 @@ function printOrderReport(so,skip){
   const kv=(a)=>{const rows=a.filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='');return rows.length?`<div class="pstrip">${rows.map(([k,v])=>`<div class="pcell"><span>${esc(k)}</span><b>${esc(String(v))}</b></div>`).join('')}</div>`:''};
   const lineInfo=(()=>{const l=(so.lines||[])[0]||{};const it=byId(DB.items,l.item);const yc=lineYC(l);
     return {it,yc};})();
-  const yarn=lineInfo.yc.y||(lineInfo.it?productKeyOf(lineInfo.it):'');
+  const wyc0=woYarnColour(so);
+  const yarn=wyc0.y||lineInfo.yc.y||(lineInfo.it?productKeyOf(lineInfo.it):'');
+  const orderColour=wyc0.c||lineInfo.yc.c||so.shade||'';
   const pr=productRec(yarn,false);
-  const recipe=colourRecipe(lineInfo.yc.c||so.shade||'',false);
+  const recipe=colourRecipe(orderColour,false);
   const spec=(pr&&pr.specRows)||[];
   const insp=wos.map(w=>w.inspection).filter(Boolean)[0]||null;
   const parts=[];
@@ -2627,7 +2634,7 @@ function printOrderReport(so,skip){
   parts.push(kv([['Customer',c?c.name:''],['Order date',fmtD(so.date)],['Status',so.status],['Lines',(so.lines||[]).length]]));
   parts.push(sec('The order',`<table class="plines"><thead><tr><th>Yarn</th><th>Colour</th><th class="num">Qty (cones)</th><th>Length (m)</th><th>Description</th></tr></thead><tbody>
     ${(so.lines||[]).map(l=>{const yc=lineYC(l);return `<tr><td>${esc(yc.y)}</td><td>${esc(yc.c)}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||so.coneLength||'')}</td><td>${esc(l.desc||'')}</td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:10px">No lines</td></tr>'}</tbody></table>`));
-  parts.push(sec('The product',kv([['Yarn',yarn],['Colour',colourLabel(lineInfo.yc.c||so.shade||'')],['Length',so.coneLength||'']])+
+  parts.push(sec('The product',kv([['Yarn',yarn],['Colour',colourLabel(orderColour)],['Length',so.coneLength||'']])+
     `<div class="pbody2"><div class="pparty"><div class="plabel">Bill of materials</div>
       ${((pr&&pr.bom)||[]).map(b=>{const it=byId(DB.items,b.id);return `<div>${esc(it?it.name:'?')} — ${esc(String(b.qty))} ${esc(ucode(b.unit||''))}</div>`}).join('')||'<div>—</div>'}</div>
       <div class="pdetails"><div><span>Steps in the route</span><b>${((pr&&pr.routing)||[]).length}</b></div><div><span>Total hours per unit</span><b>${((pr&&pr.routing)||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div></div></div>`));
@@ -2639,8 +2646,8 @@ function printOrderReport(so,skip){
       `<table class="plines"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Start</th><th>End</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>
       ${(w.steps||[]).map((st,i)=>{const wc=byId(DB.workCenters,st.wc);const t=T[i]||{};return `<tr><td>${i+1}</td><td>${esc(st.name||(wc?wc.name:''))}</td><td>${esc(wc?wc.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(st.hours).toFixed(2)}</td><td>${st.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`}).join(''):'<div>No work order yet</div>'));
   parts.push(sec('Inspection against the specification',(spec.length||insp)?
-    `<table class="plines"><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>
-      ${(spec.length?spec.map((r,i)=>{const got=insp&&insp.rows?insp.rows[i]:null;const res=got&&got.result?got.result:'';return `<tr><td>${esc(r.property||'')}</td><td>${esc(r.value||'')}${r.notes?' '+esc(r.notes):''}</td><td>${esc(r.unit||'')}</td><td>${esc(got&&got.measured?got.measured:'')}</td><td>${esc(res?res.toUpperCase():'')}</td></tr>`}).join(''):(insp.rows||[]).map(r=>`<tr><td>${esc(r.property||'')}</td><td>${esc(r.required||'')}</td><td>${esc(r.unit||'')}</td><td>${esc(r.measured||'')}</td><td>${esc((r.result||'').toUpperCase())}</td></tr>`).join(''))}
+    `<table class="plines"><thead><tr><th>Property</th><th>Special</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>
+      ${(spec.length?spec.map((r,i)=>{const got=insp&&insp.rows?insp.rows[i]:null;const res=got&&got.result?got.result:'';return `<tr><td>${esc(r.property||'')}</td><td>${esc(r.sc||'')}</td><td>${esc(r.value||'')}</td><td>${esc(r.value||'')}${r.notes?' '+esc(r.notes):''}</td><td>${esc(r.unit||'')}</td><td>${esc(got&&got.measured?got.measured:'')}</td><td>${esc(res?res.toUpperCase():'')}</td></tr>`}).join(''):(insp.rows||[]).map(r=>`<tr><td>${esc(r.property||'')}</td><td>${esc(r.required||'')}</td><td>${esc(r.unit||'')}</td><td>${esc(r.measured||'')}</td><td>${esc((r.result||'').toUpperCase())}</td></tr>`).join(''))}
     </tbody></table>${insp&&insp.date?`<div class="paddr" style="margin-top:4px">Recorded ${esc(fmtD(insp.date))}</div>`:''}`
     :'<div>No specification on this yarn</div>'));
   const it0=lineInfo.it;
@@ -2660,7 +2667,12 @@ function printOrder(o,skip){
   const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER','Delivery Note':'DELIVERY NOTE'}[o.type]||String(o.type).toUpperCase();
   const meta=[];
   if(isSO){meta.push(['Order No.',o.num],['Date',fmtD(o.date)],['Status',o.status]);if(num(o.editCount))meta.push(['Edits carried into work orders',num(o.editCount)])}
-  else if(isWO){meta.push(['Work order',o.num],['Receive date',fmtD(o.received||o.date)],['Scheduled start',fmtD(o.date)],['Actual end',actualEnd(o)?fmtD(actualEnd(o)):'not finished'],['Status',o.status])}
+  else if(isWO){meta.push(['Work order',o.num],['Receive date',fmtD(o.received||o.date)],['Scheduled start',fmtD(o.date)],['Actual end',actualEnd(o)?fmtD(actualEnd(o)):'not finished'],['Status',o.status]);
+    const wyc=woYarnColour(o);const wy=productRec(wyc.y,false);
+    const wsp=((wy&&wy.specRows)||[]).filter(x=>x.sc);
+    const wcp=cpFor(wyc.y,wyc.c||o.shade||'');
+    if(wcp)meta.push(['Control plan',wcp.num+' rev '+String(wcp.rev||1)+' · '+(wcp.status||'Draft')]);
+    meta.push(['Special characteristics',wsp.length?wsp.map(x=>x.sc+' '+x.property).join(', '):'none marked'])}
   else if(isDN){meta.push(['Delivery note',o.num],['Date',fmtD(o.date)],['Against order',o.against||''],['Status','Delivered'])}
   else {meta.push(['Purchase order',o.num],['Date',fmtD(o.date)],['Due',fmtD(o.due)],['Status',o.status])}
   const partyLabel=isPO?'SUPPLIER':isWO?'CUSTOMER':isDN?'DELIVER TO':'BILL TO';
@@ -3315,10 +3327,14 @@ function orderDetail(o,isNew){
 
         ${o.type==='Sales Order'?(()=>{const dvs=(DB.deliveries||[]).filter(d=>d.soId===o.id);
           return dvs.length?`<div class="h2">Deliveries (${dvs.length})</div><div class="scroll"><table><thead><tr><th>Note</th><th>Date</th><th class="num">Qty (cones)</th><th>Batches</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr data-opendn="${esc(d.id)}" title="Print this delivery note"><td><b>${esc(d.num)}</b></td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(((d.lines||[]).map(l=>l.batch).filter((v,i,a)=>v&&a.indexOf(v)===i).join(', '))||'no batch behind it')}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table></div>`:''})():''}
-        ${o.type==='Work Order'?(()=>{const it0=byId(DB.items,((o.lines||[])[0]||{}).item);const pr=it0?productRec(productKeyOf(it0),false):null;const sp=(pr&&pr.specRows)||[];
-          if(!sp.length)return '';
+        ${o.type==='Work Order'?(()=>{
+          const yc0=woYarnColour(o);
+          const pr=yc0.y?productRec(yc0.y,false):null;const sp=(pr&&pr.specRows)||[];
           const insp=o.inspection||{};const got=insp.rows||[];
-          return `<div class="h2">Inspection against the specification (${sp.length})</div><div class="scroll"><table><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};const res=g.result||specResult(r.value,r.notes,g.measured);return `<tr><td>${esc(r.property||'')}</td><td>${esc(r.value||'')}${r.notes?' <span class="note">'+esc(r.notes)+'</span>':''}</td><td>${esc(r.unit||'')}</td><td><input data-insmeas="${i}" value="${esc(g.measured||'')}" style="width:90px" placeholder="measured"></td><td>${res==='pass'?'<span class="tag t-OK">Pass</span>':res==='fail'?'<span class="tag t-MADE" style="background:#c93a30;color:#fff">Fail</span>':res?'<span class="note">checked</span>':''}</td></tr>`}).join('')}</tbody></table></div>
+          const cp=cpFor(yc0.y,yc0.c);
+          const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'<div class="note">No control plan for this yarn and colour yet. QMS &gt; Control plans builds one from the route, the specifications and the recipe.</div>';
+          if(!sp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">This yarn carries no customer specification yet. Its specifications are entered in Products, on the yarn, and the inspection sheet is built from them and from the control plan.</div>`;
+          return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};const res=g.result||specResult(r.value,r.notes,g.measured);return `<tr><td>${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td>${esc(r.value||'')}${r.notes?' <span class="note">'+esc(r.notes)+'</span>':''}</td><td>${esc(r.unit||'')}</td><td><input data-insmeas="${i}" value="${esc(g.measured||'')}" style="width:90px" placeholder="measured"></td><td>${res==='pass'?'<span class="tag t-OK">Pass</span>':res==='fail'?'<span class="tag t-MADE" style="background:#c93a30;color:#fff">Fail</span>':res?'<span class="note">checked</span>':''}</td></tr>`}).join('')}</tbody></table></div>
           <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const T=stepTimes(o);
@@ -3390,7 +3406,7 @@ function yarnsBox(){
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
       <div class="fld"><label>Customer who needs it</label><select id="y-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${inf.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Category</label><div class="withadd"><select id="y-cat"><option value=""></option>${(DB.productCats||[]).map(c=>`<option value="${esc(c)}"${inf.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>${addListButton('productCats','cat')}</div></div>
-      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
+      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px"><input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>`})()}</div>
       <div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div>
     </div>
@@ -3509,6 +3525,8 @@ function colourRecipeHtml(it){
     <div class="form" style="margin-top:10px"><div class="fld"><label>Colour code *</label><input data-crcode="1" value="${esc(r.code||'')}" placeholder="for example G11001"></div>
       <div class="fld"><label>Customer</label><select data-crcust="1"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${r.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Customer Code</label><input data-crcustcode="1" value="${esc(r.custCode||'')}" placeholder="the code this customer uses for the colour"></div>
+      <div class="fld"><label title="IATF 16949 8.3.3.3 with SI 6: the colour itself can be a special characteristic - shade against the approved standard is the usual one in a dyehouse.">Special characteristic</label><select data-crsc="1">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></div>
+      <div class="fld"><label>Customer symbol</label><input data-crscsym="1" value="${esc(r.scSym||'')}" placeholder="the customer's own symbol"></div>
       <div class="fld"><label>Quantities are per 1</label><select data-crunit="1">${(function(){const list=['kg'];const cu=ucode(r.unit||'kg');if(list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(r.unit||'kg')?' selected':''}>${esc(u)}</option>`).join('')}</select></div></div>
     ${tbl('Dye','Dye','Dyes')}
     ${tbl('Chemical','Chemical','Chemicals')}
@@ -3753,13 +3771,201 @@ function testNcrBlock(t,sel){
   return `<div class="note" style="margin-top:8px">This test failed and no non-conformity is raised against it yet.</div>
     <div class="btns" style="margin-top:6px"><button class="btn" data-act="ncr-from-test">Raise non-conformity from this test</button></div>`;
 }
+/* ================= Control plan =================
+   IATF 16949 8.5.1.1 and Annex A.2 with SI 25: the plan is a record, not a form
+   line. One plan per yarn and colour, built from the route, the customer's
+   specifications and the colour's recipe, with the SI 25 fields as columns.
+   SI 24 lets the plan point at the recipe instead of copying it, so the dyeing
+   row cites the recipe the work order was issued with.
+   8.3.3.3 with SI 6: a characteristic marked CC (critical) or SC (significant)
+   here is marked the same way on the work order and on the inspection sheet, so
+   nothing is copied by hand from the plan to the shop floor.
+   A plan is a draft until it is approved, and it cannot be approved while a row
+   has no characteristic, no control method, no frequency or no reaction plan.
+   That is the difference between a plan that describes and a plan that is run. */
+const CP_PHASES=['Prototype','Pre-launch','Production'];
+const SC_MARKS=['','CC','SC'];
+const SC_NAMES={'':'','CC':'Critical','SC':'Significant'};
+function cpKey(y,c){return rkey(y)+'|'+rkey(c)}
+function cpFor(y,c){return (DB.controlPlans||[]).find(p=>cpKey(p.yarn,p.colour)===cpKey(y,c))||null}
+function nextCpNum(){
+  const nums=(DB.controlPlans||[]).map(p=>/^CP-(\d+)$/.exec(String(p.num||''))).filter(Boolean).map(m=>+m[1]);
+  return 'CP-'+String((nums.length?Math.max.apply(null,nums):0)+1).padStart(4,'0');
+}
+function cpSpecials(plan){return ((plan&&plan.rows)||[]).filter(r=>r.sc)}
+function cpRowsMissing(plan){
+  const miss=[];
+  ((plan&&plan.rows)||[]).forEach((r,i)=>{
+    const n=(r.no||String(i+1));
+    if(!String(r.charName||'').trim())miss.push('row '+n+': the characteristic');
+    if(r.charType==='Product'&&!String(r.spec||'').trim())miss.push('row '+n+': the specification or tolerance');
+    if(!String(r.control||'').trim())miss.push('row '+n+': how it is controlled');
+    if(!String(r.freq||'').trim())miss.push('row '+n+': the frequency');
+    if(!String(r.reaction||'').trim())miss.push('row '+n+': the reaction plan');
+  });
+  return miss;
+}
+function cpGaps(plan){
+  if(!plan)return ['a plan'];
+  const g=[];
+  if(!String(plan.partNo||'').trim())g.push('the part number');
+  if(!String(plan.changeLevel||'').trim())g.push('the engineering change level');
+  if(!((plan.rows||[]).length))g.push('at least one process step');
+  if(!String(plan.preparedBy||'').trim())g.push('who prepared it');
+  if(!String(plan.approvedBy||'').trim())g.push('who approves it');
+  return g.concat(cpRowsMissing(plan));
+}
+function cpBlank(){
+  return {id:'',num:nextCpNum(),yarn:((DB.yarnInfo||[])[0]||{}).name||'',colour:(DB.colours||[])[0]||'',
+    partNo:'',changeLevel:'',phase:'Production',rev:1,date:today(),
+    preparedBy:'',approvedBy:'',approvedOn:'',status:'Draft',rows:[],note:''};
+}
+/* A yarn record carries the route when he gave it one there; otherwise the
+   finished product of that yarn and colour carries it. Both are read, so the
+   plan is built from the route the work order is actually scheduled on. */
+function cpRouteFor(yarn,colour){
+  const pr=yarn?productRec(yarn,false):null;
+  let rt=productRouting(pr);
+  if(rt.length)return rt;
+  const it=(DB.items||[]).find(x=>x.type==='Finished product'&&rkey(x.shade)===rkey(colour)&&rkey(x.ptype)===rkey(yarn));
+  return (it&&it.routing)||[];
+}
+/* The yarn and the colour a work order is actually making: its line carries a
+   finished product, and that product names the yarn and the colour. */
+function woYarnColour(o){
+  const l=((o&&o.lines)||[])[0]||{};
+  const it=byId(DB.items,l.item);
+  return {y:(it&&it.ptype)||l.yarn||'',c:(it&&it.shade)||l.shade||(o&&o.shade)||'',it};
+}
+function cpSpecsFor(yarn){
+  const pr=yarn?productRec(yarn,false):null;
+  return (pr&&pr.specRows)||[];
+}
+function cpBuildRows(yarn,colour){
+  const recipe=colour?colourRecipe(colour,false):null;
+  const rows=[];let n=0;
+  cpRouteFor(yarn,colour).forEach((st,i)=>{
+    const wc=byId(DB.workCenters,st.wc);
+    const wname=String(st.name||(wc?wc.name:'')||('Step '+(i+1))).trim();
+    n++;
+    if(/dye/i.test(wname)){
+      rows.push({no:String(n),step:wname,charType:'Process',
+        charName:'Batch formulation'+(recipe&&recipe.code?' (recipe '+recipe.code+')':''),
+        sc:'',sym:'',spec:recipe?('The recipe as issued, per 1 '+(recipe.unit||'kg')):'',tol:'',
+        method:'Weigh every line against the recipe record',sample:'every batch',freq:'every dye lot',
+        control:'The recipe record issued with the work order',reaction:'Stop the batch and raise a non-conformity',recipe:true});
+      return;
+    }
+    rows.push({no:String(n),step:wname,charType:'Process',charName:wname+' run',sc:'',sym:'',spec:'',tol:'',
+      method:'',sample:'',freq:'',control:'The step is scheduled and signed off on the work order',
+      reaction:'Stop the step and raise a non-conformity',recipe:false});
+  });
+  const specs=cpSpecsFor(yarn);
+  const lastStep=rows.length?rows[rows.length-1].step:'';
+  specs.forEach(sp=>{
+    n++;
+    rows.push({no:String(n),step:lastStep,charType:'Product',charName:sp.property||'',sc:sp.sc||'',sym:'',
+      spec:(sp.value||'')+(sp.unit?' '+sp.unit:''),tol:sp.notes||'',
+      method:'',sample:'per lot',freq:'every lot',control:'Recorded as a test in QMS',
+      reaction:'Hold the lot and raise a non-conformity',recipe:false});
+  });
+  return rows;
+}
+function cpf(label,name,val,o={}){
+  const v=(val===undefined||val===null)?'':val;
+  let inp;
+  if(o.opts){const opts=o.opts.map(x=>({v:Array.isArray(x)?x[0]:x,l:Array.isArray(x)?x[1]:x}));
+    const keep=String(v)!==''&&!opts.some(x=>String(x.v)===String(v));
+    inp=`<select data-cpf="${name}">${o.blank?'<option value=""></option>':''}${keep?`<option value="${esc(v)}" selected>${esc(v)}</option>`:''}${opts.map(x=>`<option value="${esc(x.v)}"${String(x.v)===String(v)?' selected':''}>${esc(x.l)}</option>`).join('')}</select>`}
+  else if(o.area)inp=`<textarea data-cpf="${name}">${esc(v)}</textarea>`;
+  else inp=`<input data-cpf="${name}" type="${o.type||'text'}" value="${esc(v)}">`;
+  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
+}
+function cpBox(){
+  const plans=DB.controlPlans||[];
+  const cols=[{k:'num',label:'Plan'},{k:'yarn',label:'Yarn'},{k:'colour',label:'Colour'},{k:'phase',label:'Phase'},
+    {k:'rev',label:'Rev',num:1},{k:'date',label:'Date',fmt:fmtD},
+    {k:'status',label:'Status',html:p=>`<span class="tag t-${p.status==='Approved'?'OK':'EXPIRING'}">${esc(p.status||'Draft')}</span>`},
+    {k:'spec',label:'Special',get:p=>cpSpecials(p).length},
+    {k:'gaps',label:'Missing',get:p=>cpGaps(p).length}];
+  const left=panel('Control plans',`<div class="pbody tight">${table('cps',cols,plans)}
+    <div class="toolbar"><button class="btn" data-act="cp-new">+ New control plan</button>
+    <span class="note">${plans.length} plan${plans.length===1?'':'s'} · click a row to open it</span></div></div>`);
+  const sel=ui.sel.cp,cur=ui.draft.cp;
+  let body;
+  if(cur){
+    const rows=cur.rows||[];
+    const gaps=cpGaps(cur);
+    body=`<section class="panel"><div class="phead">${sel==='new'?'New control plan':esc(cur.num)+' · '+esc(cur.yarn||'')+' · '+esc(cur.colour||'')}</div><div class="pbody">
+      <div class="form">
+        ${cpf('Plan number','num',cur.num)}${cpf('Date','date',cur.date,{type:'date'})}
+        ${cpf('Yarn','yarn',cur.yarn,{opts:(DB.yarnInfo||[]).map(y=>y.name)})}${cpf('Colour','colour',cur.colour,{opts:shadesList(),blank:1})}
+        ${cpf('Part number','partNo',cur.partNo,{req:1})}${cpf('Engineering change level','changeLevel',cur.changeLevel,{req:1})}
+        ${cpf('Phase','phase',cur.phase,{opts:CP_PHASES})}${cpf('Revision','rev',cur.rev,{type:'number'})}
+        ${cpf('Prepared by','preparedBy',cur.preparedBy,empPick({req:1}))}${cpf('Approved by','approvedBy',cur.approvedBy,empPick({req:1}))}
+        ${cpf('Approved on','approvedOn',cur.approvedOn,{type:'date'})}
+        ${cpf('Status','status',cur.status,{opts:['Draft','Approved']})}
+      </div>
+      <div class="h2" style="margin-top:12px">Process and product characteristics (${rows.length})${cpSpecials(cur).length?' · '+cpSpecials(cur).length+' special':''}</div>
+      <div class="scroll"><table><thead><tr><th>#</th><th>Step</th><th>Type</th><th>Characteristic</th><th>Special</th><th>Customer symbol</th><th>Spec / tolerance</th><th>Method</th><th>Sample</th><th>Frequency</th><th>How it is controlled</th><th>Reaction plan</th><th></th></tr></thead><tbody>
+      ${rows.map((r,i)=>`<tr>
+        <td>${esc(r.no||'')}</td>
+        <td><input data-cpr="${i}|step" value="${esc(r.step||'')}" style="width:100px"></td>
+        <td><select data-cpr="${i}|charType">${['Process','Product'].map(x=>`<option${x===r.charType?' selected':''}>${x}</option>`).join('')}</select></td>
+        <td><input data-cpr="${i}|charName" value="${esc(r.charName||'')}" style="width:150px"></td>
+        <td><select data-cpr="${i}|sc">${SC_MARKS.map(x=>`<option value="${x}"${x===r.sc?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td>
+        <td><input data-cpr="${i}|sym" value="${esc(r.sym||'')}" style="width:70px" placeholder="symbol"></td>
+        <td><input data-cpr="${i}|spec" value="${esc(r.spec||'')}" style="width:130px"></td>
+        <td><input data-cpr="${i}|method" value="${esc(r.method||'')}" style="width:130px"></td>
+        <td><input data-cpr="${i}|sample" value="${esc(r.sample||'')}" style="width:70px"></td>
+        <td><input data-cpr="${i}|freq" value="${esc(r.freq||'')}" style="width:90px"></td>
+        <td><input data-cpr="${i}|control" value="${esc(r.control||'')}" style="width:150px"></td>
+        <td><input data-cpr="${i}|reaction" value="${esc(r.reaction||'')}" style="width:150px"></td>
+        <td class="acts"><button class="clr" data-act="cp-rowdel" data-i="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="13" style="text-align:center;padding:12px">No rows yet. Press "Build the rows from the route, the specifications and the recipe".</td></tr>'}
+      </tbody></table></div>
+      <div class="btns" style="margin-top:12px">
+        <button class="btn" data-act="cp-save">Save</button>
+        <button class="btn sec" data-act="cp-rebuild">Build the rows from the route, the specifications and the recipe</button>
+        <button class="btn sec" data-act="cp-approve">Approve this plan</button>
+        ${cur.id?'<button class="btn sec" data-act="cp-print">Print</button><button class="btn del" data-act="cp-del">Delete</button>':''}
+      </div>
+      <div class="note" style="margin-top:6px">${cur.status==='Approved'?('Approved on '+fmtD(cur.approvedOn||'')+'. A change to the plan raises its revision; the work order keeps the plan it was issued with.'):(gaps.length?('Cannot be approved yet. Still missing: '+gaps.join('; ')+'.'):'Every field the approval needs is filled. Press Approve this plan.')}</div>
+      <div class="note" style="margin-top:6px">A characteristic marked CC or SC here is marked the same way on the work order and on its inspection sheet, so the shop floor reads the mark from the plan and not from memory.</div>
+    </div></section>`;
+  }else body=panel('Control plan','<div class="empty">Select a plan, or press + New control plan</div>');
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+}
+function printCP(plan){
+  const s=DB.settings;
+  const sp=cpSpecials(plan);
+  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}</div></div>
+    <div class="pright"><div class="ptitle">CONTROL PLAN</div><div class="pnum">${esc(plan.num)}</div></div></div>
+    <div class="pstrip">
+      <div class="pcell"><span>Part number</span><b>${esc(plan.partNo||'')}</b></div>
+      <div class="pcell"><span>Change level</span><b>${esc(plan.changeLevel||'')}</b></div>
+      <div class="pcell"><span>Phase</span><b>${esc(plan.phase||'')}</b></div>
+      <div class="pcell"><span>Revision</span><b>${esc(String(plan.rev||1))}</b></div>
+      <div class="pcell"><span>Date</span><b>${esc(fmtD(plan.date))}</b></div>
+      <div class="pcell"><span>Prepared by</span><b>${esc(plan.preparedBy||'')}</b></div>
+      <div class="pcell"><span>Approved by</span><b>${esc(plan.approvedBy||'')}</b></div>
+      <div class="pcell"><span>Status</span><b>${esc(plan.status||'Draft')}</b></div>
+    </div>
+    <div class="psec">The part</div>
+    <div class="pbody2"><div class="pdetails"><div><span>Yarn</span><b>${esc(plan.yarn||'')}</b></div><div><span>Colour</span><b>${esc(plan.colour||'')}</b></div><div><span>Special characteristics</span><b>${sp.length?esc(sp.map(r=>r.sc+' '+r.charName).join(', ')):'none marked'}</b></div></div></div>
+    <div class="psec">Process and product characteristics</div>
+    <table class="plines"><thead><tr><th>#</th><th>Step</th><th>Characteristic</th><th>Special</th><th>Spec / tolerance</th><th>Method</th><th>Sample</th><th>Frequency</th><th>Control</th><th>Reaction plan</th></tr></thead><tbody>
+    ${(plan.rows||[]).map(r=>`<tr><td>${esc(r.no||'')}</td><td>${esc(r.step||'')}</td><td>${esc(r.charName||'')}</td><td>${esc((r.sc||'')+(r.sym?' '+r.sym:''))}</td><td>${esc(r.spec||'')}${r.tol?' '+esc(r.tol):''}</td><td>${esc(r.method||'')}</td><td>${esc(r.sample||'')}</td><td>${esc(r.freq||'')}</td><td>${esc(r.control||'')}</td><td>${esc(r.reaction||'')}</td></tr>`).join('')}</tbody></table>
+    <div class="pfoot"><span>${esc(s.company)}</span><span>Control plan ${esc(plan.num)} rev ${esc(String(plan.rev||1))}</span><span>Printed ${fmtD(new Date())}</span></div>`;
+  window.print();
+}
 function viewQMS(){
   const tab=ui.qtab||'Tests';
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Tests','Non-conformities','Traceability','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Tests','Non-conformities','Control plans','Traceability','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('QMS');
+  if(tab==='Control plans')return tabs+cpBox();
   if(tab==='Traceability')return `<section class="panel"><div class="phead">Traceability</div><div class="pbody"><div class="note">A complaint arrives about a cone. Follow the delivery note back to the batch, the work order, the material issued to it and the supplier's invoice. Or start from a supplier's invoice and see every customer who received product made with it.</div></div></section>${tabs}${traceView()}`;
   const cols=isT
     ? [{k:'date',label:'Date',fmt:fmtD},{k:'kind',label:'Test'},{k:'ref',label:'Reference'},{k:'checks',label:'What was checked'},{k:'ptype',label:'Yarn'},{k:'shade',label:'Colour'},
@@ -5351,6 +5557,7 @@ function onClick(e){
     if(w)w.document.write('<title>Invoice '+(r.invoiceNo||r.num)+'</title><body style="margin:0;background:#111"><img src="'+r.img+'" style="max-width:100%"></body>');
     return}
   if(d.clr){ui.q[d.clr]='';render();return}
+  if(d.row&&/^cps\|/.test(d.row)){const rid=d.row.split('|')[1];guardThen(()=>{const pl=byId(DB.controlPlans||[],rid);if(!pl)return;ui.sel.cp=rid;ui.draft.cp=JSON.parse(JSON.stringify(pl));render()});return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){const it=PR();if(!it)return;const b=it.bom[+d.bomdel];if(!b)return;const snap=snapDB();
     ask('Remove this material?','The component '+((byId(DB.items,b.id)||{}).name||'')+' comes off the bill of materials of '+it.name+'.','Remove it',()=>{it.bom.splice(+d.bomdel,1);save();render();undoBar('Component removed from '+it.name,snap)},{cancel:'Keep it'});return}
@@ -5501,10 +5708,10 @@ function onClick(e){
     toast('Delivery '+dv.num+' recorded; finished goods taken out of stock')}
   else if(a==='wo-inspect'){const o=ui.draft.orders;
     if(!o.id){toast('Save the work order first');return}
-    const it0=byId(DB.items,((o.lines||[])[0]||{}).item);const pr=it0?productRec(productKeyOf(it0),false):null;const sp=(pr&&pr.specRows)||[];
-    if(!sp.length){toast('This yarn has no specification to inspect against');return}
+    const yci=woYarnColour(o);const pri=yci.y?productRec(yci.y,false):null;const sp=(pri&&pri.specRows)||[];
+    if(!sp.length){toast('This yarn has no specification to inspect against. Add them in Products, on the yarn.');return}
     const rows=sp.map((r,i)=>{const el=document.querySelector('[data-insmeas="'+i+'"]');const m=el?el.value.trim():'';
-      return {property:r.property||'',required:r.value||'',unit:r.unit||'',notes:r.notes||'',measured:m,result:specResult(r.value,r.notes,m)}});
+      return {property:r.property||'',required:r.value||'',unit:r.unit||'',notes:r.notes||'',sc:r.sc||'',measured:m,result:specResult(r.value,r.notes,m)}});
     const bad=rows.filter(r=>r.result==='fail').length;
     o.inspection={date:ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date()),by:'',rows};
     const k=DB.orders.findIndex(x=>x.id===o.id);if(k>=0)DB.orders[k]=o;
@@ -5593,7 +5800,7 @@ function onClick(e){
     const prop=(($('#specp')||{}).value||'').trim();
     if(!prop){toast('Type the property first');return}
     p.specRows=p.specRows||[];
-    p.specRows.push({property:prop,value:(($('#specv')||{}).value||'').trim(),unit:(($('#specu')||{}).value||'').trim(),notes:(($('#specn')||{}).value||'').trim()});
+    p.specRows.push({property:prop,value:(($('#specv')||{}).value||'').trim(),unit:(($('#specu')||{}).value||'').trim(),notes:(($('#specn')||{}).value||'').trim(),sc:''});
     save();render();toast('Specification added')}
   else if(d.specdel!==undefined){const p=PR();if(!p||!p.specRows||!p.specRows[+d.specdel])return;
     p.specRows.splice(+d.specdel,1);save();render()}
@@ -5602,7 +5809,7 @@ function onClick(e){
     if(!d){toast('Nothing to save');return}
     const stored=colourRecipe(d.shade,true);
     if(!stored){toast('That colour is not in the list');return}
-    ['code','customer','custCode','unit','notes'].forEach(k=>{stored[k]=d[k]});
+    ['code','customer','custCode','unit','notes','sc','scSym'].forEach(k=>{stored[k]=d[k]});
     stored.lines=(d.lines||[]).map(l=>Object.assign({},l));
     ui.draft.colour=JSON.parse(JSON.stringify(stored));
     clearDirty();save();render();toast('Recipe of '+stored.shade+' saved')}
@@ -5917,6 +6124,32 @@ function onClick(e){
     if(ui.sel[k]==='new'){r.id=uid(k==='qmsTests'?'q':'n');DB[k].push(r);ui.sel[k]=r.id}
     else DB[k][DB[k].findIndex(x=>x.id===r.id)]=r;
     ui.draft[k]=JSON.parse(JSON.stringify(r));save();render();toast('Saved')}
+  else if(a==='cp-new'){ui.sel.cp='new';const c=cpBlank();c.rows=cpBuildRows(c.yarn,c.colour);ui.draft.cp=c;render()}
+  else if(a==='cp-rebuild'){const c=ui.draft.cp;if(!c)return;
+    ask('Build the rows again?','The rows are replaced by a fresh set built from the route, the customer specifications and the colour recipe. Anything typed into the rows now is lost; the header stays.','Build them',()=>{
+      c.rows=cpBuildRows(c.yarn,c.colour);
+      if(c.id){const k=DB.controlPlans.findIndex(x=>x.id===c.id);if(k>=0)DB.controlPlans[k]=JSON.parse(JSON.stringify(c));save()}
+      render();toast('Rows built from the route, the specifications and the recipe')},{cancel:'Keep the rows I have'})}
+  else if(a==='cp-save'){const c=ui.draft.cp;if(!c)return;
+    if(!String(c.num||'').trim())c.num=nextCpNum();
+    if(!String(c.yarn||'').trim()){toast('Choose the yarn this plan is for');return}
+    DB.controlPlans=DB.controlPlans||[];
+    if(!c.id||ui.sel.cp==='new'){c.id=uid('cp');DB.controlPlans.push(JSON.parse(JSON.stringify(c)));ui.sel.cp=c.id}
+    else{const k=DB.controlPlans.findIndex(x=>x.id===c.id);if(k>=0)DB.controlPlans[k]=JSON.parse(JSON.stringify(c));else DB.controlPlans.push(JSON.parse(JSON.stringify(c)))}
+    clearDirty();save();render();toast('Control plan '+c.num+' saved')}
+  else if(a==='cp-approve'){const c=ui.draft.cp;if(!c)return;
+    const gaps=cpGaps(c);
+    if(gaps.length){popup('Not yet','A control plan is approved only when it holds: '+gaps.join('; ')+'.');return}
+    if(!c.id){toast('Save the plan first');return}
+    c.status='Approved';c.approvedOn=c.approvedOn||today();
+    const k=DB.controlPlans.findIndex(x=>x.id===c.id);if(k>=0)DB.controlPlans[k]=JSON.parse(JSON.stringify(c));
+    ui.draft.cp=JSON.parse(JSON.stringify(c));save();render();
+    toast('Control plan '+c.num+' approved on '+fmtD(c.approvedOn))}
+  else if(a==='cp-rowdel'){const c=ui.draft.cp;if(!c||!c.rows||!c.rows[+d.i])return;c.rows.splice(+d.i,1);markDirty();render()}
+  else if(a==='cp-print'){const c=ui.draft.cp;if(!c)return;printCP(c)}
+  else if(a==='cp-del'){const c=ui.draft.cp;if(!c||!c.id)return;const snap=snapDB();
+    ask('Delete this control plan?',c.num+' comes off the register for '+c.yarn+' in '+c.colour+'.','Delete it',()=>{
+      DB.controlPlans=(DB.controlPlans||[]).filter(x=>x.id!==c.id);ui.sel.cp=null;ui.draft.cp=null;save();render();undoBar('Control plan deleted',snap)},{cancel:'Keep it'})}
   else if(a==='ncr-from-test'){const t=ui.draft.qmsTests;if(!t||!t.id)return;
     if(ncrFrom('test',t.id)){toast('This test already has a non-conformity');return}
     guardThen(()=>{
@@ -6106,6 +6339,12 @@ document.addEventListener('change',e=>{
   if(d.rtwc!==undefined){const p=PR();if(p)p.routing[+d.rtwc].wc=e.target.value;render();return}
   if(d.bomu!==undefined){const p=PR();if(p)p.bom[+d.bomu].unit=e.target.value;render();return}
   if(d.crunit!==undefined){const r=CR();if(r){r.unit=e.target.value;markDirty();render()}return}
+  if(d.crsc!==undefined){const r=CR();if(r){r.sc=e.target.value;markDirty();render()}return}
+  if(d.crscsym!==undefined){const r=CR();if(r){r.scSym=e.target.value;markDirty()}return}
+  if(d.specsc!==undefined){const p=PR();if(!p||!p.specRows||!p.specRows[+d.specsc])return;
+    p.specRows[+d.specsc].sc=e.target.value;save();render();return}
+  if(d.cpf!==undefined){const c=ui.draft.cp;if(c){c[d.cpf]=e.target.value;markDirty();render()}return}
+  if(d.cpr!==undefined){const c=ui.draft.cp;if(c){const f=String(d.cpr).split('|');if(c.rows&&c.rows[+f[0]]){c.rows[+f[0]][f[1]]=e.target.value;markDirty();render()}}return}
   if(d.crlid!==undefined){const r=CR();if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;markDirty();render()}return}
   if(d.crlu!==undefined){const r=CR();if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;markDirty();render()}return}
   if(d.f==='supplier'&&ui.tab==='Suppliers'&&ui.stab==='Purchase orders'){render();return}
