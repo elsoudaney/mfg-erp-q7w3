@@ -3297,21 +3297,106 @@ function indicators(period){
   const pos=(DB.orders||[]).filter(o=>o.type==='Purchase Order');
   const poLate=pos.filter(o=>String(o.due||'')&&String(o.due)<today()&&!/received|done/i.test(String(o.status||''))).length;
   const rows=[
-    {k:'tests',label:'Tests recorded',value:tests.length,note:tests.length?(pass+' passed · '+Math.round(pass*100/tests.length)+'% pass'):'no test this month'},
-    {k:'ncrs',label:'Nonconformities raised',value:raised.length,note:closedP.length+' closed this month · '+openN.length+' open now'},
-    {k:'late',label:'Corrective actions past their due date',value:late.length,note:late.length?late.map(n=>n.num||n.id).join(', '):'none',warn:late.length>0},
-    {k:'complaints',label:'Customer complaints received',value:comp.length,note:compClosed.length+' closed this month'},
-    {k:'otd',label:'Delivery notes on time',value:dvs.length?Math.round(onTime*100/dvs.length)+'%':'—',note:dvs.length?(onTime+' of '+dvs.length+' against the order due date'):'no delivery this month'},
-    {k:'competence',label:'People holding every competence their role needs',value:emps.length?Math.round(full*100/emps.length)+'%':'—',note:full+' of '+emps.length+' people'},
-    {k:'training',label:'Training actions open',value:trOver+trWait,note:trOver+' past due · '+trWait+' waiting for the evaluation',warn:trOver>0},
-    {k:'cp',label:'Control plans approved',value:cps.length?cpOk+' of '+cps.length:'no plan yet',note:cps.length-cpOk+' still a draft',warn:cps.length>0&&cpOk<cps.length},
-    {k:'audit',label:'Audits run this year',value:audits.length,note:findings+' findings raised · '+fOpen+' still open',warn:fOpen>0},
-    {k:'scrap',label:'Product scrapped, reworked or regraded',value:scrapQty?qtyFmt(scrapQty):'0',note:scrap.length+' nonconformities with a quantity'},
-    {k:'cal',label:'Instruments in calibration',value:(DB.instruments||[]).length?((DB.instruments||[]).filter(i=>calState(i.id).state==='valid'||calState(i.id).state==='due').length+' of '+(DB.instruments||[]).length):'no instrument yet',
+    {k:'tests',label:'Tests recorded',n:tests.length,value:tests.length,note:tests.length?(pass+' passed · '+Math.round(pass*100/tests.length)+'% pass'):'no test this month'},
+    {k:'ncrs',label:'Nonconformities raised',n:raised.length,value:raised.length,note:closedP.length+' closed this month · '+openN.length+' open now'},
+    {k:'late',label:'Corrective actions past their due date',n:late.length,value:late.length,note:late.length?late.map(n=>n.num||n.id).join(', '):'none',warn:late.length>0},
+    {k:'complaints',label:'Customer complaints received',n:comp.length,value:comp.length,note:compClosed.length+' closed this month'},
+    {k:'otd',label:'Delivery notes on time',n:dvs.length?Math.round(onTime*100/dvs.length):null,value:dvs.length?Math.round(onTime*100/dvs.length)+'%':'—',note:dvs.length?(onTime+' of '+dvs.length+' against the order due date'):'no delivery this month'},
+    {k:'competence',label:'People holding every competence their role needs',n:emps.length?Math.round(full*100/emps.length):null,value:emps.length?Math.round(full*100/emps.length)+'%':'—',note:full+' of '+emps.length+' people'},
+    {k:'training',label:'Training actions open',n:trOver+trWait,value:trOver+trWait,note:trOver+' past due · '+trWait+' waiting for the evaluation',warn:trOver>0},
+    {k:'cp',label:'Control plans approved',n:cps.length?cpOk:null,value:cps.length?cpOk+' of '+cps.length:'no plan yet',note:cps.length-cpOk+' still a draft',warn:cps.length>0&&cpOk<cps.length},
+    {k:'audit',label:'Audits run this year',n:audits.length,value:audits.length,note:findings+' findings raised · '+fOpen+' still open',warn:fOpen>0},
+    {k:'scrap',label:'Product scrapped, reworked or regraded',n:scrapQty,value:scrapQty?qtyFmt(scrapQty):'0',note:scrap.length+' nonconformities with a quantity'},
+    {k:'cal',label:'Instruments in calibration',n:(DB.instruments||[]).length?(DB.instruments||[]).filter(i=>calState(i.id).state==='valid'||calState(i.id).state==='due').length:null,value:(DB.instruments||[]).length?((DB.instruments||[]).filter(i=>calState(i.id).state==='valid'||calState(i.id).state==='due').length+' of '+(DB.instruments||[]).length):'no instrument yet',
       note:(DB.instruments||[]).filter(i=>calState(i.id).state==='overdue').length+' overdue',warn:(DB.instruments||[]).some(i=>calState(i.id).state==='overdue')},
-    {k:'po',label:'Purchase orders past their due date',value:poLate,note:pos.length+' purchase orders in the app',warn:poLate>0}
+    {k:'po',label:'Purchase orders past their due date',n:poLate,value:poLate,note:pos.length+' purchase orders in the app',warn:poLate>0}
   ];
   return rows;
+}
+/* ---------- Twelve months of an indicator ----------
+   A figure on its own is not a trend. Each indicator is read for the last twelve
+   months, the selected month included, and drawn in the file itself.
+   A month with no data is a gap in the line, never a zero: zero is a measurement
+   (no nonconformity that month is real news) and a month where nothing was
+   recorded is not the same thing. The months with no data are named under the
+   chart, so a gap cannot be read as a collapse.
+   Where an objective sets a target for the indicator, the target is drawn as a
+   dashed line, so the gap between the work and the target is visible. */
+function trendPeriods(n){
+  const out=[];const base=indMonth(ui.rmonth);
+  for(let i=(n||12)-1;i>=0;i--){const d=new Date(base+'-01T12:00:00');d.setMonth(d.getMonth()-i);
+    out.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
+  return out;
+}
+function indTargetOf(key){
+  const o=(DB.objectives||[]).find(x=>x.ind===key&&String(x.target||'').trim());
+  if(!o)return null;
+  const v=num(String(o.target).replace(/[^0-9.\-]/g,''));
+  return {v,dir:o.direction||'at least',num:o.num};
+}
+/* The month the app's own records begin. A month before that holds no data at
+   all, which is not the same as a month that holds a zero: nothing was recorded,
+   rather than nothing happening. */
+function indFloor(){
+  const ds=[];
+  (DB.qmsTests||[]).forEach(t=>t.date&&ds.push(String(t.date)));
+  (DB.ncrs||[]).forEach(n=>n.date&&ds.push(String(n.date)));
+  (DB.orders||[]).forEach(o=>o.date&&ds.push(String(o.date)));
+  (DB.deliveries||[]).forEach(d=>d.date&&ds.push(String(d.date)));
+  (DB.audits||[]).forEach(a=>a.date&&ds.push(String(a.date)));
+  ds.sort();
+  return ds.length?ds[0].slice(0,7):'';
+}
+function trendSeries(key,periods){
+  const floor=indFloor();
+  return (periods||trendPeriods(12)).map(p=>{
+    if(floor&&String(p)<floor)return {p,v:null};
+    const r=indByKey(p)[key];
+    const v=r?(r.n===undefined||r.n===null?'':r.n):null;
+    return {p,v:(v===''||v===null)?null:num(v)};
+  });
+}
+function trendMissing(key,periods){
+  return trendSeries(key,periods).filter(s=>s.v===null).map(s=>String(s.p));
+}
+/* Consecutive months read as a range: "Jan–Mar" rather than three words. */
+function missLabel(ps){
+  if(!ps||!ps.length)return '';
+  const nxt=p=>{const d=new Date(p+'-01T12:00:00');d.setMonth(d.getMonth()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+  const mon=p=>MON[+String(p).slice(5,7)-1];
+  const out=[];let start=ps[0],prev=ps[0];
+  ps.slice(1).forEach(p=>{if(p===nxt(prev)){prev=p;return}
+    out.push(start===prev?mon(start):mon(start)+'–'+mon(prev));start=prev=p});
+  out.push(start===prev?mon(start):mon(start)+'–'+mon(prev));
+  return out.join(', ');
+}
+function sparkSVG(key,w,h){
+  w=w||240;h=h||48;
+  const per=trendPeriods(12),ser=trendSeries(key,per),tg=indTargetOf(key);
+  const vals=ser.map(s=>s.v).filter(v=>v!==null);
+  if(tg)vals.push(tg.v);
+  if(!vals.length)return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><text x="${w/2}" y="${h/2+3}" font-size="9" fill="#9fb0c4" text-anchor="middle">no data in twelve months</text></svg>`;
+  let lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals);
+  if(lo>0)lo=0;
+  if(hi===lo)hi=lo+1;
+  const X=i=>8+(i*(w-16)/11),Y=v=>h-7-((v-lo)/(hi-lo))*(h-16);
+  const segs=[];let cur=[];
+  ser.forEach((s,i)=>{if(s.v===null){if(cur.length)segs.push(cur);cur=[]}else cur.push([X(i),Y(s.v)])});
+  if(cur.length)segs.push(cur);
+  const line=segs.map(sg=>sg.length>1
+    ?`<polyline fill="none" stroke="#2f80c9" stroke-width="1.6" points="${sg.map(q=>q.join(',')).join(' ')}"/>`
+    :`<circle cx="${sg[0][0]}" cy="${sg[0][1]}" r="2" fill="#2f80c9"/>`).join('');
+  const dots=ser.map((s,i)=>s.v===null
+    ?`<text x="${X(i)}" y="${h-1}" font-size="8" fill="#e0453c" text-anchor="middle">×</text>`
+    :`<circle cx="${X(i)}" cy="${Y(s.v)}" r="2" fill="#2f80c9"/>`).join('');
+  const tl=tg?`<line x1="8" x2="${w-8}" y1="${Y(tg.v)}" y2="${Y(tg.v)}" stroke="#e8756a" stroke-dasharray="4 3" stroke-width="1.1"/>`:'';
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${tl}${line}${dots}</svg>`;
+}
+function trendBlock(key){
+  const miss=trendMissing(key),tg=indTargetOf(key);
+  const per=trendPeriods(12),ser=trendSeries(key,per);
+  const first=ser.find(s=>s.v!==null),last=[].concat(ser).reverse().find(s=>s.v!==null);
+  return {svg:sparkSVG(key),miss,tg,first,last};
 }
 function indByKey(period){const m={};(indicators(period)||[]).forEach(r=>m[r.k]=r);return m}
 function objNum(){
@@ -3405,9 +3490,21 @@ function mrAuto(k,period,prev){
     const met=list.filter(o=>objMet(o,period).state==='met').length;
     return met+' of '+list.length+' objectives met in '+monthLabel(period);
   }
-  if(k==='process')return m.tests?(m.tests.value+' tests, '+m.tests.note):'';
+  if(k==='process'){
+    const ser=trendSeries('tests',trendPeriods(12));
+    const first=ser.find(x=>x.v!==null),last=[].concat(ser).reverse().find(x=>x.v!==null);
+    const miss=trendMissing('tests');
+    if(!first)return '';
+    return (first===last?('tests this month '+m.tests.value):('tests from '+first.v+' in '+monthLabel(first.p)+' to '+last.v+' in '+monthLabel(last.p)))+(miss.length?(', with no test recorded in '+missLabel(miss)):'')+' · '+m.tests.note;
+  }
   if(k==='ncr')return m.ncrs?(m.ncrs.value+' raised, '+m.ncrs.note):'';
-  if(k==='monitor')return m.otd?('delivery on time '+m.otd.value+' · '+m.otd.note):'';
+  if(k==='monitor'){
+    const ser=trendSeries('otd',trendPeriods(12));
+    const first=ser.find(x=>x.v!==null),last=[].concat(ser).reverse().find(x=>x.v!==null);
+    const miss=trendMissing('otd');
+    if(!first)return '';
+    return 'delivery on time from '+first.v+'% in '+monthLabel(first.p)+' to '+last.v+'% in '+monthLabel(last.p)+(miss.length?(', no delivery in '+missLabel(miss)):'');
+  }
   if(k==='audit')return m.audit?(m.audit.value+' audits this year, '+m.audit.note):'';
   if(k==='supplier')return m.po?(m.po.value+' purchase orders past due'):'';
   if(k==='delivery')return m.otd?m.otd.value+' of deliveries on time':'';
@@ -3491,10 +3588,13 @@ function indBox(){
   const rows=indicators(period);
   const objs=DB.objectives||[];
   const met=objs.filter(o=>objMet(o,period).state==='met').length;
-  const tableRows=rows.map(r=>`<tr><td>${esc(r.label)}</td><td class="num"${r.warn?' style="color:#e0453c;font-weight:800"':''}>${esc(String(r.value))}</td><td>${esc(r.note)}</td></tr>`).join('');
+  const tableRows=rows.map(r=>{const t=trendBlock(r.k);
+    return `<tr><td>${esc(r.label)}</td><td class="num"${r.warn?' style="color:#e0453c;font-weight:800"':''}>${esc(String(r.value))}</td><td>${esc(r.note)}</td>
+    <td>${t.svg}${t.miss.length?`<div class="note" style="font-size:10px">no data: ${esc(missLabel(t.miss))}</div>`:''}${t.tg?`<div class="note" style="font-size:10px">target ${esc(String(t.tg.v))} (${esc(t.tg.num)})</div>`:''}</td></tr>`}).join('');
   return `<section class="panel"><div class="phead">Indicators</div><div class="pbody">
     <div class="toolbar"><span class="lbl">Month</span><button class="btn sec" data-rmonth="-1">◀</button><b>${esc(monthLabel(period))}</b><button class="btn sec" data-rmonth="1">▶</button></div>
-    <div class="scroll"><table><thead><tr><th>Indicator</th><th class="num">This month</th><th>What it says</th></tr></thead><tbody>${tableRows}</tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Indicator</th><th class="num">This month</th><th>What it says</th><th>Last twelve months</th></tr></thead><tbody>${tableRows}</tbody></table></div>
+    <div class="note" style="margin-top:8px">The chart is the same twelve months as a line. A month with nothing recorded is a gap in the line and is named under it, never drawn as zero: no nonconformity in a month is a real figure, a month nobody recorded is not. A dashed line is the target an objective sets for that indicator.</div>
     <div class="note" style="margin-top:8px">Every figure is read from the records as the screen draws: tests and their results, nonconformities and their dates, delivery notes against the order due date, competence coverage, training, control plans, audits and purchase orders. ${objs.length?('Objectives met this month: '+met+' of '+objs.length+'.'):'No objective is set yet: Reports &gt; Objectives.'}</div>
     <div class="note">Calibration on time is read from the instrument register, QMS &gt; Instruments.</div>
   </div></section>`;
@@ -4594,6 +4694,11 @@ function printMR(r){
     ${MR_INPUTS.map(x=>{const c=mrCovered(r,x.k,period,prev);const v=(r.inputs||{})[x.k]||{};return `<tr><td>${esc(x.label)}</td><td>${esc(c.auto||v.note||'')}</td><td>${esc(v.source||(c.auto?'this app':''))}</td></tr>`}).join('')}</tbody></table>
     <div class="psec">Cost of poor quality</div>
     <div class="pbody2"><div class="pdetails"><div><span>Figure</span><b>${esc((r.copq||{}).value||'')}</b></div><div><span>Source</span><b>${esc((r.copq||{}).source||'')}</b></div></div><div>${esc((r.copq||{}).note||'')}</div></div>
+    <div class="psec">Process performance and product trends · twelve months</div>
+    <div class="pbody2" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 14px">
+      ${indicators(period).map(r=>{const t=trendBlock(r.k);
+        return `<div><div class="plabel" style="font-size:8px">${esc(r.label)} · ${esc(String(r.value))}</div>${t.svg}${t.miss.length?`<div class="paddr" style="font-size:7px">no data: ${esc(missLabel(t.miss))}</div>`:''}${t.tg?`<div class="paddr" style="font-size:7px">target ${esc(String(t.tg.v))}</div>`:''}</div>`}).join('')}
+    </div>
     <div class="psec">Decisions and actions</div>
     <table class="plines"><thead><tr><th>What is decided</th><th>Owner</th><th>Date</th><th>Done</th></tr></thead><tbody>
     ${(r.actions||[]).map(a=>`<tr><td>${esc(a.what||'')}</td><td>${esc(a.owner||'')}</td><td>${esc(a.due?fmtD(a.due):'')}</td><td>${a.done?'yes':''}</td></tr>`).join('')||'<tr><td colspan="4">No decision recorded</td></tr>'}</tbody></table>
