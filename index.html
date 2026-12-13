@@ -1518,7 +1518,7 @@ function nchk(label,path,val){
 }
 
 /* ================= Documents =================
-   ISO 9001:2026, 7.5 Documented information. A paper is identified (code,
+   ISO 9001:2015, 7.5 Documented information. A paper is identified (code,
    title, revision, effective date), reviewed and approved by name, and
    controlled: an approved document is not edited and is never deleted - a
    change is a new revision, the old one stays in the file marked superseded or
@@ -1559,7 +1559,7 @@ const DOC_PROCESS=[['owner','Process owner'],['inputs','Inputs'],['outputs','Out
 const docKind=t=>(DOC_KINDS[t]||DOC_KINDS['Other']).kind;
 const docProc=t=>(DOC_KINDS[t]||DOC_KINDS['Other']).proc;
 const docNeeds=(t,k)=>((DOC_KINDS[t]||DOC_KINDS['Other']).sections||[]).indexOf(k)>=0;
-const docIsoLine=t=>(docKind(t)==='Record'?'Available as evidence of conformity':'Available as documented information')+' — ISO 9001:2026, 7.5';
+const docIsoLine=t=>(docKind(t)==='Record'?'Available as evidence of conformity':'Available as documented information')+' — ISO 9001:2015, 7.5';
 /* ---- the master document list ----
    His own register, loaded as it stands: 74 documents, 10 of them process
    procedures, the rest form templates. Nothing is renumbered and nothing is
@@ -3005,7 +3005,7 @@ function viewOrderBoard(kind){
 const today=()=>ymd(DB.settings.sampleMode==='Yes'?DB.settings.sampleAnchor:new Date());
 /* ---------- Ledger ---------- */
 /* ================= Competence and training =================
-   IATF 16949 7.2.1 with SI 22 and ISO 9001 7.2, read through ISO 10015:
+   IATF 16949 7.2.1 with SI 22 and ISO 9001:2015 7.2, read through ISO 10015:
    the role says which competences it must hold, the person is assessed against
    each one by a named assessor on a date, the result is kept with its evidence,
    and the competence expires unless it is renewed. Awareness is required of
@@ -3231,7 +3231,7 @@ function viewPeople(){
   return dtabs+`<div class="peoplegrid"><div class="pg1">${left}</div><div class="pg2">${mid}</div><div class="pg3">${right}</div></div>`;
 }
 /* ================= Indicators, objectives and management review ==========
-   ISO 9001 9.1.3 with IATF 9.1.3.1 asks for analysis at planned intervals;
+   ISO 9001:2015 9.1.3 with IATF 16949:2016 9.1.3.1 asks for analysis at planned intervals;
    6.2.1 and 6.2.2 ask for objectives with targets, a way to measure them and an
    action plan behind each one; 9.3.2 with IATF 9.3.2.1 and SI 13 and SI 16 ask
    for a review that takes a named set of inputs and produces decisions with
@@ -5155,7 +5155,7 @@ const AUDITOR_TYPES=['QMS auditor','Manufacturing process auditor','Product audi
 const AUD_COMP=[
   {k:'pa',label:'Process approach and risk-based thinking'},
   {k:'csr',label:'Customer-specific requirements'},
-  {k:'std',label:'ISO 9001 and IATF 16949 requirements'},
+  {k:'std',label:'ISO 9001:2015 and IATF 16949:2016 requirements'},
   {k:'ct',label:'Core tools (APQP, FMEA, MSA, SPC, PPAP)'},
   {k:'rep',label:'Planning an audit and reporting its findings'},
   {k:'tech',label:'Technical understanding of the process audited',only:'Manufacturing process auditor'},
@@ -6494,12 +6494,12 @@ function onClick(e){
     const b=blankAudit();b.num=nextAuditNum();b.target=key;
     b.type=t.kind==='Manufacturing process'?'Manufacturing process':'System';
     const first=(DB.auditors||[])[0];b.auditorName=first?first.name:'';
-    b.criteria='IATF 16949:2016, ISO 9001 and the GSD quality manual rev 7';
+    b.criteria='IATF 16949:2016, ISO 9001:2015 and the GSD quality manual rev 7';
     ui.draft.audits=b;render()}
   else if(a==='audit-new'){ui.atab='Audits';ui.sel.audits='new';
     const b=blankAudit();b.num=nextAuditNum();
     const first=(DB.auditors||[])[0];b.auditorName=first?first.name:'';
-    b.criteria='IATF 16949:2016, ISO 9001 and the GSD quality manual rev 7';
+    b.criteria='IATF 16949:2016, ISO 9001:2015 and the GSD quality manual rev 7';
     ui.draft.audits=b;render()}
   else if(a==='audit-save'){const au=ui.draft.audits;
     if(!au)return;
