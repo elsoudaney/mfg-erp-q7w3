@@ -1016,7 +1016,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
+      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -1025,7 +1025,7 @@ function load(){
       DB=seed();save();return;
     }
   }
-  DB=seed();migrateQMS();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();docRenumberToScheme();save();
+  DB=seed();migrateQMS();migrateNCR();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDropRetentionRule();migrateDocRegister();docRenumberToScheme();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -1143,6 +1143,35 @@ function migrateQMS(){
     {id:uid('n'),date:'2026-12-08',source:'Lab',ref:'WO-2211',severity:'Major',status:'Under review',desc:'Navy lot came out lighter than the approved standard on the second cone',action:'Re-check the dye recipe for Navy and the yarn lot',closed:'',by:'Lab technician'},
     {id:uid('n'),date:'2026-12-08',source:'Customer',ref:'SO-1041',severity:'Critical',status:'Open',desc:'One carton of black yarn rejected by the customer for shade',action:'Quarantine the carton and re-dye or replace',closed:'',by:'Office & sales'}
   ];
+  return true;
+}
+/* The non-conformity grew from eight fields to the record 8.7.1 and 10.2.3 ask
+   for. Nothing already written is changed: the record keeps its own values, gets
+   a number in the NCR- series, and the blocks it does not have yet arrive empty
+   so the form can show what is still missing. */
+function migrateNCR(){
+  if(!DB||!Array.isArray(DB.ncrs))return false;
+  DB.settings=DB.settings||{};
+  if(DB.settings.ncrRev>=1)return false;
+  DB.settings.ncrRev=1;
+  let max=0;
+  DB.ncrs.forEach(n=>{const m=/^NCR-(\d+)$/.exec(String((n&&n.num)||''));if(m)max=Math.max(max,+m[1])});
+  DB.ncrs.forEach(n=>{
+    if(!n)return;
+    if(!n.num){max++;n.num='NCR-'+String(max).padStart(4,'0')}
+    if(n.disposition===undefined)n.disposition='';
+    if(n.owner===undefined)n.owner='';
+    if(n.due===undefined)n.due='';
+    if(n.lot===undefined)n.lot='';
+    if(n.qty===undefined)n.qty='';
+    if(n.unit===undefined)n.unit='';
+    if(n.containment===undefined)n.containment={what:'',date:'',qty:'',by:''};
+    if(n.concession===undefined)n.concession={no:'',authDate:'',expiry:'',qty:'',labelled:false};
+    if(n.rootCause===undefined)n.rootCause={method:'',text:''};
+    if(n.corr===undefined)n.corr={owner:'',due:'',readAcross:''};
+    if(n.verify===undefined)n.verify={date:'',by:'',result:'',evidence:''};
+    if(n.raisedFrom===undefined)n.raisedFrom=null;
+  });
   return true;
 }
 /* Purchasing came after the factory data was saved, so two purchase orders
@@ -1430,6 +1459,22 @@ function fld(label,name,val,o={}){
   return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${body}</div>`;
 }
 const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${esc(t)}</div>${b}</section>`;
+/* A field inside a block of a record (containment, disposition, root cause and
+   so on), so one record can hold its own structure instead of a flat row. */
+function nfld(label,path,val,o={}){
+  const v=(val===undefined||val===null)?'':val;
+  let inp;
+  if(o.opts){
+    const opts=o.opts.map(x=>({v:Array.isArray(x)?x[0]:x,l:Array.isArray(x)?x[1]:x}));
+    const keep=String(v)!==''&&!opts.some(x=>String(x.v)===String(v));
+    inp=`<select data-ncf="${path}">${o.blank?'<option value=""></option>':''}${keep?`<option value="${esc(v)}" selected>${esc(v)}</option>`:''}${opts.map(x=>`<option value="${esc(x.v)}"${String(x.v)===String(v)?' selected':''}>${esc(x.l)}</option>`).join('')}</select>`}
+  else if(o.area)inp=`<textarea data-ncf="${path}">${esc(v)}</textarea>`;
+  else inp=`<input data-ncf="${path}" type="${o.type||'text'}" value="${esc(v)}">`;
+  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${inp}</div>`;
+}
+function nchk(label,path,val){
+  return `<div class="fld full"><label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:700;color:var(--text);cursor:pointer"><input type="checkbox" data-ncc="${path}" style="width:auto;margin:0"${val?' checked':''}> ${esc(label)}</label></div>`;
+}
 
 /* ================= Documents =================
    ISO 9001:2026, 7.5 Documented information. A paper is identified (code,
@@ -3550,18 +3595,163 @@ const QTEST_RESULTS=['Pass','Hold','Fail'];
 const NC_SOURCES=['Incoming','Dyeing','Lab','Winding','Packing','Customer','Internal audit','Supplier audit'];
 const NC_SEVERITY=['Minor','Major','Critical'];
 const NC_STATUS=['Open','Under review','Closed'];
+/* IATF 16949 8.7.1 with SI 9: every nonconformity names what was done with the
+   product. "Use as is" is the one that needs the customer's written concession,
+   so it is the one that opens the concession block. */
+const NC_DISPOSITIONS=['','Scrap','Rework','Repair','Use as is (concession)','Return to supplier','Regrade / sort'];
+const NC_RC_METHODS=['','5 Why','Ishikawa (fishbone)','8D','Fault tree','Other'];
+const NC_VERDICTS=['','Effective','Not effective'];
+/* The figures somebody has to look at: how many are open, how many are past
+   their action date, how many are waiting for the check that proves the action
+   worked, and how many actually closed this month. */
 function qmsKpis(){
   const month=today().slice(0,7);
   const tests=(DB.qmsTests||[]).filter(t=>(t.date||'').slice(0,7)===month);
   const pass=tests.filter(t=>t.result==='Pass').length;
   const rate=tests.length?Math.round(pass*100/tests.length):0;
-  const open=(DB.ncrs||[]).filter(n=>n.status!=='Closed').length;
-  const crit=(DB.ncrs||[]).filter(n=>n.status!=='Closed'&&n.severity==='Critical').length;
+  const open=(DB.ncrs||[]).filter(n=>n.status!=='Closed');
+  const late=open.filter(n=>ncrLate(n)).length;
+  const toCheck=open.filter(n=>String((n.rootCause||{}).text||'').trim()&&!String((n.verify||{}).date||'').trim()).length;
+  const closed=(DB.ncrs||[]).filter(n=>n.status==='Closed'&&String(n.closed||'').slice(0,7)===month).length;
   return `<div class="kpis" style="margin-bottom:8px">
     <div class="kpi"><b>${tests.length}</b><span>Tests this month</span></div>
     <div class="kpi"><b>${rate}%</b><span>Pass rate</span></div>
-    <div class="kpi"><b>${open}</b><span>Open non-conformities</span></div>
-    <div class="kpi"><b>${crit}</b><span>Critical, open</span></div></div>`;
+    <div class="kpi"><b>${open.length}</b><span>Open non-conformities</span></div>
+    <div class="kpi"${late?' style="border-color:#a1271e"':''}><b>${late}</b><span>Past the action due date</span></div>
+    <div class="kpi"><b>${toCheck}</b><span>Waiting for the effectiveness check</span></div>
+    <div class="kpi"><b>${closed}</b><span>Closed this month</span></div></div>`;
+}
+/* ---------- The non-conformity record ----------
+   8.7.1 and SI 9 want the disposition of the product, and where it leaves the
+   plant as it is, the customer's concession with its number and date. 10.2.3
+   and SI 20 want the containment, the root cause and the method used to find
+   it, the corrective action with an owner and a date, the read-across to
+   similar products, and a check that proves the action worked.
+   The close is an act, not a label: a record cannot be saved as Closed until
+   the effectiveness check holds a date, a person and a result, and the form
+   says in words what is still missing. That is how the app shows the system
+   being run instead of holding a filled-in form. */
+const empOpts=()=>((DB.employees||[]).map(e=>e.name).filter(Boolean));
+/* A person, not a role: the clause wants the name. While the employee list is
+   still empty the field takes a typed name instead, so a record is never
+   blocked from closing for want of a list. */
+function empPick(extra){return empOpts().length?Object.assign({opts:empOpts(),blank:1},extra||{}):Object.assign({},extra||{})}
+function nextNcrNum(){
+  const nums=(DB.ncrs||[]).map(n=>/^NCR-(\d+)$/.exec(String(n.num||''))).filter(Boolean).map(m=>+m[1]);
+  return 'NCR-'+String((nums.length?Math.max.apply(null,nums):0)+1).padStart(4,'0');
+}
+function blankNCR(){
+  return {id:'',num:nextNcrNum(),date:today(),source:NC_SOURCES[0],ref:'',severity:'Minor',status:'Open',
+    desc:'',action:'',closed:'',by:'',owner:'',due:'',lot:'',qty:'',unit:'',
+    containment:{what:'',date:'',qty:'',by:''},disposition:'',
+    concession:{no:'',authDate:'',expiry:'',qty:'',labelled:false},
+    rootCause:{method:'',text:''},corr:{owner:'',due:'',readAcross:''},
+    verify:{date:'',by:'',result:'',evidence:''},raisedFrom:null};
+}
+/* The draft the open non-conformity form edits: the QMS record, or the same
+   record seen from VOC where a complaint is entered. */
+function ncrDraft(){return ui.tab==='Customers'?ui.draft.voc:ui.draft.ncrs}
+function ncrGaps(r){
+  const g=[];if(!r)return g;
+  const ct=r.containment||{},co=r.concession||{},rc=r.rootCause||{},cr=r.corr||{},vf=r.verify||{};
+  if(!String(r.desc||'').trim())g.push('what went wrong');
+  if(!String(r.disposition||'').trim())g.push('the disposition of the product');
+  if(r.disposition==='Use as is (concession)'){
+    if(!String(co.no||'').trim())g.push('the concession number');
+    if(!String(co.authDate||'').trim())g.push('the date the customer authorised the concession');
+  }
+  if(!String(ct.what||'').trim())g.push('what was done to contain it');
+  if(!String(rc.method||'').trim())g.push('the method used to find the root cause');
+  if(!String(rc.text||'').trim())g.push('the root cause');
+  if(!String(r.action||'').trim())g.push('the corrective action');
+  if(!String(cr.owner||'').trim())g.push('who owns the corrective action');
+  if(!String(cr.due||'').trim())g.push('the corrective action due date');
+  if(!String(vf.date||'').trim())g.push('the effectiveness check date');
+  if(!String(vf.by||'').trim())g.push('who checked the effectiveness');
+  if(!String(vf.result||'').trim())g.push('the result of the effectiveness check');
+  if(String(vf.result||'')==='Not effective')g.push('a working action before it can close, because the check says it was not effective');
+  return g;
+}
+function ncrLate(r){return !!(r&&r.due&&r.status!=='Closed'&&String(r.due)<today())}
+function ncrFrom(kind,id){return (DB.ncrs||[]).find(n=>n.raisedFrom&&n.raisedFrom.kind===kind&&n.raisedFrom.id===id)}
+function ncrLabel(n){return (n.num||'NCR')+' · '+(n.status||'')}
+function ncrLink(n){return `<button class="clr" data-act="ncr-open" data-nid="${n.id}" title="Open this non-conformity">${esc(ncrLabel(n))}</button>`}
+function ncrCloseNote(r){
+  if(!r)return '';
+  if(r.status==='Closed'&&String(r.closed||'').trim())return 'Closed on '+fmtD(r.closed)+', after the effectiveness check.';
+  const g=ncrGaps(r);
+  return g.length?('Not closeable yet. Still missing: '+g.join('; ')+'.'):'Every field the close needs is filled. Press Verify effectiveness and close once the check has been made.';
+}
+function ncrRaisedFrom(r){
+  const rf=r&&r.raisedFrom;if(!rf)return '';
+  if(rf.kind==='test'){const t=byId(DB.qmsTests||[],rf.id);
+    if(!t)return '<div class="note">Raised from a test that is no longer in the app.</div>';
+    return `<div class="note">Raised from the ${esc(t.kind||'test')} test of ${fmtD(t.date)}${t.shade?' on '+esc(t.shade):''}, result ${esc(t.result||'')}${t.ref?', reference '+esc(t.ref):''}.</div>`}
+  if(rf.kind==='audit'){const parts=String(rf.id).split('|');const au=byId(DB.audits||[],parts[0]);
+    return `<div class="note">Raised from the audit finding${au&&au.num?' on '+esc(au.num):''}${parts[1]?' (finding '+esc(parts[1])+')':''}.</div>`}
+  return '';
+}
+/* The five blocks the record has to hold before it can close. Shared by the
+   QMS screen and by VOC, because a complaint is the same record. */
+function ncrBlocks(r){
+  const ct=r.containment||{},co=r.concession||{},rc=r.rootCause||{},cr=r.corr||{},vf=r.verify||{};
+  return `<div class="h2" style="margin-top:12px">Containment · what was done before anything else</div>
+    <div class="form">
+      ${nfld('What was done','containment.what',ct.what,{area:1,full:1,req:1})}
+      ${nfld('Date contained','containment.date',ct.date,{type:'date',req:1})}
+      ${nfld('Quantity contained','containment.qty',ct.qty)}
+      ${nfld('Contained by','containment.by',ct.by,empPick())}
+    </div>
+    <div class="h2" style="margin-top:12px">Disposition of the product</div>
+    <div class="form">
+      ${nfld('Disposition','disposition',r.disposition,{opts:NC_DISPOSITIONS,req:1})}
+      ${nfld('Quantity affected','qty',r.qty)}
+      ${nfld('Lot / batch','lot',r.lot)}
+      ${nfld('Unit','unit',r.unit,{opts:['cones','kg','cartons','lots'],blank:1})}
+    </div>
+    ${r.disposition==='Use as is (concession)'?`<div class="form" style="margin-top:8px">
+      ${nfld('Concession number','concession.no',co.no,{req:1})}
+      ${nfld('Customer authorised on','concession.authDate',co.authDate,{type:'date',req:1})}
+      ${nfld('Expiry date','concession.expiry',co.expiry,{type:'date'})}
+      ${nfld('Authorised quantity','concession.qty',co.qty)}
+      ${nchk('Every container carries the concession label','concession.labelled',co.labelled)}
+    </div>`:''}
+    <div class="h2" style="margin-top:12px">Root cause</div>
+    <div class="form">
+      ${nfld('Method used','rootCause.method',rc.method,{opts:NC_RC_METHODS,req:1})}
+      ${nfld('Root cause','rootCause.text',rc.text,{area:1,full:1,req:1})}
+    </div>
+    <div class="h2" style="margin-top:12px">Corrective action · removes the cause, not the symptom</div>
+    <div class="form">
+      ${fld('Action','action',r.action,{area:1,full:1})}
+      ${nfld('Owner','corr.owner',cr.owner,empPick({req:1}))}
+      ${nfld('Due','corr.due',cr.due,{type:'date',req:1})}
+      ${nfld('Read across to similar products and processes','corr.readAcross',cr.readAcross,{area:1,full:1})}
+    </div>
+    <div class="h2" style="margin-top:12px">Effectiveness check · the proof it will not come back</div>
+    <div class="form">
+      ${nfld('Checked on','verify.date',vf.date,{type:'date',req:1})}
+      ${nfld('Checked by','verify.by',vf.by,empPick({req:1}))}
+      ${nfld('Result','verify.result',vf.result,{opts:NC_VERDICTS,req:1})}
+      ${nfld('Evidence','verify.evidence',vf.evidence,{area:1,full:1})}
+    </div>`;
+}
+function ncrButtons(r,sel,delAct){
+  return `<div class="btns" style="margin-top:12px"><button class="btn" data-act="${delAct==='voc-del'?'voc-save':'qms-save'}">Save</button>
+    ${sel==='new'?'':'<button class="btn sec" data-act="ncr-verify">Verify effectiveness and close</button>'}
+    ${r&&r.status==='Closed'?'<button class="btn sec" data-act="ncr-reopen">Reopen</button>':''}
+    ${sel==='new'?'':`<button class="btn del" data-act="${delAct}">Delete</button>`}</div>
+    <div class="note" style="margin-top:6px">${ncrCloseNote(r)}</div>`;
+}
+/* The link back to the test a non-conformity came from, and the one press that
+   raises it when a test fails. */
+function testNcrBlock(t,sel){
+  if(!t||!t.id||sel==='new')return '';
+  const n=ncrFrom('test',t.id);
+  if(n)return `<div class="note" style="margin-top:8px">This test raised ${ncrLink(n)}</div>`;
+  if(t.result!=='Fail')return '';
+  return `<div class="note" style="margin-top:8px">This test failed and no non-conformity is raised against it yet.</div>
+    <div class="btns" style="margin-top:6px"><button class="btn" data-act="ncr-from-test">Raise non-conformity from this test</button></div>`;
 }
 function viewQMS(){
   const tab=ui.qtab||'Tests';
@@ -3574,8 +3764,10 @@ function viewQMS(){
   const cols=isT
     ? [{k:'date',label:'Date',fmt:fmtD},{k:'kind',label:'Test'},{k:'ref',label:'Reference'},{k:'checks',label:'What was checked'},{k:'ptype',label:'Yarn'},{k:'shade',label:'Colour'},
        {k:'result',label:'Result',html:x=>`<span class="tag t-${x.result==='Pass'?'OK':x.result==='Hold'?'EXPIRING':'SHORT'}">${esc(x.result||'')}</span>`}]
-    : [{k:'date',label:'Date',fmt:fmtD},{k:'source',label:'Found at'},{k:'ref',label:'Reference'},
-       {k:'severity',label:'Severity'},{k:'status',label:'Status'}];
+    : [{k:'num',label:'Number',get:x=>x.num||''},{k:'date',label:'Date',fmt:fmtD},{k:'source',label:'Found at'},
+       {k:'ref',label:'Reference'},{k:'severity',label:'Severity'},
+       {k:'status',label:'Status',html:x=>`<span class="tag t-${x.status==='Closed'?'OK':'EXPIRING'}">${esc(x.status||'')}</span>${ncrLate(x)?' <span class="tag t-SHORT">late</span>':''}`},
+       {k:'owner',label:'Owner',get:x=>x.owner||x.by||''},{k:'due',label:'Action due',fmt:fmtD}];
   const left=panel(isT?'Quality tests':'Non-conformities',`<div class="pbody tight">${table(key,cols,DB[key]||[])}
     <div class="toolbar"><button class="btn" data-act="qms-new">+ New ${isT?'test':'non-conformity'}</button><span class="note">${(DB[key]||[]).length} records</span></div></div>`);
   let body;
@@ -3587,20 +3779,24 @@ function viewQMS(){
       ${fld('What was checked','checks',cur.checks,{area:1,full:1})}
       ${fld('Result','result',cur.result,{opts:QTEST_RESULTS})}${fld('Checked by','by',cur.by,{opts:DB.roles,blank:1})}
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+      ${testNcrBlock(cur,sel)}
       <div class="btns"><button class="btn" data-act="qms-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
       :panel('Test','<div class="empty">Select a test or press New</div>');
   }else{
-    body=cur?`<section class="panel"><div class="phead">${sel==='new'?'New non-conformity':esc(cur.source||'')+' · '+fmtD(cur.date)}</div><div class="pbody"><div class="form">
-      ${fld('Date','date',cur.date,{type:'date'})}${fld('Found at','source',cur.source,{opts:NC_SOURCES})}
-      ${fld('Reference','ref',cur.ref)}${fld('Severity','severity',cur.severity,{opts:NC_SEVERITY})}
-      ${fld('Status','status',cur.status,{opts:NC_STATUS})}
-      ${fld('What went wrong','desc',cur.desc,{area:1,full:1})}
-      ${fld('Action taken','action',cur.action,{area:1,full:1})}
-      ${fld('Closed on','closed',cur.closed,{type:'date'})}${fld('Owner','by',cur.by,{opts:DB.roles,blank:1})}</div>
-      <div class="btns"><button class="btn" data-act="qms-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
+    body=cur?`<section class="panel"><div class="phead">${sel==='new'?'New non-conformity':esc(cur.num||'')+' · '+esc(cur.source||'')+' · '+fmtD(cur.date)}</div><div class="pbody">
+      <div class="form">
+      ${fld('Number','num',cur.num,{})}${fld('Date','date',cur.date,{type:'date'})}
+      ${fld('Found at','source',cur.source,{opts:NC_SOURCES})}${fld('Reference','ref',cur.ref)}
+      ${fld('Severity','severity',cur.severity,{opts:NC_SEVERITY})}${fld('Status','status',cur.status,{opts:NC_STATUS})}
+      ${fld('Owner','owner',cur.owner,empPick())}${fld('Action due','due',cur.due,{type:'date'})}
+      ${fld('Raised by','by',cur.by,{opts:DB.roles,blank:1})}
+      ${fld('What went wrong','desc',cur.desc,{area:1,full:1})}</div>
+      ${ncrRaisedFrom(cur)}
+      ${ncrBlocks(cur)}
+      ${ncrButtons(cur,sel,'qms-del')}</div></section>`
       :panel('Non-conformity','<div class="empty">Select a record or press New</div>');
   }
-  return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and a failed test is recorded here as a failed test. Nothing links a failed test to a non-conformity yet, so the non-conformity has to be raised by hand in the Non-conformities tab. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+  return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and a failed test raises a non-conformity with one press, with the link kept on both records. A non-conformity cannot be closed on a status alone: it holds what was done with the product, what was contained, the root cause and how it was found, the corrective action with its owner and date, and the effectiveness check that proves the action worked. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 /* ================= Document generator =================
    One shell for every document the company writes: the same A4 page, the same
@@ -4911,11 +5107,12 @@ function vocBox(){
       ${fld('Status','status',cur.status,{opts:['Open','Under review','Closed']})}
       ${fld('Rating','rating',cur.rating,{opts:['1','2','3','4','5'],blank:1})}
       ${fld('What the customer said','desc',cur.desc,{area:1,full:1})}
-      ${fld('Action taken','action',cur.action,{area:1,full:1})}
-      ${fld('Closed on','closed',cur.closed,{type:'date'})}
-      ${fld('Handled by','by',cur.by,{opts:DB.roles,blank:1})}</div>
-      <div class="btns"><button class="btn" data-act="voc-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="voc-del">Delete</button>'}</div>
-      <div class="note">The same record appears on QMS under Non-conformities, found at: Customer. Close it here or there, it is one record.</div></div></section>`;
+      ${fld('Handled by','by',cur.by,{opts:DB.roles,blank:1})}
+      ${fld('Owner','owner',cur.owner,empPick())}
+      ${fld('Action due','due',cur.due,{type:'date'})}</div>
+      ${ncrBlocks(cur)}
+      ${ncrButtons(cur,sel,'voc-del')}
+      <div class="note">The same record appears on QMS under Non-conformities, found at: Customer. Close it here or there, it is one record, and it closes the same way on both screens.</div></div></section>`;
   }else body=panel('Voice of the Customer','<div class="empty">Select a complaint, or press + New Complaint</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
@@ -5609,8 +5806,12 @@ function onClick(e){
   else if(a==='audit-finding-ncr'){const au=ui.draft.audits;if(!au)return;
     const f=(au.findings||[])[+d.fi];if(!f||f.ncr)return;
     DB.ncrs=DB.ncrs||[];
-    const n={id:uid('n'),date:today(),source:'Internal audit',ref:au.num,severity:(f.type==='Major'?'Major':'Minor'),status:'Open',
-      desc:(f.clause?('Clause '+f.clause+': '):'')+f.text,action:f.action||'',closed:'',by:f.owner||''};
+    const n=blankNCR();
+    n.date=today();n.source='Internal audit';n.ref=au.num;
+    n.severity=(f.type==='Major'?'Major':'Minor');n.status='Open';
+    n.desc=(f.clause?('Clause '+f.clause+': '):'')+f.text;n.action=f.action||'';n.by=f.owner||'';n.due=f.due||'';
+    n.corr={owner:f.owner||'',due:f.due||'',readAcross:''};
+    n.raisedFrom={kind:'audit',id:(au.id||'')+'|'+(f.id||'')};
     DB.ncrs.push(n);f.ncr=n.id;
     if(au.id)DB.audits[DB.audits.findIndex(x=>x.id===au.id)]=JSON.parse(JSON.stringify(au));
     save();render();toast('Non-conformity raised from the finding, in QMS')}
@@ -5683,6 +5884,11 @@ function onClick(e){
   else if(a==='voc-save'){const v=ui.draft.voc;if(!v)return;
     v.source='Customer';
     if(!v.desc||!String(v.desc).trim()){toast('Write what the customer said');return}
+    if(v.status==='Closed'){const gaps=ncrGaps(v);
+      if(gaps.length){popup('Not yet','A complaint closes the same way a non-conformity does. Still missing: '+gaps.join('; ')+'.');return}
+      v.closed=v.verify.date}
+    else v.closed='';
+    if(!v.num)v.num=nextNcrNum();
     if(!v.id||ui.sel.voc==='new'){v.id=uid('n');DB.ncrs.push(v);ui.sel.voc='ncr:'+v.id}
     else DB.ncrs[DB.ncrs.findIndex(x=>x.id===v.id)]=v;
     save();ui.draft.voc=JSON.parse(JSON.stringify(v));render();toast('Saved')}
@@ -5693,16 +5899,61 @@ function onClick(e){
     ui.sel[k]='new';
     ui.draft[k]=(k==='qmsTests')
       ?{id:'',date:today(),kind:QTEST_KINDS[0],ref:'',ptype:(DB.productTypes||[])[0]||'',shade:'',checks:'',result:'Pass',by:'',notes:''}
-      :{id:'',date:today(),source:NC_SOURCES[0],ref:'',severity:'Minor',status:'Open',desc:'',action:'',closed:'',by:''};
+      :blankNCR();
     render()}
   else if(a==='qms-save'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
     if(!r.date){toast('A date is required');return}
     if(k==='qmsTests'&&!r.shade){toast('Choose the colour this test was made on');return}
     if(k==='qmsTests'&&r.shade&&!(DB.colours||[]).some(c=>rkey(c)===rkey(r.shade))){toast('That colour is not in the colour list. Add it under Products first.');return}
+    if(k==='ncrs'){
+      if(!String(r.num||'').trim())r.num=nextNcrNum();
+      if(r.status==='Closed'){
+        const gaps=ncrGaps(r);
+        if(gaps.length){popup('Not yet','A non-conformity closes only when it holds: '+gaps.join('; ')+'.');return}
+        r.closed=r.verify.date;
+      }else r.closed='';
+    }
     DB[k]=DB[k]||[];
     if(ui.sel[k]==='new'){r.id=uid(k==='qmsTests'?'q':'n');DB[k].push(r);ui.sel[k]=r.id}
     else DB[k][DB[k].findIndex(x=>x.id===r.id)]=r;
     ui.draft[k]=JSON.parse(JSON.stringify(r));save();render();toast('Saved')}
+  else if(a==='ncr-from-test'){const t=ui.draft.qmsTests;if(!t||!t.id)return;
+    if(ncrFrom('test',t.id)){toast('This test already has a non-conformity');return}
+    guardThen(()=>{
+      DB.ncrs=DB.ncrs||[];
+      const n=blankNCR();
+      n.source=(t.kind==='Incoming yarn'?'Incoming':t.kind==='Customer return'?'Customer':'Lab');
+      n.ref=t.ref||'';n.lot=t.lot||'';n.date=today();n.severity='Major';
+      n.desc='Test failed: '+(t.checks||'the checks on the record')+' ('+(t.kind||'test')+(t.shade?' on '+t.shade:'')+')';
+      n.raisedFrom={kind:'test',id:t.id};
+      DB.ncrs.push(n);save();
+      ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));
+      ui.sel.qmsTests=null;ui.draft.qmsTests=null;render();
+      toast('Non-conformity '+n.num+' raised from the failed test')})}
+  else if(a==='ncr-open'){const n=byId(DB.ncrs||[],d.nid);if(!n)return;
+    guardThen(()=>{ui.tab='QMS';ui.qtab='Non-conformities';ui.sel.ncrs=n.id;
+      ui.draft.ncrs=JSON.parse(JSON.stringify(n));ui.sel.qmsTests=null;ui.draft.qmsTests=null;render()})}
+  else if(a==='ncr-verify'){const r=ncrDraft();if(!r)return;
+    const gaps=ncrGaps(r);
+    if(gaps.length){popup('Not yet','A non-conformity closes only when it holds: '+gaps.join('; ')+'.');return}
+    r.status='Closed';r.closed=r.verify.date;
+    if(ui.tab==='Customers'){
+      if(!r.id||ui.sel.voc==='new'){r.id=uid('n');DB.ncrs.push(r);ui.sel.voc='ncr:'+r.id}
+      else DB.ncrs[DB.ncrs.findIndex(x=>x.id===r.id)]=JSON.parse(JSON.stringify(r));
+      ui.draft.voc=JSON.parse(JSON.stringify(r));
+    }else{
+      if(!r.num)r.num=nextNcrNum();
+      if(!r.id||ui.sel.ncrs==='new'){r.id=uid('n');DB.ncrs.push(r);ui.sel.ncrs=r.id}
+      else DB.ncrs[DB.ncrs.findIndex(x=>x.id===r.id)]=JSON.parse(JSON.stringify(r));
+      ui.draft.ncrs=JSON.parse(JSON.stringify(r));
+    }
+    save();render();toast('Closed on the effectiveness check of '+fmtD(r.closed))}
+  else if(a==='ncr-reopen'){const r=ncrDraft();if(!r||!r.id)return;const snap=snapDB();
+    ask('Reopen this non-conformity?','It goes back to Under review, the closed date is cleared and the effectiveness check is marked Not effective, so the action has to be looked at again.','Reopen it',()=>{
+      r.status='Under review';r.closed='';r.verify=r.verify||{};r.verify.result='Not effective';
+      DB.ncrs[DB.ncrs.findIndex(x=>x.id===r.id)]=JSON.parse(JSON.stringify(r));
+      if(ui.tab==='Customers')ui.draft.voc=JSON.parse(JSON.stringify(r));else ui.draft.ncrs=JSON.parse(JSON.stringify(r));
+      save();render();undoBar('Non-conformity reopened',snap)},{cancel:'Leave it closed'})}
   else if(a==='qms-del'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
     if(!r||!r.id)return;const snap=snapDB();
     const what=k==='qmsTests'?('the '+(r.kind||'test')+' test'+(r.ref?' on '+r.ref:'')+(r.shade?' ('+r.shade+')':'')):('the complaint'+(r.ref?' on '+r.ref:''));
@@ -5803,6 +6054,7 @@ document.addEventListener('input',e=>{
   /* Typing in the new-colour form counts as unsaved work, so leaving it asks
      before the typing is lost. */
   if(t&&t.id&&/^c-/.test(t.id)&&ui.cnew){ui.cnewTyped=true;markDirty()}
+  if(d.ncf!==undefined){const r=ncrDraft();if(r){const f=String(d.ncf).split('.');if(f[1]){r[f[0]]=r[f[0]]||{};r[f[0]][f[1]]=t.value}else r[f[0]]=t.value}markDirty();return}
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
   if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
     if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
@@ -5833,6 +6085,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   const d=e.target.dataset;
+  if(d.ncc!==undefined){const r=ncrDraft();if(r){const f=String(d.ncc).split('.');if(f[1]){r[f[0]]=r[f[0]]||{};r[f[0]][f[1]]=!!e.target.checked}else r[f[0]]=!!e.target.checked}markDirty();return}
   if(d.audc!==undefined){const a=ui.draft.auditors;if(a){a.comp=a.comp||{};a.comp[d.audc]=!!e.target.checked;render()}return}
   if(d.docf!==undefined){if(ui.docDraft)ui.docDraft[d.docf]=e.target.value;return}
   if(d.docv!==undefined){if(ui.docDraft){const r=docDraftRev(ui.docDraft);if(r)r[d.docv]=e.target.value}return}
