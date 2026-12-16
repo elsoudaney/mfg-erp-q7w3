@@ -7626,6 +7626,21 @@ function orderDetail(o,isNew){
    are generated in. */
 /* A product is a yarn plus a colour, so the two lists he works from sit on the
    Products screen itself and not in the settings. */
+/* ---------- Is this product ready to run? ----------
+   Four things a yarn needs before an order can be made and shipped: a bill of
+   materials, a route, the customer specification, and a control plan for the
+   yarn and the colour. Read from the records as the list draws, never stored. */
+function yarnReady(name){
+  const inf=yarnInfo(name,false)||{};
+  const hasBom=(inf.bom||[]).length>0;
+  const hasRoute=(inf.routing||[]).length>0;
+  const hasSpec=(inf.specRows||[]).length>0;
+  const hasCp=(DB.controlPlans||[]).some(function(c){return rkey(c.yarn)===rkey(name)});
+  return [{what:'Bill of materials',short:'BOM',ok:hasBom},
+          {what:'Route',short:'Route',ok:hasRoute},
+          {what:'Customer specification',short:'Spec',ok:hasSpec},
+          {what:'Control plan',short:'Plan',ok:hasCp}];
+}
 function yarnsBox(){
   const list=DB.productTypes||[];
   const isNew=!!ui.ynew;
@@ -7635,11 +7650,15 @@ function yarnsBox(){
   const name=isNew?'':(cur>=0?(list[cur]||''):'');
   const rows=list.map((n,i)=>{const inf=yarnInfo(n,false)||{};
     const c=inf.customer?byId(DB.customers,inf.customer):null;
-    return {id:String(i),name:n,customer:c?c.name:'',category:inf.cat||''}});
+    const ready=yarnReady(n);
+    return {id:String(i),name:n,customer:c?c.name:'',category:inf.cat||'',ready:ready,missing:ready.filter(function(x){return !x.ok}).length}});
   /* The yarn's material is not a field of its own: it is the raw yarn line of
      the yarn's bill of materials, so there is one place for it. */
   const cols=[{k:'name',label:'Yarn'},
-              {k:'customer',label:'Customer'},{k:'category',label:'Category'}];
+              {k:'customer',label:'Customer'},{k:'category',label:'Category'},
+              {k:'ready',label:'Ready to run',html:r=>r.ready.map(function(x){
+                 return '<span class="tag '+(x.ok?'t-OK':'t-SHORT')+'" title="'+esc(x.what)+'">'+esc(x.short)+'</span>'}).join(' ')+
+                 (r.missing?' <span class="note" style="font-size:10px">'+r.missing+' missing</span>':'')}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
   const inf=isNew?{name:'',material:'',customer:'',specs:'',notes:''}:(cur>=0?yarnInfo(name,true):null);
   const form=inf?`<div class="h2">${isNew?'New yarn':esc(name)}</div>
