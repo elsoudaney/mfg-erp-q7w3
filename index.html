@@ -4359,6 +4359,12 @@ function shipLate(d){
   const st=shipState(d);
   return !!(d.etaDate&&st!=='Delivered'&&st!=='Returned'&&String(d.etaDate)<today());
 }
+/* ISO 9001 8.6: a note is released only when it names who released it and when.
+   The list says so in one column, so the notes that would print three dashes are
+   seen without opening each one. */
+function shipReleased(d){
+  return String(d&&d.releasedBy||'').trim()&&String(d&&d.releasedOn||'').trim()?'Released':'Not released';
+}
 function shipmentsBox(){
   const list=(DB.deliveries||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))});
   const y=String(new Date().getFullYear());
@@ -4373,7 +4379,8 @@ function shipmentsBox(){
     {k:'method',label:'Way of shipping',get:d=>String(d.method||'')},
     {k:'trackNo',label:'Tracking',get:d=>String(d.trackNo||'')},
     {k:'eta',label:'Expected',html:d=>esc(d.etaDate?fmtD(d.etaDate):'—')},
-    {k:'st',label:'State',get:shipState,html:d=>'<span class="tag '+(shipLate(d)?'t-SHORT':(shipState(d)==='Delivered'?'t-OK':'t-EXPIRING'))+'">'+esc(shipState(d))+(shipLate(d)?' · late':'')+'</span>'}];
+    {k:'st',label:'State',get:shipState,html:d=>'<span class="tag '+(shipLate(d)?'t-SHORT':(shipState(d)==='Delivered'?'t-OK':'t-EXPIRING'))+'">'+esc(shipState(d))+(shipLate(d)?' · late':'')+'</span>'},
+    {k:'rel',label:'Released',get:shipReleased,html:d=>shipReleased(d)==='Released'?'<span class="tag t-OK">Released</span>':'<span class="tag t-SHORT">Not released</span>'}];
   const counters=`<div class="kpis" style="margin-bottom:8px">
       <div class="kpi"><b>${thisYear.length}</b><span>Shipments this year</span></div>
       <div class="kpi"><b>${esc(qtyFmt(thisYear.reduce(function(a,d){return a+qty(d)},0)))}</b><span>Cones supplied this year</span></div>
