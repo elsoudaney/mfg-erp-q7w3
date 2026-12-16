@@ -9727,17 +9727,66 @@ function wrBox(){
     +'<div class="toolbar"><button class="btn" data-act="wr-add">+ Record a month</button><button class="btn sec" data-act="wr-save">Save</button></div>'
     +'</div></section>';
 }
+/* ---------- SPC · AIAG SPC 2nd edition, the charts and the capability studies ----------
+   The guidance standard asks for a control chart per characteristic with its
+   limits and its out-of-control rules, and a capability study that says whether
+   the process is stable before its indices are believed. Neither had a home. */
+function chRows(){DB.charts=Array.isArray(DB.charts)?DB.charts:[];DB.charts.forEach(function(p){if(!p.id)p.id=uid('ch')});return DB.charts}
+function cpbRows(){DB.capSt=Array.isArray(DB.capSt)?DB.capSt:[];DB.capSt.forEach(function(p){if(!p.id)p.id=uid('cs')});return DB.capSt}
+function spcBox(){
+  const rows=chRows();
+  const CH=['Xbar and R','Xbar and s','Individuals and moving range','p','np','c','u','Run chart'];
+  const RULES=['One point beyond a limit','Seven points one side','Six points trending','Two of three beyond two sigma','None'];
+  const body=rows.map(function(p,i){
+    return '<tr><td><input data-ch="'+i+'|ch" value="'+esc(p.ch||'')+'" placeholder="the characteristic"></td>'
+      +'<td><select data-ch="'+i+'|type">'+CH.map(function(o){return '<option'+(p.type===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-ch="'+i+'|sub" value="'+esc(p.sub||'')+'" placeholder="subgroup size and how often"></td>'
+      +'<td><input data-ch="'+i+'|lim" value="'+esc(p.lim||'')+'" placeholder="the limits, and how they were set"></td>'
+      +'<td><select data-ch="'+i+'|state">'+['In control','Out of control'].map(function(o){return '<option'+(p.state===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><select data-ch="'+i+'|rule">'+RULES.map(function(o){return '<option'+(p.rule===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-ch="'+i+'|react" value="'+esc(p.react||'')+'" placeholder="the reaction, and who acted"></td>'
+      +'<td><input data-ch="'+i+'|date" type="date" value="'+esc(p.date||'')+'"></td>'
+      +'<td><button class="clr" data-act="ch-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  const ooc=rows.filter(function(p){return p.state==='Out of control'}).length;
+  const cs=cpbRows();
+  const csBody=cs.map(function(p,i){
+    return '<tr><td><input data-cs="'+i+'|ch" value="'+esc(p.ch||'')+'" placeholder="the characteristic"></td>'
+      +'<td><input data-cs="'+i+'|n" value="'+esc(p.n||'')+'" placeholder="how many readings, over what period"></td>'
+      +'<td><select data-cs="'+i+'|stable">'+['Stable','Not stable'].map(function(o){return '<option'+(p.stable===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-cs="'+i+'|cp" value="'+esc(p.cp||'')+'" placeholder="Cp"></td>'
+      +'<td><input data-cs="'+i+'|cpk" value="'+esc(p.cpk||'')+'" placeholder="Cpk"></td>'
+      +'<td><input data-cs="'+i+'|ppk" value="'+esc(p.ppk||'')+'" placeholder="Ppk"></td>'
+      +'<td><input data-cs="'+i+'|act" value="'+esc(p.act||'')+'" placeholder="what the figures led to"></td>'
+      +'<td><input data-cs="'+i+'|date" type="date" value="'+esc(p.date||'')+'"></td>'
+      +'<td><button class="clr" data-act="cs-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  const unstable=cs.filter(function(p){return p.stable==='Not stable'}).length;
+  return '<section class="panel"><div class="phead">Control charts \u00b7 AIAG SPC 2nd edition, chapter III and IV</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">One line per characteristic: the chart used, the subgroup and how often it is taken, the limits and how they were set, whether the process is in control, which rule fired, and what was done about it. '+ooc+' line'+(ooc===1?'':'s')+' are out of control. A chart that is out of control is the point of the chart, not a failure of it.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:180px">Characteristic</th><th style="min-width:200px">Chart</th><th style="min-width:180px">Subgroup</th><th style="min-width:220px">Limits</th><th style="width:140px">State</th><th style="min-width:220px">Rule that fired</th><th style="min-width:220px">What was done</th><th style="width:120px">Date</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="9" class="note">No control chart recorded yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="ch-add">+ Record a chart</button><button class="btn sec" data-act="ch-save">Save</button><span class="note">'+rows.length+' charts</span></div>'
+    +'</div></section>'
+    +'<section class="panel" style="margin-top:10px"><div class="phead">Capability studies \u00b7 AIAG SPC 2nd edition, chapter I and II</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">The indices are only worth reading once the process is stable, so the study states stability first: the readings and the period, then Cp, Cpk and Ppk, then what the figures led to. '+unstable+' stud'+(unstable===1?'y':'ies')+' report the process as not stable, and their indices are marked as unreliable by that fact.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:180px">Characteristic</th><th style="min-width:200px">Readings</th><th style="width:130px">Stability</th><th style="width:90px">Cp</th><th style="width:90px">Cpk</th><th style="width:90px">Ppk</th><th style="min-width:240px">What it led to</th><th style="width:120px">Date</th><th></th></tr></thead>'
+    +'<tbody>'+(csBody||'<tr><td colspan="9" class="note">No capability study recorded yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="cs-add">+ Record a study</button><button class="btn sec" data-act="cs-save">Save</button></div>'
+    +'</div></section>';
+}
 function viewQMS(){
   const tab=ui.qtab||'Tests';
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Tests','Non-conformities','Release','Disposition','Process capability','Improvement','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Tests','Non-conformities','Release','Disposition','Process capability','SPC','Improvement','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('QMS');
   if(tab==='Release')return tabs+releaseBox()+layoutBox()+externalBox();
   if(tab==='Disposition')return tabs+dispBox();
   if(tab==='Process capability')return tabs+capabilityBox();
   if(tab==='Improvement')return tabs+impBox()+epBox()+wrBox();
+  if(tab==='SPC')return tabs+spcBox();
   if(tab==='Control plans')return tabs+cpBox();
   if(tab==='PFMEA')return tabs+pfBox();
   if(tab==='Product safety')return tabs+psBox();
@@ -13096,6 +13145,12 @@ function onClick(e){
   if(a==='wr-add'){if(!needUser())return;wrRows().push({id:uid('wr'),month:(ui.rmonth||today().slice(0,7))});save();render();return}
   if(a==='wr-del'){if(!needUser())return;wrRows().splice(+d.i,1);save();render();return}
   if(a==='wr-save'){save();toast('Saved');render();return}
+  if(a==='ch-add'){if(!needUser())return;chRows().push({id:uid('ch'),type:'Xbar and R',state:'In control',rule:'None',date:today()});save();render();return}
+  if(a==='ch-del'){if(!needUser())return;chRows().splice(+d.i,1);save();render();return}
+  if(a==='ch-save'){save();toast('Saved');render();return}
+  if(a==='cs-add'){if(!needUser())return;cpbRows().push({id:uid('cs'),stable:'Stable',date:today()});save();render();return}
+  if(a==='cs-del'){if(!needUser())return;cpbRows().splice(+d.i,1);save();render();return}
+  if(a==='cs-save'){save();toast('Saved');render();return}
   if(a==='sd-add'){if(!needUser())return;sdRows().push({id:uid('sd'),date:today(),kind:'Planned',result:'Product released'});save();render();return}
   if(a==='sd-del'){if(!needUser())return;sdRows().splice(+d.i,1);save();render();return}
   if(a==='sd-save'){save();toast('Saved');render();return}
@@ -14463,6 +14518,8 @@ document.addEventListener('input',e=>{
   if(d.imp!==undefined){const pp=String(d.imp).split('|');const r=impRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.ep!==undefined){const pp=String(d.ep).split('|');const r=epRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.wr!==undefined){const pp=String(d.wr).split('|');const r=wrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.ch!==undefined){const pp=String(d.ch).split('|');const r=chRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.cs!==undefined){const pp=String(d.cs).split('|');const r=cpbRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.sd!==undefined){const pp=String(d.sd).split('|');const r=sdRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
