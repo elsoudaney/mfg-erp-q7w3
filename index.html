@@ -5754,6 +5754,7 @@ function tabContentClone(root){
   const main=root||document.querySelector('main');
   if(!main)return null;
   const c=main.cloneNode(true);
+  c.querySelectorAll('input[type="hidden"]').forEach(el=>el.remove());
   c.querySelectorAll('input,select,textarea').forEach(el=>{
     let v='';
     if(el.tagName==='SELECT'){const o=el.selectedOptions&&el.selectedOptions[0];v=o?o.textContent.trim():''}
@@ -14258,9 +14259,61 @@ function render(){
    date field takes its order from the language it is marked with, so each one is
    marked British English: it then shows and takes dd/mm/yyyy, and a field can no
    longer read 12/10/2026 one way while the column beside it reads it the other. */
+/* A native date field is drawn in the browser's own order and ignores the
+   language it is marked with, so marking it British English changed nothing on
+   screen. Every date field is therefore replaced by two fields that cannot
+   disagree: a text field he sees and types, dd/mm/yyyy, and a hidden field that
+   carries the same id and data-f and holds the ISO date, so everything that
+   reads or saves a date still reads the same value it always did. */
+function parseDayFirst(v){
+  const t=String(v||'').trim();
+  if(!t)return '';
+  let m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+  if(m)return t;
+  m=/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(t);
+  if(m){
+    const d=+m[1],mo=+m[2],y=+m[3];
+    if(d>=1&&d<=31&&mo>=1&&mo<=12)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  }
+  return '';
+}
 function dateFirstDay(){
   document.querySelectorAll('input[type="date"]').forEach(function(e){
-    if(e.getAttribute('lang')!=='en-GB')e.setAttribute('lang','en-GB');
+    if(e.__df)return;
+    const iso=String(e.value||'');
+    const hid=document.createElement('input');
+    hid.type='hidden';
+    if(e.id)hid.id=e.id;
+    const df=e.getAttribute('data-f');
+    if(df)hid.setAttribute('data-f',df);
+    let held=iso;
+    const txt=document.createElement('input');
+    txt.type='text';
+    txt.className='dfield'+(e.className?' '+e.className:'');
+    txt.setAttribute('inputmode','numeric');
+    txt.placeholder='dd/mm/yyyy';
+    txt.value=iso?fmtD(iso):'';
+    if(e.style&&e.style.width)txt.style.width=e.style.width;
+    const sync=function(){
+      const v=parseDayFirst(txt.value);
+      held=v;
+      txt.style.borderColor=(v||!String(txt.value||'').trim())?'':'#d93a3a';
+    };
+    txt.addEventListener('input',sync);
+    txt.addEventListener('change',sync);
+    txt.addEventListener('blur',function(){
+      /* What he typed is shown back the day-first way, so 1/2/2026 reads 01/02/2026. */
+      const v=parseDayFirst(txt.value);
+      if(v)txt.value=fmtD(v);
+      sync();
+    });
+    Object.defineProperty(hid,'value',{
+      get:function(){return held},
+      set:function(v){held=String(v||'');txt.value=held?fmtD(held):''}
+    });
+    hid.__df=1;txt.__df=1;
+    e.parentNode.insertBefore(hid,e);
+    e.parentNode.replaceChild(txt,e);
   });
 }
 /* ---------- What is already due ----------
