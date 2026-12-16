@@ -737,6 +737,12 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 .regtab td{border-bottom:1px solid #e3e9f0;padding:3px 4px;white-space:normal;overflow:visible;text-overflow:clip;max-width:none;vertical-align:top}
 .regtab input,.regtab select{width:100%;min-width:0;font-size:11px;font-family:inherit;padding:3px 4px;border:1px solid #c3d2e0;border-radius:4px;background:#fff;color:var(--ink)}
 .regtab .clr{background:none;border:0;color:#a3241b;font-weight:800;cursor:pointer;font-size:12px}
+.rail button{position:relative}
+.rdot{position:absolute;top:5px;right:7px;width:9px;height:9px;border-radius:50%;background:#e0453c;box-shadow:0 0 0 2px #0b1119}
+.notif{display:flex;align-items:center;gap:6px;position:relative}
+.notif svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ncount{min-width:18px;height:18px;border-radius:9px;background:#2b3849;color:#cfd8e3;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+.ncount.on{background:#e0453c;color:#fff}
 </style>
 </head>
 <body>
@@ -13474,10 +13480,82 @@ function render(){
       <div class="btns"><button class="btn" data-act="reload">Reload the page</button></div>
       <div class="note">No data was changed. If it happens again, send this message to your assistant.</div></div></section>`;
   }
-  $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co"><img class="brand" src="${LOGO}" alt="GLOBE"><span>${esc(DB.settings.company)}</span></div><div class="title">Manufacturing ERP</div><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button><div class="badge">${DB.settings.sampleMode==='Yes'?'Sample data':esc(DB.settings.company)}</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}</button>`).join('')}</nav><main>${v}</main></div>`;
+  const __due=(function(){try{return dueList()}catch(e){return []}})();const __docDue=(function(){try{return docReviewDueList().length}catch(e){return 0}})();
+  $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co"><img class="brand" src="${LOGO}" alt="GLOBE"><span>${esc(DB.settings.company)}</span></div><div class="title">Manufacturing ERP</div><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button><div class="badge">${DB.settings.sampleMode==='Yes'?'Sample data':esc(DB.settings.company)}</div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.notif?notifBox():''}${v}</main></div>`;
   fitTitle();
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
+}
+/* ---------- What is already due ----------
+   One list, read from the records the app already holds: a controlled document
+   at or past its review date, an instrument at or past its calibration date, a
+   planned maintenance job past its next due date, a nonconformity past its due
+   date. Nothing is entered here and nothing is calculated that the record does
+   not already say. The bell in the header and the red dot on Documents read
+   this same list, so they can never disagree. */
+function docReviewDueList(){
+  const out=[];
+  try{
+    const t=today();
+    (DB.docs||[]).forEach(function(d){
+      if(docStatus(d)==='Obsolete')return;
+      const x=docDerived(d);
+      const rd=x&&x.reviewDue?String(x.reviewDue):'';
+      if(rd&&rd<=t)out.push({d:d,due:rd});
+    });
+  }catch(e){}
+  out.sort(function(a,b){return a.due<b.due?-1:1});
+  return out;
+}
+function dueList(){
+  const out=[];
+  const t=today();
+  docReviewDueList().forEach(function(x){
+    out.push({kind:'Document review',what:String(x.d.code||'')+' \u00b7 '+docTitle(x.d),when:x.due,
+      where:'Documents',go:{tab:'Documents'}});
+  });
+  try{(DB.instruments||[]).forEach(function(i){
+    const nd=calNextOf(i);
+    if(nd&&String(nd)<=t)out.push({kind:'Calibration',what:String(i.name||i.serial||i.id||''),when:String(nd),
+      where:'Quality \u00b7 Calibration',go:{tab:'Quality',qtab:'Calibration'}});
+  })}catch(e){}
+  try{pmRows().forEach(function(j){
+    if(pmState(j)==='Overdue')out.push({kind:'Planned maintenance',what:String(j.job||'')+(j.machine?' \u00b7 '+j.machine:''),when:pmNext(j),
+      where:'Maintenance \u00b7 Planned jobs',go:{tab:'Maintenance',mtab:'Planned jobs'}});
+  })}catch(e){}
+  try{(DB.ncrs||[]).forEach(function(n){
+    const du=String(n.due||'');
+    if(!du||du>t)return;
+    if(n.status==='Closed'||String(n.closed||'').trim())return;
+    out.push({kind:'Nonconformity past its due date',what:String(n.num||'')+(n.desc?' \u00b7 '+String(n.desc).slice(0,60):''),when:du,
+      where:'Quality \u00b7 Non-conformities',go:{tab:'Quality',qtab:'Non-conformities'}});
+  })}catch(e){}
+  out.sort(function(a,b){return String(a.when)<String(b.when)?-1:1});
+  return out;
+}
+function goTo(g){
+  if(!g)return;
+  if(g.tab)ui.tab=g.tab;
+  if(g.qtab)ui.qtab=g.qtab;
+  if(g.mtab)ui.mtab=g.mtab;
+  if(g.sstab)ui.sstab=g.sstab;
+  if(g.ptab)ui.ptab=g.ptab;
+  try{localStorage.setItem('mfgerp.tab',ui.tab)}catch(e){}
+  render();
+}
+function notifBox(){
+  const list=dueList();
+  if(!list.length){
+    return '<section class="panel" style="margin-bottom:10px"><div class="phead">Nothing is due</div><div class="pbody"><div class="note">No controlled document is at its review date, no instrument is at its calibration date, no planned job is overdue and no nonconformity is past its due date. This list is read from those records every time the page draws.</div><div class="btns"><button class="btn sec" data-act="notif">Close</button></div></div></section>';
+  }
+  const rows=list.map(function(x,i){
+    return '<tr><td class="nw">'+esc(x.kind)+'</td><td style="min-width:280px">'+esc(x.what)+'</td><td class="nw">'+esc(fmtD(x.when))+'</td><td class="nw" style="min-width:170px">'+esc(x.where)+'</td><td class="nw"><button class="btn sec" data-act="notif-go" data-i="'+i+'">Open it</button></td></tr>';
+  }).join('');
+  return '<section class="panel" style="margin-bottom:10px"><div class="phead">What is due \u00b7 '+list.length+' item'+(list.length===1?'':'s')+'</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">Everything the records already say is due: a controlled document at or past its review date, an instrument at or past its calibration date, a planned maintenance job past its next due date, a nonconformity past its due date. Oldest first. "Open it" goes to the screen that holds the record.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:190px">What it is</th><th>The item</th><th style="width:110px">Due</th><th>Where it is kept</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn sec" data-act="notif">Close</button><span class="note">Nothing is entered here.</span></div>'
+    +'</div></section>';
 }
 function pick(id,rid){
   ui.sel[id]=rid;ui.scrollTo=1;
@@ -13860,7 +13938,7 @@ function onClick(e){
   if(a==='spa-reqadd'){spaRec().req.push('');save();render();return}
   if(a==='spa-reqdel'){spaRec().req.splice(+d.i,1);save();render();return}
   if(a==='spa-save'){save();toast('Saved');render();return}
-  if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
+  if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='notif'){ui.notif=!ui.notif;render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
   if(a==='brk-save'){save();toast('Saved');render();return}
   if(a==='mot-add'){if(!needUser())return;motRows().push({id:uid('mo'),date:today(),kind:'Recognition'});save();render();return}
