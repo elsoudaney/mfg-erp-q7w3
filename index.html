@@ -15602,7 +15602,7 @@ function viewProduction(){
   return tabs+viewFloor();
 }
 function onClick(e){
-  const t=e.target.closest('[data-ppitem],[data-ytab],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso]');
+  const t=e.target.closest('[data-ppitem],[data-ytab],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash]');
   if(!t)return;const d=t.dataset;
   if(d.tab){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.ynew=false;ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();navPush()});return}
   if(d.ppitem!==undefined){ui.ppapItem=(d.ppitem==='back'?null:+d.ppitem);render();return}
@@ -15699,7 +15699,7 @@ function onClick(e){
   if(d.oledit!==undefined){ui.editLine=+d.oledit;render();return}
   if(d.olok!==undefined){ui.editLine=null;commitOrder();render();return}
   if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
-  const a=d.act;
+  const a=d.act||(d.dash!==undefined?'dash':undefined);
   if(a==='mx-gaps'){ui.mxGaps=!ui.mxGaps;render();return}
   if(a==='app-std'){ui.appStd=d.std||'All';render();return}
   if(a==='cmp-add'){
