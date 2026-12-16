@@ -13159,16 +13159,32 @@ function workStdBox(){
   return panel('Work standards',`<div class="pbody tight">
       <div class="note" style="padding:8px 10px 0">Every requirement in this app was read from these copies, not from memory. The name carries its edition, and the column beside it says which screens the standard governs. The text of a standard is not reproduced in the published app. If the full texts are carried at all, they live in this browser\u2019s own data and are loaded once from his own pack.</div>
       <div class="toolbar" style="background:transparent;border:0"><span class="note">${loaded}</span>
-        <button class="btn sec" data-act="ref-import">${p?'Replace the pack':'Load the reference pack'}</button>
+        <button class="btn sec" data-act="wb-import">Import the clause workbook (.xlsx)</button>
+        <button class="btn sec" data-act="ref-import">${p?'Replace the JSON pack':'Load a JSON pack'}</button>
         ${p?'<button class="btn sec" data-act="ref-clear">Remove the texts</button>':''}
       </div>
       <input type="file" id="refpackfile" accept="application/json,.json" style="display:none">
+      <input type="file" id="clausewbfile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
       ${refHasPack()?'':'<div class="note" id="refnopackmsg" style="margin:6px 0 0;padding:6px 8px;border-left:3px solid var(--amber)"><b>No reference pack is loaded.</b> The app holds no clause text, so a double click on a standard or on a requirement has nothing to open. Load the pack with the button above and the clauses become readable here and on the requirement table.</div>'}
       <div class="scroll"><table class="reftbl"><thead><tr><th style="width:230px">Standard</th><th>What it governs here</th><th style="width:90px">Clauses</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
+      ${ui.wbReport?wbReportBox():''}
     </div>`);
 }
 
+
+function wbReportBox(){
+  const r=ui.wbReport;
+  const list=function(a){return a.length?a.join(', '):'none'};
+  return '<div class="panel" style="margin-top:10px"><div class="phead">What the last import read</div><div class="pbody">'
+    +'<div class="note" id="wbreport" style="display:block">'
+    +'<b>'+esc(r.file||'the workbook')+'</b>, '+r.at+'.<br>'
+    +'Rows under the heading: '+r.rows+'. Clauses with a tick: '+r.read+' ('+r.iso+' ISO 9001:2015, '+r.iatf+' IATF 16949:2016, '+r.both+' with both). Rows with neither tick: '+r.neither+'. Rows with no clause text: '+r.noText+'.<br>'
+    +'Matched to a clause the app already carries: '+r.hitIso+' of '+r.iso+' ISO 9001 and '+r.hitIatf+' of '+r.iatf+' IATF 16949.<br>'
+    +'In the app, not in the workbook: ISO 9001 '+list(r.onlyAppIso)+'; IATF 16949 '+list(r.onlyAppIatf)+'.<br>'
+    +'In the workbook, not in the app: ISO 9001 '+list(r.onlyWbIso)+'; IATF 16949 '+list(r.onlyWbIatf)+'.'
+    +'</div></div></div>';
+}
 function refPack(){DB.refTexts=DB.refTexts&&typeof DB.refTexts==='object'?DB.refTexts:null;return DB.refTexts}
 function refPackCount(){
   const p=refPack();if(!p||!Array.isArray(p.standards))return {stds:0,cls:0};
@@ -13239,6 +13255,168 @@ function covUnified(){
       how:String(r.where||''),si:'',mod:String(r.mod||''),n:n,hasProbe:true});
   });
   return rows;
+}
+
+/* ---------- The clause workbook, read in the page ----------
+   He keeps the clause list in an .xlsx. The single file cannot carry a
+   spreadsheet library, so the workbook is unzipped here with the browser's own
+   DecompressionStream, the shared strings are read, and the Standards sheet is
+   turned into the reference pack the app already uses. Nothing is converted by
+   hand and nothing leaves the browser. */
+function wbUnescape(x){
+  return String(x==null?'':x).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"')
+    .replace(/&#39;/g,"'").replace(/&#x27;/g,"'").replace(/&amp;/g,'&');
+}
+function wbTexts(frag){
+  const out=[];const re=/<t[^>]*>([\s\S]*?)<\/t>/g;let m;
+  while((m=re.exec(frag)))out.push(wbUnescape(m[1]));
+  return out.join('');
+}
+async function wbUnzip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf);
+  let eocd=-1;
+  const floor=Math.max(0,u8.length-70000);
+  for(let i=u8.length-22;i>=floor;i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
+  if(eocd<0)throw new Error('That file is not a workbook the app can open: it is not a zip.');
+  const count=dv.getUint16(eocd+10,true);
+  let off=dv.getUint32(eocd+16,true);
+  const out={};
+  for(let i=0;i<count;i++){
+    if(dv.getUint32(off,true)!==0x02014b50)break;
+    const method=dv.getUint16(off+10,true);
+    const csize=dv.getUint32(off+20,true);
+    const nlen=dv.getUint16(off+28,true);
+    const elen=dv.getUint16(off+30,true);
+    const clen=dv.getUint16(off+32,true);
+    const lho=dv.getUint32(off+42,true);
+    const name=new TextDecoder().decode(u8.subarray(off+46,off+46+nlen));
+    out[name]={method,csize,lho};
+    off+=46+nlen+elen+clen;
+  }
+  return out;
+}
+async function wbRead(buf,entries,name){
+  const e=entries[name];
+  if(!e)return null;
+  const dv=new DataView(buf),u8=new Uint8Array(buf);
+  const nlen=dv.getUint16(e.lho+26,true),elen=dv.getUint16(e.lho+28,true);
+  const start=e.lho+30+nlen+elen;
+  const data=u8.subarray(start,start+e.csize);
+  if(e.method===0)return new TextDecoder().decode(data);
+  if(typeof DecompressionStream==='undefined')throw new Error('This browser cannot unpack the workbook in the page. Use a current Chrome, Edge or Safari.');
+  const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const out=await new Response(stream).arrayBuffer();
+  return new TextDecoder().decode(out);
+}
+function wbSheetRows(xml,S){
+  const rows=[];
+  const rowRe=/<row[^>]*>([\s\S]*?)<\/row>/g;let rm;
+  const cellRe=/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+  while((rm=rowRe.exec(xml))){
+    const body=rm[1];const cells={};
+    let cm;cellRe.lastIndex=0;
+    while((cm=cellRe.exec(body))){
+      const attrs=cm[1]||'',inner=cm[2]||'';
+      const rr=/r="([A-Z]+)\d+"/.exec(attrs);
+      if(!rr)continue;
+      const col=rr[1];
+      const tt=/t="([^"]+)"/.exec(attrs);const type=tt?tt[1]:'n';
+      let val='';
+      if(type==='s'){const v=/<v>([\s\S]*?)<\/v>/.exec(inner);if(v)val=S[+v[1]]||''}
+      else if(type==='inlineStr'){val=wbTexts(inner)}
+      else if(type==='str'){const v=/<v>([\s\S]*?)<\/v>/.exec(inner);if(v)val=wbUnescape(v[1])}
+      else {const v=/<v>([\s\S]*?)<\/v>/.exec(inner);if(v)val=wbUnescape(v[1])}
+      cells[col]=String(val==null?'':val);
+    }
+    rows.push(cells);
+  }
+  return rows;
+}
+function wbClauseNo(v){
+  const t=String(v==null?'':v).trim();
+  if(!t)return '';
+  if(/^\d+(\.\d+)?$/.test(t)){
+    const n=Number(t);
+    if(isFinite(n))return String(Math.round(n*1000)/1000).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'');
+  }
+  return t;
+}
+function wbColIndex(header,names){
+  for(let i=0;i<names.length;i++){
+    const want=names[i].toLowerCase();
+    for(const k in header){if(String(header[k]).trim().toLowerCase().indexOf(want)>=0)return k}
+  }
+  return null;
+}
+async function clauseWbLoad(file){
+  if(!file)return;
+  try{
+    const buf=await file.arrayBuffer();
+    const entries=await wbUnzip(buf);
+    const ssXml=(await wbRead(buf,entries,'xl/sharedStrings.xml'))||'';
+    const S=[];const siRe=/<si>([\s\S]*?)<\/si>/g;let m;
+    while((m=siRe.exec(ssXml)))S.push(wbTexts(m[1]));
+    const wbXml=(await wbRead(buf,entries,'xl/workbook.xml'))||'';
+    const relXml=(await wbRead(buf,entries,'xl/_rels/workbook.xml.rels'))||'';
+    const rel={};const relRe=/<Relationship[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g;let r;
+    while((r=relRe.exec(relXml)))rel[r[1]]=r[2];
+    let target=null;const shRe=/<sheet[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"/g;let sh;
+    while((sh=shRe.exec(wbXml))){if(String(sh[1]).trim().toLowerCase()==='standards')target=rel[sh[2]]}
+    if(!target)throw new Error('The workbook has no sheet called Standards.');
+    let path=String(target).replace(/^\/?/,'');
+    if(path.indexOf('xl/')!==0)path='xl/'+path;
+    const sheetXml=await wbRead(buf,entries,path);
+    if(!sheetXml)throw new Error('The Standards sheet is empty.');
+    const rows=wbSheetRows(sheetXml,S);
+    if(rows.length<2)throw new Error('The Standards sheet has no rows under its heading.');
+    const head=rows[0];
+    const cCl=wbColIndex(head,['clause']),cTi=wbColIndex(head,['title']),cTx=wbColIndex(head,['content']);
+    const cIso=wbColIndex(head,['iso 9001','iso9001']),cIatf=wbColIndex(head,['iatf 16949','iatf']),cOwn=wbColIndex(head,['action owner','owner']),cPr=wbColIndex(head,['process']);
+    if(!cCl)throw new Error('The Standards sheet has no Clause column.');
+    const iso=[],iatf=[];let read=0,both=0,neither=0;
+    for(let i=1;i<rows.length;i++){
+      const row=rows[i];
+      const cl=wbClauseNo(row[cCl]);
+      if(!cl)continue;
+      const title=String(row[cTi]||'').trim();
+      const text=String(row[cTx]||'');
+      const hasIso=!!String(row[cIso]||'').trim();
+      const hasIatf=!!String(row[cIatf]||'').trim();
+      if(!hasIso&&!hasIatf){neither++;continue}
+      read++;
+      if(hasIso&&hasIatf)both++;
+      const item={cl:cl,title:title,text:text};
+      if(cOwn||cPr)item.owner=String(row[cOwn]||'').trim(),item.proc=String(row[cPr]||'').trim();
+      if(hasIso)iso.push(item);
+      if(hasIatf)iatf.push(item);
+    }
+    if(!iso.length&&!iatf.length)throw new Error('No row in the Standards sheet carries an ISO 9001 or an IATF 16949 tick.');
+    /* What the app already carries, so the import can say what matched. */
+    const appRows=covUnified();
+    const appIso=appRows.filter(function(x){return x.std==='ISO 9001:2015'}).map(function(x){return String(x.cl)});
+    const appIatf=appRows.filter(function(x){return x.std==='IATF 16949:2016'}).map(function(x){return x.cl});
+    const wbIso=iso.map(function(x){return x.cl}),wbIatf=iatf.map(function(x){return x.cl});
+    const hitIso=wbIso.filter(function(c){return appIso.indexOf(c)>=0});
+    const hitIatf=wbIatf.filter(function(c){return appIatf.indexOf(c)>=0});
+    const onlyAppIso=appIso.filter(function(c){return wbIso.indexOf(c)<0});
+    const onlyAppIatf=appIatf.filter(function(c){return wbIatf.indexOf(c)<0});
+    const onlyWbIso=wbIso.filter(function(c){return appIso.indexOf(c)<0});
+    const onlyWbIatf=wbIatf.filter(function(c){return appIatf.indexOf(c)<0});
+    ui.wbReport={file:file.name,rows:rows.length-1,read:read,both:both,neither:neither,
+      iso:iso.length,iatf:iatf.length,hitIso:hitIso.length,hitIatf:hitIatf.length,
+      onlyAppIso:onlyAppIso,onlyAppIatf:onlyAppIatf,onlyWbIso:onlyWbIso,onlyWbIatf:onlyWbIatf,
+      noText:iso.concat(iatf).filter(function(x){return !String(x.text||'').trim()}).length,at:today()};
+    ask('Import the clause workbook?','It reads '+read+' clauses: '+iso.length+' for ISO 9001:2015 and '+iatf.length+' for IATF 16949:2016, with '+both+' of them carrying both ticks. The text goes into this browser\u2019s own data as the reference pack, replacing whatever pack is there now. Nothing is written into the app file.','Import it',function(){
+      DB.refTexts={v:1,loadedAt:today(),source:file.name,standards:[
+        {name:'ISO 9001:2015',edition:'2015',clauses:iso},
+        {name:'IATF 16949:2016',edition:'2016',clauses:iatf}
+      ]};
+      ui.refStdOpen=null;ui.refQ='';ui.refEdit=null;ui.covTab='std';
+      save();render();toast('Clause workbook imported');
+    },{cancel:'Cancel'});
+  }catch(err){
+    ask('That workbook could not be read',String((err&&err.message)||err)+'\n\nNothing was changed.',null,null,{cancel:'Close'});
+  }
 }
 /* ---------- Reading one clause ----------
    A double click on a requirement, or on a standard on the Work standards
@@ -14274,6 +14452,7 @@ function onClick(e){
     E[d.key]={text:txt};
     ui.refEdit=null;save();render();toast('Saved');return}
   if(a==='ref-import'){const f=$('#refpackfile');if(f)f.click();return}
+  if(a==='wb-import'){const f=$('#clausewbfile');if(f)f.click();return}
   if(a==='ref-clear'){const c=refPackCount();ask('Remove the standard texts from this browser?','It takes '+c.cls+' clauses out of this browser\u2019s data. The pack file you loaded stays where it is, so you can load it again.','Remove them',function(){DB.refTexts=null;save();render();toast('Reference texts removed')},{cancel:'Keep them'});return}
   if(a==='restore-mode'){if(ui.restorePlan){ui.restorePlan.mode=d.m;render()}return}
   if(a==='restore-go'){const p=ui.restorePlan;if(!p)return;
@@ -15364,6 +15543,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('change',e=>{
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   if(e.target.id==='refpackfile'){const f=e.target.files&&e.target.files[0];e.target.value='';refPackLoad(f);return}
+  if(e.target.id==='clausewbfile'){const f=e.target.files&&e.target.files[0];e.target.value='';clauseWbLoad(f);return}
   const d=e.target.dataset;
   if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=ui.draft[kf[0]];if(o){o[kf[1]]=e.target.value;markDirty();if(kf[1]==='kind'||kf[1]==='result')render()}return}
   if(d.oac!==undefined){const o=ui.draft.obj;if(o&&o.actions&&o.actions[+d.oac])o.actions[+d.oac].done=!!e.target.checked;markDirty();return}
