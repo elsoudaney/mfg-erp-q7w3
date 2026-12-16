@@ -242,6 +242,8 @@ table.rectbl td,table.rectbl th{overflow:hidden;text-overflow:ellipsis}
    can look at before it prints, page numbers, and who printed it. */
 .tabpv .docpg{display:block !important;padding:0}
 .tabpv .docpg .pfoot{display:none !important}
+.tabpv .dochead{padding-bottom:2px}
+.tabpv .dochead .phead2{margin-bottom:2px}
 body.pv{background:#fff}
 body.pv #app,body.pv #toast,body.pv #undobar{display:none}
 body.pv #printdoc{display:block}
@@ -5918,7 +5920,7 @@ function docPreview(){
   const pages=docPages(p.body,880);
   const total=pages.length;
   const head=p.head?p.head.outerHTML:`<div class="phead2"><div class="pleft"><div class="pname">${esc(s.company||'')}</div><div class="paddr">${esc(s.address||'')}</div></div><div class="pright"><div class="ptitle">${esc(p.title)}</div><div class="pnum">${esc(p.num)}</div></div></div>`;
-  const sheets=pages.map((pg,i)=>`<div class="a4sheet">${head}<div class="ppbody docpg">${pg.map(a=>a.outerHTML).join('')}</div>
+  const sheets=pages.map((pg,i)=>`<div class="a4sheet"><div class="docpg dochead">${head}</div><div class="ppbody docpg">${pg.map(a=>a.outerHTML).join('')}</div>
     <div class="ppf"><span>${esc(s.company||'')} · ${esc(p.title)}${p.num?' · '+esc(p.num):''}</span><span>${by?('Printed by '+esc(by)):'Printed by: not named'}</span><span>Page ${i+1} of ${total}</span></div></div>`).join('');
   const pd=document.getElementById('printdoc');if(pd)pd.innerHTML='';
   document.body.classList.remove('pv');
