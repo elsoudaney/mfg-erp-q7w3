@@ -13360,10 +13360,23 @@ async function clauseWbLoad(file){
     while((m=siRe.exec(ssXml)))S.push(wbTexts(m[1]));
     const wbXml=(await wbRead(buf,entries,'xl/workbook.xml'))||'';
     const relXml=(await wbRead(buf,entries,'xl/_rels/workbook.xml.rels'))||'';
-    const rel={};const relRe=/<Relationship[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g;let r;
-    while((r=relRe.exec(relXml)))rel[r[1]]=r[2];
-    let target=null;const shRe=/<sheet[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"/g;let sh;
-    while((sh=shRe.exec(wbXml))){if(String(sh[1]).trim().toLowerCase()==='standards')target=rel[sh[2]]}
+    /* The attributes come in any order, so each tag is read on its own. */
+    const rel={};
+    const tagRe=/<Relationship\b([^>]*?)\/?>/g;let r;
+    while((r=tagRe.exec(relXml))){
+      const a=r[1];
+      const id=(/Id="([^"]+)"/.exec(a)||[])[1];
+      const tg=(/Target="([^"]+)"/.exec(a)||[])[1];
+      if(id&&tg)rel[id]=tg;
+    }
+    let target=null;
+    const shRe=/<sheet\b([^>]*?)\/?>/g;let sh;
+    while((sh=shRe.exec(wbXml))){
+      const a=sh[1];
+      const nm=(/name="([^"]+)"/.exec(a)||[])[1];
+      const rid=(/r:id="([^"]+)"/.exec(a)||[])[1];
+      if(nm&&rid&&String(nm).trim().toLowerCase()==='standards')target=rel[rid];
+    }
     if(!target)throw new Error('The workbook has no sheet called Standards.');
     let path=String(target).replace(/^\/?/,'');
     if(path.indexOf('xl/')!==0)path='xl/'+path;
