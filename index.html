@@ -13179,7 +13179,8 @@ function wbReportBox(){
   return '<div class="panel" style="margin-top:10px"><div class="phead">What the last import read</div><div class="pbody">'
     +'<div class="note" id="wbreport" style="display:block">'
     +'<b>'+esc(r.file||'the workbook')+'</b>, '+r.at+'.<br>'
-    +'Rows under the heading: '+r.rows+'. Clauses with a tick: '+r.read+' ('+r.iso+' ISO 9001:2015, '+r.iatf+' IATF 16949:2016, '+r.both+' with both). Rows with neither tick: '+r.neither+'. Rows with no clause text: '+r.noText+'.<br>'
+    +'Read as '+(r.shape==='template'?'the template shape: one Standard column':'his own workbook shape: two tick columns')+'.<br>'
+    +'Rows under the heading: '+r.rows+'. Clauses read: '+r.read+' ('+r.iso+' ISO 9001:2015, '+r.iatf+' IATF 16949:2016'+(r.shape==='ticks'?', '+r.both+' with both ticks':', '+r.noStd+' with no standard named')+'). Rows carrying no standard: '+r.neither+'. Rows with no clause text: '+r.noText+'.<br>'
     +'Matched to a clause the app already carries: '+r.hitIso+' of '+r.iso+' ISO 9001 and '+r.hitIatf+' of '+r.iatf+' IATF 16949.<br>'
     +'In the app, not in the workbook: ISO 9001 '+list(r.onlyAppIso)+'; IATF 16949 '+list(r.onlyAppIatf)+'.<br>'
     +'In the workbook, not in the app: ISO 9001 '+list(r.onlyWbIso)+'; IATF 16949 '+list(r.onlyWbIatf)+'.'
@@ -13372,16 +13373,34 @@ async function clauseWbLoad(file){
     const head=rows[0];
     const cCl=wbColIndex(head,['clause']),cTi=wbColIndex(head,['title']),cTx=wbColIndex(head,['content']);
     const cIso=wbColIndex(head,['iso 9001','iso9001']),cIatf=wbColIndex(head,['iatf 16949','iatf']);
+    /* Two shapes are read. His own workbook carries a tick column for each
+       standard. The template he fills himself carries one Standard column with
+       the standard written in it. The heading row decides which. */
+    const cStd=(cIso||cIatf)?null:wbColIndex(head,['standard']);
+    const shape=cStd?'template':'ticks';
+    const stdOf=function(txt){
+      const t=String(txt||'');
+      if(/iso\s*9001/i.test(t))return 'iso';
+      if(/iatf\s*16949/i.test(t))return 'iatf';
+      return '';
+    };
     if(!cCl)throw new Error('The Standards sheet has no Clause column.');
-    const iso=[],iatf=[];let read=0,both=0,neither=0;
+    const iso=[],iatf=[];let read=0,both=0,neither=0,noStd=0;
     for(let i=1;i<rows.length;i++){
       const row=rows[i];
       const cl=wbClauseNo(row[cCl]);
       if(!cl)continue;
       const title=String(row[cTi]||'').trim();
       const text=String(row[cTx]||'');
-      const hasIso=!!String(row[cIso]||'').trim();
-      const hasIatf=!!String(row[cIatf]||'').trim();
+      let hasIso=false,hasIatf=false;
+      if(shape==='template'){
+        const w=stdOf(row[cStd]);
+        hasIso=(w==='iso');hasIatf=(w==='iatf');
+        if(!w)noStd++;
+      }else{
+        hasIso=!!String(row[cIso]||'').trim();
+        hasIatf=!!String(row[cIatf]||'').trim();
+      }
       if(!hasIso&&!hasIatf){neither++;continue}
       read++;
       if(hasIso&&hasIatf)both++;
@@ -13404,11 +13423,11 @@ async function clauseWbLoad(file){
     const onlyAppIatf=appIatf.filter(function(c){return wbIatf.indexOf(c)<0});
     const onlyWbIso=wbIso.filter(function(c){return appIso.indexOf(c)<0});
     const onlyWbIatf=wbIatf.filter(function(c){return appIatf.indexOf(c)<0});
-    ui.wbReport={file:file.name,rows:rows.length-1,read:read,both:both,neither:neither,
+    ui.wbReport={file:file.name,shape:shape,noStd:noStd,rows:rows.length-1,read:read,both:both,neither:neither,
       iso:iso.length,iatf:iatf.length,hitIso:hitIso.length,hitIatf:hitIatf.length,
       onlyAppIso:onlyAppIso,onlyAppIatf:onlyAppIatf,onlyWbIso:onlyWbIso,onlyWbIatf:onlyWbIatf,
       noText:iso.concat(iatf).filter(function(x){return !String(x.text||'').trim()}).length,at:today()};
-    ask('Import the clause workbook?','It reads '+read+' clauses: '+iso.length+' for ISO 9001:2015 and '+iatf.length+' for IATF 16949:2016, with '+both+' of them carrying both ticks. The text goes into this browser\u2019s own data as the reference pack, replacing whatever pack is there now. Nothing is written into the app file.','Import it',function(){
+    ask('Import the clause workbook?','It reads '+read+' clauses: '+iso.length+' for ISO 9001:2015 and '+iatf.length+' for IATF 16949:2016'+(shape==='ticks'?', with '+both+' of them carrying both ticks':'')+'. The text goes into this browser\u2019s own data as the reference pack, replacing whatever pack is there now. Nothing is written into the app file.','Import it',function(){
       DB.refTexts={v:1,loadedAt:today(),source:file.name,standards:[
         {name:'ISO 9001:2015',edition:'2015',clauses:iso},
         {name:'IATF 16949:2016',edition:'2016',clauses:iatf}
