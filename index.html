@@ -13160,7 +13160,7 @@ function workStdBox(){
         ${p?'<button class="btn sec" data-act="ref-clear">Remove the texts</button>':''}
       </div>
       <input type="file" id="refpackfile" accept="application/json,.json" style="display:none">
-      ${p?'':'<div class="note" id="refnopackmsg" style="margin:6px 0 0;padding:6px 8px;border-left:3px solid var(--amber)"><b>No reference pack is loaded.</b> The app holds no clause text, so a double click on a standard or on a requirement has nothing to open. Load the pack with the button above and the clauses become readable here and on the requirement table.</div>'}
+      ${refHasPack()?'':'<div class="note" id="refnopackmsg" style="margin:6px 0 0;padding:6px 8px;border-left:3px solid var(--amber)"><b>No reference pack is loaded.</b> The app holds no clause text, so a double click on a standard or on a requirement has nothing to open. Load the pack with the button above and the clauses become readable here and on the requirement table.</div>'}
       <div class="scroll"><table class="reftbl"><thead><tr><th style="width:230px">Standard</th><th>What it governs here</th><th style="width:90px">Clauses</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     </div>`);
@@ -13242,9 +13242,13 @@ function covUnified(){
    screen, opens the text that standard's pack holds for it. When no pack is
    loaded there is no text to open, and the screen says so in plain words rather
    than doing nothing. */
+function refHasPack(){
+  const p=refPack();
+  return !!(p&&Array.isArray(p.standards)&&p.standards.length);
+}
 function refFindClause(std,cl){
   const p=refPack();
-  if(!p||!Array.isArray(p.standards))return {pack:null};
+  if(!refHasPack())return {pack:null};
   const so=p.standards.find(function(x){return x.name===std})||null;
   if(!so)return {pack:p,std:null};
   const E=refEdits();
