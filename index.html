@@ -1668,6 +1668,31 @@ function popup(title,msg){
   w.addEventListener('click',e=>{if(e.target===w||e.target.hasAttribute('data-popclose'))w.remove()});
   document.body.appendChild(w);
 }
+/* A message that can carry one button per record it names, so the way out of a
+   refusal is a press away instead of a name to go and hunt for. */
+function popupActs(title,msg,acts){
+  const w=document.createElement('div');
+  w.className='popwrap';
+  w.innerHTML=`<div class="popbox"><div class="phead">${esc(title)}</div><div class="pbody"><div class="popmsg">${esc(msg)}</div>`
+    +((acts&&acts.length)?`<div class="btns">${acts.map(function(a,i){return '<button class="btn sec" data-popact="'+i+'">'+esc(a.label)+'</button>'}).join('')}</div>`:'')
+    +`<div class="btns"><button class="btn" data-popclose="1">OK</button></div></div></div>`;
+  w.addEventListener('click',function(e){
+    const b=(e.target&&e.target.closest)?e.target.closest('[data-popact]'):null;
+    if(b){const a=(acts||[])[+b.dataset.popact];if(a&&typeof a.go==='function'){w.remove();try{a.go()}catch(err){}}return}
+    if(e.target===w||(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-popclose')))w.remove();
+  });
+  document.body.appendChild(w);
+}
+/* A stock line has moved when something recorded against it: a delivery note line
+   or an order line. Stock on hand is checked beside this, so a line with nothing on
+   hand and nothing behind it can go with its yarn instead of blocking the delete. */
+function itemMoved(it){
+  if(!it||!it.id)return false;
+  const id=it.id;
+  if((DB.deliveries||[]).some(function(d){return (d.lines||[]).some(function(l){return l.item===id})}))return true;
+  if((DB.orders||[]).some(function(o){return (o.lines||[]).some(function(l){return l.item===id})}))return true;
+  return false;
+}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
 const byId=(arr,id)=>arr.find(x=>x.id===id);
 function isMade(it){return it.type==='Finished product'||productBom(it).length>0}
@@ -15718,15 +15743,39 @@ function onClick(e){
     ui.ynew=false;ui.ysel=DB.productTypes.findIndex(n=>rkey(n)===rkey(name));
     save();render();toast('Saved '+name)}
   else if(a==='yarn-del'){const name=(DB.productTypes||[])[ui.ysel];if(!name)return;
-    const inItems=(DB.items||[]).filter(it=>it.ptype&&rkey(it.ptype)===rkey(name)).length;
-    const inOrders=(DB.orders||[]).filter(o=>o.yarn&&rkey(o.yarn)===rkey(name)).length;
-    if(inItems||inOrders){
-      popup('Yarn still in use',name+' is used by '+(inItems?inItems+' item(s)':'')+(inItems&&inOrders?' and ':'')+(inOrders?inOrders+' order(s)':'')+'. Change those first, then delete the yarn.');
+    /* Which records hold this yarn, and which of them can go with it. A stock line
+       with nothing on hand and nothing recorded against it is removed with the
+       yarn, so deleting a yarn he has just made is not a dead end. A line that
+       carries stock, or that has moved, still refuses, and the message says which
+       of the two it is and names the line. */
+    const holders=(DB.items||[]).filter(it=>it.ptype&&rkey(it.ptype)===rkey(name));
+    const busy=holders.filter(function(it){return num(it.open)!==0||itemMoved(it)});
+    const idle=holders.filter(function(it){return busy.indexOf(it)<0});
+    const orders=(DB.orders||[]).filter(o=>o.yarn&&rkey(o.yarn)===rkey(name));
+    if(busy.length||orders.length){
+      const acts=busy.map(function(it){return {label:(it.name||it.code||'stock line'),
+        go:function(){ui.tab='Stock';ui.itab='Details';pick('stock',it.id);render()}}})
+        .concat(orders.slice(0,4).map(function(o){return {label:'Order '+String(o.num||''),
+        go:function(){ui.tab=(o.type==='Sales Order'?'Customers':(o.type==='Purchase Order'?'Suppliers':'Production'));
+          if(o.type==='Sales Order')ui.sstab='Sales Orders';pick('orders',o.id);render()}}}));
+      const why=busy.map(function(it){
+        const held=num(it.open)!==0;
+        const moved=itemMoved(it);
+        return (it.name||it.code||'a stock line')+': '+(held?qtyFmt(num(it.open))+' '+ucode(it.unit||'')+' on hand':'nothing on hand')
+          +(held&&moved?' and it has moved':(moved?' and it has recorded movement':''));
+      });
+      popupActs('Yarn still in use',
+        name+' cannot go while something holds it. '+(why.length?why.join('. ')+'. ':'')
+        +(orders.length?(orders.length+' order'+(orders.length===1?'':'s')+' carr'+(orders.length===1?'ies':'y')+' it: '+orders.slice(0,4).map(function(o){return String(o.num||'')}).join(', ')+'. '):'')
+        +'Press a name to open it and change it there.',acts);
       return}
     const snap=snapDB();
-    ask('Delete the yarn "'+name+'"?','It comes off the yarn list with its material, its category and its notes. Nothing points at it any more.','Delete it',()=>{
+    ask('Delete the yarn "'+name+'"?','It comes off the product table with its material, its category and its notes.'
+      +(idle.length?' Its stock line'+(idle.length===1?'':'s')+' ('+idle.map(function(it){return it.name||it.code}).join(', ')+') carr'+(idle.length===1?'ies':'y')+' nothing on hand and nothing recorded, so it go'+(idle.length===1?'es':'')+' with the yarn.':'')
+      +' Nothing else points at it.','Delete it',()=>{
       DB.productTypes=(DB.productTypes||[]).filter(n=>rkey(n)!==rkey(name));
       DB.yarnInfo=(DB.yarnInfo||[]).filter(x=>rkey(x.name)!==rkey(name));
+      if(idle.length){const ids=idle.map(function(it){return it.id});DB.items=(DB.items||[]).filter(function(it){return ids.indexOf(it.id)<0})}
       ui.ysel=undefined;save();render();undoBar('"'+name+'" deleted',snap);
     },{cancel:'Keep it'})}
   else if(a==='colour-rename'){const old=activeColour();if(!old)return;
