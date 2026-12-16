@@ -5758,6 +5758,9 @@ function tabContentClone(root){
     let v='';
     if(el.tagName==='SELECT'){const o=el.selectedOptions&&el.selectedOptions[0];v=o?o.textContent.trim():''}
     else if(el.type==='checkbox')v=el.checked?'Yes':'No';
+    /* A date field holds its value the machine's way; on paper it reads the
+       same day-first way as every table beside it. */
+    else if(el.type==='date')v=el.value?fmtD(el.value):'';
     else v=el.value||'';
     const sp=document.createElement('span');sp.textContent=v;el.replaceWith(sp);
   });
