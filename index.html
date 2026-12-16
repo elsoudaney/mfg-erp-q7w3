@@ -1670,7 +1670,7 @@ function deleteBlockers(it){
   if(steps.length)why.push('scheduled on '+steps.length+' work order'+(steps.length>1?'s':'')+' ('+steps.slice(0,3).map(o=>o.num).join(', ')+')');
   return why;
 }
-const ICON={AppCov:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',Matrix:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
+const ICON={Matrix:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
 Reference:'<path d="M5 4a2 2 0 0 1 2-2h4v18H7a2 2 0 0 1-2-2z"/><path d="M13 2h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4z"/><path d="M7 7h2M7 10h2M15 7h2M15 10h2"/>',
 Production:'<path d="M3 21V9l6 3V9l6 3V4h3l3 3v14z"/><path d="M7 17h2M12 17h2M17 17h2"/>',
 Floor:'<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -1700,10 +1700,10 @@ const SUB_TAB={Floor:'Floor',Orders:'Orders',Planning:'Planning',Pipeline:'Order
    master (which stands for Process Design and Improvement, the process he chose
    to keep as a tab), the document register and settings. Eight departments plus
    three, eleven in all, which is the count that was there before. */
-const TABS=['TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Matrix','AppCov','Reference','Admin'];
+const TABS=['TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Matrix','Reference','Admin'];
 /* The tab's record keeps the key the screens and the saved data use; the name
    on the rail is what he reads. */
-const TAB_LABEL={TopMgmt:'Top Management',Customers:'Sales',Suppliers:'Purchasing',Quality:'Quality',Warehouse:'Warehouse',Maintenance:'Maintenance',Reference:'Reference',Matrix:'Clause Matrix',AppCov:'App Coverage'};
+const TAB_LABEL={TopMgmt:'Top Management',Customers:'Sales',Suppliers:'Purchasing',Quality:'Quality',Warehouse:'Warehouse',Maintenance:'Maintenance',Reference:'Coverage',Matrix:'Clause Matrix'};
 /* An address saved before the restructure still lands on the screen it named,
    so no bookmark dead-ends. Stock is Warehouse now, QMS and Audit are Quality,
    Reports is Top Management. */
@@ -3155,46 +3155,7 @@ const APP_IATF=[
 
 const APP_LEVEL={full:'Full',partial:'Partial',none:'None',excluded:'Excluded'};
 
-function viewAppCoverage(){
-  const pick=ui.appCov||'all';
-  const rows=mergeClauseOrder(APP_ROWS.map(function(r){return {std:'ISO 9001:2015',num:r[0],plain:r[1],cover:r[2],how:r[3],si:''}})
-    .concat(APP_IATF.map(function(r){return {std:'IATF 16949:2016',num:r[0],plain:r[1],cover:r[2],how:r[3],si:r[4]||''}})));
-  const exList=(typeof scopeRec==='function'?scopeRec().exclusions:[]);
-  rows.forEach(function(r){
-    if(r.std!=='ISO 9001:2015')return;
-    const e=exList.find(function(x){return String(x.clause||'')&&(r.num===String(x.clause)||r.num.indexOf(String(x.clause)+'.')===0)});
-    if(!e)return;
-    r.cover='excluded';
-    r.how='Excluded from the scope under ISO 9001 4.3.1: '+(e.why||'no reason written yet')+(e.by?' Recorded by '+e.by:'')+(e.at?' on '+fmtD(String(e.at).slice(0,10)):'')+'.';
-  });
-  const counts={full:0,partial:0,none:0,excluded:0};
-  rows.forEach(function(r){if(counts[r.cover]!==undefined)counts[r.cover]++});
-  const shown=pick==='all'?rows:rows.filter(function(r){return r.cover===pick});
-  const chip=c=>`<span class="cov c-${c}">${APP_LEVEL[c]||c}</span>`;
-  const bar=`<div class="mxbar">
-      <span class="mxsum">${rows.length} clauses, one merged list &middot; <b style="color:#146c2e">${counts.full} full</b> &middot; <b style="color:#8a5a00">${counts.partial} partial</b> &middot; <b style="color:#a3241b">${counts.none} none</b>${counts.excluded?' &middot; <b style="color:#5a6b80">'+counts.excluded+' excluded</b>':''}</span>
-      ${['all','full','partial','none','excluded'].map(function(l){
-        return `<button class="btn sec${pick===l?' on':''}" data-act="app-cov" data-lvl="${l}">${l==='all'?'All clauses':(APP_LEVEL[l]||l)}</button>`;
-      }).join('')}
-      <span class="mxleg">Judged against the screens as they are today, not against what the app is meant to become. A partial clause names the part that is missing. The ISO 9001 clause comes first and the IATF 16949 clauses that extend it follow it.</span>
-    </div>`;
-  const body=shown.map(function(r){
-    const lvl=r.num.indexOf('.')<0?'lvl1':'';
-    const si=r.si?`<div style="white-space:nowrap;margin-top:2px"><span class="tag t-EXPIRING" style="white-space:nowrap;font-size:9px;padding:1px 4px;letter-spacing:0" title="Sanctioned Interpretation ${esc(r.si)}">SI, Nov 2024</span></div>`:'';
-    return `<tr class="${lvl}"><td class="ac"><b style="white-space:nowrap">${esc(r.num)}</b><div style="font-size:9px;letter-spacing:.03em;opacity:.72;white-space:nowrap">${esc(clauseSrc(r))}</div>${si}</td><td class="ap">${esc(r.plain)}</td><td class="al">${chip(r.cover)}</td><td class="ah">${esc(r.how)}</td></tr>`;
-  }).join('');
-  const foot=`<div class="mxfoot"><div class="mxleg">
-      <b>Full</b> means the app holds the requirement and records it on a screen. <b>Partial</b> means part of it is there and the description names what is missing. <b>None</b> means the app does not do it, and the description says what is missing.
-      This is the same clause list as the Clause Matrix, so a clause can be compared across the two: one merged sequence of 196 clauses: the ISO 9001:2015 clause first and the IATF 16949:2016 clauses that extend it beneath it, with the Sanctioned Interpretations of November 2024 marked on the clauses they change, and the matrix says whether a document declares the clause while this says whether the application executes it.
-    </div></div>`;
-  return `<section class="panel"><div class="phead">App Coverage</div><div class="pbody">
-    ${bar}
-    <div class="mxwrap"><table class="apptab"><thead><tr>
-      <th class="ac">Clause</th><th class="ap">What it asks for</th><th class="al">Coverage in the app</th><th class="ah">How the app does it, or what is missing</th>
-    </tr></thead><tbody>${body}</tbody></table></div>
-    ${foot}
-  </div></section>`;
-}
+
 
 function viewMatrix(){
   const b=mxBuild();
@@ -6221,7 +6182,7 @@ function ctxBox(){
 /* ISO 9001:2015 4.3: the scope states what the system covers, and IATF 16949 4.3.1
    allows one exclusion only, of the product design requirements of ISO 9001 8.3,
    and only if it is justified and kept as documented information. This screen holds
-   that statement and that justification, and App Coverage reads them: a clause
+   that statement and that justification, and the Coverage tab reads them: a clause
    excluded here is shown as excluded with its reason, not counted as a gap. */
 function scopeRec(){
   DB.scope=DB.scope||{};
@@ -6285,7 +6246,7 @@ function scopeSheet(){
     +'<div class="psec">5. What the system does not cover</div>'
     +(rows||'<div class="pbody2">Nothing is excluded. The system covers every requirement of ISO 9001:2015 and IATF 16949:2016.</div>')
     +'<div class="psec">6. Basis of this record</div>'
-    +'<div class="pbody2" style="font-size:9px">ISO 9001:2015 4.3 requires the scope to state what the quality management system covers, to be maintained as documented information, and to be available to interested parties. IATF 16949:2016 4.3.1 allows one exclusion only, of the product design requirements of ISO 9001 8.3, and only when it is justified and retained as documented information. Manufacturing process design is not excluded and stays inside the scope. Every exclusion above is carried into App Coverage as excluded, with this reason, and is not counted as a gap.</div>'
+    +'<div class="pbody2" style="font-size:9px">ISO 9001:2015 4.3 requires the scope to state what the quality management system covers, to be maintained as documented information, and to be available to interested parties. IATF 16949:2016 4.3.1 allows one exclusion only, of the product design requirements of ISO 9001 8.3, and only when it is justified and retained as documented information. Manufacturing process design is not excluded and stays inside the scope. Every exclusion above is carried into the Coverage tab as excluded, with this reason, and is not counted as a gap.</div>'
     +'<div class="pfoot"><span>'+esc(s.company)+'</span><span>Scope of the quality management system</span>'
       +'<span>'+(who?'Printed by '+esc(who):'Printed by: not named')+' \u00b7 '+esc(fmtD(new Date()))+'</span></div>';
 }
@@ -6324,7 +6285,7 @@ function scopeBox(){
       +'<td><button class="clr" data-act="scope-support-del" data-i="'+i+'" title="Remove this function">&#10005;</button></td></tr>';
   }).join('');
   return '<section class="panel" style="margin-top:12px"><div class="phead">Scope of the quality management system \u00b7 ISO 9001 4.3, IATF 16949 4.3.1</div><div class="pbody">'
-    +'<div class="note">What the system covers, what was weighed when it was set, and anything left out with the reason. IATF 16949 4.3.1 permits one exclusion only, of the product design requirements of ISO 9001 8.3, and it has to be justified and kept as documented information. Manufacturing process design may not be excluded, and it is not: it is worked in the Products tab. A clause excluded here is shown as excluded on App Coverage, with this reason, and is not counted as a gap.</div>'
+    +'<div class="note">What the system covers, what was weighed when it was set, and anything left out with the reason. IATF 16949 4.3.1 permits one exclusion only, of the product design requirements of ISO 9001 8.3, and it has to be justified and kept as documented information. Manufacturing process design may not be excluded, and it is not: it is worked in the Products tab. A clause excluded here is shown as excluded on the Coverage tab, with this reason, and is not counted as a gap.</div>'
     +'<div class="form"><div class="fld full"><label>Scope statement</label>'
     +'<textarea data-scopestatement="1" rows="3" placeholder="what the system covers: the site, the products and the processes">'+esc(sc.statement||'')+'</textarea></div></div>'
     +'<div class="form" style="margin-top:8px"><div class="fld full"><label>Types of products and services covered \u00b7 4.3</label>'
@@ -13224,41 +13185,97 @@ function refPackLoad(file){
   };
   r.readAsText(file);
 }
+/* ---------- One list of requirements ----------
+   There used to be two screens: App Coverage, which carried a status for every
+   clause, and this one, which carried a module and a record count for a shorter
+   list. They could disagree, and they did. There is one list now: the clause
+   list with its status, joined to the module and the record count where this
+   screen already knew them. The counts at the top are counted from the same
+   rows the table draws, so they cannot drift apart again. */
+const MODULE_NAMES=['Top Management','Products','Sales','Purchasing','Production','Quality','Warehouse','Maintenance','People','Documents','Audit','Reports'];
+function covModule(how){
+  const t=String(how||'').toLowerCase();
+  let best='',at=-1;
+  MODULE_NAMES.forEach(function(n){
+    const i=t.indexOf(n.toLowerCase());
+    if(i>=0&&(at<0||i<at)){at=i;best=n}
+  });
+  return best;
+}
+function covUnified(){
+  const refBy={};
+  REF_ROWS.forEach(function(r){refBy[r.std+'|'+String(r.cl)]=r});
+  const exList=(typeof scopeRec==='function'?scopeRec().exclusions:[]);
+  const rows=APP_ROWS.map(function(r){return {std:'ISO 9001:2015',cl:String(r[0]),req:String(r[1]),cover:String(r[2]),how:String(r[3]||''),si:''}})
+    .concat(APP_IATF.map(function(r){return {std:'IATF 16949:2016',cl:String(r[0]),req:String(r[1]),cover:String(r[2]),how:String(r[3]||''),si:String(r[4]||'')}}));
+  rows.forEach(function(r){
+    if(r.std==='ISO 9001:2015'){
+      const e=exList.find(function(x){return String(x.clause||'')&&(r.cl===String(x.clause)||r.cl.indexOf(String(x.clause)+'.')===0)});
+      if(e){
+        r.cover='excluded';
+        r.how='Excluded from the scope under ISO 9001 4.3.1: '+(e.why||'no reason written yet')+(e.by?' Recorded by '+e.by:'')+(e.at?' on '+fmtD(String(e.at).slice(0,10)):'')+'.';
+      }
+    }
+    const ref=refBy[r.std+'|'+r.cl]||null;
+    r.hasProbe=!!ref;
+    r.mod=ref?ref.mod:covModule(r.how);
+    r.n=0;
+    if(ref&&ref.probe){try{r.n=Number(ref.probe())||0}catch(e){r.n=0}}
+  });
+  /* Rows this screen tracks that the clause list does not carry: the two
+     guidance standards. They are appended rather than kept in a second place. */
+  REF_ROWS.forEach(function(r){
+    const cl=String(r.cl);
+    if(rows.some(function(x){return x.std===r.std&&x.cl===cl}))return;
+    let n=0;try{n=r.probe?Number(r.probe())||0:0}catch(e){n=0}
+    rows.push({std:r.std,cl:cl,req:String(r.req),cover:(r.state==='absent'?'none':(r.state==='partial'?'partial':'full')),
+      how:String(r.where||''),si:'',mod:String(r.mod||''),n:n,hasProbe:true});
+  });
+  return rows;
+}
 function viewReference(){
   const stds=['All','ISO 9001:2015','IATF 16949:2016','ISO 19011:2018','ISO 10002:2018'];
   const pick=ui.refStd||'All';
-  const rows=REF_ROWS.map(r=>{
-    let n=0;
-    try{n=Number(r.probe?r.probe():0)||0}catch(e){n=0}
-    let st=r.state||(n>0?'active':'built');
-    return Object.assign({},r,{n:n,st:st});
-  });
-  const shown=rows.filter(r=>pick==='All'||r.std===pick);
-  const count=st=>rows.filter(r=>r.st===st).length;
-  const tag=st=>`<span class="tag t-${st==='active'?'OK':st==='absent'?'SHORT':'EXPIRING'}">${esc(REF_STATE_LABEL[st])}</span>`;
-  const body=shown.map(r=>`<tr>
-      <td style="white-space:nowrap"><b>${esc(r.cl)}</b></td>
-      <td>${esc(r.req)}${r.note?`<div class="note" style="margin:2px 0 0">${esc(r.note)}</div>`:''}</td>
-      <td>${esc(r.mod)}</td>
-      <td>${esc(r.where)}</td>
-      <td style="text-align:center;white-space:nowrap">${tag(r.st)}</td>
-      <td style="text-align:right">${r.n?r.n:'—'}</td>
-    </tr>`).join('');
+  const rows=covUnified();
+  const n=st=>rows.filter(function(r){return r.cover===st}).length;
+  const shown=pick==='All'?rows:rows.filter(function(r){return r.std===pick});
+  const tagOf=function(c){
+    if(c==='full')return '<span class="tag t-OK">Covered</span>';
+    if(c==='partial')return '<span class="tag t-EXPIRING">Partly covered</span>';
+    if(c==='excluded')return '<span class="tag t-MADE">Excluded</span>';
+    return '<span class="tag t-SHORT">Not covered</span>';
+  };
+  const body=shown.map(function(r){
+    const si=r.si?` <span class="tag t-EXPIRING" style="font-size:9px;padding:1px 4px;letter-spacing:0" title="Sanctioned Interpretation ${esc(r.si)}">SI</span>`:'';
+    return `<tr>
+      <td style="white-space:nowrap"><b>${esc(r.cl)}</b>${si}<div style="font-size:9px;opacity:.7;white-space:nowrap">${esc(r.std)}</div></td>
+      <td>${esc(r.req)}</td>
+      <td style="width:104px">${esc(r.mod||'')}</td>
+      <td>${esc(r.how)}</td>
+      <td style="text-align:center;white-space:nowrap">${tagOf(r.cover)}</td>
+      <td style="text-align:right">${r.hasProbe?(r.n||'\u2014'):'\u2014'}</td>
+    </tr>`;
+  }).join('');
   const summary=panel('Where the requirements stand',`<div class="pbody">
-      <div class="mini" style="gap:8px;flex-wrap:wrap">
-        ${['active','built','partial','absent'].map(st=>`<span class="tag t-${st==='active'?'OK':st==='absent'?'SHORT':'EXPIRING'}">${esc(REF_STATE_LABEL[st])}: ${count(st)}</span>`).join(' ')}
+      <div class="kpis" style="margin-bottom:8px">
+        <div class="kpi"><b>${rows.length}</b><span>Clauses in the list</span></div>
+        <div class="kpi"><b>${n('full')}</b><span>Covered</span></div>
+        <div class="kpi"><b>${n('partial')}</b><span>Partly covered</span></div>
+        <div class="kpi"><b>${n('none')}</b><span>Not covered</span></div>
+        <div class="kpi"><b>${n('excluded')}</b><span>Excluded</span></div>
       </div>
-      <div class="note" style="margin-top:8px">${rows.length} requirements are tracked here. <b>Active</b> means the module exists and holds at least one record. <b>Built, nothing recorded yet</b> means the screen is there and empty - the app covers the clause, the company has not yet put evidence in it. <b>Partly covered</b> means the module exists but a named element of the clause does not. <b>Not in the app</b> means there is no honest home for it yet, and the row names the module that would own it rather than inventing a field.</div>
-      <div class="note">This is read from the app's own data every time the tab is drawn, so it cannot claim coverage the screens do not show. It is not a certificate: a clause marked Active still needs the record behind it to be right.</div>
+      <div class="note">These figures are counted from the rows in the table below, not from a second list. <b>Covered</b> means the app holds a screen and a record for the clause. <b>Partly covered</b> means the screen exists and a named part of the clause does not. <b>Not covered</b> means there is no honest home for it yet, and the row names the module that would own it rather than inventing a field. <b>Excluded</b> means his own scope decision, with the reason written on the row.</div>
+      <div class="note">The records column is a count of the records the app holds for that requirement where this screen knows how to count them, and a dash where it does not.</div>
     </div>`);
   const table=panel('Requirement by requirement',`<div class="pbody tight">
-      <div class="tabs" style="margin-bottom:8px">${stds.map(x=>`<button data-refstd="${esc(x)}" class="${pick===x?'on':''}">${esc(x)}</button>`).join('')}</div>
-      <div class="scroll"><table class="reftbl"><thead><tr><th style="width:64px">Clause</th><th style="width:23%">Requirement</th><th style="width:104px">Module</th><th>Where it lives in the app</th><th style="width:132px">State</th><th style="width:64px">Records</th></tr></thead>
+      <div class="tabs" style="margin-bottom:8px">${stds.map(function(x){return `<button data-refstd="${esc(x)}" class="${pick===x?'on':''}">${esc(x)}</button>`}).join('')}</div>
+      <div class="scroll"><table class="reftbl"><thead><tr><th style="width:90px">Clause</th><th style="width:22%">Requirement</th><th style="width:104px">Module</th><th>Where it lives in the app</th><th style="width:126px">State</th><th style="width:64px">Records</th></tr></thead>
       <tbody>${body||'<tr><td colspan="6" style="text-align:center;padding:10px">Nothing under this standard.</td></tr>'}</tbody></table></div>
-      <div class="note">A requirement with no honest home is listed rather than given a field it does not need. Each one is taken up with the module it belongs to, in the order already agreed.</div>
+      <div class="note">One list, one source. A requirement with no honest home is listed rather than given a field it does not need.</div>
     </div>`);
   return stdIndexBox()+refTextBox()+`<div class="c2">${summary}${table}</div>`;
 }
+
 function riskScaleBox(){
   const sc=riskScales();
   const line=function(k){
@@ -13320,7 +13337,7 @@ function render(){
   if(pdx&&pdx.childElementCount&&PV_KEY===null)pvClear();
   if(PV_KEY!==null&&PV_KEY!==pvKey())pvClear();
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
-  const VIEWS={Warehouse:viewStock,Customers:viewSales,Suppliers:viewSuppliers,Quality:viewQMS,Admin:viewAdmin,People:viewPeople,Production:viewProduction,TopMgmt:viewTopMgmt,Maintenance:viewMaintenance,Products:viewProducts,Documents:viewDocuments,Matrix:viewMatrix,AppCov:viewAppCoverage,Reference:viewReference};
+  const VIEWS={Warehouse:viewStock,Customers:viewSales,Suppliers:viewSuppliers,Quality:viewQMS,Admin:viewAdmin,People:viewPeople,Production:viewProduction,TopMgmt:viewTopMgmt,Maintenance:viewMaintenance,Products:viewProducts,Documents:viewDocuments,Matrix:viewMatrix,Reference:viewReference};
   /* A tab saved by an older build may no longer exist (Pipeline now lives on
      the Orders screen). Fall back instead of leaving the screen dead. */
   if(ui.tab==='Recipes')ui.tab='Products';
@@ -13642,7 +13659,6 @@ function onClick(e){
   if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
   const a=d.act;
   if(a==='mx-gaps'){ui.mxGaps=!ui.mxGaps;render();return}
-  if(a==='app-cov'){ui.appCov=d.lvl||'all';render();return}
   if(a==='app-std'){ui.appStd=d.std||'All';render();return}
   if(a==='cmp-add'){
     const u=needUser();if(!u)return;
