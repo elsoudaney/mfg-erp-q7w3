@@ -8217,7 +8217,7 @@ function yarnsBox(){
   /* Nothing opens until he presses a row or + New Yarn: the list keeps the
      whole width and no form sits under it showing a yarn he did not pick. */
   const cur=(!isNew&&ui.ysel!==undefined&&list[ui.ysel]!==undefined)?ui.ysel:-1;
-  const name=isNew?'':(cur>=0?(list[cur]||''):'');
+  const name=isNew?(ui.pnewYarn||''):(cur>=0?(list[cur]||''):'');
   /* One product table: the yarn, and every product registered on a customer for
      it, in the same row. A yarn carries its own record (the specification, the
      bill of materials, the route); a product is that yarn plus a colour, with
@@ -8249,7 +8249,7 @@ function yarnsBox(){
                  return '<span class="tag '+(x.ok?'t-OK':'t-SHORT')+'" title="'+esc(x.what)+'">'+esc(x.short)+'</span>'}).join(' ')+
                  (r.missing?' <span class="note" style="font-size:10px">'+r.missing+' missing</span>':'')}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
-  const inf=(cur>=0&&(name||isNew))?yarnInfo(name,true):null;
+  const inf=((cur>=0||isNew)&&name)?yarnInfo(name,true):null;
   const form=inf?`<div class="h2">${isNew?'New product':esc(name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
@@ -8291,7 +8291,7 @@ function yarnsBox(){
     <div class="note">One line per colour: the colour from the saved colours, then his code for that colour and our local code. Save once and one product row is made for each line.</div>
     <div class="scroll"><table id="pcTable"><thead><tr><th style="min-width:150px">Colour</th><th style="min-width:170px">Customer Code</th><th style="min-width:150px">Our local code</th><th style="width:30px"></th></tr></thead><tbody>
       ${pcLines.map(function(l,i){
-        return '<tr><td><select data-pcf="colour|'+i+'" style="width:100%"><option value=""></option>'+colourOpts.map(function(c){return '<option value="'+esc(c)+'"'+(String(l.colour||'')===c?' selected':'')+'>'+esc(colourLabel(c))+'</option>'}).join('')+'</select></td>'
+        return '<tr><td><select data-pcf="colour|'+i+'" style="width:100%"><option value=""></option>'+colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),l.colour)}).join('')+'</select></td>'
         +'<td><input data-pcf="code|'+i+'" value="'+esc(l.code||'')+'" style="width:100%" placeholder="his code for this colour"></td>'
         +'<td><input data-pcf="local|'+i+'" value="'+esc(l.local||'')+'" style="width:100%" placeholder="our code"></td>'
         +'<td><button class="clr" onclick="pcDelLine('+i+')" title="Remove this colour">\u2715</button></td></tr>';
