@@ -1710,7 +1710,7 @@ const SUB_TAB={Floor:'Floor',Orders:'Orders',Planning:'Planning',Pipeline:'Order
    master (which stands for Process Design and Improvement, the process he chose
    to keep as a tab), the document register and settings. Eight departments plus
    three, eleven in all, which is the count that was there before. */
-const TABS=['TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Matrix','Reference','Admin'];
+const TABS=['TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Reference','Admin'];
 /* The tab's record keeps the key the screens and the saved data use; the name
    on the rail is what he reads. */
 const TAB_LABEL={TopMgmt:'Top Management',Customers:'Sales',Suppliers:'Purchasing',Quality:'Quality',Warehouse:'Warehouse',Maintenance:'Maintenance',Reference:'Coverage',Matrix:'Clause Matrix'};
@@ -2563,7 +2563,7 @@ function procRiskHtml(d){
    sub-tabs now: one on screen at a time, in this order, and the register list with the
    open document under the first one. Nothing is dropped - each tab holds exactly what
    its section held before. */
-const DOC_SUBTABS=[['Documents','Controlled documents','Documents'],['Manual','Manual list','Manual'],['Register','Register and retention','Register'],['CustSpecs','Customer specifications','Cust. specs'],['Readers','Read and acknowledge','Read'],['Requests','Document requests','Requests']];
+const DOC_SUBTABS=[['Documents','Controlled documents','Documents'],['Manual','Manual list','Manual'],['Register','Register and retention','Register'],['CustSpecs','Customer specifications','Cust. specs'],['Readers','Read and acknowledge','Read'],['Requests','Document requests','Requests'],['Matrix','Clause matrix','Matrix']];
 function docSubTabs(){
   const t=ui.docTab||'Documents';
   return `<div class="tabs doctabs">${DOC_SUBTABS.map(x=>`<button data-act="doc-tab" data-dt="${x[0]}" class="${t===x[0]?'on':''}"><span class="dlong">${esc(x[1])}</span><span class="dshort">${esc(x[2])}</span></button>`).join('')}</div>`;
@@ -3230,7 +3230,9 @@ function recCheckBoxAll(){
 function viewDocuments(){
   const t=ui.docTab||'Documents';
   if(DOC_SUBTABS.every(x=>x[0]!==t))ui.docTab='Documents';
-  const dtb=ui.docTab||'Documents';const body=dtb==='Manual'?(manualListBox()+instrBox()):(dtb==='Register'?docRegisterBox():(dtb==='Requests'?docRequestsBox():(dtb==='CustSpecs'?custSpecBox():(dtb==='Readers'?readersBox():docManagerBox()))));
+  const dtb=ui.docTab||'Documents';
+  if(dtb==='Matrix')return docSubTabs()+`<div style="margin-top:10px">${viewMatrix()}</div>`;
+  const body=dtb==='Manual'?(manualListBox()+instrBox()):(dtb==='Register'?docRegisterBox():(dtb==='Requests'?docRequestsBox():(dtb==='CustSpecs'?custSpecBox():(dtb==='Readers'?readersBox():docManagerBox()))));
   return docSubTabs()+recCheckBoxAll()+`<div style="margin-top:10px">${body}</div>`;
 }
 /* The register as it was loaded, with the defects the list itself carries shown
