@@ -8027,7 +8027,7 @@ function yarnCatRows(){DB.yarnCat=Array.isArray(DB.yarnCat)?DB.yarnCat:[];return
    count cannot sit in the app under two spellings and the catalogue's own counter
    matches. A count already written on a record and no longer on the list stays
    visible and chosen, so nothing he has stored disappears from the screen. */
-function gradeField(val){
+function gradeField(val,yarnName){
   const cur=String(val||'').trim();
   const seen={},list=[];
   yarnCatRows().forEach(function(r){
@@ -8037,6 +8037,10 @@ function gradeField(val){
     if(seen[k])return;
     seen[k]=1;list.push(c);
   });
+  /* The count read from the yarn's own name is shown as a plain value, not as
+     something missing from the list. */
+  const derived=countFromName(yarnName);
+  if(derived&&!seen[rkey(derived)]){seen[rkey(derived)]=1;list.push(derived)}
   list.sort(function(a,b){const x=a.toLowerCase(),y=b.toLowerCase();return x<y?-1:(x>y?1:0)});
   const opts=['<option value="">\u2014 no count set</option>'].concat(list.map(function(c){
     return '<option value="'+esc(c)+'"'+(rkey(c)===rkey(cur)?' selected':'')+'>'+esc(c)+'</option>';
@@ -8190,7 +8194,7 @@ function yarnsBox(){
   const form=inf?`<div class="h2">${isNew?'New product':esc(name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
-      <div class="fld"><label>Count or size</label>${gradeField(inf.grade)}</div>
+      <div class="fld"><label>Count or size</label>${gradeField(inf.grade,name)}</div>
       <div class="fld"><label>Category</label><input id="y-catview" value="${esc(yarnCategoryOf(name).cat)}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" placeholder="${yarnCategoryOf(name).cat?'':'no category on the Yarns line for this count yet'}" title="Written on the Yarns list, against the count${yarnCategoryOf(name).from==='record'?' \u00b7 this yarn\u2019s count is not on the list yet, so it still shows the category it held':''}"></div>
       <div class="fld full"><label>Registered on</label><input value="${esc(isNew?'not registered: save the product first, then put it on a customer\u2019s product list':(yarnRegisteredOn(name)||'no customer has this product on its list yet'))}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the product list of each customer, in Sales"></div>
       <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
