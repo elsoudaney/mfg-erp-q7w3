@@ -7897,19 +7897,13 @@ function yarnReady(name){
           {what:'Customer specification',short:'Spec',ok:hasSpec},
           {what:'Control plan',short:'Plan',ok:hasCp}];
 }
-/* What the customers actually took, at the top of Products: one row per
-   material, grade, colour and customer, counted from this year's delivery notes
-   (the supplies that actually went out), not from what was ordered. Every value
-   is read from a record: the material from the raw yarn line of the yarn's bill
-   of materials, the grade from the yarn record, the colour from the delivered
-   line and the customer from the delivery. Nothing is typed here and nothing is
-   copied into it, so a delivery that is recorded moves the table with it. */
-function orderedProductsBox(){
+/* What each product registered on a customer took this year, counted from the
+   delivery notes that actually went out, matched on the yarn and the colour.
+   Every value is read from a record: nothing is typed here and nothing is copied
+   into it, so a delivery that is recorded moves the figures with it. */
+function registeredProductTotals(){
   const y=String(new Date().getFullYear());
-  /* The list of products comes from what is registered on each customer; only
-     the quantity comes from the shipments. A registered product with nothing
-     delivered yet shows zero rather than disappearing. */
-  const rows=[];
+  const out=[];
   (DB.customers||[]).forEach(function(c){
     (c.products||[]).forEach(function(p){
       let qty=0;const ord={};
@@ -7925,14 +7919,16 @@ function orderedProductsBox(){
           qty+=num(l.qty);ord[d.num||d.id]=1;
         });
       });
-      /* The row's own material and count are what he picked on the customer; a
-         row registered before they were picked still reads them off its yarn. */
-      rows.push({code:p.code||'',mat:p.material||(p.yarn?cpYarnMaterial(p.yarn):''),grd:p.count||(p.yarn?cpYarnCount(p.yarn):''),col:p.colour||'',cust:c.name||'',yarn:p.yarn||'',qty:qty,ord:ord});
+      out.push({customer:c,code:p.code||'',colour:p.colour||'',yarn:p.yarn||'',qty:qty,ord:ord});
     });
   });
-  rows.sort(function(a,b){return b.qty-a.qty});
-  /* A customer with shipments but no product registered is named here, so the
-     missing rows are visible instead of silently absent. */
+  return out;
+}
+/* A customer who took product this year but has nothing registered on the
+   product table is named under it, so the missing row is visible instead of
+   silently absent. */
+function productsUnregistered(){
+  const y=String(new Date().getFullYear());
   const reg={};
   (DB.customers||[]).forEach(function(c){if((c.products||[]).length)reg[c.id]=1});
   const missing=[];
@@ -7943,16 +7939,7 @@ function orderedProductsBox(){
     const c=byId(DB.customers,dc);
     if(c&&!reg[c.id]&&missing.indexOf(c.name)<0)missing.push(c.name);
   });
-  const body=rows.map(function(r){
-    return '<tr><td>'+esc(r.code||'\u2014')+'</td><td>'+esc(r.mat||'\u2014')+'</td><td>'+esc(r.grd||'\u2014')+'</td><td>'+esc(r.col||'\u2014')+'</td><td>'+esc(r.cust)+'</td>'
-      +'<td class="num" style="text-align:right">'+esc(qtyFmt(r.qty))+'</td><td class="num" style="text-align:right">'+Object.keys(r.ord).length+'</td></tr>';
-  }).join('');
-  const tot=rows.reduce(function(a,r){return a+r.qty},0);
-  return `<div class="note">The product master every other screen reads: Sales prices from it, Production runs it, Quality inspects against the specifications on it, and the order report prints it.</div>
-    <div class="note" style="margin-top:8px"><b>Its process: Process Design and Improvement \u00b7 PD-P-01.</b> Designing the product and improving it: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
-    <div class="note" style="margin-top:8px">The list of products comes from the products registered on each customer, in the customer's own code, material type, yarn count and colour. Only the quantity comes from the delivery notes of this year \u2014 what actually went out, not what was ordered. Nothing is typed on this table and nothing is copied into it.</div>
-    <div class="scroll"><table class="reftbl"><thead><tr><th>His code</th><th>Material type</th><th>Yarn count</th><th>Colour</th><th>Customer</th><th style="width:140px;text-align:right">Total supplied this year</th><th style="width:90px;text-align:right">Deliveries</th></tr></thead><tbody>${body||'<tr><td colspan="7" style="text-align:center;padding:10px">No product is registered on any customer yet. Register them on the customer, in Customers.</td></tr>'}</tbody></table></div>
-    <div class="note" style="margin-top:6px">${rows.length} row${rows.length===1?'':'s'} \u00b7 ${esc(qtyFmt(tot))} cones supplied in total.${missing.length?' Customers with shipments but no product registered: '+esc(missing.join(', '))+'.':''}</div>`;
+  return missing;
 }
 function yarnsBox(){
   const list=DB.productTypes||[];
@@ -7961,13 +7948,37 @@ function yarnsBox(){
      whole width and no form sits under it showing a yarn he did not pick. */
   const cur=(!isNew&&ui.ysel!==undefined&&list[ui.ysel]!==undefined)?ui.ysel:-1;
   const name=isNew?'':(cur>=0?(list[cur]||''):'');
-  const rows=list.map((n,i)=>{const inf=yarnInfo(n,false)||{};
+  /* One product table: the yarn, and every product registered on a customer for
+     it, in the same row. A yarn carries its own record (the specification, the
+     bill of materials, the route); a product is that yarn plus a colour, with
+     the customer's own code on it. A yarn with nothing registered on a customer
+     keeps its row, so the yarn list is not lost in the merge. */
+  const tot=registeredProductTotals();
+  const rows=[];
+  list.forEach(function(n,i){
+    const inf=yarnInfo(n,false)||{};
     const ready=yarnReady(n);
-    return {id:String(i),name:n,category:inf.cat||'',ready:ready,missing:ready.filter(function(x){return !x.ok}).length}});
+    const base={id:String(i),name:n,category:inf.cat||'',material:cpYarnMaterial(n)||'',count:String(inf.grade||''),
+      ready:ready,missing:ready.filter(function(x){return !x.ok}).length};
+    const mine=tot.filter(function(t){return rkey(t.yarn)===rkey(n)});
+    if(!mine.length)rows.push(Object.assign({},base,{colour:'',customer:'',code:'',qty:0,dn:0,registered:0}));
+    mine.forEach(function(t){
+      rows.push(Object.assign({},base,{colour:t.colour,customer:t.customer.name,code:t.code,
+        qty:t.qty,dn:Object.keys(t.ord).length,registered:1}));
+    });
+  });
+  const dash=function(v){return v?esc(v):'\u2014'};
   /* The yarn's material is not a field of its own: it is the raw yarn line of
      the yarn's bill of materials, so there is one place for it. */
   const cols=[{k:'name',label:'Yarn'},
               {k:'category',label:'Category'},
+              {k:'material',label:'Material type',html:r=>dash(r.material)},
+              {k:'count',label:'Yarn count',html:r=>dash(r.count)},
+              {k:'colour',label:'Colour',html:r=>dash(r.colour)},
+              {k:'customer',label:'Customer',html:r=>dash(r.customer)},
+              {k:'code',label:'His code',html:r=>dash(r.code)},
+              {k:'qty',label:'Supplied this year',num:1,html:r=>r.registered?esc(qtyFmt(r.qty)):'\u2014'},
+              {k:'dn',label:'Deliveries',num:1,html:r=>r.registered?String(r.dn):'\u2014'},
               {k:'ready',label:'Ready to run',html:r=>r.ready.map(function(x){
                  return '<span class="tag '+(x.ok?'t-OK':'t-SHORT')+'" title="'+esc(x.what)+'">'+esc(x.short)+'</span>'}).join(' ')+
                  (r.missing?' <span class="note" style="font-size:10px">'+r.missing+' missing</span>':'')}];
@@ -7997,10 +8008,12 @@ function yarnsBox(){
       <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`})()}
     <div class="btns"><button class="btn" data-act="yarn-save">Save</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
     :'<div class="note">Press + New Yarn to add the first one.</div>';
-  return panel('Yarns',`<div class="pbody tight">
-    <div class="note">The yarns you make: the customer who needs it, the quality he asks for, how it is supplied, and the bill of materials and routing it is made with. The material it comes from is the raw yarn line of its bill of materials. A product is a yarn plus a colour.</div>
+  const unreg=productsUnregistered();
+  return panel('Products',`<div class="pbody tight">
+    <div class="note">One table for the products: the yarn he makes, the colour, the customer who needs it and the customer's own code on one row, with what actually went out this year beside them. The material type is the raw yarn line of the yarn's bill of materials and the yarn count is the grade on the yarn record, so neither is typed here. Click a row to open the yarn behind it: its customer specification, its bill of materials and its route.</div>
     ${table('yarns',cols,rows)}
-    <div class="toolbar"><button class="btn" data-act="yarn-new">+ New Yarn</button><span class="note">${list.length} yarn${list.length===1?'':'s'} · click a row to edit</span></div></div>
+    <div class="toolbar"><button class="btn" data-act="yarn-new">+ New Yarn</button><span class="note">${list.length} yarn${list.length===1?'':'s'} · ${rows.length} row${rows.length===1?'':'s'} · click a row to edit</span></div>
+    ${unreg.length?`<div class="note">Customers with shipments this year but no product registered on them: ${esc(unreg.join(', '))}. Register their products on the customer, in Sales.</div>`:''}</div>
     ${inf?`<div class="pbody">${form}</div>`:''}`);
 }
 /* ================= PPAP =================
@@ -8468,8 +8481,11 @@ function pdBox(){
     +'</div></section>'+detail;
 }
 function viewProducts(){
-  const dsub=docSub('Products')||'Products';
-  const dtabs=`<div class="tabs">${['Products','Yarns','Colours & recipes','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  /* One product table now. The yarns list and the products list were the same
+     subject, so they are one table and the old tab name reads as the new one. */
+  let dsub=docSub('Products')||'Products';
+  if(dsub==='Yarns')dsub='Products';
+  const dtabs=`<div class="tabs">${['Products','Colours & recipes','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   /* The tab is Products. The process it runs sits inside it: Process Design and
      Improvement, PD-P-01, which is what his own process list calls this work. */
   const head='';
@@ -8479,18 +8495,9 @@ function viewProducts(){
   /* A colour and the dye recipe that makes it are one record, so they are one
      tab. The products that carry the colour are listed inside that record. */
   if(dsub==='Colours & recipes')return head+dtabs+coloursBox();
-  /* The yarns have their own tab now: this one keeps the products the customers
-     took and the stock item button, and the yarn list sits in the tab beside it. */
-  if(dsub==='Products'){
-    return head+dtabs+`<section class="panel"><div class="phead">The products the customers took \u00b7 ${new Date().getFullYear()}</div><div class="pbody tight">`
-      +orderedProductsBox()
-      +`<div class="toolbar" style="margin-bottom:8px;margin-top:10px"><span class="note">A yarn is added in the Yarns tab. The stock line behind it, the finished product the warehouse holds and Sales ships, is a stock item, and its form is in Warehouse, on Items.</span></div>`
-      +`</div></section>`;
-  }
-  if(dsub==='Yarns'){
-    const yr=(ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
-    return head+dtabs+yarnsBox()+(yr?productRecord(yr):'');
-  }
+  /* The product table. The record behind a row is the yarn, which is where the
+     customer specification, the bill of materials and the route live; the stock
+     line the warehouse holds and Sales ships is a stock item, on Warehouse, Items. */
   const yrec=(ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
   return head+dtabs+yarnsBox()+(yrec?productRecord(yrec):'');
 }
