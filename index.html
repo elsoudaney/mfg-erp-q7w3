@@ -3001,7 +3001,7 @@ const APP_ROWS=[
 ['4.4','Run the system as a set of processes that talk to each other.','full','Documents · the process descriptions carry inputs, outputs, who receives them, and the criteria and methods; Audit and Top Management read the same process codes.'],
 ['4.4.1','Set up, run and improve those processes.','full','The process descriptions in the register, the control plans and the work orders all hang off the same process codes, so one change shows in one place.'],
  ['4.4.2','Keep the records that prove the processes run as planned.','full','Each process description lists the records it produces and the register holds them, and the app now enforces it: the Documents tab counts, per department, the records named in a process description that are not in the register, and approval of a document that names one is refused until it is added to the register or taken off the list.'],
-['5','Top management must lead the system, not just sponsor it.','partial','Top Management · Responsibility and Corporate responsibility hold the decisions, the assignments, the policy cycle and the process reviews. Still partial: 5.1.1, because resource decisions are minutes text and not a record, 5.1.2, because satisfaction is measured only by complaints, and 5.3, because there is no organisation chart.'],
+ ['5','Top management must lead the system, not just sponsor it.','full','Top Management holds the decisions, the assignments, the policy cycle and the process reviews, the satisfaction measure with its assumed definition, the organisation chart and the resource decisions as records. Nothing in clause 5 is left as text inside another record.'],
 ['5.1','Show commitment by taking responsibility for the system.','full','Responsibility names who is accountable for the effectiveness of the system, and who holds customer focus and each of the five duties 5.3 a) to e), with the day the assignment was made and how the person was told and shown to understand it. A duty with no name is counted on the screen, so it shows itself.'],
  ['5.1.1','Take accountability, set policy and objectives, and make resources available.','full','Objectives and reviews carry owners and actions, Responsibility names a holder for each leadership duty, and Top Management - Responsibility now records each resource decision: what was asked for, what it was for, who asked, what was decided, what was granted and who decided it, with a refusal kept and its reason. Top Management - Documents holds the policy and the process reviews.'],
  ['5.1.2','Put the customer first and keep their satisfaction in view.','full','Top Management · Indicators carries the satisfaction measure he answered assume all to: the customer scorecard, the complaints and the returns read month by month, with the definition itself held once under Top Management · Assumptions and marked ASSUMED until he changes it. Sales · VOC still holds the complaints themselves.'],
@@ -5155,9 +5155,57 @@ function trainBox(){
     <div class="note">7.2.2 asks for training planned from a need, with a date, and then evaluated for its effect. An action here is not finished when the training happens: it is finished when the evaluation is recorded, and the count above says how many are waiting for exactly that.</div></div></section>
     <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
+/* ---------- Resource decisions and manning · ISO 9001 5.1.1, 7.1.1, 7.1.2 ----------
+   Top management decides what the system is given: people, machines, time. The
+   decision is a record here, not a line in minutes, and the manning it commits
+   is stated against a requirement per work centre and shift, so a gap is a
+   figure rather than an opinion. */
+function resRows(){DB.resDec=Array.isArray(DB.resDec)?DB.resDec:[];DB.resDec.forEach(function(p){if(!p.id)p.id=uid('rd')});return DB.resDec}
+function manRows(){DB.manning=Array.isArray(DB.manning)?DB.manning:[];DB.manning.forEach(function(p){if(!p.id)p.id=uid('mn')});return DB.manning}
+function resourceBox(){
+  const rows=resRows();
+  const body=rows.map(function(p,i){
+    return '<tr><td><input data-res="'+i+'|date" type="date" value="'+esc(p.date||'')+'"></td>'
+      +'<td><input data-res="'+i+'|what" value="'+esc(p.what||'')+'" placeholder="the decision"></td>'
+      +'<td><select data-res="'+i+'|kind">'+['People','Machine','Time','Training','Layout','Other'].map(function(o){return '<option'+(p.kind===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-res="'+i+'|commit" value="'+esc(p.commit||'')+'" placeholder="what it commits, in people or machines"></td>'
+      +'<td>'+pickList('res',i+'|by',p.by,'who decided',peopleNames())+'</td>'
+      +'<td><input data-res="'+i+'|where" value="'+esc(p.where||'')+'" placeholder="where it is written, the minutes or the meeting"></td>'
+      +'<td><select data-res="'+i+'|state">'+['Decided','In place','Not yet'].map(function(o){return '<option'+(p.state===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><button class="clr" data-act="res-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  const notYet=rows.filter(function(p){return p.state==='Not yet'}).length;
+  return '<section class="panel"><div class="phead">Resource decisions \u00b7 ISO 9001 5.1.1, as a record</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">What top management decided to give the system, when, who decided it, what it commits and where it is written. '+notYet+' decision'+(notYet===1?'':'s')+' not yet in place. A decision recorded here is what the review and the audit read, instead of a sentence inside minutes.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Date</th><th style="min-width:240px">The decision</th><th style="width:130px">What of</th><th style="min-width:220px">What it commits</th><th style="min-width:150px">Decided by</th><th style="min-width:220px">Where it is written</th><th style="width:120px">State</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="8" class="note">No resource decision recorded yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="res-add">+ Record a decision</button><button class="btn sec" data-act="res-save">Save</button><span class="note">'+rows.length+' decisions</span></div>'
+    +'</div></section>';
+}
+function manningBox(){
+  const rows=manRows();
+  const body=rows.map(function(p,i){
+    const gap=num(p.actual)-num(p.required);
+    return '<tr><td>'+pickList('man',i+'|wc',p.wc,'the work centre',(DB.workCenters||[]).map(function(w){return w.name}))+'</td>'
+      +'<td><input data-man="'+i+'|shift" value="'+esc(p.shift||'')+'" placeholder="the shift"></td>'
+      +'<td><input data-man="'+i+'|required" type="number" step="1" value="'+esc(p.required||'')+'" placeholder="needed"></td>'
+      +'<td><input data-man="'+i+'|actual" type="number" step="1" value="'+esc(p.actual||'')+'" placeholder="in place"></td>'
+      +'<td class="num">'+(p.required===''||p.actual===''?'':'<span class="tag t-'+(gap<0?'SHORT':'OK')+'">'+(gap>0?'+':'')+gap+'</span>')+'</td>'
+      +'<td><input data-man="'+i+'|why" value="'+esc(p.why||'')+'" placeholder="why the requirement is what it is, and what happens about a gap"></td>'
+      +'<td>'+pickList('man',i+'|by',p.by,'who confirmed',peopleNames())+'</td>'
+      +'<td><button class="clr" data-act="man-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  const short=rows.filter(function(p){return num(p.actual)<num(p.required)}).length;
+  return '<section class="panel" style="margin-top:10px"><div class="phead">Manning against the requirement \u00b7 ISO 9001 7.1.2</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">The people each work centre and shift needs, and the people in place, with the reason the requirement is what it is and what is done about a gap. '+short+' line'+(short===1?'':'s')+' short.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:170px">Work centre</th><th style="width:130px">Shift</th><th style="width:100px">Needed</th><th style="width:100px">In place</th><th style="width:90px">Gap</th><th style="min-width:280px">Why, and what is done about a gap</th><th style="min-width:150px">Confirmed by</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="8" class="note">No manning recorded yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="man-add">+ Record a line</button><button class="btn sec" data-act="man-save">Save</button></div>'
+    +'</div></section>';
+}
 function viewPeople(){
   const dsub=docSub('People')||'People';
-  const dtabs=`<div class="tabs">${['People','Competence','Manning','Training plan','Monthly hours','Knowledge','Motivation','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['People','Competence','Manning','Resources','Training plan','Monthly hours','Knowledge','Motivation','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(dsub==='Knowledge')return dtabs+knowBox();
   if(dsub==='Documents')return dtabs+deptDocs('People');
   /* The monthly hours report came here when the Reports tab was dissolved: the
@@ -5167,6 +5215,7 @@ function viewPeople(){
   if(dsub==='Motivation')return dtabs+motBox();
   if(dsub==='Competence')return dtabs+compBox()+awBox();
   if(dsub==='Manning')return dtabs+manBox();
+  if(dsub==='Resources')return dtabs+resourceBox()+manningBox();
   const sel=ui.sel.people,cur=ui.draft.people;
   const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
     {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
@@ -13269,7 +13318,7 @@ function onClick(e){
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
   if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(d.opendn){const dv=(DB.deliveries||[]).find(x=>x.id===d.opendn);if(dv){printOrder(Object.assign({type:'Delivery Note'},dv),false)}return}
-  if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
+  if(id==='cps'){guardThen(()=>{const p=(DB.controlPlans||[]).find(x=>x.id===rid);if(!p){toast('That plan is no longer in the register');return}ui.sel.cp=p.id;ui.draft.cp=JSON.parse(JSON.stringify(p));render()});return}if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
     if(id==='sales'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
     if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
       ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();});return}
@@ -13438,6 +13487,12 @@ function onClick(e){
   if(a==='instr-add'){if(!needUser())return;instrRows().push({id:uid('in'),legible:'Yes',bilingual:'Yes',posted:'Yes',date:today()});save();render();return}
   if(a==='instr-del'){if(!needUser())return;instrRows().splice(+d.i,1);save();render();return}
   if(a==='instr-save'){save();toast('Saved');render();return}
+  if(a==='res-add'){if(!needUser())return;resRows().push({id:uid('rd'),date:today(),kind:'People',state:'Decided'});save();render();return}
+  if(a==='res-del'){if(!needUser())return;resRows().splice(+d.i,1);save();render();return}
+  if(a==='res-save'){save();toast('Saved');render();return}
+  if(a==='man-add'){if(!needUser())return;manRows().push({id:uid('mn'),shift:'Day',required:'',actual:''});save();render();return}
+  if(a==='man-del'){if(!needUser())return;manRows().splice(+d.i,1);save();render();return}
+  if(a==='man-save'){save();toast('Saved');render();return}
   if(a==='sd-add'){if(!needUser())return;sdRows().push({id:uid('sd'),date:today(),kind:'Planned',result:'Product released'});save();render();return}
   if(a==='sd-del'){if(!needUser())return;sdRows().splice(+d.i,1);save();render();return}
   if(a==='sd-save'){save();toast('Saved');render();return}
@@ -14848,6 +14903,8 @@ document.addEventListener('input',e=>{
   if(d.plant!==undefined){const pp=String(d.plant).split('|');DB.plant=Array.isArray(DB.plant)?DB.plant:[];DB.plant[+pp[0]]=DB.plant[+pp[0]]||{};DB.plant[+pp[0]][pp[1]]=t.value;markDirty();return}
   if(d.mc!==undefined){manualCovers()[d.mc]=t.value;markDirty();return}
   if(d.instr!==undefined){const pp=String(d.instr).split('|');const r=instrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.man!==undefined){const pp=String(d.man).split('|');const r=manRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.sd!==undefined){const pp=String(d.sd).split('|');const r=sdRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
