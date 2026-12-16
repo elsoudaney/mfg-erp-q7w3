@@ -7983,8 +7983,7 @@ function orderedProductsBox(){
       +'<td class="num" style="text-align:right">'+esc(qtyFmt(r.qty))+'</td><td class="num" style="text-align:right">'+Object.keys(r.ord).length+'</td></tr>';
   }).join('');
   const tot=rows.reduce(function(a,r){return a+r.qty},0);
-  return `<div class="phead" style="margin-top:10px">The products the customers took \u00b7 ${y}</div>
-    <div class="note">The product master every other screen reads: Sales prices from it, Production runs it, Quality inspects against the specifications on it, and the order report prints it.</div>
+  return `<div class="note">The product master every other screen reads: Sales prices from it, Production runs it, Quality inspects against the specifications on it, and the order report prints it.</div>
     <div class="note" style="margin-top:8px"><b>Its process: Process Design and Improvement \u00b7 PD-P-01.</b> Designing the product and improving it: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
     <div class="note" style="margin-top:8px">The list of products comes from the products registered on each customer, in the customer's own code, material type, yarn count and colour. Only the quantity comes from the delivery notes of this year \u2014 what actually went out, not what was ordered. Nothing is typed on this table and nothing is copied into it.</div>
     <div class="scroll"><table class="reftbl"><thead><tr><th>His code</th><th>Material type</th><th>Yarn count</th><th>Colour</th><th>Customer</th><th style="width:140px;text-align:right">Total supplied this year</th><th style="width:90px;text-align:right">Deliveries</th></tr></thead><tbody>${body||'<tr><td colspan="7" style="text-align:center;padding:10px">No product is registered on any customer yet. Register them on the customer, in Customers.</td></tr>'}</tbody></table></div>
@@ -8519,7 +8518,10 @@ function viewProducts(){
   /* The yarns have their own tab now: this one keeps the products the customers
      took and the stock item button, and the yarn list sits in the tab beside it. */
   if(dsub==='Products'){
-    return head+dtabs+orderedProductsBox()+`<div class="toolbar" style="margin-bottom:8px;margin-top:10px"><button class="btn" data-act="item-new">+ New stock item</button><span class="note">A yarn is added in the Yarns tab. The stock line behind it, the finished product the warehouse holds and Sales ships, is a stock item, and this button opens that form where it lives.</span></div>`;
+    return head+dtabs+`<section class="panel"><div class="phead">The products the customers took \u00b7 ${new Date().getFullYear()}</div><div class="pbody tight">`
+      +orderedProductsBox()
+      +`<div class="toolbar" style="margin-bottom:8px;margin-top:10px"><button class="btn" data-act="item-new">+ New stock item</button><span class="note">A yarn is added in the Yarns tab. The stock line behind it, the finished product the warehouse holds and Sales ships, is a stock item, and this button opens that form where it lives.</span></div>`
+      +`</div></section>`;
   }
   if(dsub==='Yarns'){
     const yr=(ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
