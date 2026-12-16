@@ -12650,13 +12650,139 @@ function orevBox(){
     +'<div class="toolbar"><button class="btn" data-act="orev-add">+ Review an order</button><span class="note">'+rows.length+' reviewed \u00b7 '+missing+' of '+orders.length+' sales orders not reviewed</span></div>'
     +'</div></section>'+detail;
 }
+/* ---------- The chain for one order ----------
+   A product new to the company has to travel the same road as any other: the
+   order is reviewed before it is accepted, the product is ready to make, the
+   colour and its recipe exist, a work order is raised and its steps run, the
+   result is measured against the customer's specification, the delivery is
+   released, and the goods go out on a note. Every stage below is read from the
+   records themselves, so the chain cannot say a stage is done when the record
+   behind it is missing. */
+function chainReview(so){
+  const rows=(typeof orevRows==='function')?orevRows():[];
+  const r=rows.find(function(x){return x.order===so.id});
+  if(!r)return {state:'open',detail:'No order review recorded. It has to be reviewed before the company commits to supply.'};
+  const pts=(typeof orevPoints==='function')?orevPoints():[];
+  const ans=pts.filter(function(p){return String(r[p[0]]||'').trim()}).length;
+  const res=String(r.result||'').trim();
+  const bad=[];
+  if(ans<pts.length)bad.push((pts.length-ans)+' of the five points not answered');
+  if(!res)bad.push('no result written');
+  if(bad.length)return {state:'waiting',detail:bad.join(', ')+'.'};
+  return {state:'done',detail:pts.length+' points answered, result: '+res+'.'};
+}
+function chainProduct(so){
+  const yarns=[];
+  (so.lines||[]).forEach(function(l){const y=String(l.yarn||'').trim();if(y&&yarns.indexOf(y)<0)yarns.push(y)});
+  if(!yarns.length)return {state:'open',detail:'No yarn on the order lines, so there is no product to make ready.'};
+  const bad=[];
+  yarns.forEach(function(y){
+    const miss=yarnReady(y).filter(function(x){return !x.ok}).map(function(x){return x.short});
+    if(miss.length)bad.push(y+': '+miss.join(', ')+' missing');
+  });
+  if(!bad.length)return {state:'done',detail:yarns.join(', ')+' ready: bill of materials, route, specification and control plan all there.'};
+  return {state:'open',detail:bad.join('; ')+'.'};
+}
+function chainColour(so){
+  const shades=[];
+  (so.lines||[]).forEach(function(l){const sh=String(l.shade||'').trim();if(sh&&shades.indexOf(sh)<0)shades.push(sh)});
+  if(!shades.length)return {state:'open',detail:'No colour on the order lines.'};
+  const bad=[];
+  shades.forEach(function(sh){
+    const inList=(DB.colours||[]).some(function(c){return rkey(c)===rkey(sh)});
+    const rec=(DB.recipes||[]).some(function(r){return rkey(r.shade)===rkey(sh)});
+    const miss=[];
+    if(!inList)miss.push('not on the colour list');
+    if(!rec)miss.push('no recipe');
+    if(miss.length)bad.push(sh+': '+miss.join(', '));
+  });
+  if(!bad.length)return {state:'done',detail:shades.join(', ')+': on the colour list with a recipe.'};
+  return {state:'open',detail:bad.join('; ')+'.'};
+}
+function chainWos(so){
+  const lines=(so.lines||[]);
+  const wos=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&o.fromSales===so.id});
+  const noWo=lines.filter(function(l){return !l.wo||!byId(DB.orders,l.wo)}).length;
+  if(!wos.length)return {state:'open',detail:'No work order raised from this order yet.',wos:wos};
+  if(noWo)return {state:'waiting',detail:noWo+' of '+lines.length+' order lines have no work order behind them.',wos:wos};
+  return {state:'done',detail:wos.length+' work order'+(wos.length===1?'':'s')+' raised: '+wos.map(function(w){return w.num}).join(', ')+'.',wos:wos};
+}
+function chainSteps(wos){
+  if(!wos||!wos.length)return {state:'open',detail:'No work order, so no steps.'};
+  const bad=[];let total=0,done=0;
+  wos.forEach(function(w){
+    const st=w.steps||[];
+    if(!st.length){bad.push(w.num+': no steps laid out');return}
+    const d=st.filter(function(x){return x.done}).length;
+    total+=st.length;done+=d;
+    if(d<st.length)bad.push(w.num+': '+d+' of '+st.length+' steps done');
+  });
+  if(!bad.length)return {state:'done',detail:done+' steps, all done.'};
+  return {state:'waiting',detail:bad.join('; ')+'.'};
+}
+function chainInsp(wos){
+  if(!wos||!wos.length)return {state:'open',detail:'No work order, so nothing to inspect.'};
+  const bad=[];let ok=0;
+  wos.forEach(function(w){
+    const st=woInspState(w);
+    if(st.ok)ok++;else bad.push(w.num+': '+st.why);
+  });
+  if(!bad.length)return {state:'done',detail:'Every work order has an inspection inside the specification ('+ok+').'};
+  return {state:ok?'waiting':'open',detail:bad.join('; ')+'.'};
+}
+function chainRelease(so){
+  const bad=deliveryGate(so.lines||[]);
+  if(bad.length)return {state:'open',detail:bad.join('; ')+'.'};
+  return {state:'done',detail:'Nothing holds the delivery: every line has a work order whose inspection is inside the specification.'};
+}
+function chainDelivered(so){
+  const dvs=(DB.deliveries||[]).filter(function(d){return d.soId===so.id});
+  if(!dvs.length)return {state:'open',detail:'Nothing delivered against this order yet.'};
+  return {state:'done',detail:dvs.length+' delivery note'+(dvs.length===1?'':'s')+': '+dvs.map(function(d){return String(d.num||'')+(d.date?' on '+fmtD(d.date):'')}).join(', ')+'.'};
+}
+function chainFor(so){
+  const w=chainWos(so);
+  return [
+    {n:'1',what:'The order is reviewed before it is accepted',where:'Sales \u00b7 Order review',r:chainReview(so)},
+    {n:'2',what:'The product is ready to make',where:'Products \u00b7 the yarn',r:chainProduct(so)},
+    {n:'3',what:'The colour and its recipe exist',where:'Products \u00b7 Colours & recipes',r:chainColour(so)},
+    {n:'4',what:'A work order is raised for every line',where:'Production \u00b7 Orders',r:w},
+    {n:'5',what:'The steps are run',where:'Production \u00b7 the work order',r:chainSteps(w.wos)},
+    {n:'6',what:'The result is measured against the specification',where:'Production \u00b7 the work order, inspection',r:chainInsp(w.wos)},
+    {n:'7',what:'The delivery is released',where:'Warehouse \u00b7 Deliveries',r:chainRelease(so)},
+    {n:'8',what:'The goods reach the customer',where:'Warehouse \u00b7 Deliveries',r:chainDelivered(so)}
+  ];
+}
+function chainBox(){
+  const sos=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'});
+  if(!sos.length)return '<section class="panel"><div class="phead">The chain for one order</div><div class="pbody"><div class="empty">No sales order yet. The chain starts with the customer\'s order.</div></div></section>';
+  const cur=sos.find(function(o){return o.id===ui.chainSo})||sos[0];
+  const cust=byId(DB.customers,cur.customer)||{};
+  const stages=chainFor(cur);
+  const done=stages.filter(function(x){return x.r.state==='done'}).length;
+  const tag=function(st){return st==='done'?'<span class="tag t-OK">Done</span>':(st==='waiting'?'<span class="tag t-EXPIRING">In hand</span>':'<span class="tag t-SHORT">Open</span>')};
+  const rows=stages.map(function(x){
+    return '<tr><td class="nw">'+esc(x.n)+'</td><td style="min-width:230px"><b>'+esc(x.what)+'</b></td><td class="nw">'+tag(x.r.state)+'</td><td style="min-width:320px">'+esc(x.r.detail)+'</td><td class="nw" style="min-width:170px">'+esc(x.where)+'</td></tr>';
+  }).join('');
+  const opts=sos.map(function(o){
+    const c=byId(DB.customers,o.customer)||{};
+    return '<option value="'+esc(o.id)+'"'+(o.id===cur.id?' selected':'')+'>'+esc(String(o.num||''))+(c.name?' \u00b7 '+esc(c.name):'')+'</option>';
+  }).join('');
+  return '<section class="panel"><div class="phead">The chain for one order \u00b7 ISO 9001 8.1, 8.2.3, 8.5.1, 8.6</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">Every stage a new product has to travel, read from the records themselves. A stage is Done only when the record behind it exists, In hand when it is part written, and Open when nothing is there. Nothing is entered on this screen: it says where the order stands and which screen holds the record.</div>'
+    +'<div class="toolbar"><span class="lbl">The order</span><select data-chainso="1">'+opts+'</select>'
+    +'<span class="note">'+done+' of '+stages.length+' stages done'+(done===stages.length?' \u00b7 the chain is complete for this order':'')+'</span></div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:40px">#</th><th>The stage</th><th style="width:90px">State</th><th>What the records say</th><th>Where it is kept</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'</div></section>';
+}
 function viewSales(){
   const tab=ui.sstab||'Board';
-  const tabs=`<div class="tabs">${['Board','Customers','Sales Orders','Order review','Customer requirements','Service','VOC','Documents'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Customers','Sales Orders','Order review','Order chain','Customer requirements','Service','VOC','Documents'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Sales');
   if(tab==='Board')return tabs+viewOrderBoard('so');
   if(tab==='Sales Orders')return tabs+salesOrdersBox();
   if(tab==='Order review')return tabs+orevBox();
+  if(tab==='Order chain')return tabs+chainBox();
   if(tab==='Customer requirements')return tabs+csrBox();
   if(tab==='VOC')return tabs+vocBox();
   if(tab==='Service')return tabs+serviceBox();
@@ -14880,7 +15006,8 @@ document.addEventListener('input',e=>{
   if(d.lab!==undefined){const L=labRec();L[d.lab]=t.value;markDirty();return}
   if(d.msa!==undefined){const pp=String(d.msa).split('|');const r=msaRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.kn!==undefined){const pp=String(d.kn).split('|');const r=knowRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.brk!==undefined){const pp=String(d.brk).split('|');const r=brkRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}   if(d.sp!==undefined){const pp=String(d.sp).split('|');const r=spRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const tag=tr.querySelector('.tag');const st=spState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Out'?'t-SHORT':st==='Below minimum'?'t-EXPIRING':st==='In stock'?'t-OK':'')}}return}   if(d.pm!==undefined){const pp=String(d.pm).split('|');const r=pmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const nx=pmNext(r);const rd=tr.querySelector('input[readonly]');if(rd)rd.value=nx?fmtD(nx):'';const tag=tr.querySelector('.tag');const st=pmState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Overdue'?'t-SHORT':st==='Due today'?'t-EXPIRING':st==='Scheduled'?'t-OK':'')}}return}
+  if(d.brk!==undefined){const pp=String(d.brk).split('|');const r=brkRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}   if(d.sp!==undefined){const pp=String(d.sp).split('|');const r=spRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const tag=tr.querySelector('.tag');const st=spState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Out'?'t-SHORT':st==='Below minimum'?'t-EXPIRING':st==='In stock'?'t-OK':'')}}return}   if(d.chainso!==undefined){ui.chainSo=t.value;render();return}
+   if(d.pm!==undefined){const pp=String(d.pm).split('|');const r=pmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const nx=pmNext(r);const rd=tr.querySelector('input[readonly]');if(rd)rd.value=nx?fmtD(nx):'';const tag=tr.querySelector('.tag');const st=pmState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Overdue'?'t-SHORT':st==='Due today'?'t-EXPIRING':st==='Scheduled'?'t-OK':'')}}return}
   if(d.mot!==undefined){const pp=String(d.mot).split('|');const r=motRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.man!==undefined){const pp=String(d.man).split('|');const r=manRec().rows[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.chn!==undefined){const pp=String(d.chn).split('|');const r=chainRec().stages[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
