@@ -12912,7 +12912,7 @@ function poLastNote(code){
   const u=poLastUse(code);
   if(!u)return '';
   const when=u.date?' · '+fmtD(u.date):'';
-  return 'last on PO '+(u.num||'this one')+when;
+  return 'last on '+(u.num?('PO '+u.num):'an earlier PO, no number yet')+when;
 }
 function poFillLine(i){
   const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;
