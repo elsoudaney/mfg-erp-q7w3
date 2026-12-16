@@ -2391,6 +2391,10 @@ function recNameAr(t){
    line per code, with the Arabic name the process itself gives it, the English
    name he already decided for that code, the department of the process that
    names it and which documents name it. Nothing here is typed by hand. */
+/* The three quality assurance records are not on his decided list of English
+   names, so the names below are assumed and marked as assumed on the screen and
+   in the register. They are the only names on this list the app supplied. */
+const REC_ASSUMED_EN={'QA-F-01':'Internal Audit Report','QA-F-02':'Nonconformity Register','QA-F-03':'Corrective Action'};
 function recGenList(){
   const have={};
   (DB.docs||[]).forEach(function(x){const c=String(x.code||'').trim().toUpperCase();if(c)have[c]=1});
@@ -2407,8 +2411,10 @@ function recGenList(){
     });
   });
   out.forEach(function(o){
-    o.en=String((typeof DOC_EN_TITLES!=='undefined'&&DOC_EN_TITLES[o.code])||'');
-    o.inMap=!!o.en;
+    const decided=String((typeof DOC_EN_TITLES!=='undefined'&&DOC_EN_TITLES[o.code])||'');
+    o.en=decided||String(REC_ASSUMED_EN[o.code]||'');
+    o.inMap=!!decided;
+    o.assumed=!decided&&!!REC_ASSUMED_EN[o.code];
   });
   return out;
 }
@@ -2424,7 +2430,7 @@ function recGenCreate(list){
       revs:[{n:'00',date:today(),title:o.ar||o.code,titleEn:o.en||'',notes:'',change:'',preparedBy:'',reviewedBy:'',
         approvedBy:'',approvalDate:'',effective:'',imgKey:'',status:'Draft',body:{}}],
       regLog:[{at:today(),what:'Created',text:'created as a register entry from the record list of '+o.namedBy.join(', '),
-        why:'ISO 9001 4.4.2: a process document names this record and the register did not hold it'}]});
+        why:'ISO 9001 4.4.2: a process document names this record and the register did not hold it'+(o.assumed?' \u00b7 the English name is assumed, see Top Management, Assumptions':'')}]});
     n++;
   });
   return n;
@@ -2435,7 +2441,7 @@ function recGenBox(){
   const rows=list.map(function(o){
     return '<tr><td><b>'+esc(o.code)+'</b></td>'
       +'<td dir="rtl" style="min-width:240px">'+esc(o.ar||'\u2014')+'</td>'
-      +'<td style="min-width:220px">'+(o.en?esc(o.en):'<span class="note">no English name decided yet</span>')+'</td>'
+      +'<td style="min-width:220px">'+(o.en?esc(o.en)+(o.assumed?' <span class="tag t-MADE">ASSUMED</span>':''):'<span class="note">no English name decided yet</span>')+'</td>'
       +'<td>'+esc(o.dept||'')+'</td>'
       +'<td>'+esc(o.namedBy.join(', '))+'</td>'
       +'<td><button class="btn sec" data-act="recgen-one" data-code="'+esc(o.code)+'">Add this one</button></td></tr>';
@@ -7073,6 +7079,9 @@ function essBox(){
    editable: changing a line here changes what the app says everywhere it is
    used. Nothing on this screen pretends to be his words. */
 const ASSUMED=[
+ {k:'docEn',label:'7.5.1 English names for three quality assurance records',
+  def:'Three records named by QA-P-01 are not on his decided list of English names. The names used are Internal Audit Report for QA-F-01, Nonconformity Register for QA-F-02 and Corrective Action for QA-F-03, and they are marked as assumed wherever they appear. Change the wording here and the register uses the new name.',
+  governs:'Documents, the records named by the processes, and the register entries made from them'},
  {k:'sat',label:'5.1.2 The satisfaction measure',
   def:'Customer satisfaction is read every month from three figures: the customer scorecard, the complaints received in the month, and the returns received in the month. The measure is the scorecard figure where a customer gives one, reduced by one point for every complaint and every return in that month. A month with no scorecard is measured on complaints and returns alone and is marked as such.',
   governs:'Top Management, Indicators, the satisfaction panel'},
