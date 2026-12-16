@@ -14927,7 +14927,9 @@ function onClick(e){
     const c={id:uid('c'),name:nm,code:g('ponc-code'),contact:g('ponc-contact'),email:g('ponc-email'),phone:g('ponc-phone'),fax:g('ponc-fax'),address:g('ponc-addr'),place:g('ponc-place'),terms:'',notes:''};
     DB.customers.push(c);
     const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});
-    if(po)po.customer=c.id;
+    if(po){/* the new record fills the screen at once, so nothing is retyped */
+      po.customer=c.id;const f=poCustFields(c);
+      po.customerCode=f.code;po.customerAddr=f.addr;po.customerContact=f.contact;po.place=f.place}
     ui.poNewCust=false;save();render();toast('Customer added to the register');return}
   if(a==='po-back'){ui.poOpen=null;render();return}
   if(a==='po-addline'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.lines.push({code:'',desc:'',qty:'',unit:'M',price:'',delivDate:''});save();render()}return}
