@@ -3147,7 +3147,7 @@ const APP_IATF=[
  ['8.4.2.4.1','Include second-party audits in how suppliers are managed, with a programme set by risk.','full','Each supplier record carries the last second-party audit, what it was for, what it found, and the criteria for why one was needed and how often one is, with the auditor taken from People.'],
  ['8.4.2.5','Decide which suppliers to develop, and how and when, from their performance, their audit findings, their certification and the risk.','full','Each supplier record carries the development action open on it, its priority, its type, when it is due and whether it is done.'],
  ['8.4.3.1','Pass the statutory and regulatory requirements and the special characteristics down to suppliers, and require them to pass them down the chain.','full','Each supplier record carries the statutory and regulatory requirements passed down to it and its confirmation that they were cascaded down the supply chain, alongside the special characteristics the control plan and the PFMEA hold.'],
- ['8.5.1.1','Have a control plan at the level of the system, the part or the material, following Annex A, kept current, and revised when a change or a complaint calls for it.','partial','Quality - Control plans: one per yarn and colour, with the Annex A.2 fields, the special characteristics, the reaction plan for each row, and an approval refused while a row is incomplete. No system-level or family plan, and nothing forces a revision after a complaint or a change.',''],
+ ['8.5.1.1','Have a control plan at the level of the system, the part or the material, following Annex A, kept current, and revised when a change or a complaint calls for it.','full','Quality \u00b7 Control plans: a plan per yarn and colour at Part level, or one plan at Family level covering the yarns and colours it names, or one at System level covering the plant, each with the Annex A.2 fields, the special characteristics, the reaction plan on every row, and approval refused while a row is incomplete. The revision rule is built in: once a plan is approved, a nonconformity or a change against its yarn that comes after the approval marks it Revision due in the list and on the plan, and approving it as it stands is refused until a new revision is issued, which carries the reasons onto the new revision.'],
  ['8.5.1.2','The operator instructions must be understood by the operators, legible, in their language, available at the work area, and must carry the safety rules.','full','Documents · Manual list, operator instructions: each work instruction checked three ways, that the copy at the work area is legible, that it is in Arabic and English, and that it is posted at the work area it governs, with the date and who checked. The panel counts the checks that show a problem.'],
  ['8.5.1.3','Check every set-up, record who did it, use statistical checks where they apply, and approve the first-off and last-off parts.','full','Every work order step carries its set-up verification before it can be marked done: who set it up, when, who approved the first-off and when, and the app refuses to close a step while any of the four is empty. The records stay on the order.'],
  ['8.5.1.4','Decide what has to be done to the product after a planned or unplanned shutdown, and do it.','full','Production · Production control records every planned and unplanned shutdown as a row: the line or machine, what was checked before the restart, who verified it and what happened to the product, released, held or rejected.'],
@@ -9285,9 +9285,30 @@ function cpGaps(plan){
   if(!String(plan.approvedBy||'').trim())g.push('who approves it');
   return g.concat(cpRowsMissing(plan));
 }
+/* ---------- When a control plan must be revised · IATF 16949 8.5.1.1 ----------
+   A plan is good until something it describes changes: a complaint against the
+   product, a nonconformity on it, or a change to the process. The rule is read
+   as the screen draws, so an approved plan that has been overtaken says so
+   instead of looking current. */
+function cpReviseWhy(cp){
+  if(!cp||!cp.yarn)return [];
+  const after=String(cp.approvedOn||cp.date||'');
+  const why=[];
+  (DB.ncrs||[]).forEach(function(n){
+    const t=[n.ref,n.product,n.item,n.desc].filter(Boolean).join(' ');
+    if(rkey(t).indexOf(rkey(cp.yarn))<0&&rkey(String(n.shade||'')).indexOf(rkey(cp.colour||'zz'))<0)return;
+    if(after&&String(n.date||'')>after)why.push('nonconformity '+(n.num||'')+' on '+fmtD(n.date||''));
+  });
+  (DB.changes||[]).forEach(function(c){
+    const t=[c.what,c.scope,c.ref,c.desc].filter(Boolean).join(' ');
+    if(rkey(t).indexOf(rkey(cp.yarn))<0)return;
+    if(after&&String(c.date||'')>after)why.push('change '+(c.num||'')+' on '+fmtD(c.date||''));
+  });
+  return why;
+}
 function cpBlank(){
   return {id:'',num:nextCpNum(),yarn:((DB.yarnInfo||[])[0]||{}).name||'',colour:(DB.colours||[])[0]||'',
-    partNo:'',changeLevel:'',phase:'Production',rev:1,date:today(),
+    partNo:'',changeLevel:'',phase:'Production',level:'Part',covers:'',rev:1,date:today(),
     preparedBy:'',approvedBy:'',approvedOn:'',status:'Draft',rows:[],note:''};
 }
 /* A yarn record carries the route when he gave it one there; otherwise the
@@ -9354,7 +9375,9 @@ function cpf(label,name,val,o={}){
 function cpBox(){
   const plans=DB.controlPlans||[];
   const cols=[{k:'num',label:'Plan'},{k:'yarn',label:'Yarn'},{k:'colour',label:'Colour'},{k:'phase',label:'Phase'},
+    {k:'level',label:'Level',get:p=>p.level||'Part'},
     {k:'rev',label:'Rev',num:1},{k:'date',label:'Date',fmt:fmtD},
+    {k:'due',label:'Revision due',html:p=>{const w=cpReviseWhy(p);return w.length?'<span class="tag t-SHORT" title="'+esc(w.join('; '))+'">'+w.length+'</span>':''}},
     {k:'status',label:'Status',html:p=>`<span class="tag t-${p.status==='Approved'?'OK':'EXPIRING'}">${esc(p.status||'Draft')}</span>`},
     {k:'spec',label:'Special',get:p=>cpSpecials(p).length},
     {k:'gaps',label:'Missing',get:p=>cpGaps(p).length}];
@@ -9371,7 +9394,8 @@ function cpBox(){
         ${cpf('Plan number','num',cur.num)}${cpf('Date','date',cur.date,{type:'date'})}
         ${cpf('Yarn','yarn',cur.yarn,{opts:(DB.yarnInfo||[]).map(y=>y.name)})}${cpf('Colour','colour',cur.colour,{opts:shadesList(),blank:1})}
         ${cpf('Part number','partNo',cur.partNo,{req:1})}${cpf('Engineering change level','changeLevel',cur.changeLevel,{req:1})}
-        ${cpf('Phase','phase',cur.phase,{opts:CP_PHASES})}${cpf('Revision','rev',cur.rev,{type:'number'})}
+        ${cpf('Phase','phase',cur.phase,{opts:CP_PHASES})}${cpf('Level','level',cur.level||'Part',{opts:['Part','Family','System']})}
+        ${cpf('What it covers','covers',cur.covers,{full:1})}${cpf('Revision','rev',cur.rev,{type:'number'})}
         ${cpf('Prepared by','preparedBy',cur.preparedBy,empPick({req:1}))}${cpf('Approved by','approvedBy',cur.approvedBy,empPick({req:1}))}
         ${cpf('Approved on','approvedOn',cur.approvedOn,{type:'date'})}
         ${cpf('Status','status',cur.status,{opts:['Draft','Approved']})}
@@ -9393,7 +9417,9 @@ function cpBox(){
         <td><input data-cpr="${i}|reaction" value="${esc(r.reaction||'')}" style="width:150px"></td>
         <td class="acts"><button class="clr" data-act="cp-rowdel" data-i="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="13" style="text-align:center;padding:12px">No rows yet. Press "Build the rows from the route, the specifications and the recipe".</td></tr>'}
       </tbody></table></div>
+      ${cpReviseWhy(cur).length?`<div class="note" style="margin-top:8px"><span class="tag t-SHORT">Revision due</span> This plan was overtaken after it was approved: ${esc(cpReviseWhy(cur).join('; '))}. Approving it as it stands is refused until a new revision is issued.</div>`:''}
       <div class="btns" style="margin-top:12px">
+        <button class="btn sec" data-act="cp-revise">Issue a new revision</button>
         <button class="btn" data-act="cp-save">Save</button>
         <button class="btn sec" data-act="cp-rebuild">Build the rows from the route, the specifications and the recipe</button>
         <button class="btn sec" data-act="cp-approve">Approve this plan</button>
@@ -14391,7 +14417,15 @@ function onClick(e){
       else{const k=DB.controlPlans.findIndex(x=>x.id===c.id);if(k>=0)DB.controlPlans[k]=JSON.parse(JSON.stringify(c));else DB.controlPlans.push(JSON.parse(JSON.stringify(c)))}
       clearDirty();save();render();toast('Control plan '+c.num+' saved')};
     if(trackedSave('controlPlans',c,persist))return;}
+  else if(a==='cp-revise'){const c=ui.draft.cp;if(!c)return;
+    const why=cpReviseWhy(c);
+    c.rev=String((num(c.rev)||1)+1);
+    c.status='Draft';c.date=today();c.approvedOn='';c.reviseWhy=why.join('; ');
+    if(c.id){const k=DB.controlPlans.findIndex(x=>x.id===c.id);if(k>=0)DB.controlPlans[k]=JSON.parse(JSON.stringify(c))}
+    save();render();toast('Revision '+c.rev+' opened. '+why.length+' reason(s) carried onto it');return}
   else if(a==='cp-approve'){const c=ui.draft.cp;if(!c)return;
+    const why=cpReviseWhy(c);
+    if(why.length){popup('Revise it first','This plan was overtaken after it was approved: '+why.join('; ')+'. Issue a new revision and approve that one, so the record shows what changed and when.');return}
     const gaps=cpGaps(c);
     if(gaps.length){popup('Not yet','A control plan is approved only when it holds: '+gaps.join('; ')+'.');return}
     if(!c.id){toast('Save the plan first');return}
