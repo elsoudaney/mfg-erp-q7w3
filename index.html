@@ -8005,6 +8005,31 @@ function migrateProductReg(){
   if(changed)save();
   return changed;
 }
+/* A product row that lost its yarn or its colour when the old customer rows were
+   moved is put back from the old row itself, matched on his code. A yarn is only
+   written when it is one the app knows, so nothing is invented: a row that cannot
+   be recovered is left empty and shows as empty. */
+function repairProductReg(){
+  let changed=false;
+  const known=function(v){return yarnPickOptions().some(function(o){return rkey(o.v)===rkey(v)})};
+  productReg().forEach(function(p){
+    if(p.yarn&&p.colour)return;
+    const c=byId(DB.customers,p.customer);
+    const legacy=(c&&c.productsLegacy)||[];
+    let old=null;
+    if(String(p.code||'').trim())old=legacy.filter(function(l){return rkey(l.code)===rkey(p.code)})[0]||null;
+    if(!old&&p.yarn)old=legacy.filter(function(l){return rkey(l.yarn)===rkey(p.yarn)})[0]||null;
+    if(!old)return;
+    if(!p.yarn&&String(old.yarn||'').trim()){p.yarn=String(old.yarn).trim();changed=true}
+    if(!p.yarn&&String(old.material||'').trim()){
+      const composed=[String(old.material||'').trim(),String(old.count||'').trim()].filter(Boolean).join(' \u00b7 ');
+      if(known(composed)){p.yarn=composed;changed=true}
+    }
+    if(!p.colour&&String(old.colour||'').trim()){p.colour=String(old.colour).trim();changed=true}
+  });
+  if(changed)save();
+  return changed;
+}
 /* What each product registered on a customer took this year, counted from the
    delivery notes that actually went out, matched on the yarn and the colour.
    Every value is read from a record: nothing is typed here and nothing is copied
@@ -8250,7 +8275,7 @@ function yarnsBox(){
     <div class="btns"><button class="btn" data-act="yarn-save">Save</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
     :'<div class="note">Press + New Product to add the first one.</div>';
   const custOpts=(DB.customers||[]).map(function(c){return [c.id,c.name]});
-  const yarnOpts=cpYarnLabels().map(function(o){return [o.v,o.l]});
+  const yarnOpts=yarnPickOptions().map(function(o){return [o.v,o.l]});
   const colourOpts=(DB.colours||[]).map(function(c){return [c,c]});
   const opt=function(v,l,cur2){return '<option value="'+esc(v)+'"'+(String(v)===String(cur2)?' selected':'')+'>'+esc(l)+'</option>'};
   /* A customer takes one or two yarns but ten or twenty colours, so a new
@@ -15128,6 +15153,22 @@ function cpFillRow(i){
    comes from and the count it is made in, so a row needs one pick instead of three.
    Where two yarns would read the same, the yarn's own name is added so they can be
    told apart. */
+/* What the yarn pick offers: every row of the Yarns table he registered, read as
+   its type and its count or size, which is how that table reads. A yarn that
+   already carries a record but is not on the catalogue stays pickable, and so
+   does one a product already points at, so nothing stored becomes unpickable. */
+function yarnPickOptions(){
+  const out=[],seen={};
+  const add=function(v,l){const k=rkey(v);if(!String(v||'').trim()||seen[k])return;seen[k]=1;out.push({v:String(v),l:String(l||v)})};
+  yarnCatRows().forEach(function(r){
+    const type=String(r.type||'').trim(),count=String(r.count||'').trim();
+    const label=[type,count].filter(Boolean).join(' \u00b7 ');
+    if(label)add(label,label);
+  });
+  (DB.productTypes||[]).forEach(function(n){add(n,n)});
+  productReg().forEach(function(p){if(p.yarn)add(p.yarn,p.yarn)});
+  return out;
+}
 function cpYarnLabels(){
   /* The pick reads the yarn's own name. The count is added after it only when
      the name does not already end with that count, so nothing reads twice. */
@@ -17124,6 +17165,7 @@ document.addEventListener('change',e=>{
 load();
 migrateProductReg();
 syncYarnCounts();
+repairProductReg();
 /* Leaving by the browser's own back button or a changed address is leaving the screen:
    nothing a preview or a print built may stay behind. */
 window.addEventListener('hashchange',()=>{if(!document.getElementById('genbar'))pvClear();});
