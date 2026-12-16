@@ -8022,6 +8022,12 @@ function gradeField(val){
 }
 function yarnCatBox(){
   const rows=yarnCatRows();
+  const isNew=!!ui.ycNew;
+  /* The same shape as the product table: nothing opens until he presses a row or
+     + New yarn, and the record opens below the table with its own Save and Delete.
+     The fields are edited on a copy and written on Save, so a half-typed line is
+     never stored. */
+  const cur=(!isNew&&ui.ycSel!==undefined&&rows[ui.ycSel]!==undefined)?ui.ycSel:-1;
   const types=[],counts=[];
   rows.forEach(function(r){
     const t=String(r.type||'').trim(),c=String(r.count||'').trim();
@@ -8040,24 +8046,34 @@ function yarnCatBox(){
   };
   const list=`<datalist id="ycType">${types.map(function(t){return '<option value="'+esc(t)+'">'}).join('')}</datalist>`
     +`<datalist id="ycCount">${counts.map(function(c){return '<option value="'+esc(c)+'">'}).join('')}</datalist>`;
-  const body=rows.map(function(r,i){
+  const cols=[{k:'type',label:'Type'},
+    {k:'count',label:'Count or size'},
+    {k:'notes',label:'Notes'},
+    {k:'on',label:'Yarn records on it',num:1,html:function(r){return r.on===''?'\u2014':esc(r.on)}}];
+  const trows=rows.map(function(r,i){
     const n=onRecords(r.count);
-    return '<tr>'
-      +'<td><input data-yc="'+i+'|type" list="ycType" value="'+esc(r.type||'')+'" placeholder="Polyester, cotton, nylon"></td>'
-      +'<td><input data-yc="'+i+'|count" list="ycCount" value="'+esc(r.count||'')+'" placeholder="150D/48F, Ne 30/1"></td>'
-      +'<td><input data-yc="'+i+'|notes" value="'+esc(r.notes||'')+'" placeholder="anything worth knowing: the finish, where it is kept"></td>'
-      +'<td class="num">'+(n===null?'\u2014':String(n))+'</td>'
-      +'<td><button class="clr" data-act="yc-del" data-i="'+i+'" title="Remove this line">&#10005;</button></td></tr>';
-  }).join('');
+    return {id:String(i),type:r.type||'',count:r.count||'',notes:r.notes||'',on:n===null?'':String(n)};
+  });
+  if(!isNew&&cur>=0)ui.sel.yarncat=String(cur);
+  const d=isNew?{type:'',count:'',notes:''}:(cur>=0?rows[cur]:null);
+  const form=d?`<div class="h2">${isNew?'New yarn on the list':esc(d.type||'')+(d.count?' \u00b7 '+esc(d.count):'')}</div>
+    <div class="form">
+      <div class="fld"><label>Type *</label><input data-ycf="type" list="ycType" value="${esc(d.type||'')}" placeholder="Polyester, cotton, nylon"></div>
+      <div class="fld"><label>Count or size *</label><input data-ycf="count" list="ycCount" value="${esc(d.count||'')}" placeholder="150D/48F, Ne 30/1"></div>
+      <div class="fld full"><label>Notes</label><textarea data-ycf="notes" placeholder="anything worth knowing: the finish, where it is kept">${esc(d.notes||'')}</textarea></div>
+    </div>
+    <div class="btns"><button class="btn" data-act="yc-save">Save</button>${isNew?'':'<button class="btn del" data-act="yc-del">Delete</button>'}</div>`
+    :'<div class="note">Press + New yarn to add the first one.</div>';
   return list+`<div class="kpis" style="margin-bottom:8px">
       <div class="kpi"><b>${rows.length}</b><span>${rows.length===1?'Yarn on hand':'Yarns on hand'}</span></div>
       <div class="kpi"><b>${types.length}</b><span>${types.length===1?'Type':'Types'}</span></div>
       <div class="kpi"><b>${counts.length}</b><span>${counts.length===1?'Count or size':'Counts and sizes'}</span></div></div>
     <section class="panel"><div class="phead">Yarns available \u00b7 the types and counts on hand</div><div class="pbody tight">
-      <div class="note" style="padding:8px 10px 0">The types of thread he has, and the counts and sizes they come in. The product table is what is made for a customer; this is the shelf behind it. Both columns offer what is already on the list, so a second count of a type already there is one pick. The last column counts the yarn records in the product table that already carry the same count.</div>
-      <div class="scroll"><table class="regtab"><thead><tr><th style="min-width:200px">Type</th><th style="min-width:180px">Count or size</th><th style="min-width:320px">Notes</th><th style="width:150px" title="How many yarn records in the product table already carry this count">Yarn records on it</th><th></th></tr></thead><tbody>${body||'<tr><td colspan="5" class="note">Nothing on the list yet. Press + Add a yarn and write the first type and count.</td></tr>'}</tbody></table></div>
-      <div class="toolbar"><button class="btn" data-act="yc-add">+ Add a yarn</button><button class="btn sec" data-act="yc-save">Save</button><span class="note">${rows.length} line${rows.length===1?'':'s'}</span></div>
-    </div></section>`;
+      <div class="note" style="padding:8px 10px 0">The types of thread he has, and the counts and sizes they come in. The product table is what is made for a customer; this is the shelf behind it. Both fields offer what is already on the list, so a second count of a type already there is one pick. The last column counts the yarn records in the product table that already carry the same count.</div>
+      ${table('yarncat',cols,trows)}
+      <div class="toolbar"><button class="btn" data-act="yc-new">+ New yarn</button><span class="note">${rows.length} on the list \u00b7 click a row to open it</span></div>
+    </div></section>
+    ${d?`<section class="panel" style="margin-top:10px"><div class="phead">${isNew?'New yarn':'Yarn'}</div><div class="pbody">${form}</div></section>`:''}`;
 }
 function yarnsBox(){
   const list=DB.productTypes||[];
@@ -15094,6 +15110,7 @@ function onClick(e){
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
   if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(d.opendn){const dv=(DB.deliveries||[]).find(x=>x.id===d.opendn);if(dv){printOrder(Object.assign({type:'Delivery Note'},dv),false)}return}
   if(id==='cps'){guardThen(()=>{const p=(DB.controlPlans||[]).find(x=>x.id===rid);if(!p){toast('That plan is no longer in the register');return}ui.sel.cp=p.id;ui.draft.cp=JSON.parse(JSON.stringify(p));render()});return}if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
+    if(id==='yarncat'){guardThen(()=>{ui.ycNew=false;ui.ycSel=+rid;render()});return}
     if(id==='cpos'){ui.poOpen=rid;render();return}
     if(id==='shipments'){ui.shipOpen=rid;render();return}
     if(id==='sales'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
@@ -15376,9 +15393,22 @@ function onClick(e){
     if(!confirm('Put the proposed likelihood, consequence and band wording back?'))return;
     DB.riskScales=null;riskScales();save();render();toast('Proposed wording restored');return}
   if(a==='cx-add'){ctxRows().push({issue:'',type:'external',status:'open',raised:today()});render();return}
-  if(a==='yc-add'){yarnCatRows().push({type:'',count:'',notes:''});render();return}
-  if(a==='yc-del'){yarnCatRows().splice(+d.i,1);save();render();return}
-  if(a==='yc-save'){save();toast('The yarn list is saved');render();return}
+  if(a==='yc-new'){ui.ycNew=true;ui.ycSel=undefined;render();return}
+  if(a==='yc-save'){
+    const read=function(k){const e=document.querySelector('[data-ycf="'+k+'"]');return e?String(e.value||'').trim():''};
+    const type=read('type'),count=read('count'),notes=read('notes');
+    if(!type||!count){toast('The type and the count are both needed');return}
+    const rows=yarnCatRows();
+    const rec={type:type,count:count,notes:notes};
+    if(ui.ycNew){rows.push(rec);ui.ycNew=false;ui.ycSel=rows.length-1}
+    else if(ui.ycSel!==undefined&&rows[ui.ycSel])rows[ui.ycSel]=rec;
+    else{rows.push(rec);ui.ycSel=rows.length-1}
+    save();render();toast('Saved');return}
+  if(a==='yc-del'){const rows=yarnCatRows();if(ui.ycSel===undefined||!rows[ui.ycSel])return;
+    const snap=snapDB();
+    const gone=rows[ui.ycSel];
+    rows.splice(ui.ycSel,1);ui.ycSel=undefined;
+    save();render();undoBar('"'+(gone.type||'yarn')+(gone.count?' \u00b7 '+gone.count:'')+'" removed from the list',snap);return}
   if(a==='cx-del'){ctxRows().splice(+d.i,1);render();return}
   if(a==='cx-save'){save();toast('Context list saved');return}
   if(a==='cp-add'){prtRows().push({name:'',kind:'customer',freq:'yearly'});render();return}
