@@ -12654,17 +12654,27 @@ function ocDelivered(so){
   if(!dvs.length)return {state:'open',detail:'Nothing delivered against this order yet.'};
   return {state:'done',detail:dvs.length+' delivery note'+(dvs.length===1?'':'s')+': '+dvs.map(function(d){return String(d.num||'')+(d.date?' on '+fmtD(d.date):'')}).join(', ')+'.'};
 }
+/* The chain starts where the order really starts: the customer's own purchase
+   order. Done only when a recorded PO is behind this sales order; an order typed
+   by hand says so plainly instead of pretending a paper exists. */
+function ocPO(so){
+  const po=(DB.customerPOs||[]).find(function(p){return p.id===so.fromPO||(so.poNum&&String(p.num||'')===String(so.poNum))});
+  if(!po)return {state:'open',detail:'No customer PO is recorded behind this order. It was entered by hand, and the chain runs the same from stage 2.'};
+  const dl=poDeadline(po),n=(po.lines||[]).length;
+  return {state:'done',detail:'Customer PO '+String(po.num||'(no number)')+' · dated '+fmtD(po.date)+(dl?' · delivery date '+fmtD(dl):' · no delivery date on the paper')+' · '+n+' line'+(n===1?'':'s')+((po.atts||[]).length?' · the paper is attached':' · no paper attached yet')};
+}
 function ocFor(so){
   const w=ocWos(so);
   return [
-    {n:'1',what:'The order is reviewed before it is accepted',where:'Sales \u00b7 Order review',r:ocReview(so)},
-    {n:'2',what:'The product is ready to make',where:'Products \u00b7 the yarn',r:ocProduct(so)},
-    {n:'3',what:'The colour and its recipe exist',where:'Products \u00b7 Colours & recipes',r:ocColour(so)},
-    {n:'4',what:'A work order is raised for every line',where:'Production \u00b7 Orders',r:w},
-    {n:'5',what:'The steps are run',where:'Production \u00b7 the work order',r:ocSteps(w.wos)},
-    {n:'6',what:'The result is measured against the specification',where:'Production \u00b7 the work order, inspection',r:ocInsp(w.wos)},
-    {n:'7',what:'The delivery is released',where:'Warehouse \u00b7 Deliveries',r:ocRelease(so)},
-    {n:'8',what:'The goods reach the customer',where:'Warehouse \u00b7 Deliveries',r:ocDelivered(so)}
+    {n:'1',what:'The customer PO arrived and is recorded',where:'Sales \u00b7 Customer POs',r:ocPO(so)},
+    {n:'2',what:'The order is reviewed before it is accepted',where:'Sales \u00b7 Order review',r:ocReview(so)},
+    {n:'3',what:'The product is ready to make',where:'Products \u00b7 the yarn',r:ocProduct(so)},
+    {n:'4',what:'The colour and its recipe exist',where:'Products \u00b7 Colours & recipes',r:ocColour(so)},
+    {n:'5',what:'A work order is raised for every line',where:'Production \u00b7 Orders',r:w},
+    {n:'6',what:'The steps are run',where:'Production \u00b7 the work order',r:ocSteps(w.wos)},
+    {n:'7',what:'The result is measured against the specification',where:'Production \u00b7 the work order, inspection',r:ocInsp(w.wos)},
+    {n:'8',what:'The delivery is released',where:'Warehouse \u00b7 Deliveries',r:ocRelease(so)},
+    {n:'9',what:'The goods reach the customer',where:'Warehouse \u00b7 Deliveries',r:ocDelivered(so)}
   ];
 }
 function ocBox(){
