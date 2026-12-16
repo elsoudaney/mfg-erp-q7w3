@@ -13525,16 +13525,31 @@ function searchGo(g){
    error and an empty-state line that says what to do next stay where they are. */
 function isLiveNote(el){
   /* These stay on the screen: a refusal reason, a blocked action, a validation
-     error, a missing-item chip, or an empty-state line that offers the next
-     move. They carry an error id, an error class, their own colour, or a
-     control the reader is meant to press. */
+     error, a missing-item chip. They carry an error id, an error class, their
+     own colour, or a control the reader is meant to press. */
   const id=(el.id||'').toLowerCase();
   if(/err|warn|msg|state|block/.test(id))return true;
-  if(/err|warn|chip/.test(String(el.className||'')))return true;
+  const cls=String(el.className||'').toLowerCase();
+  if(/err|warn|chip|badge|pill/.test(cls))return true;
   const st=el.getAttribute('style')||'';
   if(/color\s*:/i.test(st))return true;
-  if(el.querySelector('button,a'))return true;
+  if(el.querySelector('button,a,input,select,textarea'))return true;
   return false;
+}
+function isExplanation(txt){
+  /* A line that explains the screen, a figure, a table or a button. What stays:
+     an empty state, a count, a colour key, a short instruction to press or type,
+     and a load or status line. */
+  if(txt.length<45)return false;
+  if(!/[.!?]$/.test(txt))return false;
+  if(/^loaded from/i.test(txt))return false;
+  if(/^(no|nothing|nobody)\b/i.test(txt)&&!/^nothing here/i.test(txt)&&
+     /recorded|yet|named|written|on record|normal state|empty|applies|here once/i.test(txt))return false;
+  if(/^(click|type|press|pick|choose|set the|drag|save)\b/i.test(txt))return false;
+  if(/^\d/.test(txt))return false;
+  if(/^(green|amber|red|balance)\s*=/i.test(txt))return false;
+  if(txt.indexOf('·')>=0&&txt.length<120)return false;
+  return true;
 }
 function foldPanelNotes(){
   /* A popover left on the window by a screen that has since been redrawn is
@@ -13544,17 +13559,13 @@ function foldPanelNotes(){
   const panels=[];document.querySelectorAll('main section.panel').forEach(function(p){panels.push(p)});
   if(!panels.length)return;
   const groups=new Map();
-  const notes=document.querySelectorAll('main .note');
+  const notes=document.querySelectorAll('main .note, main .hint, main .help, main p.note');
   for(let k=0;k<notes.length;k++){
     const el=notes[k];
     if(el.closest('.infopop'))continue;
     if(isLiveNote(el))continue;
-    const txt=(el.textContent||'').trim();
-    if(txt.length<45)continue;
-    /* A line that explains a button or the screen itself: everything sitting in
-       a button bar, and the long paragraphs that open a panel. */
-    const inBar=!!el.closest('.toolbar,.bar,.acts,.head,.btnrow');
-    if(!inBar&&txt.length<200)continue;
+    const txt=(el.textContent||'').trim().replace(/\s+/g,' ');
+    if(!isExplanation(txt))continue;
     let owner=el.closest('section.panel');
     if(!owner){
       /* The tab's own button bar sits outside the panel boxes, so its lines go
@@ -13571,7 +13582,13 @@ function foldPanelNotes(){
     const head=sec.querySelector('.phead');
     if(!head||head.querySelector('.infoi'))return;
     let html='';
-    els.forEach(function(el){html+=el.outerHTML;el.parentNode.removeChild(el)});
+    els.forEach(function(el){
+      html+=el.outerHTML;
+      const tr=el.closest('tr');
+      el.parentNode.removeChild(el);
+      /* A row that held nothing but that line goes with it. */
+      if(tr&&tr.parentNode&&!tr.textContent.replace(/\s+/g,'')&&!tr.querySelector('input,select,button,a,img'))tr.style.display='none';
+    });
     const btn=document.createElement('button');
     btn.type='button';btn.className='infoi noprint';btn.textContent='!';
     btn.setAttribute('aria-label','What this panel is for');
