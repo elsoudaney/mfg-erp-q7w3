@@ -1272,7 +1272,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;ensureCoreLists();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
+      DB=d;ensureCoreLists();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateContract();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -1281,7 +1281,7 @@ function load(){
       DB=seed();ensureCoreLists();save();return;
     }
   }
-  DB=seed();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();save();
+  DB=seed();migrateContract();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -1436,6 +1436,22 @@ function migrateCompetence(){
   seed.forEach(c=>{if(!DB.competences.some(x=>rkey(x.name)===rkey(c.name)))DB.competences.push(Object.assign({id:uid('c')},c))});
   (DB.employees||[]).forEach(e=>{if(e.contract===undefined)e.contract='Direct'});
   return true;
+}
+/* Agency is no longer a contract type. A record that still says Agency is kept,
+   as Contract, rather than losing what it said. */
+function migrateContract(){
+  if(!DB||!Array.isArray(DB.employees))return false;
+  DB.settings=DB.settings||{};
+  if(DB.settings.contractRev>=1)return false;
+  DB.settings.contractRev=1;
+  let changed=false;
+  DB.employees.forEach(function(e){
+    if(!e)return;
+    if(String(e.contract||'')==='Agency'){e.contract='Contract';changed=true}
+    else if(e.contract===undefined||e.contract===null||e.contract===''){e.contract='Direct';changed=true}
+  });
+  if(changed){try{save()}catch(e){}}
+  return changed;
 }
 function migrateNCR(){
   if(!DB||!Array.isArray(DB.ncrs))return false;
@@ -4952,7 +4968,9 @@ const COMP_KINDS=['Competence','Awareness'];
 const COMP_METHODS=['Assessment','Observation','Test','Interview'];
 const ASSESS_RESULTS=['Competent','Not yet competent'];
 const TRAIN_SOURCES=['Nonconformity','Audit finding','Customer complaint','New starter','New process','Competence gap','Customer requirement','Other'];
-const CONTRACT_TYPES=['Direct','Contract','Agency'];
+/* The company does not use external labour: its automotive policy is reliance on
+   skilled labour only, so an agency worker is not a category here. */
+const CONTRACT_TYPES=['Direct','Contract'];
 function compById(id){return byId(DB.competences||[],id)}
 function compName(id){const c=compById(id);return c?c.name:''}
 function nextCompCode(){
