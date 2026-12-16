@@ -7878,6 +7878,45 @@ function yarnReady(name){
           {what:'Customer specification',short:'Spec',ok:hasSpec},
           {what:'Control plan',short:'Plan',ok:hasCp}];
 }
+/* What the customers actually order, at the top of Products: one row per
+   material, grade, colour and customer, counted from this year's sales orders.
+   Every value is read from a record: the material from the raw yarn line of the
+   yarn's bill of materials, the grade from the yarn record, the colour from the
+   order line and the customer from the order. Nothing is typed on this table and
+   nothing is copied into it, so an order that changes moves the table with it. */
+function orderedProductsBox(){
+  const y=String(new Date().getFullYear());
+  const rows={};
+  (DB.orders||[]).filter(function(o){return o.type==='Sales Order'}).forEach(function(o){
+    if(String(o.date||'').slice(0,4)!==y)return;
+    const c=byId(DB.customers,o.customer);
+    (o.lines||[]).forEach(function(l){
+      const yc=lineYC(l);
+      const name=yc.y||l.yarn||'';
+      const inf=name?(yarnInfo(name,false)||{}):{};
+      const raw=(inf.bom||[]).map(function(b){const it=byId(DB.items,b.id);return it?it.name:''}).filter(Boolean);
+      const mat=raw.length?raw[0]:'';
+      const grd=inf.grade||'';
+      const col=yc.c||l.shade||'';
+      const cust=c?c.name:'';
+      const key=[mat,grd,col,cust].join('|');
+      if(!rows[key])rows[key]={mat:mat,grd:grd,col:col,cust:cust,qty:0,ord:{}};
+      rows[key].qty+=num(l.qty);
+      rows[key].ord[o.num||o.id]=1;
+    });
+  });
+  const list=Object.keys(rows).map(function(k){return rows[k]}).sort(function(a,b){return b.qty-a.qty});
+  const body=list.map(function(r){
+    return '<tr><td>'+esc(r.mat||'\u2014')+'</td><td>'+esc(r.grd||'\u2014')+'</td><td>'+esc(r.col||'\u2014')+'</td><td>'+esc(r.cust||'\u2014')+'</td>'
+      +'<td class="num" style="text-align:right">'+esc(qtyFmt(r.qty))+'</td><td class="num" style="text-align:right">'+Object.keys(r.ord).length+'</td></tr>';
+  }).join('');
+  const tot=list.reduce(function(a,r){return a+r.qty},0);
+  return panel('The products the customers order \u00b7 '+y,`<div class="pbody tight">
+    <div class="note">One row per material, grade, colour and customer, counted from the sales orders of this year. Nothing is typed here: the material is the raw yarn line of the yarn\u2019s bill of materials, the grade is the yarn record\u2019s own grade, the colour comes from the order line and the customer from the order. Fill a yarn\u2019s grade once in its record and every row for it reads it.</div>
+    <div class="scroll"><table class="reftbl"><thead><tr><th>Material</th><th>Grade</th><th>Colour</th><th>Customer</th><th style="width:130px;text-align:right">Total this year</th><th style="width:80px;text-align:right">Orders</th></tr></thead><tbody>${body||'<tr><td colspan="6" style="text-align:center;padding:10px">No sales order in '+y+' yet.</td></tr>'}</tbody></table></div>
+    <div class="note" style="margin-top:6px">${list.length} row${list.length===1?'':'s'} \u00b7 ${esc(qtyFmt(tot))} in total. A customer PO that has not been turned into a sales order yet is not counted here.</div>
+  </div>`);
+}
 function yarnsBox(){
   const list=DB.productTypes||[];
   const isNew=!!ui.ynew;
@@ -7901,6 +7940,7 @@ function yarnsBox(){
   const form=inf?`<div class="h2">${isNew?'New yarn':esc(name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
+      <div class="fld"><label>Grade</label><input id="y-grade" value="${esc(inf.grade||'')}" placeholder="the grade or count he asks for"></div>
       <div class="fld"><label>Customer who needs it</label><select id="y-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${inf.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Category</label><div class="withadd"><select id="y-cat"><option value=""></option>${(DB.productCats||[]).map(c=>`<option value="${esc(c)}"${inf.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>${addListButton('productCats','cat')}</div></div>
       <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
@@ -8406,7 +8446,7 @@ function viewProducts(){
   if(dsub==='Colours & recipes')return head+dtabs+coloursBox();
   if(dsub==='Products'){
     const yr=(ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
-    return head+dtabs+`<div class="toolbar" style="margin-bottom:8px"><button class="btn" data-act="item-new">+ New stock item</button><span class="note">A yarn is added below with + New Yarn. The stock line behind it, the finished product the warehouse holds and Sales ships, is a stock item, and this button opens that form where it lives.</span></div>`+yarnsBox()+(yr?productRecord(yr):'');
+    return head+dtabs+orderedProductsBox()+`<div class="toolbar" style="margin-bottom:8px;margin-top:10px"><button class="btn" data-act="item-new">+ New stock item</button><span class="note">A yarn is added below with + New Yarn. The stock line behind it, the finished product the warehouse holds and Sales ships, is a stock item, and this button opens that form where it lives.</span></div>`+yarnsBox()+(yr?productRecord(yr):'');
   }
   const yrec=(ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
   return head+dtabs+yarnsBox()+(yrec?productRecord(yrec):'');
@@ -15184,6 +15224,7 @@ function onClick(e){
     const inf=yarnInfo(name,true);
     inf.customer=(($('#y-customer')||{}).value||'');
     inf.cat=(($('#y-cat')||{}).value||'');
+    inf.grade=(($('#y-grade')||{}).value||'').trim();
     if($('#y-supply'))inf.supply=(($('#y-supply')||{}).value||'').trim();
     inf.notes=(($('#y-notes')||{}).value||'');
     ui.ynew=false;ui.ysel=DB.productTypes.findIndex(n=>rkey(n)===rkey(name));
