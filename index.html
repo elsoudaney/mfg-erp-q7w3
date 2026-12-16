@@ -4804,7 +4804,9 @@ function nextStepShort(o){
   const st=pipelineStage(o);
   if(st==='New')return 'Accept';
   if(st==='Ordered')return 'Release WOs';
-  if(st==='Materials'){const n=woShortList(o).length;return 'Waiting: '+n+' mat'+(n===1?'':'s')}
+  if(st==='Materials'){const l=woShortList(o);const n=l.length;
+    const names=l.slice(0,2).map(function(x){return x.name}).join(', ');
+    return 'Waiting: '+n+' mat'+(n===1?'':'s')+(n?' ('+names+(n>2?', +'+(n-2)+' more':'')+')':'')}
   if(st==='In production'){const tot=(o.steps||[]).length,done=(o.steps||[]).filter(s=>s.done).length;return done+'/'+tot+' steps'}
   return 'Done';
 }
@@ -7488,7 +7490,7 @@ function orderDetail(o,isNew){
           const rows=steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};
             return `<tr${s.done?' style="opacity:.75"':''}><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td class="nw">${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td class="nw">${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td class="num nw">${isNew?num(s.hours).toFixed(2):`<input data-sth="${i}" type="number" step="any" value="${num(s.hours)}" style="width:52px" title="Hours this step takes">`}</td><td class="nw">${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td><td class="acts nw">${isNew?'':`<button class="clr" data-act="wo-step-up" data-i="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-act="wo-step-down" data-i="${i}" title="Move this step down"${i===steps.length-1?' disabled':''}>▼</button><button class="clr" data-act="wo-step-del" data-i="${i}" title="Remove this step">✕</button>`}</td></tr>`}).join('');
           const addRow=isNew?'':`<tr class="addrow"><td></td><td colspan="2"><select id="stwc" title="Work center">${wcOpts}</select></td><td></td><td></td><td class="num"><input id="sthrs" type="number" step="any" value="1" style="width:52px" title="Hours this step takes"></td><td></td><td class="acts"><button class="btn" data-act="wo-step-add" title="Add this step">+</button></td></tr>`;
-          return `<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':'<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: the item has no route in Stock. Add the steps here, or give the item a route in Stock.</span>'}</div><div class="scroll"><table class="stepstbl"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
+          return `<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':'<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: this yarn carries no route. Add the steps here, or set the route on the yarn in Products, on the yarn record.</span>'}</div><div class="scroll"><table class="stepstbl"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const su=o.setups||{};
           const rows=steps.map((st,i)=>{const r=su[i]||{};const wc=byId(DB.workCenters,st.wc);
