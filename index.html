@@ -2374,7 +2374,79 @@ function docRecsMissing(d,r){
   if(!codes.length)return [];
   const have={};
   (DB.docs||[]).forEach(function(x){const c=String(x.code||'').trim().toUpperCase();if(c)have[c]=1});
-  return codes.filter(function(c){return !have[String(c).trim().toUpperCase()]});
+  return codes.filter(function(c){return !have[recCode(c).toUpperCase()]});
+}
+/* A record is written the way the company writes it: the code first, then its
+   name in Arabic. Only the code decides whether the register already holds it,
+   so a record named "LS-F-03 نموذج متابعة قرارات" is matched on LS-F-03. */
+function recCode(t){
+  const m=String(t==null?'':t).trim().match(/^([A-Za-z]{2,4}-[A-Za-z]{1,3}-\d{1,3}(?:\.\d+)?)/);
+  return m?m[1]:String(t==null?'':t).trim();
+}
+function recNameAr(t){
+  const c=recCode(t);
+  return String(t==null?'':t).trim().slice(c.length).trim();
+}
+/* Every record the process documents name and the register does not hold, one
+   line per code, with the Arabic name the process itself gives it, the English
+   name he already decided for that code, the department of the process that
+   names it and which documents name it. Nothing here is typed by hand. */
+function recGenList(){
+  const have={};
+  (DB.docs||[]).forEach(function(x){const c=String(x.code||'').trim().toUpperCase();if(c)have[c]=1});
+  const out=[],seen={};
+  (DB.docs||[]).forEach(function(d){
+    docRecsNamed(docCurRev(d)).forEach(function(t){
+      const code=recCode(t).toUpperCase();
+      if(!code||have[code])return;
+      if(!seen[code]){seen[code]={code:code,ar:'',dept:String(d.dept||''),namedBy:[]};out.push(seen[code])}
+      const o=seen[code];
+      if(!o.ar)o.ar=recNameAr(t);
+      const dc=String(d.code||'');
+      if(dc&&o.namedBy.indexOf(dc)<0)o.namedBy.push(dc);
+    });
+  });
+  out.forEach(function(o){
+    o.en=String((typeof DOC_EN_TITLES!=='undefined'&&DOC_EN_TITLES[o.code])||'');
+    o.inMap=!!o.en;
+  });
+  return out;
+}
+function recGenCreate(list){
+  DB.docs=Array.isArray(DB.docs)?DB.docs:[];
+  let n=0;
+  (list||[]).forEach(function(o){
+    if(!o||!o.code)return;
+    if(DB.docs.some(function(d){return String(d.code||'').trim().toUpperCase()===String(o.code).toUpperCase()}))return;
+    DB.docs.push({id:uid('d'),code:o.code,dept:o.dept||'',dist:[],category:'Internal',type:'Record',ref:'',issuer:'',
+      process:'',processMaster:'',issueDate:'',storage:'',retention:null,retentionSource:'',src:[],reviewDue:'',
+      added:today(),registered:false,origin:'app',__gen:true,
+      revs:[{n:'00',date:today(),title:o.ar||o.code,titleEn:o.en||'',notes:'',change:'',preparedBy:'',reviewedBy:'',
+        approvedBy:'',approvalDate:'',effective:'',imgKey:'',status:'Draft',body:{}}],
+      regLog:[{at:today(),what:'Created',text:'created as a register entry from the record list of '+o.namedBy.join(', '),
+        why:'ISO 9001 4.4.2: a process document names this record and the register did not hold it'}]});
+    n++;
+  });
+  return n;
+}
+function recGenBox(){
+  const list=recGenList();
+  if(!list.length)return '';
+  const rows=list.map(function(o){
+    return '<tr><td><b>'+esc(o.code)+'</b></td>'
+      +'<td dir="rtl" style="min-width:240px">'+esc(o.ar||'\u2014')+'</td>'
+      +'<td style="min-width:220px">'+(o.en?esc(o.en):'<span class="note">no English name decided yet</span>')+'</td>'
+      +'<td>'+esc(o.dept||'')+'</td>'
+      +'<td>'+esc(o.namedBy.join(', '))+'</td>'
+      +'<td><button class="btn sec" data-act="recgen-one" data-code="'+esc(o.code)+'">Add this one</button></td></tr>';
+  }).join('');
+  return '<section class="panel" style="margin-bottom:10px"><div class="phead">The records these processes name, ready to enter \u00b7 ISO 9001 4.4.2</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">These are the records the process documents name and the register does not hold: '+list.length+' of them. Each one is written here with the Arabic name the process itself gives it and the English name already decided for that code, so nothing is typed twice and nothing is invented. An entry is created as a Draft record in its own department, with a line in its history saying which document named it. Nothing is approved by this.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:110px">Code</th><th>Name in Arabic</th><th>English name</th><th style="width:130px">Department</th><th style="width:150px">Named by</th><th></th></tr></thead>'
+    +'<tbody>'+rows+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="recgen-all">+ Enter all '+list.length+' in the register as Draft</button>'
+    +'<span class="note">Each entry lands in the register with its code, its two names, its department and the document that named it. It is a Draft: approving it stays his decision.</span></div>'
+    +'</div></section>';
 }
 function recCheckBox(dept){
   const all=docsOf(dept);
@@ -3295,7 +3367,7 @@ function recCheckBoxAll(){
   return '<section class="panel" style="margin-bottom:10px"><div class="phead">The records these processes name \u00b7 ISO 9001 4.4.2</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">A process description names the records that prove the process runs as planned. These documents name records that are not in the register, so the promise cannot be kept. Approval is refused until the record is added to the register or taken off the list.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Document</th><th>Title</th><th>Missing</th><th>What it names</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    +'</div></section>';
+    +'</div></section>'+recGenBox();
 }
 function viewDocuments(){
   const t=ui.docTab||'Documents';
@@ -13648,7 +13720,7 @@ function onClick(e){
   if(a==='spa-reqadd'){spaRec().req.push('');save();render();return}
   if(a==='spa-reqdel'){spaRec().req.splice(+d.i,1);save();render();return}
   if(a==='spa-save'){save();toast('Saved');render();return}
-  if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
+  if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
   if(a==='brk-save'){save();toast('Saved');render();return}
   if(a==='mot-add'){if(!needUser())return;motRows().push({id:uid('mo'),date:today(),kind:'Recognition'});save();render();return}
