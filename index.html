@@ -8117,11 +8117,13 @@ function yarnsBox(){
   const dash=function(v){return v?esc(v):'\u2014'};
   /* The yarn's material is not a field of its own: it is the raw yarn line of
      the yarn's bill of materials, so there is one place for it. */
-  const cols=[{k:'name',label:'Yarn'},
-              {k:'material',label:'Material type',html:r=>dash(r.material)},
-              {k:'count',label:'Yarn count',html:r=>dash(r.count)},
+  /* The order and the headings he asked for: the customer first, then the yarn as
+     Code, then the material as Yarn, then the rest. The values behind each column
+     are the same ones; only where they sit and what they are called changed. */
+  const cols=[{k:'customer',label:'Customer',html:r=>dash(r.customer)},
+              {k:'name',label:'Code'},
+              {k:'material',label:'Yarn',html:r=>dash(r.material)},
               {k:'colour',label:'Colour',html:r=>dash(r.colour)},
-              {k:'customer',label:'Customer',html:r=>dash(r.customer)},
               {k:'code',label:'His code',html:r=>dash(r.code)},
               {k:'qty',label:'Supplied this year',num:1,html:r=>r.registered?esc(qtyFmt(r.qty)):'\u2014'},
               {k:'dn',label:'Deliveries',num:1,html:r=>r.registered?String(r.dn):'\u2014'},
