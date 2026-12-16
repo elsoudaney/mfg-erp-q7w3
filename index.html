@@ -14571,6 +14571,15 @@ load();
 /* Leaving by the browser's own back button or a changed address is leaving the screen:
    nothing a preview or a print built may stay behind. */
 window.addEventListener('hashchange',()=>{if(!document.getElementById('genbar'))pvClear();});
+/* Leaving the screen inside the app is guarded, but a reload, a closed tab or a
+   crash took unsaved edits with it and said nothing. The browser is asked to
+   warn while anything is unsaved. */
+window.addEventListener('beforeunload',function(e){
+  if(!dirty)return undefined;
+  e.preventDefault();
+  e.returnValue='';
+  return '';
+});
 window.addEventListener('popstate',()=>{if(!document.getElementById('genbar'))pvClear();});
 /* a link from the QR opens its document as soon as the app has loaded */
 docOpenFromHash();
