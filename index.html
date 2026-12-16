@@ -13189,13 +13189,17 @@ function viewParty(kind){
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
   const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Code','code',cur.code)}${fld('Fax','fax',cur.fax)}${fld('Place of delivery','place',cur.place,{full:1})}${kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):''}${fld('Payment terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
 ${kind==='customers'?`<div class="h2">The products this customer orders</div>
-  <div class="note">His own code, the material type, the yarn count and the colour, with which of our yarns that product is made as. This is where the product list per customer is taken from; the quantities come from Shipments, so nothing is counted twice. The yarn is picked, never typed.</div>
+  <div class="note">Only his own code is typed. Pick our yarn and the material type and the yarn count come from the yarn record; the colour is picked from the colours already registered. This is where the product list per customer is taken from; the quantities come from Shipments, so nothing is counted twice.</div>
   <div class="scroll"><table id="cpTable"><thead><tr><th>His code</th><th>Material type</th><th>Yarn count</th><th>Colour</th><th>Our yarn</th><th></th></tr></thead><tbody>
-    ${(cur.products||[]).map(function(p,i){return '<tr><td><input data-cp="code|'+i+'" value="'+esc(p.code||'')+'" style="width:100%"></td>'
-      +'<td><input data-cp="material|'+i+'" value="'+esc(p.material||'')+'" style="width:100%"></td>'
-      +'<td><input data-cp="count|'+i+'" value="'+esc(p.count||'')+'" style="width:100%"></td>'
-      +'<td><input data-cp="colour|'+i+'" value="'+esc(p.colour||'')+'" style="width:100%"></td>'
-      +'<td><select data-cp="yarn|'+i+'"><option value=""></option>'+(DB.productTypes||[]).map(function(y){return '<option value="'+esc(y)+'"'+(String(p.yarn||'')===y?' selected':'')+'>'+esc(y)+'</option>'}).join('')+'</select></td>'
+    ${(cur.products||[]).map(function(p,i){
+      /* Whatever the picked yarn already says wins over the copy on the row. */
+      const mat=p.yarn?cpYarnMaterial(p.yarn):(p.material||'');
+      const cnt=p.yarn?cpYarnCount(p.yarn):(p.count||'');
+      return '<tr><td><input data-cp="code|'+i+'" value="'+esc(p.code||'')+'" style="width:100%" title="The customer\u2019s own code"></td>'
+      +'<td><input data-cp="material|'+i+'" value="'+esc(mat)+'" style="width:100%" readonly title="From the yarn record"></td>'
+      +'<td><input data-cp="count|'+i+'" value="'+esc(cnt)+'" style="width:100%" readonly title="From the yarn record"></td>'
+      +'<td><select data-cp="colour|'+i+'"><option value=""></option>'+(DB.colours||[]).map(function(c){return '<option value="'+esc(c)+'"'+(String(p.colour||'')===c?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></td>'
+      +'<td><select data-cp="yarn|'+i+'" onchange="cpFillRow('+i+')"><option value=""></option>'+(DB.productTypes||[]).map(function(y){return '<option value="'+esc(y)+'"'+(String(p.yarn||'')===y?' selected':'')+'>'+esc(y)+'</option>'}).join('')+'</select></td>'
       +'<td><button class="clr" onclick="cpDelRow('+i+')" title="Remove this product">\u2715</button></td></tr>'}).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No product registered for this customer yet</td></tr>'}
   </tbody></table></div>
   <div class="mini" style="margin-top:6px"><button class="btn sec" onclick="cpAddRow()">+ Add a product</button></div>`:''}<div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
@@ -14692,6 +14696,31 @@ const D=()=>ui.draft.stock;
 function commitStock(){const it=ui.draft.stock;if(it&&it.id){const i=DB.items.findIndex(x=>x.id===it.id);if(i>=0)DB.items[i]=it;save();clearDirty();return true}return false}
 function commitOrder(){const o=ui.draft.orders;if(o&&o.id){const i=DB.orders.findIndex(x=>x.id===o.id);if(i>=0)DB.orders[i]=o;save();clearDirty();if(o.type==='Sales Order'){const mv=syncFromSales(o);if(mv)save()}return true}return false}
 /* The customer's product rows, read from the form they are written on. */
+/* The material a yarn comes from is the raw yarn line of its own bill of
+   materials, and its count is the grade on the yarn record. Neither is typed on
+   a customer's product row: they are read from the yarn he picks. */
+function cpYarnMaterial(name){
+  const inf=yarnInfo(name,false);
+  if(!inf)return '';
+  const line=(inf.bom||[]).map(function(b){const it=byId(DB.items,b.id);return it&&it.type==='Raw yarn'?it:null}).filter(Boolean)[0];
+  if(line)return line.name||'';
+  return String(inf.material||'');
+}
+function cpYarnCount(name){
+  const inf=yarnInfo(name,false);
+  return inf?String(inf.grade||''):'';
+}
+/* Picking the yarn fills the row: the material and the count come from the yarn
+   record, and the colour is picked from the registered colours. Only his own
+   code is typed. */
+function cpFillRow(i){
+  const y=document.querySelector('[data-cp="yarn|'+i+'"]');
+  if(!y)return;
+  const name=y.value||'';
+  const set=function(f,v){const e=document.querySelector('[data-cp="'+f+'|'+i+'"]');if(e)e.value=v||''};
+  set('material',cpYarnMaterial(name));
+  set('count',cpYarnCount(name));
+}
 function cpCollect(){
   const out=[];
   const box=document.getElementById('cpTable');
