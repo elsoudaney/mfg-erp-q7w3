@@ -13543,6 +13543,8 @@ function isExplanation(txt){
   if(txt.length<45)return false;
   if(!/[.!?]$/.test(txt))return false;
   if(/^loaded from/i.test(txt))return false;
+  /* A section that has declared no clause yet says what to do next. */
+  if(/no clause yet/i.test(txt))return false;
   if(/^(no|nothing|nobody)\b/i.test(txt)&&!/^nothing here/i.test(txt)&&
      /recorded|yet|named|written|on record|normal state|empty|applies|here once/i.test(txt))return false;
   if(/^(click|type|press|pick|choose|set the|drag|save)\b/i.test(txt))return false;
