@@ -12905,6 +12905,32 @@ function poMapBox(codes){
     +rows
     +'<div class="btns" style="margin-top:8px"><button class="btn" data-act="po-mapall">Save the mappings</button></div></div></div>';
 }
+/* ---------- Picking a line instead of typing it ----------
+   A PO line names something the app already holds: a stock item or a yarn. The
+   line is picked from that register, by its code or by its name, and the
+   description and the unit come from the record itself. Only the quantity and
+   the delivery date are his to type. */
+function poPickItem(v){
+  const t=String(v||'').trim();if(!t)return null;
+  const low=t.toLowerCase();
+  const byCode=(DB.items||[]).find(function(i){return String(i.code||'').toLowerCase()===low});
+  if(byCode)return {kind:'item',item:byCode,code:byCode.code,name:byCode.name||'',unit:byCode.unit||''};
+  const byName=(DB.items||[]).find(function(i){return String(i.name||'').toLowerCase()===low});
+  if(byName)return {kind:'item',item:byName,code:byName.code||byName.name,name:byName.name||'',unit:byName.unit||''};
+  const y=(DB.productTypes||[]).find(function(x){return String(x).toLowerCase()===low});
+  if(y)return {kind:'yarn',yarn:y,code:String(y),name:String(y),unit:''};
+  return null;
+}
+function poPickList(){
+  const opts=[];
+  (DB.items||[]).forEach(function(it){
+    const unit=it.unit?(' \u00b7 '+it.unit):'';
+    if(it.code)opts.push('<option value="'+esc(it.code)+'">'+esc(it.name||'')+unit+'</option>');
+    if(it.name)opts.push('<option value="'+esc(it.name)+'">'+esc(it.code||'')+unit+'</option>');
+  });
+  (DB.productTypes||[]).forEach(function(y){opts.push('<option value="'+esc(y)+'">yarn</option>')});
+  return '<datalist id="po-items">'+opts.join('')+'</datalist>';
+}
 function poForm(po){
   const c=poCustomer(po);
   /* Everything the app already knows about this customer, so the PO screen asks
@@ -12912,10 +12938,12 @@ function poForm(po){
   const cf=c?poCustFields(c):{code:'',addr:'',contact:'',place:''};
   const lines=(po.lines||[]).map(function(l,i){
     const m=poMapped(l.code);
-    return '<tr><td><input data-pof="code|'+i+'" value="'+esc(l.code||'')+'" style="width:150px" onchange="poFillLine('+i+')"></td>'
-      +'<td><input data-pof="desc|'+i+'" value="'+esc(l.desc||'')+'" style="width:100%"></td>'
+    const picked=poPickItem(l.code);
+    const ro=picked?' readonly title="From the item record"':'';
+    return '<tr><td><input data-pof="code|'+i+'" list="po-items" value="'+esc(l.code||'')+'" style="width:150px" onchange="poFillLine('+i+')"></td>'
+      +'<td><input data-pof="desc|'+i+'" value="'+esc(l.desc||'')+'" style="width:100%"'+ro+'></td>'
       +'<td><input data-pof="qty|'+i+'" value="'+esc(l.qty||'')+'" style="width:90px;text-align:right"></td>'
-      +'<td><input data-pof="unit|'+i+'" value="'+esc(l.unit||'')+'" style="width:56px"></td>'
+      +'<td><input data-pof="unit|'+i+'" value="'+esc(l.unit||'')+'" style="width:56px"'+ro+'></td>'
       +'<td><input data-pof="delivDate|'+i+'" type="date" value="'+esc(l.delivDate||'')+'" style="width:140px"></td>'
       +'<td>'+(m?'<span class="tag t-OK">'+(m.kind==='yarn'?'yarn '+esc(m.yarn):'item '+esc(m.item.code))+'</span>':'<span class="tag t-SHORT">not mapped</span>')+'</td></tr>';
   }).join('');
@@ -12940,7 +12968,9 @@ function poForm(po){
       <div class="fld full"><label>Address</label><input id="ponc-addr"></div>
       <div class="fld full"><label>Place of delivery</label><input id="ponc-place"></div>
     </div><div class="btns"><button class="btn" data-act="po-cust-add">Add and use this customer</button><button class="btn sec" data-act="po-cust-cancel">Cancel</button></div>`:''}
+    ${poPickList()}
     <div class="phead" style="margin-top:10px">Lines</div>
+    <div class="note" style="margin-bottom:6px">Pick the line from what is already registered: type a code or a name and the list offers it. The description and the unit come from the item's own record, and only the quantity and the delivery date are typed.</div>
     <div class="scroll"><table class="reftbl"><thead><tr><th style="width:160px">Customer item code</th><th>Description</th><th style="width:90px">Qty</th><th style="width:56px">Unit</th><th style="width:140px">Delivery date</th><th style="width:150px">Mapped to</th></tr></thead>
       <tbody>${lines||'<tr><td colspan="6" style="text-align:center;padding:8px">No line yet. Press + Add line.</td></tr>'}</tbody></table></div>
     <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="po-addline">+ Add line</button></div>
@@ -13006,10 +13036,20 @@ function poLastNote(code){
 function poFillLine(i){
   const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;
   const codeEl=document.querySelector('[data-pof="code|'+i+'"]');if(!codeEl)return;
-  const u=poLastUse(codeEl.value.trim());
-  if(u){
-    const put=function(k,v){const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');if(e&&v!==undefined&&v!==null&&String(v)!=='')e.value=v};
-    put('desc',u.desc);put('unit',u.unit);
+  const put=function(k,v){const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');if(e&&v!==undefined&&v!==null&&String(v)!=='')e.value=v};
+  const picked=poPickItem(codeEl.value);
+  if(picked){
+    /* A registered item or yarn: its code, its name and its unit come from the
+       record, and the customer's code is mapped to it in the same move. */
+    if(picked.kind==='item')codeEl.value=picked.code;
+    put('desc',picked.name);put('unit',picked.unit);
+    ['desc','unit'].forEach(function(k){const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');if(e)e.readOnly=true});
+    DB.poMap=DB.poMap||{};
+    DB.poMap[poMapKey(picked.code)]=picked.kind==='item'?{kind:'item',key:picked.item.id}:{kind:'yarn',key:picked.yarn};
+  }else{
+    const u=poLastUse(codeEl.value.trim());
+    if(u){put('desc',u.desc);put('unit',u.unit)}
+    ['desc','unit'].forEach(function(k){const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');if(e)e.readOnly=false});
   }
   poReadForm(po);save();render();
 }
