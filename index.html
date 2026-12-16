@@ -13310,9 +13310,10 @@ function viewParty(kind){
     {k:'rate',label:'Avg rating',num:1,get:c=>custRating(c.id)===null?0:custRating(c.id),html:c=>{const r=custRating(c.id);return r===null?'—':esc(r.toFixed(1))}}
   ]:[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
   const left=panel(one+'s',`<div class="pbody tight">${table(id,cols,DB[kind])}<div class="toolbar"><button class="btn" data-act="party-new">+ New ${one}</button><span class="note">${DB[kind].length} ${kind}</span></div></div>`);
-  /* Delivery terms, payment terms and the place of delivery repeat the same few
-     values on every record, so each offers what the other customers and suppliers
-     already carry and still takes a new one. Nothing is copied between records. */
+  /* Delivery terms and payment terms are the lists in Admin, so each is a real
+     pick with its arrow rather than a text box, and a term is written once. The
+     places already on the other records are offered beside them. A value already
+     on a record and no longer on a list stays chosen on that record. */
   const uniqVals=function(getter){
     const out=[];
     [].concat(DB.customers||[],DB.suppliers||[]).forEach(function(x){
@@ -13326,11 +13327,12 @@ function viewParty(kind){
     fromRecords.forEach(function(v){if(v&&!out.some(function(y){return rkey(y)===rkey(v)}))out.push(v)});
     return out;
   };
-  const termLists=`<datalist id="dterms">${withAdmin('delivTerms',uniqVals(function(x){return x.delivTerms})).map(function(v){return '<option value="'+esc(v)+'">'}).join('')}</datalist>`
-    +`<datalist id="pterms">${withAdmin('payTerms',uniqVals(function(x){return x.terms})).map(function(v){return '<option value="'+esc(v)+'">'}).join('')}</datalist>`
-    +`<datalist id="places">${uniqVals(function(x){return x.place}).map(function(v){return '<option value="'+esc(v)+'">'}).join('')}</datalist>`;
+  const delivOpts=withAdmin('delivTerms',uniqVals(function(x){return x.delivTerms}));
+  const payOpts=withAdmin('payTerms',uniqVals(function(x){return x.terms}));
+  const placeOpts=uniqVals(function(x){return x.place});
+  const termNote='<div class="note" style="font-size:11px;margin-top:3px">Payment terms and Delivery terms are kept in Admin, Lists, so a term is written once and picked everywhere.</div>';
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
-  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody">${termLists}<div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Code','code',cur.code)}${fld('Fax','fax',cur.fax)}${fld('Place of delivery','place',cur.place,{full:1,list:'places'})}${kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1,list:'dterms'})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):''}${fld('Payment terms','terms',cur.terms,{list:'pterms'})}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Code','code',cur.code)}${fld('Fax','fax',cur.fax)}${fld('Place of delivery','place',cur.place,{full:1,opts:placeOpts,blank:1})}${kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1,opts:delivOpts,blank:1})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):''}${fld('Payment terms','terms',cur.terms,{opts:payOpts,blank:1})}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>${kind==='customers'?termNote:''}
 ${kind==='customers'?`<div class="h2">The products this customer orders</div>
   <div class="note">Only his own code is typed. The material type and the yarn count are both picked from what is registered in the app: the material types are the raw yarns registered in it, and the yarn counts are the grades held on the yarn records. Picking our yarn fills the two as a starting point and either can still be changed from its list. The colour is picked from the registered colours. This is where the product list per customer is taken from; the quantities come from Shipments, so nothing is counted twice.</div>
   <div class="scroll"><table id="cpTable"><thead><tr><th>His code</th><th>Material type</th><th>Yarn count</th><th>Colour</th><th>Our yarn</th><th></th></tr></thead><tbody>
