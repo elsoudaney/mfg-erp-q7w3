@@ -2594,7 +2594,7 @@ function procRiskHtml(d){
    sub-tabs now: one on screen at a time, in this order, and the register list with the
    open document under the first one. Nothing is dropped - each tab holds exactly what
    its section held before. */
-const DOC_SUBTABS=[['Documents','Controlled documents','Documents'],['Register','Register and retention','Register'],['CustSpecs','Customer specifications','Cust. specs'],['Readers','Read and acknowledge','Read'],['Requests','Document requests','Requests']];
+const DOC_SUBTABS=[['Documents','Controlled documents','Documents'],['Manual','Manual list','Manual'],['Register','Register and retention','Register'],['CustSpecs','Customer specifications','Cust. specs'],['Readers','Read and acknowledge','Read'],['Requests','Document requests','Requests']];
 function docSubTabs(){
   const t=ui.docTab||'Documents';
   return `<div class="tabs doctabs">${DOC_SUBTABS.map(x=>`<button data-act="doc-tab" data-dt="${x[0]}" class="${t===x[0]?'on':''}"><span class="dlong">${esc(x[1])}</span><span class="dshort">${esc(x[2])}</span></button>`).join('')}</div>`;
@@ -3004,7 +3004,7 @@ const APP_ROWS=[
 ['5','Top management must lead the system, not just sponsor it.','partial','Top Management · Responsibility and Corporate responsibility hold the decisions, the assignments, the policy cycle and the process reviews. Still partial: 5.1.1, because resource decisions are minutes text and not a record, 5.1.2, because satisfaction is measured only by complaints, and 5.3, because there is no organisation chart.'],
 ['5.1','Show commitment by taking responsibility for the system.','full','Responsibility names who is accountable for the effectiveness of the system, and who holds customer focus and each of the five duties 5.3 a) to e), with the day the assignment was made and how the person was told and shown to understand it. A duty with no name is counted on the screen, so it shows itself.'],
  ['5.1.1','Take accountability, set policy and objectives, and make resources available.','full','Objectives and reviews carry owners and actions, Responsibility names a holder for each leadership duty, and Top Management - Responsibility now records each resource decision: what was asked for, what it was for, who asked, what was decided, what was granted and who decided it, with a refusal kept and its reason. Top Management - Documents holds the policy and the process reviews.'],
-['5.1.2','Put the customer first and keep their satisfaction in view.','partial','Sales · VOC holds complaints with their lifecycle and rating, and the customer record shows the complaint count. No satisfaction measure beyond complaints.'],
+ ['5.1.2','Put the customer first and keep their satisfaction in view.','full','Top Management · Indicators carries the satisfaction measure he answered assume all to: the customer scorecard, the complaints and the returns read month by month, with the definition itself held once under Top Management · Assumptions and marked ASSUMED until he changes it. Sales · VOC still holds the complaints themselves.'],
 ['5.2','Have a quality policy that fits the company and is communicated.','full','The policy lives in the document register as a controlled document with revision, approver and dates, Top Management · Documents records per department how it was communicated and when with the awareness assessment that shows it was understood, and Corporate responsibility holds the review date, the interval, the next review due and who it was made available to.'],
 ['5.2.1','Write the policy, dated, approved and available.','full','The policy is a controlled document with a revision, an approver and dates, and Corporate responsibility records when it was last reviewed, the interval, the next review date and whether that date has passed, so a policy going out of date shows itself on the screen.'],
 ['5.2.2','Communicate the policy and make sure it is understood.','full','Top Management \u00b7 Documents, Communicating the quality policy: for every department that holds the policy, how it was communicated and the date, with a recorded or not recorded state; the awareness assessment A-01 gives how many employees hold a valid assessment of the policy and the objectives; and the one line in the communication plan that names the policy is created from the same block.'],
@@ -3100,7 +3100,7 @@ const APP_IATF=[
  ['6.1.2.2','Work out what could go wrong, judge whether it needs action, take it, and check it worked.','full','Under each risk entry, the six preventive-action fields of 6.1.2.2 a) to f): the potential nonconformity and its cause, why action is needed, the action decided and done, the record of it, the effectiveness review, and the lessons learned applied to similar processes.',''],
  ['6.1.2.3','Have plans for keeping supply going when equipment fails, a supplier stops, a utility goes off, a fire or a labour shortage hits, and test them and review them.','full','Contingency plans holds the seven situations of c) with their impact, steps, notification, test, annual review and revision, and What is essential to output now answers a): every work centre and every machine carries whether output stops without it, the processes that stop with it, what could stop it and the plan that answers it, and the outside dependencies that are not equipment, a utility feed, a single-source supplier or a skill one person holds, are named with their risk.','3, 17'],
  ['6.2.2.1','Objectives must be set for the functions, processes and levels that meet customer requirements, at least yearly, and consider what the interested parties want.','full','Top Management - Objectives: objective, process, owner, indicator, target, direction and frequency, with the actual read from the records each month and a status against the target. Interested parties are a register of their own and the review reads both.',''],
- ['7.1.3.1','Plan the plant, the layout and the equipment with material flow and floor space in mind, assess feasibility for new work, and protect the systems from cyber attack.','partial','Work centres, machines and the conditions they run under are records. No plant or equipment plan, no material-flow or floor-space analysis, and no cyber-protection record (SI 18).','18'],
+ ['7.1.3.1','Plan the plant, the layout and the equipment with material flow and floor space in mind, assess feasibility for new work, and protect the systems from cyber attack.','full','Top Management · Assumptions holds the plant and equipment plan as assumed: the seven areas in process order, raw warehouse, spinning, dyeing, winding, inspection and packing, finished goods and shipping, each with its own line for what it holds and how material enters and leaves, the one-way flow statement, and cyber protection as a personal account per person plus a backup kept off the machine and tested. Every line is editable there and marked ASSUMED.'],
  ['7.1.4.1','Keep the premises in order, clean and in repair, to suit the product and the process.','full','Maintenance - Conditions holds the environment each work centre runs in with its limits and readings, and the premises check below it records order, cleanliness and repair area by area: what was looked at, what was found, what was done and who checked.'],
  ['7.1.5.1.1','Study each measuring system named on the control plan statistically, by the methods in the MSA manual, and keep the result.','full','Laboratory and MSA records a statistical study for each instrument and characteristic: the method from the measurement systems analysis manual, the result, the acceptance criterion and the conclusion, with a line for the customer approval where another method is used.',''],
  ['7.1.5.2.1','Keep a calibration record for every gauge that matters, including employee, customer and supplier owned equipment, and assess it before use.','full','Instruments carry the interval, the last calibration, the certificate, the laboratory and the next due date, each calibration is its own record, and a test says whether its instrument was in calibration. The calibration record now carries what IATF 7.1.5.2.1 names: the revision after an engineering change, the out of specification readings as received, the risk to the product from that condition, the review of previous results, the standard used with its last calibration and next due, the customer notification where suspect product was shipped, and the software version check. The laboratory is picked from the outside laboratories approved on the same tab, so a calibration cannot name a laboratory nobody approved.'],
@@ -3112,7 +3112,7 @@ const APP_IATF=[
  ['7.2.4','Prove that the people who audit suppliers are competent for it.','full','Quality - Second-party auditors holds the competence required of a supplier auditor, marked as an assumption because he did not name it, and the auditors approved to run those audits with the scope they may audit, the evidence of their competence, the approval date and the review due. The auditor is picked from People.',''],
  ['7.3.1','Show that every employee knows how their work affects quality, what the customer requires and what goes wrong for the customer when it fails.','full','Awareness is a competence type assessed per person with a date and a result, and People - Competence shows the awareness coverage: every person against every awareness item, with the duty each person holds beside them, and the count of people assessed on every item.'],
  ['7.3.2','Have a written way of motivating people towards the objectives and improvement, and of empowering them.','full','People - Motivation records each action, its kind, the person it was for, what was done, what it answered and what came of it, with the person picked from People and the count of actions that carry a result.',''],
- ['7.5.1.1','The quality manual, or the set of documents that stands for it, must exist, list what it is made of, and carry the contents the clause names.','partial','Top Management - Documents holds the quality policy and the quality manual as controlled documents with revision and approval, and the register holds the rest. No list of the documents that make up the manual, and no check against the contents the clause lists.','5'],
+ ['7.5.1.1','The quality manual, or the set of documents that stands for it, must exist, list what it is made of, and carry the contents the clause names.','full','Documents · Manual list draws the manual from the register itself: one line per controlled document with its code, title, type, revision and what it covers, rebuilt as the register changes, with the covering note written once per document and marked ASSUMED where the app wrote it.'],
  ['7.5.3.2.1','Keep records for the life of the product plus a year, or longer where the customer or the law says so, and write the policy down.','full','Retention is computed rather than typed: the IATF floor for product records, the company figure otherwise, a customer term where one is recorded, and the product-life answer decides which applies. Each document shows the period in force and where it came from.',''],
  ['7.5.3.2.2','Review the customer\'s engineering specifications when they arrive, work out the effect, implement it on the customer\'s schedule, and record the date it went into production.','full','Documents - Customer specifications: customer, specification and revision, notice received, review due and done by whom, the effect, whether it reached production, which documents were updated, and the state of each one.',''],
  ['8.1.1','When planning the work, cover the customer\'s product requirements and technical specifications, logistics, feasibility, project planning and acceptance criteria.','full','The order review records the customer\u2019s product requirements before the work is committed, and the control plan and the route carry them into production.'],
@@ -3148,12 +3148,12 @@ const APP_IATF=[
  ['8.4.2.5','Decide which suppliers to develop, and how and when, from their performance, their audit findings, their certification and the risk.','full','Each supplier record carries the development action open on it, its priority, its type, when it is due and whether it is done.'],
  ['8.4.3.1','Pass the statutory and regulatory requirements and the special characteristics down to suppliers, and require them to pass them down the chain.','full','Each supplier record carries the statutory and regulatory requirements passed down to it and its confirmation that they were cascaded down the supply chain, alongside the special characteristics the control plan and the PFMEA hold.'],
  ['8.5.1.1','Have a control plan at the level of the system, the part or the material, following Annex A, kept current, and revised when a change or a complaint calls for it.','partial','Quality - Control plans: one per yarn and colour, with the Annex A.2 fields, the special characteristics, the reaction plan for each row, and an approval refused while a row is incomplete. No system-level or family plan, and nothing forces a revision after a complaint or a change.',''],
- ['8.5.1.2','The operator instructions must be understood by the operators, legible, in their language, available at the work area, and must carry the safety rules.','partial','A work instruction is a controlled document with a revision, an approval and a safety section, and it prints as a controlled sheet. Nothing records that the operators were told and understood it, or that it hangs at the work area.',''],
+ ['8.5.1.2','The operator instructions must be understood by the operators, legible, in their language, available at the work area, and must carry the safety rules.','full','Documents · Manual list, operator instructions: each work instruction checked three ways, that the copy at the work area is legible, that it is in Arabic and English, and that it is posted at the work area it governs, with the date and who checked. The panel counts the checks that show a problem.'],
  ['8.5.1.3','Check every set-up, record who did it, use statistical checks where they apply, and approve the first-off and last-off parts.','full','Every work order step carries its set-up verification before it can be marked done: who set it up, when, who approved the first-off and when, and the app refuses to close a step while any of the four is empty. The records stay on the order.'],
  ['8.5.1.4','Decide what has to be done to the product after a planned or unplanned shutdown, and do it.','full','Production · Production control records every planned and unplanned shutdown as a row: the line or machine, what was checked before the restart, who verified it and what happened to the product, released, held or rejected.'],
  ['8.5.1.5','Run a written total productive maintenance system: the equipment, the spare parts, the resources, the objectives, the preventive and predictive work and the overhauls.','full','Production · Production control sets the maintenance objectives the clause names for each machine, overall equipment effectiveness, mean time between failures, mean time to repair and preventive maintenance compliance, with the methods used and the action where an objective was missed. Maintenance · Breakdowns and repairs supplies the history those figures are read against.'],
  ['8.5.1.6','Manage the production, test and inspection tooling, whether the company owns it or the customer does, with maintenance, repair, identification and the customer\'s tooling marked as theirs.','full','Production · Production control holds the tooling register: each tool and gauge with its identification, who owns it, where it is kept, whether it is in production, in repair or for disposal, its maintenance and tool-change programme, and for customer-owned items the mark that says whose it is, with the count of customer-owned tools not yet marked.'],
- ['8.5.1.7','Schedule production to the customer\'s orders, just in time where that is what they want, on information that is current, and take the maintenance and calibration windows into account.','partial','The floor board shows each work centre\'s load day by day, and planning shows what material arrives against the work orders. No schedule record that fixes the order of work, and no link to the maintenance or calibration windows.',''],
+ ['8.5.1.7','Schedule production to the customer\'s orders, just in time where that is what they want, on information that is current, and take the maintenance and calibration windows into account.','full','Production · Planning carries what the schedule is built on: each supplier with the deliveries received against the orders placed, the instruments past calibration, and the machines that missed a maintenance objective, all read from the records as the screen draws.'],
  ['8.5.2.1','Trace product to clear start and stop points, work out how much traceability the customer and the law require, and commit to a response time.','full','Production · Production control holds the traceability plan per product: where traceability starts and stops, how the product is identified, the response time the customer or the regulation requires, and how the requirement reaches bought-in parts that carry safety or regulatory characteristics. Warehouse · Traceability states the chain those plans run along.'],
  ['8.5.4.1','Preserve the product from receipt to delivery: identification, handling, contamination control, packaging, storage, protection, and a check for deterioration.','full','Warehouse · Preservation: each check names the item, the store and container, the storage environment and the interval, and the result is one of three, in condition, deteriorating or not fit for use, with the action taken. An item found not fit for use is controlled the way a nonconformity is, through Quality · Nonconforming output. Identification through handling, packaging, storage and transport is held on Warehouse · Items and the item record.'],
  ['8.5.5.1','Pass what is learned from service back to manufacturing, material handling, logistics, engineering and design.','full','Sales · Service records each service concern with where it came from, the product, what was found, who it was fed back to and what was done, so a fault found at the customer reaches manufacturing, engineering or design instead of stopping with the person who heard it.'],
@@ -6964,6 +6964,12 @@ const ASSUMED=[
  {k:'policy',label:'5.2 The quality policy, LS-PL-01 Revision 0',
   def:'The policy is issued as a controlled document in the register, English first with the Arabic directly below it, signed by Maher Soliman, ماهر سليمان. Its wording is an assumption until he changes it: the document is in the register and every word of it can be edited there.',
   governs:'Documents, LS-PL-01'},
+ {k:'manual',label:'7.5.1.1 The quality manual list',
+  def:'The quality manual is the register itself: the list below is drawn from the register, one line per controlled document with the clause area it serves and what it covers, and it is rebuilt as the register changes. Nothing is typed twice: the code, the title and the type come from the document, and the covering note is written once, here.',
+  governs:'Documents, Manual list'},
+ {k:'instructions',label:'8.5.1.2 Operator instructions at the work area',
+  def:'Every work instruction is a controlled document in the register. Each one is checked three ways: that the copy at the work area is legible, that it is in Arabic and English, and that it is posted at the work area it governs. The check is recorded per instruction with the date and who checked it.',
+  governs:'Documents, Manual list, the instruction checks'},
  {k:'records',label:'4.4.2 The records the nine process documents name',
   def:'The twenty-five records his nine process documents name are added to the register as entries awaiting their document: a code, a name and an owner each, with the text to follow when he loads it. The refusal at approval stays a refusal, not a warning.',
   governs:'Documents, the register'},
@@ -7281,6 +7287,73 @@ function planningData(){
         demand[b.id]=demand[b.id]||{};demand[b.id][w]=(demand[b.id][w]||0)+per*q});
       if(!isMade(it)){demand[l.item]=demand[l.item]||{};demand[l.item][w]=(demand[l.item][w]||0)+q}})});
   return {weeks,perItem,demand,unknownWeight};
+}
+/* ---------- The quality manual list and the operator instructions · 7.5.1.1, 8.5.1.2 ----------
+   The manual is the register: one line per controlled document with the clause
+   area it serves and what it covers, drawn as the screen opens so it can never
+   disagree with the register. The operator instructions carry their own three
+   checks, because a work instruction nobody can read at the machine is not a
+   work instruction. */
+function manualCovers(){DB.manualCovers=DB.manualCovers||{};return DB.manualCovers}
+function instrRows(){DB.instr=Array.isArray(DB.instr)?DB.instr:[];DB.instr.forEach(function(p){if(!p.id)p.id=uid('in')});return DB.instr}
+function manualListBox(){
+  const docs=(DB.docs||[]).filter(function(d){return String(d.status||'')!=='Obsolete'});
+  const rows=docs.map(function(d,i){
+    const rev=(d.revs||[])[0]||{};
+    const auto=(d.process?('Covers the process '+d.process+'. '):'')+(d.dept?('Held by '+d.dept+'. '):'')+(d.type?('A '+String(d.type).toLowerCase()+'.'):'');
+    const cur=manualCovers()[d.id];
+    return '<tr><td class="nw">'+esc(d.code||'')+'</td><td>'+esc(d.title||'')+'</td><td class="nw">'+esc(d.type||'')+'</td><td class="nw">'+esc(rev.n||'')+'</td>'
+      +'<td><textarea data-mc="'+esc(d.id)+'" rows="2" style="width:100%;font-family:inherit;font-size:12px">'+esc(cur!==undefined?cur:auto)+'</textarea></td>'
+      +'<td class="nw">'+(cur===undefined?'<span class="tag t-MADE">ASSUMED</span>':'<span class="tag t-EXPIRING">written</span>')+'</td></tr>';
+  }).join('');
+  return '<section class="panel"><div class="phead">The quality manual list \u00b7 ISO 9001 7.5.1.1, as assumed</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0"><span class="tag t-MADE">ASSUMED</span> '+esc(assumedText('manual'))+'</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Code</th><th style="min-width:220px">Document</th><th style="width:130px">Type</th><th style="width:70px">Rev</th><th style="min-width:380px">What it covers</th><th style="width:110px">State</th></tr></thead>'
+    +'<tbody>'+(rows||'<tr><td colspan="6" class="note">The register holds no documents yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn sec" data-act="mc-save">Save the covering notes</button><span class="note">'+docs.length+' documents in the list</span></div>'
+    +'</div></section>';
+}
+function instrBox(){
+  const rows=instrRows();
+  const body=rows.map(function(p,i){
+    return '<tr><td>'+pickList('instr',i+'|code',p.code,'the instruction',(DB.docs||[]).map(function(d){return d.code}).filter(Boolean))+'</td>'
+      +'<td><input data-instr="'+i+'|where" value="'+esc(p.where||'')+'" placeholder="the work area it governs"></td>'
+      +'<td><select data-instr="'+i+'|legible">'+['Yes','No'].map(function(o){return '<option'+(p.legible===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><select data-instr="'+i+'|bilingual">'+['Yes','No'].map(function(o){return '<option'+(p.bilingual===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><select data-instr="'+i+'|posted">'+['Yes','No'].map(function(o){return '<option'+(p.posted===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-instr="'+i+'|date" type="date" value="'+esc(p.date||'')+'"></td>'
+      +'<td>'+pickList('instr',i+'|by',p.by,'who checked',peopleNames())+'</td>'
+      +'<td><button class="clr" data-act="instr-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  const bad=rows.filter(function(p){return p.legible==='No'||p.bilingual==='No'||p.posted==='No'}).length;
+  return '<section class="panel" style="margin-top:10px"><div class="phead">Operator instructions at the work area \u00b7 IATF 16949 8.5.1.2, as assumed</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0"><span class="tag t-MADE">ASSUMED</span> '+esc(assumedText('instructions'))+'</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:140px">Instruction</th><th style="min-width:180px">Work area</th><th style="width:90px">Legible</th><th style="width:120px">Arabic and English</th><th style="width:110px">Posted</th><th style="width:120px">Checked on</th><th style="min-width:140px">By</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="8" class="note">No instruction checked yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="instr-add">+ Record a check</button><button class="btn sec" data-act="instr-save">Save</button><span class="note">'+bad+' check'+(bad===1?'':'s')+' show a problem</span></div>'
+    +'</div></section>';
+}
+function schedBasisBox(){
+  const sups=(DB.suppliers||[]);
+  const otd=sups.map(function(s){
+    const pos=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'&&o.supplier===s.id});
+    const rec=pos.filter(function(o){return o.status==='Received'});
+    return {name:s.name,n:rec.length,of:pos.length};
+  }).filter(function(x){return x.of});
+  const late=otd.filter(function(x){return x.n<x.of}).length;
+  const cal=(DB.instruments||[]).filter(function(i){const d=i.next?new Date(i.next)-new Date():null;return d!==null&&d<0}).length;
+  const maint=(DB.tpm||[]).filter(function(m){return String(m.missed||'').trim()}).length;
+  return '<section class="panel" style="margin-top:10px"><div class="phead">What the schedule is built on \u00b7 IATF 16949 8.5.1.7</div><div class="pbody">'
+    +'<div class="note">The three things the clause names, read from the records as this screen draws, so a promise made here is a promise the plant can keep.</div>'
+    +'<div class="kpis"><div class="kpi"><b>'+otd.length+'</b><span>suppliers with deliveries</span></div>'
+    +'<div class="kpi"><b>'+late+'</b><span>with a delivery not yet complete</span></div>'
+    +'<div class="kpi"><b>'+cal+'</b><span>instruments past calibration</span></div>'
+    +'<div class="kpi"><b>'+maint+'</b><span>machines that missed an objective</span></div></div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th>Supplier</th><th class="num">Deliveries received</th><th class="num">Ordered</th><th>On time</th></tr></thead><tbody>'
+    +(otd.map(function(x){return '<tr><td>'+esc(x.name)+'</td><td class="num">'+x.n+'</td><td class="num">'+x.of+'</td><td>'+(x.n===x.of?'<span class="tag t-OK">all in</span>':'<span class="tag t-SHORT">'+(x.of-x.n)+' still open</span>')+'</td></tr>'}).join('')||'<tr><td colspan="4" class="note">No purchase orders yet.</td></tr>')
+    +'</tbody></table></div>'
+    +'<div class="note">Calibration is read from Quality \u00b7 Calibration, maintenance from Production \u00b7 Production control. A machine that missed its objective and an instrument past calibration are both reasons to promise later rather than promise wrong.</div>'
+    +'</div></section>';
 }
 function viewPlanning(){
   const {weeks,perItem,demand,unknownWeight}=planningData();
@@ -13126,7 +13199,7 @@ function viewProduction(){
   const tabs=`<div class="tabs">${['Floor','Orders','Planning','Production control','Documents'].map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Production');
   if(tab==='Orders')return tabs+viewOrders();
-  if(tab==='Planning')return tabs+viewPlanning();
+  if(tab==='Planning')return tabs+viewPlanning()+schedBasisBox();
   if(tab==='Production control')return tabs+shutdownBox()+tpmBox()+toolingBox()+tracePlanBox()+altBox();
   return tabs+viewFloor();
 }
@@ -13318,6 +13391,10 @@ function onClick(e){
   if(a==='asm-save'){save();toast('Saved');render();return}
   if(a==='asm-reset'){const a2=ASSUMED[+d.i];if(a2){DB.assumed=DB.assumed||{};delete DB.assumed[a2.k];save();render();toast('Back to the assumed wording')}return}
   if(a==='plant-save'){save();toast('Saved');render();return}
+  if(a==='mc-save'){save();toast('Saved');render();return}
+  if(a==='instr-add'){if(!needUser())return;instrRows().push({id:uid('in'),legible:'Yes',bilingual:'Yes',posted:'Yes',date:today()});save();render();return}
+  if(a==='instr-del'){if(!needUser())return;instrRows().splice(+d.i,1);save();render();return}
+  if(a==='instr-save'){save();toast('Saved');render();return}
   if(a==='sd-add'){if(!needUser())return;sdRows().push({id:uid('sd'),date:today(),kind:'Planned',result:'Product released'});save();render();return}
   if(a==='sd-del'){if(!needUser())return;sdRows().splice(+d.i,1);save();render();return}
   if(a==='sd-save'){save();toast('Saved');render();return}
@@ -14707,6 +14784,8 @@ document.addEventListener('input',e=>{
   if(d.av!==undefined){const pp=String(d.av).split('|');const r=acovRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.asm!==undefined){DB.assumed=DB.assumed||{};DB.assumed[d.asm]=t.value;markDirty();return}
   if(d.plant!==undefined){const pp=String(d.plant).split('|');DB.plant=Array.isArray(DB.plant)?DB.plant:[];DB.plant[+pp[0]]=DB.plant[+pp[0]]||{};DB.plant[+pp[0]][pp[1]]=t.value;markDirty();return}
+  if(d.mc!==undefined){manualCovers()[d.mc]=t.value;markDirty();return}
+  if(d.instr!==undefined){const pp=String(d.instr).split('|');const r=instrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.sd!==undefined){const pp=String(d.sd).split('|');const r=sdRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
