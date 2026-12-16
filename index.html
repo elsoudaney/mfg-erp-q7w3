@@ -15173,6 +15173,8 @@ function cpFillRow(i){
 function yarnLabel(name){
   const n=String(name||'').trim();
   if(!n)return '';
+  const item=rawYarnOf(n);
+  if(item)return item.name;   /* a yarn is a warehouse item: it reads as the warehouse lists it */
   const cnt=cpYarnCount(n);
   const cat=yarnCatRows();
   const hit=(cnt?cat.filter(function(r){return rkey(r.count)===rkey(cnt)})[0]:null)||null;
