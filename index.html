@@ -7800,7 +7800,7 @@ const PPAP_PSW=['Approved','Interim approval','Rejected'];
 function ppapOf(yid){
   DB.ppap=DB.ppap||{};
   let r=DB.ppap[yid];
-  if(!r){r={level:'',reason:'',pswDate:'',pswResult:'',items:{}};DB.ppap[yid]=r}
+  if(!r){r={level:'',reason:'',pswDate:'',pswResult:'',pswBy:'',pswNote:'',items:{}};DB.ppap[yid]=r}
   r.items=r.items||{};
   return r;
 }
@@ -7837,7 +7837,8 @@ function ppapBox(yrec){
   const head=`<div class="note">The eighteen elements of AIAG PPAP, 4th edition (2.2.1 to 2.2.18). <b>${done.n}</b> of ${done.total} carry a status for this product. Press an element to open it.</div>
     <div class="form"><label>Submission level</label><select onchange="ppapSet('${esc(yid)}',null,'level',this.value)"><option value="">not chosen</option>${PPAP_LEVELS.map(function(x){return `<option value="${esc(x[0])}"${r.level===x[0]?' selected':''}>${esc(x[1])}</option>`}).join('')}</select></div>
     <div class="form"><label>Reason for submission</label><input value="${esc(r.reason||'')}" onchange="ppapSet('${esc(yid)}',null,'reason',this.value)" placeholder="new part, change, re-submission"></div>
-    <div class="form"><label>PSW date</label><input type="date" value="${esc(r.pswDate||'')}" onchange="ppapSet('${esc(yid)}',null,'pswDate',this.value)"></div>
+    <div class="form"><label>PSW date</label><input type="date" value="${esc(r.pswDate||'')}" onchange="ppapSet('${esc(yid)}',null,'pswDate',this.value)">
+    <label>Signed for the company by</label><select onchange="ppapSet('${esc(yid)}',null,'pswBy',this.value)"><option value="">not signed</option>${peopleNames().map(function(n){return `<option value="${esc(n)}"${r.pswBy===n?' selected':''}>${esc(n)}</option>`}).join('')}</select></div>
     <div class="form"><label>PSW outcome</label><select onchange="ppapSet('${esc(yid)}',null,'pswResult',this.value)"><option value="">not answered</option>${PPAP_PSW.map(function(x){return `<option value="${esc(x)}"${r.pswResult===x?' selected':''}>${esc(x)}</option>`}).join('')}</select></div>
     <div class="note">The samples come from a significant production run, one to eight hours of production at the production site and rate (PPAP 2.1). An Interim approval is not an approval: it allows shipment for a limited time or quantity only (PPAP 5.2.2, Note 2).</div>`;
   const cur=(ui.ppapItem===undefined||ui.ppapItem===null)?null:ui.ppapItem;
@@ -11727,6 +11728,22 @@ function woInspState(wo){
   if(blank.length)return {ok:false,why:blank.length+' specification row'+(blank.length===1?'':'s')+' with nothing measured'};
   return {ok:true,date:insp.date,rows:rows.length};
 }
+/* 8.3.4.4: a product does not ship before its part submission warrant is
+   approved. The warrant is signed in the app, in Quality, PPAP, and this reads
+   it. A product with no warrant at all is missing, not exempt. */
+function ppapGate(lines){
+  const bad=[],seen={};
+  (lines||[]).forEach(function(l){
+    const it=byId(DB.items,l.item);if(!it)return;
+    const yarn=String(it.ptype||it.name||'').trim();
+    if(!yarn||seen[rkey(yarn)])return;seen[rkey(yarn)]=1;
+    const rec=(DB.ppap||{})[yarn]||null;
+    if(!rec){bad.push(yarn+': no part submission warrant on file');return}
+    if(String(rec.pswResult||'')!=='Approved'){bad.push(yarn+': the warrant is '+(rec.pswResult||'not answered'));return}
+    if(!String(rec.pswBy||'').trim()){bad.push(yarn+': the warrant is approved but nobody signed it');return}
+  });
+  return bad;
+}
 function deliveryGate(lines){
   const bad=[];
   (lines||[]).forEach(l=>{
@@ -13733,6 +13750,17 @@ function onClick(e){
     });
     /* 8.6: nothing leaves the plant until the inspection behind each batch has
        passed, and the person who authorises the release is on the record. */
+    const ppapBad=ppapGate(outLines);
+    if(ppapBad.length&&ui.ppapOk!==stored.id){
+      askReason('PPAP gate: not yet',
+        '8.3.4.4: a product does not ship before its part submission warrant is approved, and the warrant is signed here in the app. Still open: '+ppapBad.join('; ')+'. Quality, PPAP, on the yarn, signs the warrant. If the customer authorised this shipment in writing before the warrant, write who and why below and the shipment goes with that exception recorded against '+stored.num+'.',
+        function(by,why){
+          DB.ppapExceptions=DB.ppapExceptions||[];
+          DB.ppapExceptions.push({at:new Date().toISOString(),by:by,why:why,order:stored.num,open:ppapBad.slice()});
+          save();ui.ppapOk=stored.id;toast('Recorded as an exception on '+stored.num);
+          const db=document.querySelector('[data-act="so-deliver"]');if(db)db.click();
+        });
+      return}
     const blocked=deliveryGate(outLines);
     if(blocked.length){popup('Release gate: not yet','8.6 and 8.6.1: nothing leaves the plant before the planned arrangements are complete and somebody has authorised the release. This delivery is refused. '+blocked.join(' · ')+'. Record the inspection on the work order, then deliver again.');return}
     /* What the note says leaves has to be in the warehouse: a delivery that is
