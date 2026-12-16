@@ -13523,25 +13523,55 @@ function searchGo(g){
    them; pressing it again, or clicking anywhere else, closes it. Only the long
    explanatory paragraphs move: a refusal reason, a blocked action, a validation
    error and an empty-state line that says what to do next stay where they are. */
+function isLiveNote(el){
+  /* These stay on the screen: a refusal reason, a blocked action, a validation
+     error, a missing-item chip, or an empty-state line that offers the next
+     move. They carry an error id, an error class, their own colour, or a
+     control the reader is meant to press. */
+  const id=(el.id||'').toLowerCase();
+  if(/err|warn|msg|state|block/.test(id))return true;
+  if(/err|warn|chip/.test(String(el.className||'')))return true;
+  const st=el.getAttribute('style')||'';
+  if(/color\s*:/i.test(st))return true;
+  if(el.querySelector('button,a'))return true;
+  return false;
+}
 function foldPanelNotes(){
-  /* Any popover left on the window from the last draw is removed first. */
-  document.querySelectorAll('body > .infopop').forEach(function(p){p.remove()});
-  const secs=document.querySelectorAll('main section.panel');
-  for(let i=0;i<secs.length;i++){
-    const sec=secs[i];
-    const head=sec.querySelector('.phead');
-    if(!head||head.querySelector('.infoi'))continue;
-    const body=sec.querySelector('.pbody');
-    if(!body)continue;
-    const long=[];
-    const kids=body.children;
-    for(let k=0;k<kids.length;k++){
-      const el=kids[k];
-      if(el.classList&&el.classList.contains('note')&&el.textContent.trim().length>=200)long.push(el);
+  /* A popover left on the window by a screen that has since been redrawn is
+     removed; one whose panel is still on the page is left alone so its text is
+     never thrown away. */
+  document.querySelectorAll('body > .infopop').forEach(function(p){if(!p.__owner||!document.contains(p.__owner))p.remove()});
+  const panels=[];document.querySelectorAll('main section.panel').forEach(function(p){panels.push(p)});
+  if(!panels.length)return;
+  const groups=new Map();
+  const notes=document.querySelectorAll('main .note');
+  for(let k=0;k<notes.length;k++){
+    const el=notes[k];
+    if(el.closest('.infopop'))continue;
+    if(isLiveNote(el))continue;
+    const txt=(el.textContent||'').trim();
+    if(txt.length<45)continue;
+    /* A line that explains a button or the screen itself: everything sitting in
+       a button bar, and the long paragraphs that open a panel. */
+    const inBar=!!el.closest('.toolbar,.bar,.acts,.head,.btnrow');
+    if(!inBar&&txt.length<200)continue;
+    let owner=el.closest('section.panel');
+    if(!owner){
+      /* The tab's own button bar sits outside the panel boxes, so its lines go
+         to the panel directly above them. */
+      for(let p=panels.length-1;p>=0;p--){
+        if(panels[p].compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING){owner=panels[p];break}
+      }
     }
-    if(!long.length)continue;
+    if(!owner)continue;
+    if(!groups.has(owner))groups.set(owner,[]);
+    groups.get(owner).push(el);
+  }
+  groups.forEach(function(els,sec){
+    const head=sec.querySelector('.phead');
+    if(!head||head.querySelector('.infoi'))return;
     let html='';
-    long.forEach(function(el){html+=el.outerHTML;el.parentNode.removeChild(el)});
+    els.forEach(function(el){html+=el.outerHTML;el.parentNode.removeChild(el)});
     const btn=document.createElement('button');
     btn.type='button';btn.className='infoi noprint';btn.textContent='!';
     btn.setAttribute('aria-label','What this panel is for');
@@ -13551,12 +13581,11 @@ function foldPanelNotes(){
     pop.className='infopop noprint';
     pop.innerHTML=html;
     /* On the window, not inside the panel: the panel clips its own corners. */
+    pop.__owner=sec;
     document.body.appendChild(pop);
     btn.addEventListener('click',function(e){
       e.stopPropagation();
       if(pop.classList.contains('on')){pop.classList.remove('on');return}
-      /* The panel clips its own corners, so the popover is placed on the window
-         under the icon rather than inside the panel. */
       const r=btn.getBoundingClientRect();
       pop.style.position='fixed';
       pop.style.top=Math.round(r.bottom+6)+'px';
@@ -13566,7 +13595,7 @@ function foldPanelNotes(){
       pop.classList.add('on');
     });
     pop.addEventListener('click',function(e){e.stopPropagation()});
-  }
+  });
 }
 document.addEventListener('click',function(){
   const open=document.querySelectorAll('.infopop.on');
