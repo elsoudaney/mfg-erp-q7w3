@@ -14202,8 +14202,18 @@ function render(){
   fitTitle();
   try{foldPanelNotes()}catch(e){}
   try{fitKpiRows()}catch(e){}
+  try{dateFirstDay()}catch(e){}
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
+}
+/* Every date in this app is day first, as the tables beside the fields are. A
+   date field takes its order from the language it is marked with, so each one is
+   marked British English: it then shows and takes dd/mm/yyyy, and a field can no
+   longer read 12/10/2026 one way while the column beside it reads it the other. */
+function dateFirstDay(){
+  document.querySelectorAll('input[type="date"]').forEach(function(e){
+    if(e.getAttribute('lang')!=='en-GB')e.setAttribute('lang','en-GB');
+  });
 }
 /* ---------- What is already due ----------
    One list, read from the records the app already holds: a controlled document
