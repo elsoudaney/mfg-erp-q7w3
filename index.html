@@ -12727,10 +12727,12 @@ function poWords(n){
   }
   return ('only '+words(whole)+' egyptian pound and '+String(cents).padStart(4,'0')).toUpperCase();
 }
+/* Delivery terms are fixed per customer, so the number of days lives on the
+   customer record, not on the order. Nothing is invented for a customer who has
+   no number: the paper's own delivery date is used instead. */
 function poDeadlineDays(po){
-  const txt=String((po&&po.terms)||'')+' '+String((po&&po.notes)||'');
-  const m=/(\d{1,3})\s*days?/i.exec(txt);
-  return m?Number(m[1]):0;
+  const c=poCustomer(po);
+  return c?Number(c.delivDays||0)||0:0;
 }
 function poDeadline(po){
   const d=poDeadlineDays(po);
@@ -12858,7 +12860,7 @@ function poForm(po){
     <div class="phead" style="margin-top:10px">The paper</div>
     <div class="btns"><input type="file" id="po-file" multiple accept="image/*,application/pdf" style="display:none"><button class="btn sec" data-act="po-att">Attach the PO document</button></div>
     ${atts||'<div class="note" id="ponoatt">No document attached yet. Attach the customer\u2019s own paper so it stays with the record.</div>'}
-    <div class="note" style="margin-top:10px">Delivery deadline: <b>${esc(fmtD(dl))}</b>${dl?(late?' <span style="color:#d93a3a;font-weight:800">overdue</span>':'')+(poDeadlineDays(po)?' ('+poDeadlineDays(po)+' days from the PO date)':' (the earliest delivery date on the lines)'):' — no delivery date on the lines yet'}</div>
+    <div class="note" style="margin-top:10px">Delivery deadline: <b>${esc(fmtD(dl))}</b>${dl?(late?' <span style="color:#d93a3a;font-weight:800">overdue</span>':'')+(poDeadlineDays(po)?' ('+poDeadlineDays(po)+' days from the PO date, as this customer\u2019s terms allow)':' (the earliest delivery date on the lines)'):' — no delivery date on the lines yet'}</div>
     <div class="btns" style="margin-top:10px">
       <button class="btn" data-act="po-save">Save the PO</button>
       <button class="btn sec" data-act="po-print">Print the PO</button>
@@ -12942,6 +12944,8 @@ function printCPO(po){
       <div class="pcell"><span>PO date</span><b>${esc(fmtD(po.date))}</b></div>
       <div class="pcell"><span>Delivery deadline</span><b>${esc(dl?fmtD(dl):'not stated')}${late?' · overdue':''}</b></div>
       <div class="pcell"><span>Customer</span><b>${esc(c?c.name:'')}</b></div>
+      <div class="pcell"><span>Delivery terms</span><b>${esc(c&&c.delivTerms?c.delivTerms:'not set on the customer')}</b></div>
+      <div class="pcell"><span>Deadline from</span><b>${esc(poDeadlineDays(po)?(poDeadlineDays(po)+' days from the PO date'):'the delivery date on the lines')}</b></div>
     </div>
     <div class="pbody2"><div class="pparty"><div class="plabel">CUSTOMER</div><b>${esc(c?c.name:'')}</b>
       ${cf.code?`<div>Code ${esc(cf.code)}</div>`:''}
@@ -13051,7 +13055,7 @@ function viewParty(kind){
   ]:[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
   const left=panel(one+'s',`<div class="pbody tight">${table(id,cols,DB[kind])}<div class="toolbar"><button class="btn" data-act="party-new">+ New ${one}</button><span class="note">${DB[kind].length} ${kind}</span></div></div>`);
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
-  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Code','code',cur.code)}${fld('Fax','fax',cur.fax)}${fld('Place of delivery','place',cur.place,{full:1})}${fld('Payment terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
+  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Code','code',cur.code)}${fld('Fax','fax',cur.fax)}${fld('Place of delivery','place',cur.place,{full:1})}${kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):''}${fld('Payment terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
 /* ---------- Backup & restore ---------- */
