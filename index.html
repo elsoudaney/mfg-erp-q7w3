@@ -4467,6 +4467,39 @@ function nextNum(type){
   const nums=DB.orders.filter(o=>o.num.startsWith(pre)).map(o=>num(o.num.replace(/\D/g,'')));
   return pre+(Math.max(1000,...nums)+1);
 }
+/* The lines of a sales order come from the customer's own product list. Pick the
+   customer and the yarn pick offers only the yarns registered for him, then the
+   colour pick offers only the colours registered for that yarn. The description
+   starts from the one used last time on the same product, so it is not typed
+   again for every order. */
+function soProductOptions(custId){
+  const reg=productReg().filter(function(p){return !custId||p.customer===custId});
+  const seen={},out=[];
+  reg.forEach(function(p){const k=rkey(p.yarn);if(!p.yarn||seen[k])return;seen[k]=1;out.push(p.yarn)});
+  if(!out.length)(DB.productTypes||[]).forEach(function(t){const k=rkey(t);if(seen[k])return;seen[k]=1;out.push(t)});
+  return out.sort();
+}
+function soColourOptions(custId,yarn){
+  const reg=productReg().filter(function(p){
+    return (!custId||p.customer===custId)&&(!yarn||rkey(p.yarn)===rkey(yarn))&&String(p.colour||'').trim();
+  });
+  const out=[];reg.forEach(function(p){if(out.indexOf(p.colour)<0)out.push(p.colour)});
+  return out.length?out:shadesList();
+}
+function soLastDesc(custId,yarn,colour){
+  let best=null;
+  (DB.orders||[]).forEach(function(o){
+    if(o.type!=='Sales Order')return;
+    if(custId&&o.customer!==custId)return;
+    (o.lines||[]).forEach(function(l){
+      const yc=lineYC(l);
+      if(!l.desc||rkey(yc.y)!==rkey(yarn))return;
+      if(colour&&rkey(yc.c)!==rkey(colour))return;
+      if(!best||String(o.date||'')>=String(best.date||''))best={desc:l.desc,date:o.date||''};
+    });
+  });
+  return best?best.desc:'';
+}
 function blankOrder(type){
   const c=DB.customers[0],s=DB.suppliers[0],d=DB.settings;
   return {id:'',num:nextNum(type),type,customer:'',supplier:'',
@@ -7792,8 +7825,8 @@ function orderDetail(o,isNew){
      the Item Name cell, then quantity, unit, cone length and description, with
      the + in the actions cell. Enter anywhere in the row adds the line. */
   const addCells=o.type!=='Purchase Order'
-    ? `<td><select id="oline"><option value=""></option>${(DB.productTypes||[]).map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></td>
-      <td><select id="olshade"><option value=""></option>${shadesList().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></td>
+    ? `<td><select id="oline" title="${o.type==='Sales Order'?'The products registered for this customer':'The yarn'}"><option value=""></option>${soProductOptions(o.customer||'').map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('')}</select></td>
+      <td><select id="olshade" title="The colours registered for that yarn"><option value=""></option>${soColourOptions(o.customer||'','').map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></td>
       <td class="num"><input id="olqty" type="number" value="" step="any" style="width:70px" title="Number of cones"></td>
       <td>${conePick('','id="olcone"')}</td>
       <td><input id="oldescnew" placeholder="Description"></td>
@@ -8155,6 +8188,7 @@ function yarnsBox(){
   const picked=ui.sel.preg?reg.filter(function(p){return p.id===ui.sel.preg})[0]:null;
   if(picked&&picked.yarn){const i=list.findIndex(function(n){return rkey(n)===rkey(picked.yarn)});if(i>=0)ui.ysel=i}
   const isNew=!!ui.pnew;
+  if(isNew&&ui.pnewYarn){const j=list.findIndex(function(n){return rkey(n)===rkey(ui.pnewYarn)});if(j>=0)ui.ysel=j}
   /* Nothing opens until he presses a row or + New Yarn: the list keeps the
      whole width and no form sits under it showing a yarn he did not pick. */
   const cur=(!isNew&&ui.ysel!==undefined&&list[ui.ysel]!==undefined)?ui.ysel:-1;
@@ -8190,7 +8224,7 @@ function yarnsBox(){
                  return '<span class="tag '+(x.ok?'t-OK':'t-SHORT')+'" title="'+esc(x.what)+'">'+esc(x.short)+'</span>'}).join(' ')+
                  (r.missing?' <span class="note" style="font-size:10px">'+r.missing+' missing</span>':'')}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
-  const inf=(!isNew&&cur>=0)?yarnInfo(name,true):null;
+  const inf=(cur>=0&&(name||isNew))?yarnInfo(name,true):null;
   const form=inf?`<div class="h2">${isNew?'New product':esc(name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
@@ -8219,15 +8253,37 @@ function yarnsBox(){
   const yarnOpts=cpYarnLabels().map(function(o){return [o.v,o.l]});
   const colourOpts=(DB.colours||[]).map(function(c){return [c,c]});
   const opt=function(v,l,cur2){return '<option value="'+esc(v)+'"'+(String(v)===String(cur2)?' selected':'')+'>'+esc(l)+'</option>'};
-  const five=(isNew||picked)?`<div class="h2">${isNew?'New product':'Product '+(picked.code||picked.yarn||'')}</div>
+  /* A customer takes one or two yarns but ten or twenty colours, so a new
+     product is registered the way he works: the customer and the yarn once, then
+     a line per colour with his code for it and our code, and one Save. */
+  const pcLines=(ui.pcolours&&ui.pcolours.length)?ui.pcolours:[{colour:'',code:'',local:''}];
+  const fiveNew=`<div class="h2">New product</div>
     <div class="form">
-      <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],picked?picked.customer:'')}).join('')}</select></div>
-      <div class="fld"><label>Customer Code *</label><input id="pre-code" value="${esc(picked?picked.code:'')}" placeholder="his code for this product"></div>
-      <div class="fld"><label>Yarn *</label><select id="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],picked?picked.yarn:'')}).join('')}</select></div>
-      <div class="fld"><label>Colour</label><select id="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],o[1],picked?picked.colour:'')}).join('')}</select></div>
-      <div class="fld"><label>Our local code</label><input id="pre-local" value="${esc(picked?picked.local:'')}"></div>
+      <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],ui.pnewCust||'')}).join('')}</select></div>
+      <div class="fld"><label>Yarn *</label><select id="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],ui.pnewYarn||'')}).join('')}</select></div>
     </div>
-    <div class="btns"><button class="btn" data-act="prod-save">Save</button>${(!isNew&&picked)?'<button class="btn del" data-act="prod-del">Delete</button>':''}</div>`:'';
+    <div class="h2" style="margin-top:12px">The colours he takes of this yarn</div>
+    <div class="note">One line per colour: the colour from the saved colours, then his code for that colour and our local code. Save once and one product row is made for each line.</div>
+    <div class="scroll"><table id="pcTable"><thead><tr><th style="min-width:150px">Colour</th><th style="min-width:170px">Customer Code</th><th style="min-width:150px">Our local code</th><th style="width:30px"></th></tr></thead><tbody>
+      ${pcLines.map(function(l,i){
+        return '<tr><td><select data-pcf="colour|'+i+'" style="width:100%"><option value=""></option>'+colourOpts.map(function(c){return '<option value="'+esc(c)+'"'+(String(l.colour||'')===c?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></td>'
+        +'<td><input data-pcf="code|'+i+'" value="'+esc(l.code||'')+'" style="width:100%" placeholder="his code for this colour"></td>'
+        +'<td><input data-pcf="local|'+i+'" value="'+esc(l.local||'')+'" style="width:100%" placeholder="our code"></td>'
+        +'<td><button class="clr" onclick="pcDelLine('+i+')" title="Remove this colour">\u2715</button></td></tr>';
+      }).join('')}
+    </tbody></table></div>
+    <div class="mini" style="margin-top:6px"><button class="btn sec" onclick="pcAddLine()">+ Add a colour</button></div>
+    <div class="btns"><button class="btn" data-act="prod-save">Save</button></div>`;
+  const fiveEdit=(!isNew&&picked)?`<div class="h2">Product ${esc(picked.code||picked.yarn||'')}</div>
+    <div class="form">
+      <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],picked.customer)}).join('')}</select></div>
+      <div class="fld"><label>Customer Code *</label><input id="pre-code" value="${esc(picked.code)}" placeholder="his code for this product"></div>
+      <div class="fld"><label>Yarn *</label><select id="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],picked.yarn)}).join('')}</select></div>
+      <div class="fld"><label>Colour</label><select id="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],o[1],picked.colour)}).join('')}</select></div>
+      <div class="fld"><label>Our local code</label><input id="pre-local" value="${esc(picked.local)}"></div>
+    </div>
+    <div class="btns"><button class="btn" data-act="prod-save">Save</button><button class="btn del" data-act="prod-del">Delete</button></div>`:'';
+  const five=isNew?fiveNew:fiveEdit;
   const unreg=productsUnregistered();
   return panel('Products',`<div class="pbody tight">
     <div class="note">One table for the products: the yarn he makes, the colour, the customer who needs it and the customer's own code on one row, with what actually went out this year beside them. The material type is the raw yarn line of the yarn's bill of materials and the yarn count is the grade on the yarn record, so neither is typed here. Click a row to open the yarn behind it: its customer specification, its bill of materials and its route.</div>
@@ -15100,6 +15156,22 @@ function cpCollect(){
   return out.filter(function(x){return x&&(x.code||x.yarn||x.local)});
 }
 /* The customer's product rows are added and removed on the form itself. */
+function pcReadLines(){
+  const out=[];
+  [].slice.call(document.querySelectorAll('[data-pcf]')).forEach(function(el){
+    const p=String(el.dataset.pcf||'').split('|'),f=p[0],i=Number(p[1]);
+    if(!f||isNaN(i))return;
+    out[i]=out[i]||{colour:'',code:'',local:''};
+    out[i][f]=String(el.value||'').trim();
+  });
+  return out.filter(Boolean);
+}
+function pcAddLine(){ui.pcolours=pcReadLines();ui.pcolours.push({colour:'',code:'',local:''});render()}
+function pcDelLine(i){
+  ui.pcolours=pcReadLines();ui.pcolours.splice(Number(i||0),1);
+  if(!ui.pcolours.length)ui.pcolours=[{colour:'',code:'',local:''}];
+  render();
+}
 function cpAddRow(){
   const c=ui.draft&&ui.draft.customers;if(!c)return;
   c.products=cpCollect();
@@ -15175,6 +15247,17 @@ function cpDupUse(dropI){
 function cpDupKeep(){ui.cpDupOk=true;cpDupClear();toast('Kept both rows')}
 document.addEventListener('change',function(e){
   const t=e.target;
+  if(t&&t.id==='pre-yarn'){ui.pnewYarn=String(t.value||'');render();return}
+  if(t&&t.id==='pre-cust'){ui.pnewCust=String(t.value||'');return}
+  if(t&&t.id==='oline'){
+    const o=ui.draft&&ui.draft.orders;if(!o)return;
+    const sel=document.getElementById('olshade');
+    if(sel){const cols=soColourOptions(o.customer||'',t.value);
+      sel.innerHTML='<option value=""></option>'+cols.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>'}).join('')}
+    const d=document.getElementById('oldescnew');
+    if(d&&!String(d.value||'').trim())d.value=soLastDesc(o.customer||'',t.value,'');
+    return;
+  }
   if(!t||!t.dataset||!t.dataset.cp)return;
   const parts=String(t.dataset.cp).split('|'),f=parts[0];
   if(f!=='yarn'&&f!=='colour')return;
@@ -15967,11 +16050,33 @@ function onClick(e){
     if((r.lines||[]).some(x=>x&&x.id===c.id)){toast(c.name+' is already in this recipe. Change its quantity instead of adding it again');return}
     const u=($('#crunit-'+k)||{}).value||c.unit;
     r.lines=r.lines||[];r.lines.push({id:c.id,qty:num(($('#crqty-'+k)||{}).value)||1,unit:u});markDirty();render();toast('Added '+c.name+' — press Save to keep it')}
-  else if(a==='prod-new'){ui.pnew=true;ui.pdupOk=false;ui.ysel=undefined;ui.sel.preg=null;render()}
+  else if(a==='prod-new'){ui.pnew=true;ui.pdupOk=false;ui.ysel=undefined;ui.sel.preg=null;ui.pnewCust='';ui.pnewYarn='';ui.pcolours=[{colour:'',code:'',local:''}];render()}
   else if(a==='prod-save'){
     const isNew=!!ui.pnew;
     const curRec=isNew?null:(productReg().filter(function(p){return p.id===ui.sel.preg})[0]||null);
     const g=function(id){const e=$('#'+id);return e?String(e.value||'').trim():''};
+    if(isNew){
+      const cust=g('pre-cust'),yarn=g('pre-yarn');
+      if(!cust){toast('Pick the customer first');return}
+      if(!yarn){toast('Pick the yarn next');return}
+      const lines=pcReadLines().filter(function(l){return l.colour});
+      if(!lines.length){toast('Add at least one colour line');return}
+      if(lines.some(function(l){return !l.code})){toast('Each colour line needs his code');return}
+      let added=0;const skipped=[];
+      lines.forEach(function(l){
+        const dup=productReg().filter(function(p){return p.customer===cust&&rkey(p.yarn)===rkey(yarn)&&rkey(p.colour)===rkey(l.colour)})[0];
+        if(dup){skipped.push(l.colour);return}
+        DB.productReg.push({id:uid('pr'),customer:cust,code:l.code,yarn:yarn,colour:l.colour,local:l.local});
+        added++;
+      });
+      if(!(DB.productTypes||[]).some(function(n){return rkey(n)===rkey(yarn)}))DB.productTypes.push(yarn);
+      const last=DB.productReg[DB.productReg.length-1];
+      ui.pnew=false;ui.pcolours=null;ui.pnewCust='';ui.pnewYarn='';
+      if(added&&last)ui.sel.preg=last.id;
+      save();render();
+      toast('Saved '+added+' product'+(added===1?'':'s')+(skipped.length?(' \u00b7 already on his list, not added: '+skipped.join(', ')):''));
+      return;
+    }
     const rec={customer:g('pre-cust'),code:g('pre-code'),yarn:g('pre-yarn'),colour:g('pre-colour'),local:g('pre-local')};
     if(!rec.customer){toast('Pick the customer first');return}
     if(!rec.code){toast('Type his code for this product next');return}
