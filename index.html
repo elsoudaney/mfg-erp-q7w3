@@ -8064,11 +8064,7 @@ function yarnCatBox(){
     </div>
     <div class="btns"><button class="btn" data-act="yc-save">Save</button>${isNew?'':'<button class="btn del" data-act="yc-del">Delete</button>'}</div>`
     :'<div class="note">Press + New yarn to add the first one.</div>';
-  return list+`<div class="kpis" style="margin-bottom:8px">
-      <div class="kpi"><b>${rows.length}</b><span>${rows.length===1?'Yarn on hand':'Yarns on hand'}</span></div>
-      <div class="kpi"><b>${types.length}</b><span>${types.length===1?'Type':'Types'}</span></div>
-      <div class="kpi"><b>${counts.length}</b><span>${counts.length===1?'Count or size':'Counts and sizes'}</span></div></div>
-    <section class="panel"><div class="phead">Yarns available \u00b7 the types and counts on hand</div><div class="pbody tight">
+  return list+`<section class="panel"><div class="phead">Yarns available \u00b7 the types and counts on hand</div><div class="pbody tight">
       <div class="note" style="padding:8px 10px 0">The types of thread he has, and the counts and sizes they come in. The product table is what is made for a customer; this is the shelf behind it. Both fields offer what is already on the list, so a second count of a type already there is one pick. The last column counts the yarn records in the product table that already carry the same count.</div>
       ${table('yarncat',cols,trows)}
       <div class="toolbar"><button class="btn" data-act="yc-new">+ New yarn</button><span class="note">${rows.length} on the list \u00b7 click a row to open it</span></div>
