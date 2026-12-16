@@ -8482,7 +8482,7 @@ function viewProducts(){
   if(dsub==='Products'){
     return head+dtabs+`<section class="panel"><div class="phead">The products the customers took \u00b7 ${new Date().getFullYear()}</div><div class="pbody tight">`
       +orderedProductsBox()
-      +`<div class="toolbar" style="margin-bottom:8px;margin-top:10px"><button class="btn" data-act="item-new">+ New stock item</button><span class="note">A yarn is added in the Yarns tab. The stock line behind it, the finished product the warehouse holds and Sales ships, is a stock item, and this button opens that form where it lives.</span></div>`
+      +`<div class="toolbar" style="margin-bottom:8px;margin-top:10px"><span class="note">A yarn is added in the Yarns tab. The stock line behind it, the finished product the warehouse holds and Sales ships, is a stock item, and its form is in Warehouse, on Items.</span></div>`
       +`</div></section>`;
   }
   if(dsub==='Yarns'){
