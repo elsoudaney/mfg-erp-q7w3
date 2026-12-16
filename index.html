@@ -15267,6 +15267,7 @@ function onClick(e){
   if(d.refstd){ui.refStd=d.refstd;ui.refCl=null;render();return}
   if(d.bkpick){guardThen(()=>restoreFromServer(d.bkpick));return}
   if(d.bkrepo!==undefined){DB.settings.bkRepo=String(d.bkrepo||'');save();return}
+  if(d.row&&/^preg\|/.test(d.row)){ui.sel.preg=d.row.split('|')[1];ui.pnew=false;render();return}
   if(d.row&&/^docs\|/.test(d.row)){const rid=d.row.split('|')[1];const rec=docById(rid);if(rec){ui.docDraft=Object.assign({},rec,{__open:true,__img:''});ui.sel.docs=rid;ui.docOpen=null}render();return}
   if(d.row&&/^docreqs\|/.test(d.row))return;
   if(d.ptab){guardThen(()=>{ui.ptab=d.ptab;render()});return}
