@@ -13568,9 +13568,7 @@ const REF_ROWS=[
 {std:'IATF 16949:2016',cl:'10.2.3',req:'Problem solving that prevents recurrence (SI 20)',mod:'Quality',where:'Non-conformities: containment, root cause with its method, systemic action across similar products, and effectiveness verified with a date and result before closure',probe:()=>refN('ncrs')},
 {std:'IATF 16949:2016',cl:'10.2.4',req:'Error-proofing verified, and its failure tested at the stated frequency',mod:'Quality',where:'No honest home yet. A check row on the control plan and a failure-test record with date and result',probe:()=>0,state:'absent',note:'Not built'},
 {std:'IATF 16949:2016',cl:'10.2.5',req:'Warranty management and no-trouble-found analysis',mod:'Quality',where:'No honest home yet. Either a warranty record with the analysis, or a stated exclusion in the manual',probe:()=>0,state:'absent',note:'Not built'},
-/* --- ISO 19011 and ISO 10002 --- */
-{std:'ISO 19011:2018',cl:'6.5',req:'Audit report prepared, approved and distributed',mod:'Audit',where:'Audits carry status through Report issued to Closed, with the report date and the summary; the report itself is a controlled document',probe:()=>refN('audits')},
-{std:'ISO 19011:2018',cl:'6.7',req:'Findings closed with verification of the action taken',mod:'Audit',where:'Findings: clause, type, text, corrective action, owner, due date, evidence reference, and a close action recording who verified it and when',probe:()=>(DB.audits||[]).reduce((n,a)=>n+((a.findings||[]).filter(f=>f.closed).length),0)},
+/* --- ISO 10002, guidance only: read, but not counted as coverage --- */
 {std:'ISO 10002:2018',cl:'7.2–7.9',req:'Complaint acknowledged, assessed, investigated, answered and closed, each step dated',mod:'Quality',where:'Complaints (VOC): received, acknowledged, contained, traced to a non-conformity, answered and the action proved effective before the record can close',probe:()=>(DB.ncrs||[]).filter(n=>String(n.source||'')==='Customer').length}
 ];
 /* ---------- The standards we work to ----------
@@ -13648,6 +13646,7 @@ function workStdBox(){
     const cnt=pack?(pack.clauses||[]).length:0;
     return '<tr data-stdtext="'+esc(x.name)+'" title="Double click to open this standard'+(pack?'':' (no text loaded)')+'"><td style="white-space:nowrap"><button class="btn sec" data-act="std-open" data-name="'+esc(x.name)+'" style="padding:2px 8px">'+esc(x.name)+'</button>'
       +(pack?'':'<div class="note" style="margin:2px 0 0">no text loaded</div>')+'</td>'
+      +'<td><span class="tag '+(stdIsMandatory(x.name)?'t-OK':'t-MADE')+'">'+esc(stdKind(x.name))+'</span></td>'
       +'<td>'+esc(x.gov)+'</td>'
       +'<td class="num" style="text-align:right">'+(pack?cnt:'\u2014')+'</td></tr>';
   }).join('');
@@ -13663,7 +13662,7 @@ function workStdBox(){
       <input type="file" id="refpackfile" accept="application/json,.json" style="display:none">
       <input type="file" id="clausewbfile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
       ${refHasPack()?'':'<div class="note" id="refnopackmsg" style="margin:6px 0 0;padding:6px 8px;border-left:3px solid var(--amber)"><b>No reference pack is loaded.</b> The app holds no clause text, so a double click on a standard or on a requirement has nothing to open. Load the pack with the button above and the clauses become readable here and on the requirement table.</div>'}
-      <div class="scroll"><table class="reftbl"><thead><tr><th style="width:230px">Standard</th><th>What it governs here</th><th style="width:90px">Clauses</th></tr></thead>
+      <div class="scroll"><table class="reftbl"><thead><tr><th style="width:230px">Standard</th><th style="width:96px">Kind</th><th>What it governs here</th><th style="width:90px">Clauses</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
       ${ui.wbReport?wbReportBox():''}
     </div>`);
@@ -13725,6 +13724,13 @@ function covModule(how){
   });
   return best;
 }
+/* A standard is either mandatory or guidance. Coverage counts the mandatory ones
+   only: a guidance standard is read and followed, but the system is not certified
+   against it, so it must not move the coverage figure. Adding a standard later is
+   one line here, and the figure cannot be skewed by it. */
+const STD_MANDATORY={'ISO 9001:2015':1,'IATF 16949:2016':1};
+function stdIsMandatory(name){return !!STD_MANDATORY[String(name||'')]}
+function stdKind(name){return stdIsMandatory(name)?'Mandatory':'Guidance'}
 function covUnified(){
   const refBy={};
   REF_ROWS.forEach(function(r){refBy[r.std+'|'+String(r.cl)]=r});
@@ -13754,7 +13760,7 @@ function covUnified(){
     rows.push({std:r.std,cl:cl,req:String(r.req),cover:(r.state==='absent'?'none':(r.state==='partial'?'partial':'full')),
       how:String(r.where||''),si:'',mod:String(r.mod||''),n:n,hasProbe:true});
   });
-  return rows;
+  return rows.filter(function(r){return stdIsMandatory(r.std)});
 }
 
 /* ---------- The clause workbook, read in the page ----------
@@ -14068,7 +14074,7 @@ function onDblClick(e){
   clauseSheet(std+' · '+(r.clause.cl||cl)+(r.clause.title?' · '+r.clause.title:''),String(r.text||''));
 }
 function viewReference(){
-  const stds=['All','ISO 9001:2015','IATF 16949:2016','ISO 19011:2018','ISO 10002:2018'];
+  const stds=['All'].concat(Object.keys(STD_MANDATORY));
   const pick=ui.refStd||'All';
   const ctab=ui.covTab||'req';
   const covtabs='<div class="tabs" style="margin-bottom:10px">'
@@ -14108,6 +14114,7 @@ function viewReference(){
         <div class="kpi"><b>${n('none')}</b><span>Not covered</span></div>
         <div class="kpi"><b>${n('excluded')}</b><span>Excluded</span></div>
       </div>
+      <div class="note">Only the mandatory standards are counted here: ISO 9001:2015 and IATF 16949:2016. A guidance standard, such as ISO 19011 or ISO 10002, is read in Work standards and followed, and is deliberately kept out of this table so it cannot move the figure.</div>
       <div class="note">These figures are counted from the rows in the table below, not from a second list. <b>Covered</b> means the app holds a screen and a record for the clause. <b>Partly covered</b> means the screen exists and a named part of the clause does not. <b>Not covered</b> means there is no honest home for it yet, and the row names the module that would own it rather than inventing a field. <b>Excluded</b> means his own scope decision, with the reason written on the row.</div>
       <div class="note">The records column is a count of the records the app holds for that requirement where this screen knows how to count them, and a dash where it does not.</div>
     </div>`);
