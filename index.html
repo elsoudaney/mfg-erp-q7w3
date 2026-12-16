@@ -12658,7 +12658,7 @@ function orevBox(){
    released, and the goods go out on a note. Every stage below is read from the
    records themselves, so the chain cannot say a stage is done when the record
    behind it is missing. */
-function chainReview(so){
+function ocReview(so){
   const rows=(typeof orevRows==='function')?orevRows():[];
   const r=rows.find(function(x){return x.order===so.id});
   if(!r)return {state:'open',detail:'No order review recorded. It has to be reviewed before the company commits to supply.'};
@@ -12671,7 +12671,7 @@ function chainReview(so){
   if(bad.length)return {state:'waiting',detail:bad.join(', ')+'.'};
   return {state:'done',detail:pts.length+' points answered, result: '+res+'.'};
 }
-function chainProduct(so){
+function ocProduct(so){
   const yarns=[];
   (so.lines||[]).forEach(function(l){const y=String(l.yarn||'').trim();if(y&&yarns.indexOf(y)<0)yarns.push(y)});
   if(!yarns.length)return {state:'open',detail:'No yarn on the order lines, so there is no product to make ready.'};
@@ -12683,7 +12683,7 @@ function chainProduct(so){
   if(!bad.length)return {state:'done',detail:yarns.join(', ')+' ready: bill of materials, route, specification and control plan all there.'};
   return {state:'open',detail:bad.join('; ')+'.'};
 }
-function chainColour(so){
+function ocColour(so){
   const shades=[];
   (so.lines||[]).forEach(function(l){const sh=String(l.shade||'').trim();if(sh&&shades.indexOf(sh)<0)shades.push(sh)});
   if(!shades.length)return {state:'open',detail:'No colour on the order lines.'};
@@ -12699,7 +12699,7 @@ function chainColour(so){
   if(!bad.length)return {state:'done',detail:shades.join(', ')+': on the colour list with a recipe.'};
   return {state:'open',detail:bad.join('; ')+'.'};
 }
-function chainWos(so){
+function ocWos(so){
   const lines=(so.lines||[]);
   const wos=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&o.fromSales===so.id});
   const noWo=lines.filter(function(l){return !l.wo||!byId(DB.orders,l.wo)}).length;
@@ -12707,7 +12707,7 @@ function chainWos(so){
   if(noWo)return {state:'waiting',detail:noWo+' of '+lines.length+' order lines have no work order behind them.',wos:wos};
   return {state:'done',detail:wos.length+' work order'+(wos.length===1?'':'s')+' raised: '+wos.map(function(w){return w.num}).join(', ')+'.',wos:wos};
 }
-function chainSteps(wos){
+function ocSteps(wos){
   if(!wos||!wos.length)return {state:'open',detail:'No work order, so no steps.'};
   const bad=[];let total=0,done=0;
   wos.forEach(function(w){
@@ -12720,7 +12720,7 @@ function chainSteps(wos){
   if(!bad.length)return {state:'done',detail:done+' steps, all done.'};
   return {state:'waiting',detail:bad.join('; ')+'.'};
 }
-function chainInsp(wos){
+function ocInsp(wos){
   if(!wos||!wos.length)return {state:'open',detail:'No work order, so nothing to inspect.'};
   const bad=[];let ok=0;
   wos.forEach(function(w){
@@ -12730,7 +12730,7 @@ function chainInsp(wos){
   if(!bad.length)return {state:'done',detail:'Every work order has an inspection inside the specification ('+ok+').'};
   return {state:ok?'waiting':'open',detail:bad.join('; ')+'.'};
 }
-function chainRelease(so){
+function ocRelease(so){
   const bad=deliveryGate(so.lines||[]);
   if(!bad.length)return {state:'done',detail:'Nothing holds the delivery: every line has a work order whose inspection is inside the specification.'};
   const insp=bad.filter(function(x){return x.indexOf('specification')>=0||x.indexOf('nothing measured')>=0||x.indexOf('no inspection')>=0}).length;
@@ -12740,30 +12740,30 @@ function chainRelease(so){
   if(insp)parts.push(insp+' line'+(insp===1?'':'s')+' held because the inspection behind it is missing or outside the specification');
   return {state:'open',detail:'Held: '+parts.join(', and ')+'. The work order behind each line names the reason.'};
 }
-function chainDelivered(so){
+function ocDelivered(so){
   const dvs=(DB.deliveries||[]).filter(function(d){return d.soId===so.id});
   if(!dvs.length)return {state:'open',detail:'Nothing delivered against this order yet.'};
   return {state:'done',detail:dvs.length+' delivery note'+(dvs.length===1?'':'s')+': '+dvs.map(function(d){return String(d.num||'')+(d.date?' on '+fmtD(d.date):'')}).join(', ')+'.'};
 }
-function chainFor(so){
-  const w=chainWos(so);
+function ocFor(so){
+  const w=ocWos(so);
   return [
-    {n:'1',what:'The order is reviewed before it is accepted',where:'Sales \u00b7 Order review',r:chainReview(so)},
-    {n:'2',what:'The product is ready to make',where:'Products \u00b7 the yarn',r:chainProduct(so)},
-    {n:'3',what:'The colour and its recipe exist',where:'Products \u00b7 Colours & recipes',r:chainColour(so)},
+    {n:'1',what:'The order is reviewed before it is accepted',where:'Sales \u00b7 Order review',r:ocReview(so)},
+    {n:'2',what:'The product is ready to make',where:'Products \u00b7 the yarn',r:ocProduct(so)},
+    {n:'3',what:'The colour and its recipe exist',where:'Products \u00b7 Colours & recipes',r:ocColour(so)},
     {n:'4',what:'A work order is raised for every line',where:'Production \u00b7 Orders',r:w},
-    {n:'5',what:'The steps are run',where:'Production \u00b7 the work order',r:chainSteps(w.wos)},
-    {n:'6',what:'The result is measured against the specification',where:'Production \u00b7 the work order, inspection',r:chainInsp(w.wos)},
-    {n:'7',what:'The delivery is released',where:'Warehouse \u00b7 Deliveries',r:chainRelease(so)},
-    {n:'8',what:'The goods reach the customer',where:'Warehouse \u00b7 Deliveries',r:chainDelivered(so)}
+    {n:'5',what:'The steps are run',where:'Production \u00b7 the work order',r:ocSteps(w.wos)},
+    {n:'6',what:'The result is measured against the specification',where:'Production \u00b7 the work order, inspection',r:ocInsp(w.wos)},
+    {n:'7',what:'The delivery is released',where:'Warehouse \u00b7 Deliveries',r:ocRelease(so)},
+    {n:'8',what:'The goods reach the customer',where:'Warehouse \u00b7 Deliveries',r:ocDelivered(so)}
   ];
 }
-function chainBox(){
+function ocBox(){
   const sos=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'});
   if(!sos.length)return '<section class="panel"><div class="phead">The chain for one order</div><div class="pbody"><div class="empty">No sales order yet. The chain starts with the customer\'s order.</div></div></section>';
   const cur=sos.find(function(o){return o.id===ui.chainSo})||sos[0];
   const cust=byId(DB.customers,cur.customer)||{};
-  const stages=chainFor(cur);
+  const stages=ocFor(cur);
   const done=stages.filter(function(x){return x.r.state==='done'}).length;
   const tag=function(st){return st==='done'?'<span class="tag t-OK">Done</span>':(st==='waiting'?'<span class="tag t-EXPIRING">In hand</span>':'<span class="tag t-SHORT">Open</span>')};
   const rows=stages.map(function(x){
@@ -12787,7 +12787,7 @@ function viewSales(){
   if(tab==='Board')return tabs+viewOrderBoard('so');
   if(tab==='Sales Orders')return tabs+salesOrdersBox();
   if(tab==='Order review')return tabs+orevBox();
-  if(tab==='Order chain')return tabs+chainBox();
+  if(tab==='Order chain')return tabs+ocBox();
   if(tab==='Customer requirements')return tabs+csrBox();
   if(tab==='VOC')return tabs+vocBox();
   if(tab==='Service')return tabs+serviceBox();
