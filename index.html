@@ -4476,7 +4476,7 @@ function soProductOptions(custId){
   const reg=productReg().filter(function(p){return !custId||p.customer===custId});
   const seen={},out=[];
   reg.forEach(function(p){const k=rkey(p.yarn);if(!p.yarn||seen[k])return;seen[k]=1;out.push(p.yarn)});
-  if(!out.length)(DB.productTypes||[]).forEach(function(t){const k=rkey(t);if(seen[k])return;seen[k]=1;out.push(t)});
+  if(!out.length)yarnChoices().forEach(function(t){const k=rkey(t);if(seen[k])return;seen[k]=1;out.push(t)});
   return out.sort();
 }
 function soColourOptions(custId,yarn){
@@ -7792,7 +7792,7 @@ function orderDetail(o,isNew){
     'Purchase Order':['On order','Received']}[o.type]||[];
   /* A purchase order offers only what he buys from the supplier he chose. */
   const poSup=isPO?byId(DB.suppliers,o.supplier):null;
-  const items=isPO?DB.items.filter(i=>i.type!=='Finished product'&&poSup&&i.supplier===poSup.id):(DB.productTypes||[]).slice();
+  const items=isPO?DB.items.filter(i=>i.type!=='Finished product'&&poSup&&i.supplier===poSup.id):yarnChoices();
   const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER'}[o.type]||o.type;
   const unitOpts=l=>{const it=byId(DB.items,l.item);const u=ucode(l.unit||(it?it.unit:'kg'));const list=['kg','g','mg','pc'];if(u&&list.indexOf(u)<0)list.push(u);return list};
   const editing=ui.editLine;
@@ -7805,7 +7805,7 @@ function orderDetail(o,isNew){
       :(o.type==='Work Order'?`<td>${nm}</td><td>${esc(colourLabel(yc.c||l.shade||orderShade(o)))}</td>`:`<td>${nm}</td>`);
     if(editing===i&&o.type!=='Work Order'){
       const pickCells=soLine
-        ?`<td>${pickWith('data-olyarn="'+i+'"',DB.productTypes||[],yc.y)}</td><td>${pickWith('data-olshade="'+i+'"',shadesList(),yc.c)}</td>`
+        ?`<td>${pickWith('data-olyarn="'+i+'"',yarnChoices(),yc.y)}</td><td>${pickWith('data-olshade="'+i+'"',shadesList(),yc.c)}</td>`
         :`<td>${nm}</td>`;
       return `<tr class="editing">
       ${pickCells}
@@ -8322,7 +8322,8 @@ function yarnsBox(){
     ${table('preg',cols,rows,{empty:'No product registered yet. Press + New Product to register the first one.'})}
     <div class="note">This is the product master every other screen reads: a sales order takes the yarn and the colour from it, production runs it, and quality inspects against the specification held on the yarn. Its process is Process Design and Improvement, PD-P-01: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
     <div class="toolbar"><button class="btn" data-act="prod-new">+ New Product</button><span class="note">${rows.length} product${rows.length===1?'':'s'} · click a row to edit</span></div>
-    ${unreg.length?`<div class="note">Customers with shipments this year but no product registered on them: ${esc(unreg.join(', '))}. Register their products on this tab, so each one carries the customer and his code.</div>`:''}</div>
+    ${unreg.length?`<div class="note">Customers with shipments this year but no product registered on them: ${esc(unreg.join(', '))}. Register their products on this tab, so each one carries the customer and his code.</div>`:''}
+    ${(DB.yarnMapReport&&DB.yarnMapReport.length)?`<div class="note" style="color:#ffd7d7">These products still point at a yarn that is not a raw yarn in the Warehouse: ${esc(DB.yarnMapReport.join(', '))}. Open each one and pick its raw yarn.</div>`:''}</div>
     ${five?`<div class="pbody">${five}</div>`:''}
     ${inf?`<div class="pbody">${form}</div>`:''}`);
 }
@@ -8794,7 +8795,7 @@ function viewProducts(){
   /* One product table now. The yarns list and the products list were the same
      subject, so they are one table and the old tab name reads as the new one. */
   const dsub=docSub('Products')||'Products';
-  const dtabs=`<div class="tabs">${['Products','Yarns','Colours','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Products','Colours','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   /* The tab is Products. The process it runs sits inside it: Process Design and
      Improvement, PD-P-01, which is what his own process list calls this work. */
   const head='';
@@ -8806,7 +8807,7 @@ function viewProducts(){
   if(dsub==='Colours'||dsub==='Colours & recipes')return head+dtabs+coloursBox();
   /* The shelf: the types and counts of thread he has, apart from the product
      records that say what is made for a customer. */
-  if(dsub==='Yarns')return head+dtabs+yarnCatBox();
+  if(dsub==='Yarns')return head+dtabs+yarnsBox();
   /* The product table. The record behind a row is the yarn, which is where the
      customer specification, the bill of materials and the route live; the stock
      line the warehouse holds and Sales ships is a stock item, on Warehouse, Items. */
@@ -10637,7 +10638,7 @@ function viewQMS(){
     body=cur?`<section class="panel"><div class="phead">${sel==='new'?'New test':esc(cur.kind||'Test')+' · '+fmtD(cur.date)}</div><div class="pbody"><div class="form">
       ${fld('Date','date',cur.date,{type:'date'})}${fld('Test','kind',cur.kind,{opts:QTEST_KINDS})}
       ${fld('Reference','ref',cur.ref)}${fld('Colour','shade',cur.shade,{opts:shadesList(),blank:1})}
-      ${fld('Yarn','ptype',cur.ptype,{opts:DB.productTypes,blank:1})}
+      ${fld('Yarn','ptype',cur.ptype,{opts:yarnChoices(),blank:1})}
       ${fld('What was checked','checks',cur.checks,{area:1,full:1})}
       ${fld('Lot / batch','lot',cur.lot)}${fld('Sample size','sampleSize',cur.sampleSize)}
       ${fld('Instrument','instrument',cur.instrument,{opts:(DB.instruments||[]).map(i=>[i.id,i.code+' · '+i.name]),blank:1})}
@@ -13237,7 +13238,7 @@ function posBox(){
 function poMapBox(codes){
   const opts=function(){
     let h='<option value="">choose a yarn or a stock item</option>';
-    (DB.productTypes||[]).forEach(function(y){h+='<option value="yarn|'+esc(y)+'">yarn · '+esc(y)+'</option>'});
+    yarnChoices().forEach(function(y){h+='<option value="yarn|'+esc(y)+'">yarn · '+esc(y)+'</option>'});
     (DB.items||[]).forEach(function(it){h+='<option value="item|'+esc(it.id)+'">item · '+esc(it.code)+' '+esc(it.name||'')+'</option>'});
     return h;
   }();
@@ -13272,7 +13273,7 @@ function poPickList(){
     if(it.code)opts.push('<option value="'+esc(it.code)+'">'+esc(it.name||'')+unit+'</option>');
     if(it.name)opts.push('<option value="'+esc(it.name)+'">'+esc(it.code||'')+unit+'</option>');
   });
-  (DB.productTypes||[]).forEach(function(y){opts.push('<option value="'+esc(y)+'">yarn</option>')});
+  yarnChoices().forEach(function(y){opts.push('<option value="'+esc(y)+'">yarn</option>')});
   return '<datalist id="po-items">'+opts.join('')+'</datalist>';
 }
 function poForm(po){
@@ -15180,14 +15181,23 @@ function yarnLabel(name){
   if(type&&count&&rkey(type).slice(-rkey(count).length)===rkey(count))return type;
   return [type,count].filter(Boolean).join(' \u00b7 ')||n;
 }
+/* A yarn is a warehouse item: the raw yarn he buys. The factory makes the
+   product, and the product keeps its own bill of materials, route,
+   specifications and notes. Every screen that asks for a yarn reads it here. */
+function rawYarnItems(){return (DB.items||[]).filter(function(i){return i.type==='Raw yarn'})}
+function rawYarnOf(name){const k=rkey(name);if(!k)return null;return rawYarnItems().filter(function(i){return rkey(i.name)===k})[0]||null}
+function yarnChoices(){
+  const out=[],seen={};
+  const add=function(v){const k=rkey(v);if(!String(v||'').trim()||seen[k])return;seen[k]=1;out.push(String(v))};
+  rawYarnItems().forEach(function(i){add(i.name)});
+  (DB.productTypes||[]).forEach(add);
+  productReg().forEach(function(p){if(p.yarn)add(p.yarn)});
+  return out.sort(function(a,b){return a.localeCompare(b)});
+}
 function yarnPickOptions(){
   const out=[],seen={};
   const add=function(v,l){const k=rkey(v);if(!String(v||'').trim()||seen[k])return;seen[k]=1;out.push({v:String(v),l:String(l||v)})};
-  yarnCatRows().forEach(function(r){
-    const type=String(r.type||'').trim(),count=String(r.count||'').trim();
-    const label=[type,count].filter(Boolean).join(' \u00b7 ');
-    if(label)add(label,label);
-  });
+  rawYarnItems().forEach(function(i){add(i.name,i.name)});
   (DB.productTypes||[]).forEach(function(n){add(n,yarnLabel(n))});
   productReg().forEach(function(p){if(p.yarn)add(p.yarn,yarnLabel(p.yarn))});
   return out;
@@ -17189,10 +17199,35 @@ document.addEventListener('change',e=>{
   if(d.f&&d.f.startsWith('s:')&&d.f==='s:company')render();
   if(d.f&&d.f.startsWith('s:'))render();
 });
+/* Every product that pointed at a yarn record is pointed at the warehouse raw
+   yarn instead, and the record that carries its bill of materials, route and
+   specifications moves with it. A product that cannot be matched is named in a
+   report on the Products screen, never dropped. */
+function migrateProductsToWarehouse(){
+  const report=[];
+  productReg().forEach(function(p){
+    const old=String(p.yarn||'').trim();
+    if(!old)return;
+    if(rawYarnOf(old))return;
+    const oldInf=yarnInfo(old,false);
+    const mat=String((oldInf&&oldInf.material)||cpYarnMaterial(old)||'').trim();
+    const cnt=String((oldInf&&oldInf.grade)||cpYarnCount(old)||'').trim();
+    let item=null;
+    if(mat)item=rawYarnOf(mat);
+    if(!item&&cnt)item=rawYarnItems().filter(function(i){return rkey(i.name).indexOf(rkey(cnt))>=0})[0]||null;
+    if(!item){report.push(old);return}
+    p.yarn=item.name;p.yarnFrom=old;
+    if(oldInf&&!yarnInfo(item.name,false)){oldInf.name=item.name}
+  });
+  DB.yarnMapReport=report;
+  save();
+  return report;
+}
 load();
 migrateProductReg();
 syncYarnCounts();
 repairProductReg();
+migrateProductsToWarehouse();
 /* Leaving by the browser's own back button or a changed address is leaving the screen:
    nothing a preview or a print built may stay behind. */
 window.addEventListener('hashchange',()=>{if(!document.getElementById('genbar'))pvClear();});
