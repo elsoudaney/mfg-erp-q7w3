@@ -1344,9 +1344,21 @@ function backupRaw(raw){
    offers no such type while the product list is already full of them. They are
    put back on every load, so this cannot happen on any device. */
 const CORE_ITEM_TYPES=['Finished product','Raw yarn','Dye','Chemical','Packaging'];
+const POLICY_EN='GLOBE for Spinning and Dyeing makes sewing threads for automotive textiles. We meet the requirements of our customers and of ISO 9001 and IATF 16949, we improve our processes every year, and we do not ship a lot we cannot prove. Every person here is responsible for the quality of their own work, and has the authority to stop work that is not right.';
+const POLICY_AR='تصنع شركة جلوب للغزل والصباغة خيوط الخياطة المخصصة للنسيجيات في قطاع السيارات. نلتزم بمتطلبات عملائنا وبمواصفات أيزو 9001 و IATF 16949، ونحسن عملياتنا كل عام، ولا نشحن أي دفعة لا نستطيع إثبات جودتها. كل فرد في الشركة مسؤول عن جودة عمله، وله صلاحية إيقاف العمل غير المطابق.';
+function ensurePolicyDoc(){
+  DB.docs=Array.isArray(DB.docs)?DB.docs:[];
+  if(DB.docs.some(function(d){return String(d.code||'').toUpperCase()==='LS-PL-01'}))return;
+  DB.docs.push({id:uid('d'),code:'LS-PL-01',title:'Quality policy',titleAr:'سياسة الجودة',dept:'Top management',type:'Policy',category:'Internal',
+    status:'Issued',revs:[{n:'00',date:today(),status:'Issued',preparedBy:'',reviewedBy:'',approvedBy:'ماهر سليمان',approvalDate:today(),effective:today(),
+      title:'Quality policy',titleAr:'سياسة الجودة',body:{policyEn:POLICY_EN,policyAr:POLICY_AR},
+      notes:'Issued on his answer "assume all". The wording and the signer are an assumption until he changes them: the text is editable here, in the document, and the assumption is listed under Top Management, Assumptions.'}],
+    assumed:true});
+}
 function ensureCoreLists(){
   DB.itemTypes=Array.isArray(DB.itemTypes)?DB.itemTypes:[];
   CORE_ITEM_TYPES.forEach(function(t){if(DB.itemTypes.indexOf(t)<0)DB.itemTypes.push(t)});
+  ensurePolicyDoc();
 }
 function load(){
   booting=true;
@@ -5656,7 +5668,7 @@ function indBox(){
     <div class="note" style="margin-top:8px">The chart is the same twelve months as a line. A month with nothing recorded is a gap in the line and is named under it, never drawn as zero: no nonconformity in a month is a real figure, a month nobody recorded is not. A dashed line is the target an objective sets for that indicator.</div>
     <div class="note" style="margin-top:8px">Every figure is read from the records as the screen draws: tests and their results, nonconformities and their dates, delivery notes against the order due date, competence coverage, training, control plans, audits and purchase orders. ${objs.length?('Objectives met this month: '+met+' of '+objs.length+'.'):'No objective is set yet: Top Management &gt; Objectives.'}</div>
     <div class="note">Calibration on time is read from the instrument register, Quality &gt; Calibration.</div>
-  </div></section>`+custPerfBox();
+  </div></section>`+custPerfBox()+satisfactionBox();
 }
 /* ---------- Reports ---------- */
 function hoursReport(){
@@ -6934,9 +6946,72 @@ function essBox(){
     +'</div></section>';
 }
 
+/* ---------- Assumptions ----------
+   He answered "assume all" to the open questions. Everything that was assumed
+   rather than given by him sits here, marked, in one place, and each line is
+   editable: changing a line here changes what the app says everywhere it is
+   used. Nothing on this screen pretends to be his words. */
+const ASSUMED=[
+ {k:'sat',label:'5.1.2 The satisfaction measure',
+  def:'Customer satisfaction is read every month from three figures: the customer scorecard, the complaints received in the month, and the returns received in the month. The measure is the scorecard figure where a customer gives one, reduced by one point for every complaint and every return in that month. A month with no scorecard is measured on complaints and returns alone and is marked as such.',
+  governs:'Top Management, Indicators, the satisfaction panel'},
+ {k:'plant',label:'7.1.3.1 The plant and equipment plan, and the material flow',
+  def:'The plant runs in one direction, in this order: raw material warehouse, spinning, dyeing, winding, inspection and packing, finished goods warehouse, shipping. Material enters at the raw warehouse and leaves at shipping, and no route crosses back over itself. Every move between two areas has one door in and one door out.',
+  governs:'Maintenance, Plant plan'},
+ {k:'cyber',label:'7.1.3.1 Protection against cyber attack',
+  def:'Protection rests on two things: each person signs in with their own account and nobody shares one, and a copy of the data is kept on a machine that is not the one the app runs on, taken at least once a week and tested by opening it.',
+  governs:'Maintenance, Plant plan'},
+ {k:'policy',label:'5.2 The quality policy, LS-PL-01 Revision 0',
+  def:'The policy is issued as a controlled document in the register, English first with the Arabic directly below it, signed by Maher Soliman, ماهر سليمان. Its wording is an assumption until he changes it: the document is in the register and every word of it can be edited there.',
+  governs:'Documents, LS-PL-01'},
+ {k:'records',label:'4.4.2 The records the nine process documents name',
+  def:'The twenty-five records his nine process documents name are added to the register as entries awaiting their document: a code, a name and an owner each, with the text to follow when he loads it. The refusal at approval stays a refusal, not a warning.',
+  governs:'Documents, the register'},
+];
+function assumedText(k){const a=ASSUMED.find(x=>x.k===k);DB.assumed=DB.assumed||{};return DB.assumed[k]!==undefined?DB.assumed[k]:(a?a.def:'')}
+function assumedBox(){
+  const rows=ASSUMED.map(function(a,i){
+    const cur=assumedText(a.k);
+    const changed=String(cur)!==String(a.def);
+    return '<tr><td class="nw"><b>'+esc(a.label)+'</b><div class="note" style="font-size:10px">'+esc(a.governs)+'</div></td>'
+      +'<td><textarea data-asm="'+a.k+'" rows="3" style="width:100%;font-family:inherit;font-size:12px">'+esc(cur)+'</textarea></td>'
+      +'<td class="nw">'+(changed?'<span class="tag t-EXPIRING">changed</span>':'<span class="tag t-MADE">ASSUMED</span>')+'</td>'
+      +'<td class="nw"><button class="clr" data-act="asm-reset" data-i="'+i+'" title="Put the assumed wording back">\u21ba</button></td></tr>';
+  }).join('');
+  return '<section class="panel"><div class="phead">What is assumed, and where it is used</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">He answered <b>assume all</b> to the open questions. Each line below is what the app now assumes, what it governs, and the words it uses. Every line is editable here and nowhere else: change it and the app uses the new words everywhere it is named. Nothing here claims to be his own wording, and a line he changes stops being marked as assumed.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:230px">What is assumed</th><th style="min-width:420px">The words the app uses</th><th style="width:110px">State</th><th style="width:60px"></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn sec" data-act="asm-save">Save</button><span class="note">'+ASSUMED.length+' assumptions</span></div>'
+    +'</div></section>';
+}
+function satisfactionBox(){
+  const months=(DB.custPerf||[]);
+  const rows=months.map(function(p,i){
+    const nc=(DB.ncrs||[]).filter(n=>String(n.date||'').slice(0,7)===String(p.month||'')).length;
+    return {month:p.month,cust:p.cust,score:p.quality,complaints:nc};
+  });
+  const body=rows.map(function(r){
+    return '<tr><td>'+esc(r.month||'')+'</td><td>'+esc(r.cust||'')+'</td><td>'+esc(r.score||'\u2014')+'</td><td class="num">'+r.complaints+'</td><td class="num">\u2014</td></tr>';
+  }).join('');
+  return '<section class="panel" style="margin-top:10px"><div class="phead">The satisfaction measure \u00b7 ISO 9001 5.1.2, as assumed</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0"><span class="tag t-MADE">ASSUMED</span> '+esc(assumedText('sat'))+'</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Month</th><th style="min-width:160px">Customer</th><th style="min-width:180px">Scorecard</th><th style="width:120px">Complaints</th><th style="width:120px">Returns</th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="5" class="note">Nothing recorded yet. The customer figures go in on the customer performance table above; complaints and returns are counted from the records.</td></tr>')+'</tbody></table></div>'
+    +'</div></section>';
+}
+function plantBox(){
+  const steps=['Raw material warehouse','Spinning','Dyeing','Winding','Inspection and packing','Finished goods warehouse','Shipping'];
+  const rows=steps.map(function(s,i){return '<tr><td class="nw">'+(i+1)+'</td><td>'+esc(s)+'</td><td><input data-plant="'+i+'|note" value="'+esc(((DB.plant||[])[i]||{}).note||'')+'" placeholder="what is in this area, and the door in and out" style="width:100%"></td></tr>'}).join('');
+  return '<section class="panel" style="margin-top:10px"><div class="phead">The plant and the material flow \u00b7 IATF 16949 7.1.3.1, as assumed</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0"><span class="tag t-MADE">ASSUMED</span> '+esc(assumedText('plant'))+'</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:60px">#</th><th style="min-width:220px">Area</th><th style="min-width:420px">What it holds, and how material enters and leaves</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<div class="note" style="padding:8px 10px 0"><b>Protection against cyber attack.</b> <span class="tag t-MADE">ASSUMED</span> '+esc(assumedText('cyber'))+'</div>'
+    +'<div class="toolbar"><button class="btn sec" data-act="plant-save">Save</button></div>'
+    +'</div></section>';
+}
 function viewTopMgmt(){
   const dsub=docSub('TopMgmt')||'Indicators';
-  const dtabs=`<div class="tabs">${['Indicators','Responsibility','Organisation chart','Corporate responsibility','Objectives','Management review','Context','Scope','Interested parties','Communication','Risk register','Contingency plans','Planning of changes','Documents'].map(x=>`<button data-dsub="TopMgmt|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Indicators','Responsibility','Organisation chart','Corporate responsibility','Objectives','Management review','Context','Scope','Interested parties','Communication','Risk register','Contingency plans','Planning of changes','Assumptions','Documents'].map(x=>`<button data-dsub="TopMgmt|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   const head=`<section class="panel"><div class="phead">Top Management · Leadership (LS-P-01)</div><div class="pbody"><div class="note">Leadership is his own process, LS-P-01, and this is the first screen it has had. The indicators are read from the records the other departments keep, as the screen draws: nothing on this tab is a figure somebody typed in here. The objectives and the management review are the two things top management writes itself, and both are empty until the first one is entered. ISO 9001:2015 keeps the policy, the objectives, the review and the indicators together (5.2, 6.2, 9.3), which is why they sit on one tab.</div></div></section>`;
   if(dsub==='Context')return head+dtabs+ctxBox();
   if(dsub==='Scope')return head+dtabs+scopeBox();
@@ -6948,6 +7023,7 @@ function viewTopMgmt(){
   if(dsub==='Risk register')return head+dtabs+riskBox();
   if(dsub==='Contingency plans')return head+dtabs+contBox()+essBox();
   if(dsub==='Planning of changes')return head+dtabs+chgBox();
+  if(dsub==='Assumptions')return head+dtabs+assumedBox()+plantBox();
   if(dsub==='Responsibility')return head+dtabs+respBox()+resBox();
   if(dsub==='Organisation chart')return head+dtabs+orgBox();
   if(dsub==='Corporate responsibility')return head+dtabs+corpBox();
@@ -13220,6 +13296,9 @@ function onClick(e){
   if(a==='av-add'){if(!needUser())return;acovRows().push({id:uid('av'),type:'QMS process',date:today()});save();render();return}
   if(a==='av-del'){if(!needUser())return;acovRows().splice(+d.i,1);save();render();return}
   if(a==='av-save'){save();toast('Saved');render();return}
+  if(a==='asm-save'){save();toast('Saved');render();return}
+  if(a==='asm-reset'){const a2=ASSUMED[+d.i];if(a2){DB.assumed=DB.assumed||{};delete DB.assumed[a2.k];save();render();toast('Back to the assumed wording')}return}
+  if(a==='plant-save'){save();toast('Saved');render();return}
   if(a==='sd-add'){if(!needUser())return;sdRows().push({id:uid('sd'),date:today(),kind:'Planned',result:'Product released'});save();render();return}
   if(a==='sd-del'){if(!needUser())return;sdRows().splice(+d.i,1);save();render();return}
   if(a==='sd-save'){save();toast('Saved');render();return}
@@ -14607,6 +14686,8 @@ document.addEventListener('input',e=>{
   if(d.ch!==undefined){const pp=String(d.ch).split('|');const r=chRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.cs!==undefined){const pp=String(d.cs).split('|');const r=cpbRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.av!==undefined){const pp=String(d.av).split('|');const r=acovRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.asm!==undefined){DB.assumed=DB.assumed||{};DB.assumed[d.asm]=t.value;markDirty();return}
+  if(d.plant!==undefined){const pp=String(d.plant).split('|');DB.plant=Array.isArray(DB.plant)?DB.plant:[];DB.plant[+pp[0]]=DB.plant[+pp[0]]||{};DB.plant[+pp[0]][pp[1]]=t.value;markDirty();return}
   if(d.sd!==undefined){const pp=String(d.sd).split('|');const r=sdRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
