@@ -12732,8 +12732,13 @@ function chainInsp(wos){
 }
 function chainRelease(so){
   const bad=deliveryGate(so.lines||[]);
-  if(bad.length)return {state:'open',detail:bad.join('; ')+'.'};
-  return {state:'done',detail:'Nothing holds the delivery: every line has a work order whose inspection is inside the specification.'};
+  if(!bad.length)return {state:'done',detail:'Nothing holds the delivery: every line has a work order whose inspection is inside the specification.'};
+  const insp=bad.filter(function(x){return x.indexOf('specification')>=0||x.indexOf('nothing measured')>=0||x.indexOf('no inspection')>=0}).length;
+  const noWo=bad.length-insp;
+  const parts=[];
+  if(noWo)parts.push(noWo+' line'+(noWo===1?'':'s')+' with no work order behind it');
+  if(insp)parts.push(insp+' line'+(insp===1?'':'s')+' held because the inspection behind it is missing or outside the specification');
+  return {state:'open',detail:'Held: '+parts.join(', and ')+'. The work order behind each line names the reason.'};
 }
 function chainDelivered(so){
   const dvs=(DB.deliveries||[]).filter(function(d){return d.soId===so.id});
