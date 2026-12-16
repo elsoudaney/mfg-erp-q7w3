@@ -8189,7 +8189,7 @@ function yarnsBox(){
   const inf=(!isNew&&cur>=0)?yarnInfo(name,true):null;
   const form=inf?`<div class="h2">${isNew?'New product':esc(name)}</div>
     <div class="form">
-      <div class="fld full"><label>Customer Code *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
+      <div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
       <div class="fld"><label>Count or size</label>${gradeField(inf.grade)}</div>
       <div class="fld"><label>Category</label><input id="y-catview" value="${esc(yarnCategoryOf(name).cat)}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" placeholder="${yarnCategoryOf(name).cat?'':'no category on the Yarns line for this count yet'}" title="Written on the Yarns list, against the count${yarnCategoryOf(name).from==='record'?' \u00b7 this yarn\u2019s count is not on the list yet, so it still shows the category it held':''}"></div>
       <div class="fld full"><label>Registered on</label><input value="${esc(isNew?'not registered: save the product first, then put it on a customer\u2019s product list':(yarnRegisteredOn(name)||'no customer has this product on its list yet'))}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the product list of each customer, in Sales"></div>
