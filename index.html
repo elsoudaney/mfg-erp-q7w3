@@ -13185,9 +13185,9 @@ ${kind==='customers'?`<div class="h2">The products this customer orders</div>
       +'<td><input data-cp="count|'+i+'" value="'+esc(p.count||'')+'" style="width:100%"></td>'
       +'<td><input data-cp="colour|'+i+'" value="'+esc(p.colour||'')+'" style="width:100%"></td>'
       +'<td><select data-cp="yarn|'+i+'"><option value=""></option>'+(DB.productTypes||[]).map(function(y){return '<option value="'+esc(y)+'"'+(String(p.yarn||'')===y?' selected':'')+'>'+esc(y)+'</option>'}).join('')+'</select></td>'
-      +'<td><button class="clr" data-act="cp-del" data-i="'+i+'" title="Remove this product">\u2715</button></td></tr>'}).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No product registered for this customer yet</td></tr>'}
+      +'<td><button class="clr" onclick="cpDelRow('+i+')" title="Remove this product">\u2715</button></td></tr>'}).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No product registered for this customer yet</td></tr>'}
   </tbody></table></div>
-  <div class="mini" style="margin-top:6px"><button class="btn sec" data-act="cp-add">+ Add a product</button></div>`:''}<div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
+  <div class="mini" style="margin-top:6px"><button class="btn sec" onclick="cpAddRow()">+ Add a product</button></div>`:''}<div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
 /* ---------- Backup & restore ---------- */
@@ -14570,6 +14570,19 @@ function cpCollect(){
     out[i][f]=el.value.trim();
   });
   return out.filter(function(x){return x&&(x.code||x.yarn||x.material)});
+}
+/* The customer's product rows are added and removed on the form itself. */
+function cpAddRow(){
+  const c=ui.draft&&ui.draft.customers;if(!c)return;
+  c.products=cpCollect();
+  c.products.push({code:'',material:'',count:'',colour:'',yarn:''});
+  render();
+}
+function cpDelRow(i){
+  const c=ui.draft&&ui.draft.customers;if(!c)return;
+  c.products=cpCollect();
+  c.products.splice(Number(i||0),1);
+  render();
 }
 function DP(){
   if(['Stock','Products'].includes(ui.tab))return ui.draft.stock;
@@ -15990,8 +16003,6 @@ function onClick(e){
     if(!it)return;
     it.supplier='';save();render();toast(it.name+' is no longer linked to this supplier')}
   else if(a==='party-new'){const k=ui.tab.toLowerCase();ui.sel[k]='new';ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:'',notes:''};render()}
-  else if(a==='cp-add'){const c=ui.draft.customers;if(!c)return;c.products=cpCollect();c.products.push({code:'',material:'',count:'',colour:'',yarn:''});render();return}
-  else if(a==='cp-del'){const c=ui.draft.customers;if(!c)return;c.products=cpCollect();c.products.splice(Number(d.i||0),1);render();return}
   else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
     if(k==='customers')p.products=cpCollect();
     if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
