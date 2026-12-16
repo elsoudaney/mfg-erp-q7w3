@@ -8314,7 +8314,19 @@ function yarnsBox(){
       <div class="fld"><label>Colour</label><select id="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),picked.colour)}).join('')}</select></div>
       <div class="fld"><label>Our local code</label><input id="pre-local" value="${esc(picked.local)}"></div>
     </div>
-    <div class="btns"><button class="btn" data-act="prod-save">Save</button><button class="btn del" data-act="prod-del">Delete</button></div>`:'';
+    <div class="btns"><button class="btn" data-act="prod-save">Save</button><button class="btn del" data-act="prod-del">Delete</button></div>
+    <div class="h2" style="margin-top:14px">Copy from another product</div>
+    <div class="note">Brings another product's bill of materials, route and specifications onto this one. The products on the same yarn are offered first, because twenty colours of one yarn are usually made the same way.</div>
+    <div class="mini" style="margin-top:6px"><select id="copy-from"><option value="">\u2014 choose a product \u2014</option>${(()=>{
+      const others=productReg().filter(function(x){return x.id!==picked.id});
+      const same=others.filter(function(x){return rkey(x.yarn)===rkey(picked.yarn)});
+      const rest=others.filter(function(x){return rkey(x.yarn)!==rkey(picked.yarn)});
+      const lab=function(x){const c=byId(DB.customers,x.customer);return esc((c?c.name:'')+' \u00b7 '+yarnLabel(x.yarn)+' \u00b7 '+colourLabel(x.colour))};
+      return same.map(function(x){return '<option value="'+esc(x.id)+'">'+lab(x)+' \u2014 same yarn</option>'}).join('')
+        +rest.map(function(x){return '<option value="'+esc(x.id)+'">'+lab(x)+'</option>'}).join('');
+    })()}</select>
+    <button class="btn sec" data-act="prod-copy-preview">Show what will be copied</button></div>
+    <div id="copy-preview"></div>`:'';
   const five=isNew?fiveNew:fiveEdit;
   const unreg=productsUnregistered();
   return panel('Products',`<div class="pbody tight">
@@ -16175,6 +16187,35 @@ function onClick(e){
     const saved=(productReg().filter(function(p){return p.customer===rec.customer&&rkey(p.yarn)===rkey(rec.yarn)&&rkey(p.colour)===rkey(rec.colour)})[0]||{}).id;
     ui.pdupOk=false;ui.pnew=false;ui.sel.preg=saved;
     save();render();toast('Saved '+rec.code)}
+  else if(a==='prod-copy-preview'){
+    const sel=$('#copy-from');const src=sel?productReg().filter(function(x){return x.id===sel.value})[0]:null;
+    const box=$('#copy-preview');
+    if(!src){if(box)box.innerHTML='<div class="note">Choose the product to copy from first.</div>';return}
+    const si=yarnInfo(src.yarn,false)||{};
+    const tb=Array.isArray(si.bom)?si.bom.length:0, rt=Array.isArray(si.routing)?si.routing.length:0, sp=Array.isArray(si.specRows)?si.specRows.length:0;
+    if(box)box.innerHTML='<div class="note" style="padding:8px 10px;border:1px solid #8fb0cf;border-radius:6px">'
+      +'From <b>'+esc((byId(DB.customers,src.customer)||{}).name||'')+' \u00b7 '+esc(yarnLabel(src.yarn))+' \u00b7 '+esc(colourLabel(src.colour))+'</b>: '
+      +'<b>'+tb+'</b> bill of materials line'+(tb===1?'':'s')+', <b>'+rt+'</b> route step'+(rt===1?'':'s')+', <b>'+sp+'</b> specification row'+(sp===1?'':'s')+'. '
+      +'<button class="btn" style="margin-left:8px" data-act="prod-copy-do" data-src="'+esc(src.id)+'">Copy them onto this product</button></div>';
+    return}
+  else if(a==='prod-copy-do'){
+    const srcId=(e.target&&e.target.closest?e.target.closest('[data-src]'):null);
+    const id=srcId?srcId.getAttribute('data-src'):'';
+    const src=productReg().filter(function(x){return x.id===id})[0];
+    const cur=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
+    if(!src||!cur){toast('Choose the product to copy from first');return}
+    const si=yarnInfo(src.yarn,false)||{}, ti=yarnInfo(cur.yarn,true);
+    const tb=(si.bom||[]).length, rt=(si.routing||[]).length, sp=(si.specRows||[]).length;
+    if(!tb&&!rt&&!sp){toast('That product has nothing to copy yet');return}
+    ask('Copy onto '+yarnLabel(cur.yarn)+'?',
+      'The bill of materials ('+tb+' line'+(tb===1?'':'s')+'), the route ('+rt+' step'+(rt===1?'':'s')+') and the specifications ('+sp+' row'+(sp===1?'':'s')+') of '+yarnLabel(src.yarn)+' replace what this product holds now.',
+      'Copy them',function(){
+        ti.bom=JSON.parse(JSON.stringify(si.bom||[]));
+        ti.routing=JSON.parse(JSON.stringify(si.routing||[]));
+        ti.specRows=JSON.parse(JSON.stringify(si.specRows||[]));
+        save();render();toast('Copied '+tb+' line'+(tb===1?'':'s')+', '+rt+' step'+(rt===1?'':'s')+', '+sp+' spec row'+(sp===1?'':'s'));
+      },{cancel:'Leave it as it is'});
+    return}
   else if(a==='prod-del'){
     const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
     if(!p){toast('Pick the product first');return}
