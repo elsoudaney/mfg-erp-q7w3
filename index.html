@@ -8249,7 +8249,7 @@ function yarnsBox(){
                  return '<span class="tag '+(x.ok?'t-OK':'t-SHORT')+'" title="'+esc(x.what)+'">'+esc(x.short)+'</span>'}).join(' ')+
                  (r.missing?' <span class="note" style="font-size:10px">'+r.missing+' missing</span>':'')}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
-  const inf=((cur>=0||isNew)&&name)?yarnInfo(name,true):null;
+  const inf=(((picked&&picked.yarn)||(isNew&&ui.pnewYarn))&&name)?yarnInfo(name,true):null;
   const form=inf?`<div class="h2">Yarn record \u00b7 ${esc(yarnLabel(name)||name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
@@ -8810,7 +8810,7 @@ function viewProducts(){
   /* The product table. The record behind a row is the yarn, which is where the
      customer specification, the bill of materials and the route live; the stock
      line the warehouse holds and Sales ships is a stock item, on Warehouse, Items. */
-  const yrec=(ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
+  const yrec=((ui.sel.preg&&!ui.pnew)&&ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
   return head+dtabs+yarnsBox()+(yrec?productRecord(yrec):'');
 }
 /* ================= The dye recipe belongs to the colour =================
@@ -12605,7 +12605,7 @@ function undoBar(msg,snap){
   el.classList.add('on');
   clearTimeout(undoBar.t);
   const hide=()=>{el.classList.remove('on');el.innerHTML=''};
-  undoBar.t=setTimeout(hide,9000);
+  undoBar.t=setTimeout(hide,5000);
   el.querySelector('[data-undo]').addEventListener('click',()=>{if(restoreSnap(snap)){hide();toast('Put back')}});
 }
 
@@ -16168,7 +16168,11 @@ function onClick(e){
     if(!p){toast('Pick the product first');return}
     const snap=snapDB();
     ask('Remove this product?','The registration goes: '+((byId(DB.customers,p.customer)||{}).name||'this customer')+' no longer has '+p.yarn+' in '+(p.colour||'no colour')+' under '+(p.code||'that code')+'. The yarn record and its bill of materials stay.', 'Remove it',function(){
-      DB.productReg=productReg().filter(function(x){return x.id!==p.id});ui.sel.preg=null;save();render();undoBar('Product removed',snap);
+      DB.productReg=productReg().filter(function(x){return x.id!==p.id});
+      /* Nothing stays open behind a delete: the row is gone, so the yarn record
+         and its process route close with it and the table is what he sees. */
+      ui.sel.preg=null;ui.ysel=undefined;ui.ynew=false;ui.pnew=false;
+      save();render();undoBar('Product removed',snap);
     },{cancel:'Keep it'})}
   else if(a==='yarn-new'){ui.ynew=true;ui.ysel=undefined;render()}
   else if(a==='yarn-save'){
