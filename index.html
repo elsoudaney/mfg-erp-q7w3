@@ -12805,13 +12805,16 @@ function poMapBox(codes){
 }
 function poForm(po){
   const c=poCustomer(po);
+  /* Everything the app already knows about this customer, so the PO screen asks
+     for none of it again. */
+  const cf=c?poCustFields(c):{code:'',addr:'',contact:'',place:''};
   const lines=(po.lines||[]).map(function(l,i){
     const m=poMapped(l.code);
-    return '<tr><td><input data-pof="code|'+i+'" value="'+esc(l.code||'')+'" style="width:150px"></td>'
+    return '<tr><td><input data-pof="code|'+i+'" value="'+esc(l.code||'')+'" style="width:150px" onchange="poFillLine('+i+')"></td>'
       +'<td><input data-pof="desc|'+i+'" value="'+esc(l.desc||'')+'" style="width:100%"></td>'
       +'<td><input data-pof="qty|'+i+'" value="'+esc(l.qty||'')+'" style="width:90px;text-align:right"></td>'
       +'<td><input data-pof="unit|'+i+'" value="'+esc(l.unit||'')+'" style="width:56px"></td>'
-      +'<td><input data-pof="price|'+i+'" value="'+esc(l.price||'')+'" style="width:96px;text-align:right"></td>'
+      +'<td><input data-pof="price|'+i+'" value="'+esc(l.price||'')+'" style="width:96px;text-align:right"><div class="subdate" id="polast'+i+'">'+esc(poLastNote(l.code))+'</div></td>'
       +'<td><input data-pof="delivDate|'+i+'" type="date" value="'+esc(l.delivDate||'')+'" style="width:140px"></td>'
       +'<td class="num" style="text-align:right">'+esc(num(num(l.qty)*num(l.price)).toLocaleString('en-US',{maximumFractionDigits:2}))+'</td>'
       +'<td>'+(m?'<span class="tag t-OK">'+(m.kind==='yarn'?'yarn '+esc(m.yarn):'item '+esc(m.item.code))+'</span>':'<span class="tag t-SHORT">not mapped</span>')+'</td></tr>';
@@ -12825,17 +12828,27 @@ function poForm(po){
     <div class="form">
       <div class="fld"><label>PO number</label><input id="po-num" value="${esc(po.num||'')}"></div>
       <div class="fld"><label>PO date</label><input id="po-date" type="date" value="${esc(po.date||today())}"></div>
-      <div class="fld"><label>Customer</label><select id="po-cust">${(DB.customers||[]).map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===po.customer?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')}</select></div>
-      <div class="fld"><label>Customer code</label><input id="po-ccode" value="${esc(po.customerCode||'')}"></div>
-      <div class="fld"><label>Customer address</label><input id="po-caddr" value="${esc(po.customerAddr||'')}"></div>
-      <div class="fld"><label>Contact, email, phone / fax</label><input id="po-ccont" value="${esc(po.customerContact||'')}"></div>
+      <div class="fld"><label>Customer</label><div class="withadd"><select id="po-cust" onchange="poFillCustomer()">${(DB.customers||[]).map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===po.customer?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')}</select><button class="btn sec" data-act="po-cust-new" title="Add a customer who is not in the register yet">+ New</button></div></div>
+      <div class="fld"><label>Customer code</label><input id="po-ccode" value="${esc(po.customerCode||cf.code||'')}"></div>
+      <div class="fld"><label>Customer address</label><input id="po-caddr" value="${esc(po.customerAddr||cf.addr||'')}"></div>
+      <div class="fld"><label>Contact, email, phone / fax</label><input id="po-ccont" value="${esc(po.customerContact||cf.contact||'')}"></div>
       <div class="fld"><label>Vendor quote number</label><input id="po-quote" value="${esc(po.quote||'')}"></div>
       <div class="fld"><label>Sent via</label><input id="po-via" value="${esc(po.sentVia||'')}"></div>
       <div class="fld"><label>Forwarder</label><input id="po-fwd" value="${esc(po.forwarder||'')}"></div>
-      <div class="fld"><label>Place of delivery</label><input id="po-place" value="${esc(po.place||'')}"></div>
+      <div class="fld"><label>Place of delivery</label><input id="po-place" value="${esc(po.place||cf.place||'')}"></div>
       <div class="fld"><label>Delivery terms</label><input id="po-terms" value="${esc(po.terms||'')}"></div>
       <div class="fld"><label>Total in words</label><input id="po-words" value="${esc(po.words||'')}" placeholder="worked out from the total"></div>
     </div>
+    ${ui.poNewCust?`<div class="phead" style="margin-top:10px">New customer, added to the register</div><div class="form">
+      <div class="fld"><label>Name *</label><input id="ponc-name"></div>
+      <div class="fld"><label>Code</label><input id="ponc-code"></div>
+      <div class="fld"><label>Contact</label><input id="ponc-contact"></div>
+      <div class="fld"><label>Email</label><input id="ponc-email"></div>
+      <div class="fld"><label>Phone</label><input id="ponc-phone"></div>
+      <div class="fld"><label>Fax</label><input id="ponc-fax"></div>
+      <div class="fld full"><label>Address</label><input id="ponc-addr"></div>
+      <div class="fld full"><label>Place of delivery</label><input id="ponc-place"></div>
+    </div><div class="btns"><button class="btn" data-act="po-cust-add">Add and use this customer</button><button class="btn sec" data-act="po-cust-cancel">Cancel</button></div>`:''}
     <div class="phead" style="margin-top:10px">Lines</div>
     <div class="scroll"><table class="reftbl"><thead><tr><th style="width:160px">Customer item code</th><th>Description</th><th style="width:90px">Qty</th><th style="width:56px">Unit</th><th style="width:96px">Unit price</th><th style="width:140px">Delivery date</th><th style="width:110px;text-align:right">Item value</th><th style="width:150px">Mapped to</th></tr></thead>
       <tbody>${lines||'<tr><td colspan="8" style="text-align:center;padding:8px">No line yet. Press + Add line.</td></tr>'}</tbody></table></div>
@@ -12853,6 +12866,62 @@ function poForm(po){
       <button class="btn sec" data-act="po-back">Back to the list</button>
     </div>
   </div>`);
+}
+/* What the app already knows about a customer, in the shape his paper asks for:
+   code, address, contact with email and phone, and the place of delivery. Fax
+   rides on the same line as the phone because his papers carry one line. */
+function poCustFields(c){
+  if(!c)return {code:'',addr:'',contact:'',place:''};
+  const tel=[c.phone,c.fax].filter(Boolean).join(' / ');
+  return {code:c.code||'',
+    addr:[c.address,c.city].filter(Boolean).join(', '),
+    contact:[c.contact,c.email,tel].filter(Boolean).join(' · '),
+    place:c.place||c.address||''};
+}
+/* Picking a customer fills the four fields from the record and keeps the pick,
+   so the same name is never typed twice and never spelled two ways. */
+function poFillCustomer(){
+  const sel=document.getElementById('po-cust');if(!sel)return;
+  const c=(DB.customers||[]).find(function(x){return x.id===sel.value});
+  const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});
+  if(c){
+    const f=poCustFields(c);
+    const put=function(id,v){const e=document.getElementById(id);if(e)e.value=v||''};
+    put('po-ccode',f.code);put('po-caddr',f.addr);put('po-ccont',f.contact);put('po-place',f.place);
+    if(po)po.customer=c.id;
+  }
+  if(po){poReadForm(po);save();render()}
+}
+/* The last time this customer item code appeared on one of his POs: that is where
+   the description, the unit and the price come from, and its date is shown so he
+   can see how old the price is before he sends it on. */
+function poLastUse(code){
+  const key=poMapKey(code);if(!key)return null;
+  let best=null;
+  (DB.customerPOs||[]).forEach(function(p){
+    (p.lines||[]).forEach(function(l){
+      if(poMapKey(l.code)!==key)return;
+      const d=String(p.date||'');
+      if(!best||d>=String(best.date||''))best={date:d,desc:l.desc||'',unit:l.unit||'',price:l.price,num:p.num||'',id:p.id};
+    });
+  });
+  return best;
+}
+function poLastNote(code){
+  const u=poLastUse(code);
+  if(!u)return '';
+  const when=u.date?' · '+fmtD(u.date):'';
+  return 'last on PO '+(u.num||'this one')+when;
+}
+function poFillLine(i){
+  const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;
+  const codeEl=document.querySelector('[data-pof="code|'+i+'"]');if(!codeEl)return;
+  const u=poLastUse(codeEl.value.trim());
+  if(u){
+    const put=function(k,v){const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');if(e&&v!==undefined&&v!==null&&String(v)!=='')e.value=v};
+    put('desc',u.desc);put('unit',u.unit);put('price',u.price);
+  }
+  poReadForm(po);save();render();
 }
 function poReadForm(po){
   const g=function(id){const e=document.getElementById(id);return e?e.value:''};
@@ -12950,7 +13019,7 @@ function viewParty(kind){
   ]:[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
   const left=panel(one+'s',`<div class="pbody tight">${table(id,cols,DB[kind])}<div class="toolbar"><button class="btn" data-act="party-new">+ New ${one}</button><span class="note">${DB[kind].length} ${kind}</span></div></div>`);
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
-  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Payment terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
+  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Code','code',cur.code)}${fld('Fax','fax',cur.fax)}${fld('Place of delivery','place',cur.place,{full:1})}${fld('Payment terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
 /* ---------- Backup & restore ---------- */
@@ -14848,6 +14917,17 @@ function onClick(e){
   if(a==='wb-import'){const f=$('#clausewbfile');if(f)f.click();return}
   if(a==='wb-template'){downloadClauseTemplate();return}
   if(a==='po-new'){const po={id:uid('po'),num:'',date:today(),customer:(DB.customers||[])[0]?DB.customers[0].id:'',lines:[{code:'',desc:'',qty:'',unit:'M',price:'',delivDate:''}],notes:'',atts:[],terms:'',words:''};(DB.customerPOs=DB.customerPOs||[]).push(po);ui.poOpen=po.id;render();return}
+  if(a==='po-cust-new'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);save()}ui.poNewCust=true;render();return}
+  if(a==='po-cust-cancel'){ui.poNewCust=false;render();return}
+  if(a==='po-cust-add'){
+    const g=function(id){const e=document.getElementById(id);return e?e.value.trim():''};
+    const nm=g('ponc-name');
+    if(!nm){toast('The customer needs a name');return}
+    const c={id:uid('c'),name:nm,code:g('ponc-code'),contact:g('ponc-contact'),email:g('ponc-email'),phone:g('ponc-phone'),fax:g('ponc-fax'),address:g('ponc-addr'),place:g('ponc-place'),terms:'',notes:''};
+    DB.customers.push(c);
+    const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});
+    if(po)po.customer=c.id;
+    ui.poNewCust=false;save();render();toast('Customer added to the register');return}
   if(a==='po-back'){ui.poOpen=null;render();return}
   if(a==='po-addline'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.lines.push({code:'',desc:'',qty:'',unit:'M',price:'',delivDate:''});save();render()}return}
   if(a==='po-att'){const f=document.getElementById('po-file');if(f)f.click();return}
