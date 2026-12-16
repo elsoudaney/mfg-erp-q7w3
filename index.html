@@ -7963,6 +7963,51 @@ function productsUnregistered(){
   });
   return missing;
 }
+/* ---------- The yarn catalogue: what is on hand ----------
+   The types of thread he has and the counts and sizes they come in, kept as their
+   own list. The product table is what is made for a customer; this is the shelf
+   behind it. Both columns offer what is already in the list, so a second count of
+   a type already there is one pick rather than a line typed from the start. */
+function yarnCatRows(){DB.yarnCat=Array.isArray(DB.yarnCat)?DB.yarnCat:[];return DB.yarnCat}
+function yarnCatBox(){
+  const rows=yarnCatRows();
+  const types=[],counts=[];
+  rows.forEach(function(r){
+    const t=String(r.type||'').trim(),c=String(r.count||'').trim();
+    if(t&&types.indexOf(t)<0)types.push(t);
+    if(c&&counts.indexOf(c)<0)counts.push(c);
+  });
+  /* A count is worth having on the shelf only if a yarn record carries it, so the
+     table says how many yarns in the product table already use it. */
+  const onRecords=function(c){
+    const k=rkey(String(c||'').trim());
+    if(!k)return null;
+    return (DB.productTypes||[]).filter(function(n){
+      const inf=yarnInfo(n,false)||{};
+      return rkey(String(inf.grade||''))===k||rkey(String(n||''))===k;
+    }).length;
+  };
+  const list=`<datalist id="ycType">${types.map(function(t){return '<option value="'+esc(t)+'">'}).join('')}</datalist>`
+    +`<datalist id="ycCount">${counts.map(function(c){return '<option value="'+esc(c)+'">'}).join('')}</datalist>`;
+  const body=rows.map(function(r,i){
+    const n=onRecords(r.count);
+    return '<tr>'
+      +'<td><input data-yc="'+i+'|type" list="ycType" value="'+esc(r.type||'')+'" placeholder="Polyester, cotton, nylon"></td>'
+      +'<td><input data-yc="'+i+'|count" list="ycCount" value="'+esc(r.count||'')+'" placeholder="150D/48F, Ne 30/1"></td>'
+      +'<td><input data-yc="'+i+'|notes" value="'+esc(r.notes||'')+'" placeholder="anything worth knowing: the finish, where it is kept"></td>'
+      +'<td class="num">'+(n===null?'\u2014':String(n))+'</td>'
+      +'<td><button class="clr" data-act="yc-del" data-i="'+i+'" title="Remove this line">&#10005;</button></td></tr>';
+  }).join('');
+  return list+`<div class="kpis" style="margin-bottom:8px">
+      <div class="kpi"><b>${rows.length}</b><span>${rows.length===1?'Yarn on hand':'Yarns on hand'}</span></div>
+      <div class="kpi"><b>${types.length}</b><span>${types.length===1?'Type':'Types'}</span></div>
+      <div class="kpi"><b>${counts.length}</b><span>${counts.length===1?'Count or size':'Counts and sizes'}</span></div></div>
+    <section class="panel"><div class="phead">Yarns available \u00b7 the types and counts on hand</div><div class="pbody tight">
+      <div class="note" style="padding:8px 10px 0">The types of thread he has, and the counts and sizes they come in. The product table is what is made for a customer; this is the shelf behind it. Both columns offer what is already on the list, so a second count of a type already there is one pick. The last column counts the yarn records in the product table that already carry the same count.</div>
+      <div class="scroll"><table class="regtab"><thead><tr><th style="min-width:200px">Type</th><th style="min-width:180px">Count or size</th><th style="min-width:320px">Notes</th><th style="width:150px" title="How many yarn records in the product table already carry this count">Yarn records on it</th><th></th></tr></thead><tbody>${body||'<tr><td colspan="5" class="note">Nothing on the list yet. Press + Add a yarn and write the first type and count.</td></tr>'}</tbody></table></div>
+      <div class="toolbar"><button class="btn" data-act="yc-add">+ Add a yarn</button><button class="btn sec" data-act="yc-save">Save</button><span class="note">${rows.length} line${rows.length===1?'':'s'}</span></div>
+    </div></section>`;
+}
 function yarnsBox(){
   const list=DB.productTypes||[];
   const isNew=!!ui.ynew;
@@ -8506,9 +8551,8 @@ function pdBox(){
 function viewProducts(){
   /* One product table now. The yarns list and the products list were the same
      subject, so they are one table and the old tab name reads as the new one. */
-  let dsub=docSub('Products')||'Products';
-  if(dsub==='Yarns')dsub='Products';
-  const dtabs=`<div class="tabs">${['Products','Colours & recipes','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dsub=docSub('Products')||'Products';
+  const dtabs=`<div class="tabs">${['Products','Yarns','Colours & recipes','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   /* The tab is Products. The process it runs sits inside it: Process Design and
      Improvement, PD-P-01, which is what his own process list calls this work. */
   const head='';
@@ -8518,6 +8562,9 @@ function viewProducts(){
   /* A colour and the dye recipe that makes it are one record, so they are one
      tab. The products that carry the colour are listed inside that record. */
   if(dsub==='Colours & recipes')return head+dtabs+coloursBox();
+  /* The shelf: the types and counts of thread he has, apart from the product
+     records that say what is made for a customer. */
+  if(dsub==='Yarns')return head+dtabs+yarnCatBox();
   /* The product table. The record behind a row is the yarn, which is where the
      customer specification, the bill of materials and the route live; the stock
      line the warehouse holds and Sales ships is a stock item, on Warehouse, Items. */
@@ -15257,6 +15304,9 @@ function onClick(e){
     if(!confirm('Put the proposed likelihood, consequence and band wording back?'))return;
     DB.riskScales=null;riskScales();save();render();toast('Proposed wording restored');return}
   if(a==='cx-add'){ctxRows().push({issue:'',type:'external',status:'open',raised:today()});render();return}
+  if(a==='yc-add'){yarnCatRows().push({type:'',count:'',notes:''});render();return}
+  if(a==='yc-del'){yarnCatRows().splice(+d.i,1);save();render();return}
+  if(a==='yc-save'){save();toast('The yarn list is saved');render();return}
   if(a==='cx-del'){ctxRows().splice(+d.i,1);render();return}
   if(a==='cx-save'){save();toast('Context list saved');return}
   if(a==='cp-add'){prtRows().push({name:'',kind:'customer',freq:'yearly'});render();return}
@@ -16327,6 +16377,10 @@ document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
   if(d.docf!==undefined){if(ui.docDraft){ui.docDraft[d.docf]=(d.docf==='productRelated')?(t.value===''?undefined:(t.value==='yes')):t.value}return}
   if(d.docv!==undefined){if(ui.docDraft){const r=docDraftRev(ui.docDraft);if(r)r[d.docv]=t.value}return}
+  if(d.yc!==undefined){
+    const parts=String(d.yc).split('|');const i=+parts[0],k=parts[1];
+    const rr=yarnCatRows();if(!rr[i])return;
+    rr[i][k]=t.value;return}
   if(d.cmr!==undefined){
     const parts=String(d.cmr).split('|');const i=+parts[0],k=parts[1];
     const rr=commRows();if(!rr[i])return;
