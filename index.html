@@ -130,7 +130,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .doc table.stepstbl .clr{width:20px;height:20px;padding:0;font-size:10px;line-height:1}
 .doc table.stepstbl td.acts{white-space:nowrap}
 
-.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpis.one-row,.kpis6.one-row{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow-x:auto;overflow-y:hidden}
+.kpis.one-row .kpi,.kpis6.one-row .kpi{min-width:0}
+.kpis.one-row .kpi span,.kpis6.one-row .kpi span{white-space:normal;overflow-wrap:anywhere}
 .kpi{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
 .kpi b{display:block;font-size:17px;color:#fff}.kpi span{font-size:10px;color:var(--acc-t);font-weight:800;text-transform:uppercase}
 .h2{color:var(--acc-t);font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--acc-d);padding-bottom:4px}
@@ -13423,6 +13426,7 @@ function render(){
   $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co"><img class="brand" src="${LOGO}" alt="GLOBE"><span>${esc(DB.settings.company)}</span></div><div class="title">${esc(DB.settings.headerText===undefined||DB.settings.headerText===null?'Manufacturing ERP':DB.settings.headerText)}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif?notifBox():''}${v}</main></div>`;
   fitTitle();
   try{foldPanelNotes()}catch(e){}
+  try{fitKpiRows()}catch(e){}
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
 }
@@ -13615,6 +13619,30 @@ function isExplanation(txt){
   if(/^(green|amber|red|balance)\s*=/i.test(txt))return false;
   if(txt.indexOf('·')>=0&&txt.length<120)return false;
   return true;
+}
+/* ---------- The counter strip, one row ----------
+   The cards always sit on one line: the number of cards decides the number of
+   equal columns, so they fill the width and never drop one alone onto a second
+   line. When the count grows the cards shrink and their labels wrap inside the
+   card. Only when the strip genuinely cannot fit does it scroll sideways, and
+   never wraps. */
+function fitKpiRows(){
+  const boxes=document.querySelectorAll('.kpis,.kpis6');
+  for(let i=0;i<boxes.length;i++){
+    const box=boxes[i];
+    const n=box.children.length;
+    if(!n)continue;
+    box.classList.add('one-row');
+    box.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';
+    box.style.gridAutoFlow='column';
+    box.style.gridAutoColumns='minmax(0,1fr)';
+    const b=box.querySelector('.kpi b');
+    if(b){
+      const fs=n>=8?12:(n>=6?13:(n>=5?14:0));
+      box.querySelectorAll('.kpi b').forEach(function(x){x.style.fontSize=fs?fs+'px':''});
+    }
+    box.style.overflowX=(box.scrollWidth>box.clientWidth+1)?'auto':'hidden';
+  }
 }
 function foldPanelNotes(){
   /* A popover left on the window by a screen that has since been redrawn is
