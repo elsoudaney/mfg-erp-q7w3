@@ -7949,6 +7949,28 @@ function yarnReady(name){
           {what:'Customer specification',short:'Spec',ok:hasSpec},
           {what:'Control plan',short:'Plan',ok:hasCp}];
 }
+/* ===== The product register =====
+   A product is registered once, on the product record: the customer, his code
+   for it, the yarn, the colour and our own local code. The customer's list is
+   read from here, so the same registration is never typed in two places. */
+function productReg(){if(!Array.isArray(DB.productReg))DB.productReg=[];return DB.productReg}
+function productRegOfCustomer(cid){return productReg().filter(function(p){return p.customer===cid})}
+function migrateProductReg(){
+  let changed=false;
+  productReg();
+  (DB.customers||[]).forEach(function(c){
+    (c.products||[]).forEach(function(p){
+      if(!p)return;
+      const any=[p.code,p.yarn,p.local].some(function(v){return String(v||'').trim()});
+      if(!any)return;
+      const dup=DB.productReg.some(function(q){return q.customer===c.id&&rkey(q.code)===rkey(p.code)&&rkey(q.yarn)===rkey(p.yarn)&&rkey(q.colour)===rkey(p.colour)});
+      if(!dup){DB.productReg.push({id:uid('pr'),customer:c.id,code:String(p.code||''),yarn:String(p.yarn||''),colour:String(p.colour||''),local:String(p.local||''),moved:1});changed=true}
+    });
+    if((c.products||[]).length){c.productsLegacy=(c.productsLegacy||[]).concat(c.products);c.products=[];changed=true}
+  });
+  if(changed)save();
+  return changed;
+}
 /* What each product registered on a customer took this year, counted from the
    delivery notes that actually went out, matched on the yarn and the colour.
    Every value is read from a record: nothing is typed here and nothing is copied
@@ -7956,14 +7978,15 @@ function yarnReady(name){
 function registeredProductTotals(){
   const y=String(new Date().getFullYear());
   const out=[];
-  (DB.customers||[]).forEach(function(c){
-    (c.products||[]).forEach(function(p){
+  productReg().forEach(function(p){
+    {
+      const c=byId(DB.customers,p.customer)||{name:''};
       let qty=0;const ord={};
       (DB.deliveries||[]).forEach(function(d){
         if(String(d.date||'').slice(0,4)!==y)return;
         const so=d.soId?byId(DB.orders,d.soId):null;
         const dc=d.customer||(so?so.customer:'');
-        if(dc!==c.id)return;
+        if(dc!==p.customer)return;
         (d.lines||[]).forEach(function(l){
           const yc=lineYC(l);
           if(p.yarn&&rkey(yc.y)!==rkey(p.yarn))return;
@@ -7971,8 +7994,8 @@ function registeredProductTotals(){
           qty+=num(l.qty);ord[d.num||d.id]=1;
         });
       });
-      out.push({customer:c,code:p.code||'',colour:p.colour||'',yarn:p.yarn||'',qty:qty,ord:ord});
-    });
+      out.push({id:p.id,customer:c,code:p.code||'',colour:p.colour||'',yarn:p.yarn||'',qty:qty,ord:ord});
+    }
   });
   return out;
 }
@@ -7982,7 +8005,7 @@ function registeredProductTotals(){
 function productsUnregistered(){
   const y=String(new Date().getFullYear());
   const reg={};
-  (DB.customers||[]).forEach(function(c){if((c.products||[]).length)reg[c.id]=1});
+  productReg().forEach(function(p){reg[p.customer]=1});
   const missing=[];
   (DB.deliveries||[]).forEach(function(d){
     if(String(d.date||'').slice(0,4)!==y)return;
@@ -8031,7 +8054,7 @@ function yarnRegisteredOn(name){
   const out=[];
   if(!String(name||'').trim())return '';
   (DB.customers||[]).forEach(function(c){
-    (c.products||[]).forEach(function(p){if(rkey(p.yarn)===rkey(name)&&out.indexOf(c.name)<0)out.push(c.name)});
+    productReg().forEach(function(p){const cc=byId(DB.customers,p.customer);if(rkey(p.yarn)===rkey(name)&&cc&&out.indexOf(cc.name)<0)out.push(cc.name)});
   });
   return out.join(', ');
 }
@@ -8121,7 +8144,12 @@ function yarnCatBox(){
 }
 function yarnsBox(){
   const list=DB.productTypes||[];
-  const isNew=!!ui.ynew;
+  /* The row he picks is a product registration. Its yarn decides which yarn
+     record opens under it, so the technical record is still one press away. */
+  const reg=productReg();
+  const picked=ui.sel.preg?reg.filter(function(p){return p.id===ui.sel.preg})[0]:null;
+  if(picked&&picked.yarn){const i=list.findIndex(function(n){return rkey(n)===rkey(picked.yarn)});if(i>=0)ui.ysel=i}
+  const isNew=!!ui.pnew;
   /* Nothing opens until he presses a row or + New Yarn: the list keeps the
      whole width and no form sits under it showing a yarn he did not pick. */
   const cur=(!isNew&&ui.ysel!==undefined&&list[ui.ysel]!==undefined)?ui.ysel:-1;
@@ -8132,18 +8160,13 @@ function yarnsBox(){
      the customer's own code on it. A yarn with nothing registered on a customer
      keeps its row, so the yarn list is not lost in the merge. */
   const tot=registeredProductTotals();
-  const rows=[];
-  list.forEach(function(n,i){
-    const inf=yarnInfo(n,false)||{};
-    const ready=yarnReady(n);
-    const base={id:String(i),name:n,material:cpYarnMaterial(n)||'',count:String(inf.grade||''),
+  const rows=reg.map(function(p){
+    const t=tot.filter(function(x){return x.id===p.id})[0]||{qty:0,ord:{}};
+    const ready=yarnReady(p.yarn);
+    const c=byId(DB.customers,p.customer);
+    return {id:p.id,customer:c?c.name:'',yarn:p.yarn||'',material:cpYarnMaterial(p.yarn)||'',
+      colour:p.colour||'',code:p.code||'',local:p.local||'',qty:t.qty,dn:Object.keys(t.ord||{}).length,
       ready:ready,missing:ready.filter(function(x){return !x.ok}).length};
-    const mine=tot.filter(function(t){return rkey(t.yarn)===rkey(n)});
-    if(!mine.length)rows.push(Object.assign({},base,{colour:'',customer:'',code:'',qty:0,dn:0,registered:0}));
-    mine.forEach(function(t){
-      rows.push(Object.assign({},base,{colour:t.colour,customer:t.customer.name,code:t.code,
-        qty:t.qty,dn:Object.keys(t.ord).length,registered:1}));
-    });
   });
   const dash=function(v){return v?esc(v):'\u2014'};
   /* The yarn's material is not a field of its own: it is the raw yarn line of
@@ -8152,17 +8175,17 @@ function yarnsBox(){
      Code, then the material as Yarn, then the rest. The values behind each column
      are the same ones; only where they sit and what they are called changed. */
   const cols=[{k:'customer',label:'Customer',html:r=>dash(r.customer)},
-              {k:'name',label:'Customer Code'},
-              {k:'material',label:'Yarn',html:r=>dash(r.material)},
+              {k:'yarn',label:'Yarn',html:r=>r.yarn?(esc(r.yarn)+(r.material?'<div class="note" style="font-size:10px">'+esc(r.material)+'</div>':'')):'\u2014'},
               {k:'colour',label:'Colour',html:r=>dash(r.colour)},
-              {k:'code',label:'His code',html:r=>dash(r.code)},
+              {k:'code',label:'Customer Code',html:r=>dash(r.code)},
+              {k:'local',label:'Our local code',html:r=>dash(r.local)},
               {k:'qty',label:'Supplied this year',num:1,html:r=>r.registered?esc(qtyFmt(r.qty)):'\u2014'},
               {k:'dn',label:'Deliveries',num:1,html:r=>r.registered?String(r.dn):'\u2014'},
               {k:'ready',label:'Ready to run',html:r=>r.ready.map(function(x){
                  return '<span class="tag '+(x.ok?'t-OK':'t-SHORT')+'" title="'+esc(x.what)+'">'+esc(x.short)+'</span>'}).join(' ')+
                  (r.missing?' <span class="note" style="font-size:10px">'+r.missing+' missing</span>':'')}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
-  const inf=isNew?{name:'',material:'',customer:'',specs:'',notes:''}:(cur>=0?yarnInfo(name,true):null);
+  const inf=(!isNew&&cur>=0)?yarnInfo(name,true):null;
   const form=inf?`<div class="h2">${isNew?'New product':esc(name)}</div>
     <div class="form">
       <div class="fld full"><label>Customer Code *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
@@ -8187,13 +8210,27 @@ function yarnsBox(){
     <div class="form" style="margin-top:14px"><div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div></div>
     <div class="btns"><button class="btn" data-act="yarn-save">Save</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
     :'<div class="note">Press + New Product to add the first one.</div>';
+  const custOpts=(DB.customers||[]).map(function(c){return [c.id,c.name]});
+  const yarnOpts=cpYarnLabels().map(function(o){return [o.v,o.l]});
+  const colourOpts=(DB.colours||[]).map(function(c){return [c,c]});
+  const opt=function(v,l,cur2){return '<option value="'+esc(v)+'"'+(String(v)===String(cur2)?' selected':'')+'>'+esc(l)+'</option>'};
+  const five=(isNew||picked)?`<div class="h2">${isNew?'New product':'Product '+(picked.code||picked.yarn||'')}</div>
+    <div class="form">
+      <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],picked?picked.customer:'')}).join('')}</select></div>
+      <div class="fld"><label>Customer Code *</label><input id="pre-code" value="${esc(picked?picked.code:'')}" placeholder="his code for this product"></div>
+      <div class="fld"><label>Yarn *</label><select id="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],picked?picked.yarn:'')}).join('')}</select></div>
+      <div class="fld"><label>Colour</label><select id="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],o[1],picked?picked.colour:'')}).join('')}</select></div>
+      <div class="fld"><label>Our local code</label><input id="pre-local" value="${esc(picked?picked.local:'')}"></div>
+    </div>
+    <div class="btns"><button class="btn" data-act="prod-save">Save</button>${(!isNew&&picked)?'<button class="btn del" data-act="prod-del">Delete</button>':''}</div>`:'';
   const unreg=productsUnregistered();
   return panel('Products',`<div class="pbody tight">
     <div class="note">One table for the products: the yarn he makes, the colour, the customer who needs it and the customer's own code on one row, with what actually went out this year beside them. The material type is the raw yarn line of the yarn's bill of materials and the yarn count is the grade on the yarn record, so neither is typed here. Click a row to open the yarn behind it: its customer specification, its bill of materials and its route.</div>
-    ${table('yarns',cols,rows,{empty:'No product yet. Press + New Product to add the first one, or register a product on a customer and it appears here.'})}
+    ${table('yarns',cols,rows,{empty:'No product registered yet. Press + New Product to register the first one.'})}
     <div class="note">This is the product master every other screen reads: a sales order takes the yarn and the colour from it, production runs it, and quality inspects against the specification held on the yarn. Its process is Process Design and Improvement, PD-P-01: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
-    <div class="toolbar"><button class="btn" data-act="yarn-new">+ New Product</button><span class="note">${list.length} product${list.length===1?'':'s'} · ${rows.length} row${rows.length===1?'':'s'} · click a row to edit</span></div>
-    ${unreg.length?`<div class="note">Customers with shipments this year but no product registered on them: ${esc(unreg.join(', '))}. Register their products on the customer, in Sales.</div>`:''}</div>
+    <div class="toolbar"><button class="btn" data-act="prod-new">+ New Product</button><span class="note">${rows.length} product${rows.length===1?'':'s'} · click a row to edit</span></div>
+    ${unreg.length?`<div class="note">Customers with shipments this year but no product registered on them: ${esc(unreg.join(', '))}. Register their products on this tab, so each one carries the customer and his code.</div>`:''}</div>
+    ${five?`<div class="pbody">${five}</div>`:''}
     ${inf?`<div class="pbody">${form}</div>`:''}`);
 }
 /* ================= PPAP =================
@@ -13430,22 +13467,17 @@ function viewParty(kind){
   <div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Our code for him','code',cur.code)}${fld('Contact person','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email)}${fld('Fax','fax',cur.fax)}${fld('Address','address',cur.address,{full:1})}${fld('Place of delivery','place',cur.place,{full:1,opts:placeOpts,blank:1})}</div>
 ${kind==='customers'?'':buyBlock}
 ${kind==='customers'?`<div class="h2">The products this customer orders \u00b7 ${esc(cur.name||'')}</div>
-  <div class="note">The order he works in: the customer is the record you are on, then his own product code, then our yarn picked from a list that reads as the material and the count together, then the colour from the saved colours, then the company's own local code for that product. Nothing here is typed twice: the material and the count are read off the yarn record, so the row cannot disagree with it.</div>
-  <div class="scroll"><table id="cpTable"><thead><tr><th style="min-width:120px">His code</th><th style="min-width:190px">Yarn</th><th style="min-width:120px">Colour</th><th style="min-width:120px">Our local code</th><th style="width:28px"></th></tr></thead><tbody>
+  <div class="note">Read from the product register. Each product is registered on the Products tab with the customer, his code, the yarn, the colour and our local code, and this list is that register seen from the customer. Nothing is typed here.</div>
+  <div class="scroll"><table><thead><tr><th>Yarn</th><th>Colour</th><th>Customer Code</th><th>Our local code</th><th class="num">Supplied this year</th><th class="num">Deliveries</th></tr></thead><tbody>
     ${(function(){
-      const labels=cpYarnLabels();
-      return (cur.products||[]).map(function(p,i){
-      const yv=String(p.yarn||'');
-      const opts=labels.slice();
-      if(yv&&!opts.some(function(o){return o.v===yv}))opts.push({v:yv,l:yv+' \u2014 not on the yarn list'});
-      return '<tr><td><input data-cp="code|'+i+'" value="'+esc(p.code||'')+'" style="width:100%" title="The customer\u2019s own code for this product"></td>'
-      +'<td><select data-cp="yarn|'+i+'" style="width:100%"><option value=""></option>'+opts.map(function(o){return '<option value="'+esc(o.v)+'"'+(o.v===yv?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'</select></td>'
-      +'<td><select data-cp="colour|'+i+'" style="width:100%"><option value=""></option>'+(DB.colours||[]).map(function(c){return '<option value="'+esc(c)+'"'+(String(p.colour||'')===c?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></td>'
-      +'<td><input data-cp="local|'+i+'" value="'+esc(p.local||'')+'" style="width:100%" title="Our own code for this product"></td>'
-      +'<td><button class="clr" onclick="cpDelRow('+i+')" title="Remove this product">\u2715</button></td></tr>'}).join('')||'<tr><td colspan="5" style="text-align:center;padding:10px">No product registered for this customer yet</td></tr>';
+      const mine=productRegOfCustomer(cur.id||'');
+      const tot=registeredProductTotals();
+      return mine.map(function(p){
+        const t=tot.filter(function(x){return x.id===p.id})[0]||{qty:0,ord:{}};
+        return '<tr><td>'+esc(p.yarn||'\u2014')+'</td><td>'+esc(p.colour||'\u2014')+'</td><td>'+esc(p.code||'\u2014')+'</td><td>'+esc(p.local||'\u2014')+'</td><td class="num">'+esc(qtyFmt(t.qty))+'</td><td class="num">'+String(Object.keys(t.ord||{}).length)+'</td></tr>';
+      }).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No product registered for this customer yet. Register one on the Products tab.</td></tr>';
     })()}
-  </tbody></table></div>
-  <div class="mini" style="margin-top:6px"><button class="btn sec" onclick="cpAddRow()">+ Add a product</button></div>`:''}
+  </tbody></table></div>`:''}
   ${kind==='customers'?buyBlock:''}
   <div class="h2" style="margin-top:14px">Notes</div><div class="form">${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
   <div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
@@ -14971,13 +15003,13 @@ function cpMaterialList(){
   return cpValueList(function(add){
     (DB.items||[]).forEach(function(it){if(it.type==='Raw yarn')add(it.name)});
     (DB.productTypes||[]).forEach(function(n){const inf=yarnInfo(n,false);if(inf)add(inf.material)});
-    (DB.customers||[]).forEach(function(c){(c.products||[]).forEach(function(p){add(p.material)})});
+    productReg().forEach(function(p){add(cpYarnMaterial(p.yarn))});
   });
 }
 function cpCountList(){
   return cpValueList(function(add){
     (DB.productTypes||[]).forEach(function(n){const inf=yarnInfo(n,false);if(inf)add(inf.grade)});
-    (DB.customers||[]).forEach(function(c){(c.products||[]).forEach(function(p){add(p.count)})});
+    productReg().forEach(function(p){add(cpYarnCount(p.yarn))});
   });
 }
 /* One cell of the customer's product row: a list of what is registered, with the
@@ -15904,6 +15936,39 @@ function onClick(e){
     if((r.lines||[]).some(x=>x&&x.id===c.id)){toast(c.name+' is already in this recipe. Change its quantity instead of adding it again');return}
     const u=($('#crunit-'+k)||{}).value||c.unit;
     r.lines=r.lines||[];r.lines.push({id:c.id,qty:num(($('#crqty-'+k)||{}).value)||1,unit:u});markDirty();render();toast('Added '+c.name+' — press Save to keep it')}
+  else if(a==='prod-new'){ui.pnew=true;ui.pdupOk=false;ui.ysel=undefined;ui.sel.preg=null;render()}
+  else if(a==='prod-save'){
+    const isNew=!!ui.pnew;
+    const curRec=isNew?null:(productReg().filter(function(p){return p.id===ui.sel.preg})[0]||null);
+    const g=function(id){const e=$('#'+id);return e?String(e.value||'').trim():''};
+    const rec={customer:g('pre-cust'),code:g('pre-code'),yarn:g('pre-yarn'),colour:g('pre-colour'),local:g('pre-local')};
+    if(!rec.customer){toast('Pick the customer first');return}
+    if(!rec.code){toast('Type his code for this product next');return}
+    if(!rec.yarn){toast('Pick the yarn next');return}
+    const dup=productReg().filter(function(p){
+      return p.customer===rec.customer&&rkey(p.yarn)===rkey(rec.yarn)&&rkey(p.colour)===rkey(rec.colour)&&(!curRec||p.id!==curRec.id);
+    })[0];
+    if(dup&&!ui.pdupOk){
+      const cn=(byId(DB.customers,rec.customer)||{}).name||'this customer';
+      popupActs('This yarn and this colour are already on his list',
+        'On '+cn+', the yarn '+rec.yarn+' in '+(rec.colour||'no colour')+' is already registered under his code '+(dup.code||'(no code yet)')+'. A second code for the same item would split its stock and its deliveries between the two.',
+        [{label:'Use '+(dup.code||'the row already there'),go:function(){ui.pnew=false;ui.pdupOk=false;ui.sel.preg=dup.id;render();toast('Using the code already on his list')}},
+         {label:'Keep both',go:function(){ui.pdupOk=true;const b=document.querySelector('[data-act=prod-save]');if(b)b.click()}}]);
+      return;
+    }
+    if(curRec)Object.assign(curRec,rec);
+    else DB.productReg.push(Object.assign({id:uid('pr')},rec));
+    if(!(DB.productTypes||[]).some(function(n){return rkey(n)===rkey(rec.yarn)}))DB.productTypes.push(rec.yarn);
+    const saved=(productReg().filter(function(p){return p.customer===rec.customer&&rkey(p.yarn)===rkey(rec.yarn)&&rkey(p.colour)===rkey(rec.colour)})[0]||{}).id;
+    ui.pdupOk=false;ui.pnew=false;ui.sel.preg=saved;
+    save();render();toast('Saved '+rec.code)}
+  else if(a==='prod-del'){
+    const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
+    if(!p){toast('Pick the product first');return}
+    const snap=snapDB();
+    ask('Remove this product?','The registration goes: '+((byId(DB.customers,p.customer)||{}).name||'this customer')+' no longer has '+p.yarn+' in '+(p.colour||'no colour')+' under '+(p.code||'that code')+'. The yarn record and its bill of materials stay.', 'Remove it',function(){
+      DB.productReg=productReg().filter(function(x){return x.id!==p.id});ui.sel.preg=null;save();render();undoBar('Product removed',snap);
+    },{cancel:'Keep it'})}
   else if(a==='yarn-new'){ui.ynew=true;ui.ysel=undefined;render()}
   else if(a==='yarn-save'){
     const isNew=!!ui.ynew;
@@ -16919,6 +16984,7 @@ document.addEventListener('change',e=>{
   if(d.f&&d.f.startsWith('s:'))render();
 });
 load();
+migrateProductReg();
 /* Leaving by the browser's own back button or a changed address is leaving the screen:
    nothing a preview or a print built may stay behind. */
 window.addEventListener('hashchange',()=>{if(!document.getElementById('genbar'))pvClear();});
