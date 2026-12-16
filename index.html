@@ -4325,7 +4325,7 @@ function altBox(){
     +'<div class="toolbar"><button class="btn" data-act="alt-add">+ Record an alternate control</button><button class="btn sec" data-act="alt-save">Save</button><span class="note">'+rows.length+' recorded</span></div>'
     +'</div></section>';
 }
-function viewStock(){function viewStock(){
+function viewStock(){
   const dsub=docSub('Stock')||'Items';
   const dtabs=`<div class="tabs">${['Items','Traceability','Preservation','Customer property','Documents'].map(x=>`<button data-dsub="Stock|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(dsub==='Documents')return dtabs+deptDocs('Stock');
