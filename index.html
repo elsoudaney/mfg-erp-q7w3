@@ -5879,8 +5879,16 @@ function docParts(){
   const kids=[...pd.children];
   const head=kids.find(k=>k.classList&&k.classList.contains('phead2'))||null;
   const foot=kids.find(k=>k.classList&&k.classList.contains('pfoot'))||null;
-  const body=kids.filter(k=>k!==head&&k!==foot);
-  if(!body.length)return null;
+  const rest=kids.filter(k=>k!==head&&k!==foot);
+  if(!rest.length)return null;
+  /* A section heading and what it introduces are one block, so a heading never
+     sits alone at the foot of a page with its table overleaf. */
+  const body=[];
+  rest.forEach(k=>{
+    const isHead=/^(H1|H2|H3|H4)$/.test(k.tagName)||['psec','h2','phead','ph'].some(c=>k.classList.contains(c));
+    if(isHead||!body.length){const w=document.createElement('div');w.className='docgrp';w.appendChild(k.cloneNode(true));body.push(w)}
+    else body[body.length-1].appendChild(k.cloneNode(true));
+  });
   const t=(head&&head.querySelector('.ptitle'))||pd.querySelector('.ptitle');
   const n=(head&&head.querySelector('.pnum'))||pd.querySelector('.pnum');
   return {head,body,title:(t?t.textContent:'').trim()||'DOCUMENT',num:(n?n.textContent:'').trim()};
@@ -5910,7 +5918,7 @@ function docPreview(){
   const pages=docPages(p.body,880);
   const total=pages.length;
   const head=p.head?p.head.outerHTML:`<div class="phead2"><div class="pleft"><div class="pname">${esc(s.company||'')}</div><div class="paddr">${esc(s.address||'')}</div></div><div class="pright"><div class="ptitle">${esc(p.title)}</div><div class="pnum">${esc(p.num)}</div></div></div>`;
-  const sheets=pages.map((pg,i)=>`<div class="a4sheet"><div class="ppbody docpg">${pg.map(a=>a.outerHTML).join('')}</div>
+  const sheets=pages.map((pg,i)=>`<div class="a4sheet">${head}<div class="ppbody docpg">${pg.map(a=>a.outerHTML).join('')}</div>
     <div class="ppf"><span>${esc(s.company||'')} · ${esc(p.title)}${p.num?' · '+esc(p.num):''}</span><span>${by?('Printed by '+esc(by)):'Printed by: not named'}</span><span>Page ${i+1} of ${total}</span></div></div>`).join('');
   const pd=document.getElementById('printdoc');if(pd)pd.innerHTML='';
   document.body.classList.remove('pv');
