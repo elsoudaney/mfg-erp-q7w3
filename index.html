@@ -7970,7 +7970,9 @@ function orderedProductsBox(){
   }).join('');
   const tot=list.reduce(function(a,r){return a+r.qty},0);
   return panel('The products the customers took \u00b7 '+y,`<div class="pbody tight">
-    <div class="note">One row per material, grade, colour and customer, counted from the delivery notes of this year \u2014 what actually went out to the customer, not what was ordered. Nothing is typed here: the material is the raw yarn line of the yarn\u2019s bill of materials, the grade is the yarn record\u2019s own grade, the colour comes from the delivered line and the customer from the delivery. Fill a yarn\u2019s grade once in its record and every row for it reads it.</div>
+    <div class="note">The product master every other screen reads: Sales prices from it, Production runs it, Quality inspects against the specifications on it, and the order report prints it. The yarns, the colours and their recipes, the route of each product, and the turtle diagram that reads the route.</div>
+    <div class="note" style="margin-top:8px"><b>Its process: Process Design and Improvement \u00b7 PD-P-01.</b> Designing the product and improving it: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step. That is the process his own process list names PD-P-01, and it is worked here, inside the Products tab.</div>
+    <div class="note" style="margin-top:8px">One row per material, grade, colour and customer, counted from the delivery notes of this year \u2014 what actually went out to the customer, not what was ordered. Nothing is typed here: the material is the raw yarn line of the yarn\u2019s bill of materials, the grade is the yarn record\u2019s own grade, the colour comes from the delivered line and the customer from the delivery. Fill a yarn\u2019s grade once in its record and every row for it reads it.</div>
     <div class="scroll"><table class="reftbl"><thead><tr><th>Material</th><th>Grade</th><th>Colour</th><th>Customer</th><th style="width:140px;text-align:right">Total supplied this year</th><th style="width:90px;text-align:right">Deliveries</th></tr></thead><tbody>${body||'<tr><td colspan="6" style="text-align:center;padding:10px">No delivery note in '+y+' yet.</td></tr>'}</tbody></table></div>
     <div class="note" style="margin-top:6px">${list.length} row${list.length===1?'':'s'} \u00b7 ${esc(qtyFmt(tot))} cones supplied in total. An order that has not been delivered yet is not counted here.</div>
   </div>`);
@@ -8491,20 +8493,24 @@ function pdBox(){
 }
 function viewProducts(){
   const dsub=docSub('Products')||'Products';
-  const dtabs=`<div class="tabs">${['Products','Colours & recipes','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Products','Yarns','Colours & recipes','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   /* The tab is Products. The process it runs sits inside it: Process Design and
      Improvement, PD-P-01, which is what his own process list calls this work. */
-  const head=`<section class="panel"><div class="phead">Products</div><div class="pbody"><div class="note">The product master every other screen reads: Sales prices from it, Production runs it, Quality inspects against the specifications on it, and the order report prints it. The yarns, the colours and their recipes, the route of each product, and the turtle diagram that reads the route.</div>
-    <div class="note" style="margin-top:8px"><b>Its process: Process Design and Improvement · PD-P-01.</b> Designing the product and improving it: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step. That is the process his own process list names PD-P-01, and it is worked here, inside the Products tab.</div></div></section>`;
+  const head='';
   if(dsub==='Process design')return head+dtabs+pdBox();
   if(dsub==='Conformance')return head+dtabs+confBox();
   if(dsub==='Documents')return head+dtabs+deptDocs('Products');
   /* A colour and the dye recipe that makes it are one record, so they are one
      tab. The products that carry the colour are listed inside that record. */
   if(dsub==='Colours & recipes')return head+dtabs+coloursBox();
+  /* The yarns have their own tab now: this one keeps the products the customers
+     took and the stock item button, and the yarn list sits in the tab beside it. */
   if(dsub==='Products'){
+    return head+dtabs+orderedProductsBox()+`<div class="toolbar" style="margin-bottom:8px;margin-top:10px"><button class="btn" data-act="item-new">+ New stock item</button><span class="note">A yarn is added in the Yarns tab. The stock line behind it, the finished product the warehouse holds and Sales ships, is a stock item, and this button opens that form where it lives.</span></div>`;
+  }
+  if(dsub==='Yarns'){
     const yr=(ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
-    return head+dtabs+orderedProductsBox()+`<div class="toolbar" style="margin-bottom:8px;margin-top:10px"><button class="btn" data-act="item-new">+ New stock item</button><span class="note">A yarn is added below with + New Yarn. The stock line behind it, the finished product the warehouse holds and Sales ships, is a stock item, and this button opens that form where it lives.</span></div>`+yarnsBox()+(yr?productRecord(yr):'');
+    return head+dtabs+yarnsBox()+(yr?productRecord(yr):'');
   }
   const yrec=(ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
   return head+dtabs+yarnsBox()+(yrec?productRecord(yrec):'');
