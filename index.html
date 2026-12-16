@@ -4473,14 +4473,14 @@ function nextNum(type){
    starts from the one used last time on the same product, so it is not typed
    again for every order. */
 function soProductOptions(custId){
-  const reg=liveProducts().filter(function(p){return !custId||p.customer===custId});
+  const reg=productReg().filter(function(p){return !custId||p.customer===custId});
   const seen={},out=[];
   reg.forEach(function(p){const k=rkey(p.yarn);if(!p.yarn||seen[k])return;seen[k]=1;out.push(p.yarn)});
   if(!out.length)yarnChoices().forEach(function(t){const k=rkey(t);if(seen[k])return;seen[k]=1;out.push(t)});
   return out.sort();
 }
 function soColourOptions(custId,yarn){
-  const reg=liveProducts().filter(function(p){
+  const reg=productReg().filter(function(p){
     return (!custId||p.customer===custId)&&(!yarn||rkey(p.yarn)===rkey(yarn))&&String(p.colour||'').trim();
   });
   const out=[];reg.forEach(function(p){if(out.indexOf(p.colour)<0)out.push(p.colour)});
@@ -7989,24 +7989,6 @@ function yarnReady(name){
    read from here, so the same registration is never typed in two places. */
 function productReg(){if(!Array.isArray(DB.productReg))DB.productReg=[];return DB.productReg}
 function productRegOfCustomer(cid){return productReg().filter(function(p){return p.customer===cid})}
-function liveProducts(){return productReg().filter(function(p){return !p.archived})}
-/* What is already recorded against a product: the orders, the deliveries and the
-   two quality plans. Nothing here is deleted with the product, so the form says
-   what is there before anything is removed. */
-function productAttachments(p){
-  if(!p)return {sos:[],dns:[],cps:[],pfs:[]};
-  const y=p.yarn,c=p.colour;
-  const hits=function(l){const yc=lineYC(l);return rkey(yc.y)===rkey(y)&&(!c||rkey(yc.c)===rkey(c))};
-  const sos=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'&&o.customer===p.customer&&(o.lines||[]).some(hits)});
-  const dns=(DB.deliveries||[]).filter(function(d){
-    const so=d.soId?byId(DB.orders,d.soId):null;
-    const cust=d.customer||(so?so.customer:'');
-    return cust===p.customer&&(d.lines||[]).some(hits);
-  });
-  const cps=(DB.controlPlans||[]).filter(function(x){return rkey(x.yarn)===rkey(y)&&(!c||rkey(x.colour)===rkey(c))});
-  const pfs=(DB.pfmeas||[]).filter(function(x){return rkey(x.yarn)===rkey(y)&&(!c||rkey(x.colour)===rkey(c))});
-  return {sos:sos,dns:dns,cps:cps,pfs:pfs};
-}
 function migrateProductReg(){
   let changed=false;
   productReg();
@@ -8227,10 +8209,8 @@ function yarnsBox(){
   const list=DB.productTypes||[];
   /* The row he picks is a product registration. Its yarn decides which yarn
      record opens under it, so the technical record is still one press away. */
-  const allReg=productReg();
-  const archN=allReg.filter(function(p){return p.archived}).length;
-  const reg=ui.showArchived?allReg:allReg.filter(function(p){return !p.archived});
-  const picked=ui.sel.preg?allReg.filter(function(p){return p.id===ui.sel.preg})[0]:null;
+  const reg=productReg();
+  const picked=ui.sel.preg?reg.filter(function(p){return p.id===ui.sel.preg})[0]:null;
   if(picked&&picked.yarn){const i=list.findIndex(function(n){return rkey(n)===rkey(picked.yarn)});if(i>=0)ui.ysel=i}
   const isNew=!!ui.pnew;
   if(isNew&&ui.pnewYarn){const j=list.findIndex(function(n){return rkey(n)===rkey(ui.pnewYarn)});if(j>=0)ui.ysel=j}
@@ -8261,7 +8241,7 @@ function yarnsBox(){
   const cols=[{k:'customer',label:'Customer',html:r=>dash(r.customer)},
               {k:'yarn',label:'Yarn',html:r=>r.yarn?esc(yarnLabel(r.yarn)):'\u2014'},
               {k:'colour',label:'Colour',html:r=>r.colour?esc(colourLabel(r.colour)):'\u2014'},
-              {k:'code',label:'Customer Code',html:r=>dash(r.code)+(r.archived?' <span class="tag" title="Out of the working lists, kept in the records and prints">archived</span>':'')},
+              {k:'code',label:'Customer Code',html:r=>dash(r.code)},
               {k:'local',label:'Our local code',html:r=>dash(r.local)},
               {k:'qty',label:'Supplied this year',num:1,html:r=>r.registered?esc(qtyFmt(r.qty)):'\u2014'},
               {k:'dn',label:'Deliveries',num:1,html:r=>r.registered?String(r.dn):'\u2014'},
@@ -8338,12 +8318,11 @@ function yarnsBox(){
       <div class="fld"><label>Colour</label><select id="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),picked.colour)}).join('')}</select></div>
       <div class="fld"><label>Our local code</label><input id="pre-local" value="${esc(picked.local)}"></div>
     </div>
-    <div class="btns"><button class="btn" data-act="prod-save">Save</button><button class="btn del" data-act="prod-del">Delete</button>${picked.archived?`<button class="btn sec" data-act="prod-unarchive">Put it back in the lists</button>`:''}</div>
-    ${picked.archived?`<div class="note" style="padding:7px 9px;border:1px solid #c9a227;border-radius:6px">Archived${picked.archivedOn?' on '+esc(fmtD(picked.archivedOn)):''}${picked.archivedBy?' by '+esc(picked.archivedBy):''}. It is out of the working lists and the picks, and it stays in the records and on the prints.</div>`:''}
+    <div class="btns"><button class="btn" data-act="prod-save">Save</button><button class="btn del" data-act="prod-del">Delete</button></div>
     <div class="h2" style="margin-top:14px">Copy from another product</div>
     <div class="note">Brings another product's bill of materials, route and specifications onto this one. The products on the same yarn are offered first, because twenty colours of one yarn are usually made the same way.</div>
     <div class="mini" style="margin-top:6px"><select id="copy-from"><option value="">\u2014 choose a product \u2014</option>${(()=>{
-      const others=liveProducts().filter(function(x){return x.id!==picked.id});
+      const others=productReg().filter(function(x){return x.id!==picked.id});
       const same=others.filter(function(x){return rkey(x.yarn)===rkey(picked.yarn)});
       const rest=others.filter(function(x){return rkey(x.yarn)!==rkey(picked.yarn)});
       const lab=function(x){const c=byId(DB.customers,x.customer);return esc((c?c.name:'')+' \u00b7 '+yarnLabel(x.yarn)+' \u00b7 '+colourLabel(x.colour))};
@@ -8358,7 +8337,7 @@ function yarnsBox(){
     <div class="note">One table for the products: the yarn he makes, the colour, the customer who needs it and the customer's own code on one row, with what actually went out this year beside them. The material type is the raw yarn line of the yarn's bill of materials and the yarn count is the grade on the yarn record, so neither is typed here. Click a row to open the yarn behind it: its customer specification, its bill of materials and its route.</div>
     ${table('preg',cols,rows,{empty:'No product registered yet. Press + New Product to register the first one.'})}
     <div class="note">This is the product master every other screen reads: a sales order takes the yarn and the colour from it, production runs it, and quality inspects against the specification held on the yarn. Its process is Process Design and Improvement, PD-P-01: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
-    <div class="toolbar"><button class="btn" data-act="prod-new">+ New Product</button>${archN?`<button class="btn sec" style="margin-left:6px" data-act="prod-arch-toggle">${ui.showArchived?'Hide archived':'Show archived'} (${archN})</button>`:''}<span class="note">${rows.length} product${rows.length===1?'':'s'} · click a row to edit</span></div>
+    <div class="toolbar"><button class="btn" data-act="prod-new">+ New Product</button><span class="note">${rows.length} product${rows.length===1?'':'s'} · click a row to edit</span></div>
     ${unreg.length?`<div class="note">Customers with shipments this year but no product registered on them: ${esc(unreg.join(', '))}. Register their products on this tab, so each one carries the customer and his code.</div>`:''}
     ${(DB.yarnMapReport&&DB.yarnMapReport.length)?`<div class="note" style="color:#ffd7d7">These products still point at a yarn that is not a raw yarn in the Warehouse: ${esc(DB.yarnMapReport.join(', '))}. Open each one and pick its raw yarn.</div>`:''}</div>
     ${five?`<div class="pbody">${five}</div>`:''}
@@ -16256,39 +16235,9 @@ function onClick(e){
         save();render();toast('Copied '+tb+' line'+(tb===1?'':'s')+', '+rt+' step'+(rt===1?'':'s')+', '+sp+' spec row'+(sp===1?'':'s')+' as starting values');
       },{cancel:'Leave it as it is'});
     return}
-  else if(a==='prod-arch-toggle'){ui.showArchived=!ui.showArchived;render();return}
-  else if(a==='prod-arch'){
-    const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
-    if(!p){toast('Pick the product first');return}
-    p.archived=1;p.archivedOn=today();p.archivedBy=(DB.settings&&DB.settings.user)||'current user';
-    ui.sel.preg=null;ui.ysel=undefined;
-    save();render();toast('Archived. It is out of the lists and kept in the records.');
-    return}
-  else if(a==='prod-unarchive'){
-    const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
-    if(!p){toast('Pick the product first');return}
-    delete p.archived;delete p.archivedOn;delete p.archivedBy;
-    save();render();toast('Back in the working lists');
-    return}
   else if(a==='prod-del'){
     const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
     if(!p){toast('Pick the product first');return}
-    const att=productAttachments(p);
-    const lines=[];
-    if(att.sos.length)lines.push(att.sos.length+' sales order'+(att.sos.length===1?'':'s')+' ('+att.sos.slice(0,3).map(function(o){return o.num||'no number'}).join(', ')+(att.sos.length>3?' …':'')+')');
-    if(att.dns.length)lines.push(att.dns.length+' deliver'+(att.dns.length===1?'y note':'y notes')+' ('+att.dns.slice(0,3).map(function(d){return d.num||'no number'}).join(', ')+(att.dns.length>3?' …':'')+')');
-    if(att.cps.length)lines.push(att.cps.length+' control plan'+(att.cps.length===1?'':'s')+' ('+att.cps.slice(0,2).map(function(x){return x.num||'no number'}).join(', ')+')');
-    if(att.pfs.length)lines.push(att.pfs.length+' PFMEA'+(att.pfs.length===1?'':'s')+' ('+att.pfs.slice(0,2).map(function(x){return x.num||'no number'}).join(', ')+')');
-    if(lines.length){
-      popupActs('This product is on record',
-        'Before it is removed, this is what already points at it: '+lines.join('; ')+'. Deleting it would wipe the history and the specifications agreed for it, so delete is not offered here. Archiving takes it out of the working lists and the picks and keeps every record and print.',
-        [{label:'Archive this product',go:function(){
-          p.archived=1;p.archivedOn=today();p.archivedBy=(DB.settings&&DB.settings.user)||'current user';
-          ui.sel.preg=null;ui.ysel=undefined;save();render();
-          toast('Archived. It is out of the lists and kept in the records.');
-        }}]);
-      return;
-    }
     const snap=snapDB();
     ask('Remove this product?','The registration goes: '+((byId(DB.customers,p.customer)||{}).name||'this customer')+' no longer has '+p.yarn+' in '+(p.colour||'no colour')+' under '+(p.code||'that code')+'. The yarn record and its bill of materials stay.', 'Remove it',function(){
       DB.productReg=productReg().filter(function(x){return x.id!==p.id});
