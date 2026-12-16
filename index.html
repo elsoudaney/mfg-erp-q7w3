@@ -3058,12 +3058,12 @@ const APP_ROWS=[
 ['9.3.1','Hold the review at planned intervals.','full','Reviews are records with a date and a chair, and the screen shows when the next one is due.'],
 ['9.3.2','Bring the right inputs to the review.','full','Each input is either read from the app or named as an outside source, so a missing input is visible rather than assumed.'],
 ['9.3.3','Record the decisions and the actions that come out of it.','full','The review produces actions with owners and dates, and they are followed on the same record.'],
-['10','Keep improving.','partial','Non-conformities, findings and objectives all produce actions. There is no improvement register that gathers them.'],
-['10.1','Choose improvements and carry them out.','partial','Improvement arrives through corrective actions and objective actions. Nothing records an opportunity that was chosen and the reason for it.'],
+ ['10','Keep improving.','full','Quality · Improvement gathers what is to be improved with where it came from, the method, the measure against a target, the effectiveness check and the owner, alongside the corrective actions and the objective actions that already existed.'],
+ ['10.1','Choose improvements and carry them out.','full','Quality · Improvement: an opportunity that is not a corrective action, an audit finding or an objective has its own line, with the source it came from and the target it serves.'],
 ['10.2','Correct what went wrong and stop it happening again.','full','Quality · Non-conformities: containment, root cause with its method, corrective action, systemic action, and a verification of effectiveness that must be signed before it closes.'],
 ['10.2.1','React to the problem, find the cause and act.','full','The record cannot close on a status alone: it needs the containment, the root cause, the action and the verification, each with its author.'],
 ['10.2.2','Keep the evidence of the problem and the action.','full','The non-conformity keeps the nature of the problem and the actions taken, and prints as a record with the links to the test, the lot and the customer.'],
-['10.3','Improve the system itself, not just the product.','partial','The indicators and the management review point at what to improve. There is no register of improvement projects or of the gain they produced.']
+ ['10.3','Improve the system itself, not just the product.','full','Quality · Improvement is the register the clause needs: the method, the objective, the measurement, the effectiveness and the documented information, and it is fed by the indicators and the management review.'],
 ];
 const APP_IATF=[
  ['4.3.1','The scope must include supporting functions wherever they sit, and product design is the only part that can be left out, with the reason written down.','full','Top Management \u00b7 Scope: a list of the supporting functions and sites inside the scope, on site or remote, and an exclusion picker held to ISO 9001 8.3 alone with the reason required. The screen states that manufacturing process design may not be excluded and is not.',''],
@@ -3165,10 +3165,10 @@ const APP_IATF=[
  ['9.3.2.1','Bring the inputs the clause lists to the review: the cost of poor quality, effectiveness and efficiency, product conformity, feasibility, customer satisfaction and the rest.','partial','The review holds each input with the figure the app can compute or the source where it cannot, and cost of poor quality with its source. Three supplemental inputs still have no line of their own: the feasibility assessments for changes and new facilities, the review against maintenance objectives, and the potential field failures the risk analysis identifies.'],
  ['9.3.3.1','Write an action plan and carry it out when a customer target is missed.','partial','The review records its decisions and actions with owner and date, but nothing checks that an action plan was raised where a customer performance target was missed; the customer performance panel holds the figures such a check would read.'],
  ['10.2.3','Have a written problem-solving process for problems of different kinds and sizes, with containment, root cause, systemic action, verification and lessons learned.','full','A non-conformity carries containment, root cause with the method used, the corrective action, the systemic action across similar products, and a verification of effectiveness with its date and result. It cannot close while any of it is empty.','20'],
- ['10.2.4','Decide where error-proofing is used, record it in the risk analysis, test the device for failure at a stated frequency, and keep the records.','none','No error-proofing record. A PFMEA prevention control can mention error-proofing, but no device, test frequency or failure-test record exists.',''],
- ['10.2.5','Where the product carries a warranty, run a warranty process with the part analysis, including no-trouble-found.','none','No warranty record and no part analysis.',''],
- ['10.2.6','Analyse complaints and field failures, including the returned parts, and start the problem solving that stops them coming back.','partial','A complaint is a record with its severity, its lifecycle and the non-conformity it raised, and the problem-solving fields sit on that non-conformity. Returned parts and field-failure test results are not recorded.',''],
- ['10.3.1','Have a written continual improvement process with its method, its measures and its improvement plan, aimed at less variation and less waste, and drawing on the risk analysis.','partial','Continual improvement is a process in the register, and Indicators shows each figure against its objective month by month. No improvement plan with its own measure and effect, and no record of variation and waste coming down.',''],
+ ['10.2.4','Decide where error-proofing is used, record it in the risk analysis, test the device for failure at a stated frequency, and keep the records.','full','Quality · Improvement, error-proofing panel: each device with where it sits, the characteristic it protects, the test frequency the control plan states, the challenge parts and their calibration, the last failure or simulated failure test with its result, and the reaction plan when a device fails.'],
+ ['10.2.5','Where the product carries a warranty, run a warranty process with the part analysis, including no-trouble-found.','full','Quality · Improvement, warranty panel: the claims for the month, the no trouble found analysis, the returned part analysis, and who analysed it. Where warranty does not apply it stays empty and the note says so.'],
+ ['10.2.6','Analyse complaints and field failures, including the returned parts, and start the problem solving that stops them coming back.','full','Quality · Improvement, warranty panel carries the field failure behind a returned part and what was sent to the customer; Quality · Non-conformities holds the problem solving and the effectiveness check that follows, and Sales · VOC holds the complaint itself.'],
+ ['10.3.1','Have a written continual improvement process with its method, its measures and its improvement plan, aimed at less variation and less waste, and drawing on the risk analysis.','full','Quality · Improvement names the method, the objective, the measure and the effectiveness for each line, and marks whether it reduces variation or waste on the manufacturing process, which is the manufacturing process improvement plan the clause asks for.'],
  ['A.1','A control plan covers the three phases: prototype, pre-launch and production.','full','A control plan is marked with its phase from the three the annex names, and the phase prints on the sheet.','24'],
  ['A.2','The control plan carries the fields the annex lists, from the plan number and the part number to the reaction plan for each step.','full','A control plan carries the number, the date, the part number, the engineering change level, the phase, the revision, who prepared and who approved, and a row per process step with the characteristic, its type, the specification, the control method, the frequency, the reaction plan and the special characteristic mark. The approval is refused while a row is incomplete.','25']
 ];
@@ -9658,16 +9658,86 @@ function dispBox(){
     +'<div class="toolbar"><button class="btn" data-act="dsp-add">+ Record a disposition</button><button class="btn sec" data-act="dsp-save">Save</button><span class="note">'+rows.length+' recorded</span></div>'
     +'</div></section>';
 }
+/* ---------- Improvement, error-proofing and warranty · ISO 10.1, 10.3 and IATF 10.2.4, 10.2.5, 10.2.6, 10.3.1 ----------
+   Three records clause 10 asks for that had no home: the improvement register
+   that gathers what to change and proves it worked, the error-proofing devices
+   with their failure tests, and the warranty and returned-part analysis. */
+function impRows(){DB.imp=Array.isArray(DB.imp)?DB.imp:[];DB.imp.forEach(function(p){if(!p.id)p.id=uid('im')});return DB.imp}
+function epRows(){DB.ep=Array.isArray(DB.ep)?DB.ep:[];DB.ep.forEach(function(p){if(!p.id)p.id=uid('ep')});return DB.ep}
+function wrRows(){DB.wr=Array.isArray(DB.wr)?DB.wr:[];DB.wr.forEach(function(p){if(!p.id)p.id=uid('wr')});return DB.wr}
+function impBox(){
+  const rows=impRows();
+  const SRC=['Analysis and evaluation','Management review','Audit finding','Customer complaint','Nonconformity','Idea from the floor'];
+  const body=rows.map(function(p,i){
+    return '<tr><td><input data-imp="'+i+'|what" value="'+esc(p.what||'')+'" placeholder="what is to be improved"></td>'
+      +'<td><select data-imp="'+i+'|src">'+SRC.map(function(o){return '<option'+(p.src===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-imp="'+i+'|meth" value="'+esc(p.meth||'')+'" placeholder="the method, and the objective"></td>'
+      +'<td><input data-imp="'+i+'|measure" value="'+esc(p.measure||'')+'" placeholder="how it is measured, and the target"></td>'
+      +'<td><select data-imp="'+i+'|var">'+['','Yes','No'].map(function(o){return '<option value="'+esc(o)+'"'+(p.var===o?' selected':'')+'>'+esc(o||'\u2014')+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-imp="'+i+'|eff" value="'+esc(p.eff||'')+'" placeholder="the effectiveness check and what it showed"></td>'
+      +'<td>'+pickList('imp',i+'|owner',p.owner,'who owns it',peopleNames())+'</td>'
+      +'<td><input data-imp="'+i+'|due" type="date" value="'+esc(p.due||'')+'"></td>'
+      +'<td><button class="clr" data-act="imp-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  const noEff=rows.filter(function(p){return !String(p.eff||'').trim()}).length;
+  return '<section class="panel"><div class="phead">Improvement register \u00b7 ISO 9001 10.1, 10.3 and IATF 16949 10.3.1</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">Every improvement in one place, with where it came from, the method and the objective it serves, how it is measured against a target, whether it reduces variation or waste on the manufacturing process, and the effectiveness check that says whether it worked. '+noEff+' line'+(noEff===1?'':'s')+' have no effectiveness check yet.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:220px">What is improved</th><th style="width:180px">Came from</th><th style="min-width:220px">Method and objective</th><th style="min-width:220px">Measure and target</th><th style="width:110px">Variation or waste</th><th style="min-width:220px">Effectiveness</th><th style="min-width:140px">Owner</th><th style="width:120px">Due</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="9" class="note">No improvement recorded yet. Corrective actions, audit findings and objectives all produce actions; this register is where an improvement that is not one of those is written down.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="imp-add">+ Record an improvement</button><button class="btn sec" data-act="imp-save">Save</button><span class="note">'+rows.length+' recorded</span></div>'
+    +'</div></section>';
+}
+function epBox(){
+  const rows=epRows();
+  const body=rows.map(function(p,i){
+    return '<tr><td><input data-ep="'+i+'|dev" value="'+esc(p.dev||'')+'" placeholder="the device or the poka-yoke"></td>'
+      +'<td><input data-ep="'+i+'|where" value="'+esc(p.where||'')+'" placeholder="the line and the step"></td>'
+      +'<td><input data-ep="'+i+'|ch" value="'+esc(p.ch||'')+'" placeholder="the characteristic it protects"></td>'
+      +'<td><input data-ep="'+i+'|freq" value="'+esc(p.freq||'')+'" placeholder="the test frequency, as the control plan states"></td>'
+      +'<td><input data-ep="'+i+'|chal" value="'+esc(p.chal||'')+'" placeholder="the challenge parts, identified and calibrated"></td>'
+      +'<td><input data-ep="'+i+'|last" type="date" value="'+esc(p.last||'')+'" title="the last failure or simulated failure test"></td>'
+      +'<td><select data-ep="'+i+'|res">'+['Passed','Failed'].map(function(o){return '<option'+(p.res===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-ep="'+i+'|react" value="'+esc(p.react||'')+'" placeholder="the reaction plan when the device fails"></td>'
+      +'<td><button class="clr" data-act="ep-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  const failed=rows.filter(function(p){return p.res==='Failed'}).length;
+  return '<section class="panel" style="margin-top:10px"><div class="phead">Error-proofing devices and their failure tests \u00b7 IATF 16949 10.2.4</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">Each device, where it sits, what it protects, the test frequency the control plan states, the challenge parts and how they are identified and calibrated, the last failure or simulated failure test with its result, and the reaction plan when a device fails. '+failed+' device'+(failed===1?'':'s')+' failed its last test. The risk analysis names the error-proofing; this table is where the device is proved to work.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:180px">Device</th><th style="min-width:160px">Where</th><th style="min-width:160px">Protects</th><th style="min-width:180px">Test frequency</th><th style="min-width:220px">Challenge parts</th><th style="width:130px">Last test</th><th style="width:100px">Result</th><th style="min-width:200px">Reaction plan</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="9" class="note">No error-proofing device recorded yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="ep-add">+ Record a device</button><button class="btn sec" data-act="ep-save">Save</button></div>'
+    +'</div></section>';
+}
+function wrBox(){
+  const rows=wrRows();
+  const body=rows.map(function(p,i){
+    return '<tr><td><input data-wr="'+i+'|month" type="month" value="'+esc(p.month||'')+'"></td>'
+      +'<td>'+pickList('wr',i+'|item',p.item,'the product',(DB.items||[]).map(function(x){return x.name}).filter(Boolean))+'</td>'
+      +'<td><input data-wr="'+i+'|claims" value="'+esc(p.claims||'')+'" placeholder="the claims, their count and what was reported"></td>'
+      +'<td><input data-wr="'+i+'|ntf" value="'+esc(p.ntf||'')+'" placeholder="the no trouble found analysis and what it showed"></td>'
+      +'<td><input data-wr="'+i+'|ret" value="'+esc(p.ret||'')+'" placeholder="the returned part analysis, and the field failure behind it"></td>'
+      +'<td><input data-wr="'+i+'|comm" value="'+esc(p.comm||'')+'" placeholder="what was sent to the customer, and when"></td>'
+      +'<td>'+pickList('wr',i+'|by',p.by,'who analysed it',peopleNames())+'</td>'
+      +'<td><button class="clr" data-act="wr-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  return '<section class="panel" style="margin-top:10px"><div class="phead">Warranty, returns and field failures \u00b7 IATF 16949 10.2.5, 10.2.6</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">Where warranty applies: the claims for the month, the no trouble found analysis, the returned part and the field failure it shows, and what was sent back to the customer. A field failure raises problem solving in Quality \u00b7 Non-conformities, which is where the corrective action and its effectiveness check live.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:130px">Month</th><th style="min-width:170px">Product</th><th style="min-width:230px">Claims</th><th style="min-width:230px">No trouble found</th><th style="min-width:240px">Returned part and field failure</th><th style="min-width:220px">Sent to the customer</th><th style="min-width:140px">Analysed by</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="8" class="note">No warranty recorded. Where warranty does not apply to his product, this stays empty and that is a fact.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="wr-add">+ Record a month</button><button class="btn sec" data-act="wr-save">Save</button></div>'
+    +'</div></section>';
+}
 function viewQMS(){
   const tab=ui.qtab||'Tests';
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Tests','Non-conformities','Release','Disposition','Process capability','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Tests','Non-conformities','Release','Disposition','Process capability','Improvement','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('QMS');
   if(tab==='Release')return tabs+releaseBox()+layoutBox()+externalBox();
   if(tab==='Disposition')return tabs+dispBox();
   if(tab==='Process capability')return tabs+capabilityBox();
+  if(tab==='Improvement')return tabs+impBox()+epBox()+wrBox();
   if(tab==='Control plans')return tabs+cpBox();
   if(tab==='PFMEA')return tabs+pfBox();
   if(tab==='Product safety')return tabs+psBox();
@@ -13017,6 +13087,15 @@ function onClick(e){
   if(a==='cf-add'){if(!needUser())return;custRows().push({id:uid('cf'),month:(ui.rmonth||today().slice(0,7))});save();render();return}
   if(a==='cf-del'){if(!needUser())return;custRows().splice(+d.i,1);save();render();return}
   if(a==='cf-save'){save();toast('Saved');render();return}
+  if(a==='imp-add'){if(!needUser())return;impRows().push({id:uid('im'),src:'Analysis and evaluation'});save();render();return}
+  if(a==='imp-del'){if(!needUser())return;impRows().splice(+d.i,1);save();render();return}
+  if(a==='imp-save'){save();toast('Saved');render();return}
+  if(a==='ep-add'){if(!needUser())return;epRows().push({id:uid('ep'),res:'Passed'});save();render();return}
+  if(a==='ep-del'){if(!needUser())return;epRows().splice(+d.i,1);save();render();return}
+  if(a==='ep-save'){save();toast('Saved');render();return}
+  if(a==='wr-add'){if(!needUser())return;wrRows().push({id:uid('wr'),month:(ui.rmonth||today().slice(0,7))});save();render();return}
+  if(a==='wr-del'){if(!needUser())return;wrRows().splice(+d.i,1);save();render();return}
+  if(a==='wr-save'){save();toast('Saved');render();return}
   if(a==='sd-add'){if(!needUser())return;sdRows().push({id:uid('sd'),date:today(),kind:'Planned',result:'Product released'});save();render();return}
   if(a==='sd-del'){if(!needUser())return;sdRows().splice(+d.i,1);save();render();return}
   if(a==='sd-save'){save();toast('Saved');render();return}
@@ -14381,6 +14460,9 @@ document.addEventListener('input',e=>{
   if(d.cap!==undefined){const pp=String(d.cap).split('|');const r=capRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.stat!==undefined){const pp=String(d.stat).split('|');const r=statRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.cf!==undefined){const pp=String(d.cf).split('|');const r=custRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.imp!==undefined){const pp=String(d.imp).split('|');const r=impRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.ep!==undefined){const pp=String(d.ep).split('|');const r=epRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.wr!==undefined){const pp=String(d.wr).split('|');const r=wrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.sd!==undefined){const pp=String(d.sd).split('|');const r=sdRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
