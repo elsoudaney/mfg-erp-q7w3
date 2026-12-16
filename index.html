@@ -8227,6 +8227,10 @@ function yarnsBox(){
   const rows=reg.map(function(p){
     const t=tot.filter(function(x){return x.id===p.id})[0]||{qty:0,ord:{}};
     const ready=yarnReady(p.yarn);
+    /* A colour with no dyeing recipe cannot be run, so it is part of readiness
+       and it is read from the colour's own recipe, not from the yarn. */
+    const rec=colourRecipe(p.colour,false);
+    ready.push({what:'Dye recipe for the colour',short:'Recipe',ok:!!(rec&&(rec.lines||[]).length)});
     const c=byId(DB.customers,p.customer);
     return {id:p.id,customer:c?c.name:'',yarn:p.yarn||'',material:cpYarnMaterial(p.yarn)||'',
       colour:p.colour||'',code:p.code||'',local:p.local||'',qty:t.qty,dn:Object.keys(t.ord||{}).length,
@@ -13417,34 +13421,6 @@ function poFillLine(i){
 /* The PO on one sheet, laid out like the paper the customer sent: his own
    details come from the customer record at the moment of printing, so the form
    never asks for them and the record never holds a stale copy. */
-/* The customer's product list on one A4 sheet: the products registered for him,
-   his code, the yarn, the colour and our local code, on the same sheet every
-   other company document prints on. */
-function printCustomerProducts(c){
-  if(!c)return;
-  const s=DB.settings;
-  const list=productRegOfCustomer(c.id).filter(function(p){return !p.archived});
-  const rows=list.map(function(p){
-    return '<tr><td>'+esc(p.code||'')+'</td><td>'+esc(yarnLabel(p.yarn))+'</td><td>'+esc(colourLabel(p.colour))+'</td><td>'+esc(p.local||'')+'</td></tr>';
-  }).join('')||'<tr><td colspan="4" style="text-align:center;padding:10px">No product is registered for this customer yet</td></tr>';
-  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' \u00b7 '+esc(s.email):''}</div></div>
-      <div class="pright"><div class="ptitle">CUSTOMER PRODUCT LIST</div><div class="pnum">${esc(c.name||'')}</div></div></div>
-    <div class="pstrip">
-      <div class="pcell"><span>Customer</span><b>${esc(c.name||'')}</b></div>
-      <div class="pcell"><span>Our code for him</span><b>${esc(c.code||'not set')}</b></div>
-      <div class="pcell"><span>Products</span><b>${list.length}</b></div>
-      <div class="pcell"><span>Printed</span><b>${esc(fmtD(new Date()))}</b></div>
-    </div>
-    <div class="pbody2"><div class="pparty"><div class="plabel">CUSTOMER</div><b>${esc(c.name||'')}</b>
-      ${c.code?`<div>Code ${esc(c.code)}</div>`:''}
-      ${c.address?`<div>${esc(c.address)}</div>`:''}
-      ${c.contact?`<div>${esc(c.contact)}</div>`:''}
-    </div></div>
-    <div class="psec">The products he orders</div>
-    <table class="plines"><thead><tr><th>His code</th><th>Yarn</th><th>Colour</th><th>Our local code</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="pfoot"><span>${esc(s.company)}</span><span>Product list \u00b7 ${esc(c.name||'')}</span><span>Printed ${esc(fmtD(new Date()))}</span></div>`;
-  printAndClear();
-}
 function printCPO(po){
   if(!po)return;
   const s=DB.settings,c=poCustomer(po),cf=poCustFields(c);
@@ -13606,7 +13582,6 @@ function viewParty(kind){
 ${kind==='customers'?'':buyBlock}
 ${kind==='customers'?`<div class="h2">The products this customer orders \u00b7 ${esc(cur.name||'')}</div>
   <div class="note">Read from the product register. Each product is registered on the Products tab with the customer, his code, the yarn, the colour and our local code, and this list is that register seen from the customer. Nothing is typed here.</div>
-  <div class="mini" style="margin-bottom:6px"><button class="btn sec" data-act="print-cust-products">Print his product list</button></div>
   <div class="scroll"><table><thead><tr><th>Yarn</th><th>Colour</th><th>Customer Code</th><th>Our local code</th><th class="num">Supplied this year</th><th class="num">Deliveries</th></tr></thead><tbody>
     ${(function(){
       const mine=productRegOfCustomer(cur.id||'');
@@ -16169,7 +16144,6 @@ function onClick(e){
     if((r.lines||[]).some(x=>x&&x.id===c.id)){toast(c.name+' is already in this recipe. Change its quantity instead of adding it again');return}
     const u=($('#crunit-'+k)||{}).value||c.unit;
     r.lines=r.lines||[];r.lines.push({id:c.id,qty:num(($('#crqty-'+k)||{}).value)||1,unit:u});markDirty();render();toast('Added '+c.name+' — press Save to keep it')}
-  else if(a==='print-cust-products'){printCustomerProducts(DP());return}
   else if(a==='prod-new'){ui.pnew=true;ui.pdupOk=false;ui.ysel=undefined;ui.sel.preg=null;ui.pnewCust='';ui.pnewYarn='';ui.pcolours=[{colour:'',code:'',local:''}];render()}
   else if(a==='prod-save'){
     const isNew=!!ui.pnew;
