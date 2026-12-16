@@ -12854,6 +12854,21 @@ function poMapped(code){
 function poSalesOrder(po){
   return (DB.orders||[]).find(function(o){return o.fromPO===po.id})||null;
 }
+/* The deadline is met only when the goods actually went out. A PO that became a
+   sales order is not counted as met until a delivery note exists for that order,
+   so the list keeps it red past the date instead of going quiet. */
+function poDelivered(po){
+  const so=poSalesOrder(po);
+  if(!so)return false;
+  return (DB.deliveries||[]).some(function(d){return d.soId===so.id});
+}
+/* Whole days from today to a date: negative once the date has passed. */
+function poDaysTo(dateStr){
+  if(!dateStr)return null;
+  const a=new Date(String(dateStr)+'T00:00:00'),b=new Date(today()+'T00:00:00');
+  if(isNaN(a.getTime())||isNaN(b.getTime()))return null;
+  return Math.round((a-b)/86400000);
+}
 function posBox(){
   const list=(DB.customerPOs||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))});
   if(ui.poOpen){
@@ -12864,19 +12879,24 @@ function posBox(){
   const unmap={};
   list.forEach(function(po){(po.lines||[]).forEach(function(l){if(l.code&&!poMapped(l.code))unmap[poMapKey(l.code)]=l.code})});
   const unmapped=Object.keys(unmap).length;
-  const overdue=list.filter(function(po){const d=poDeadline(po);return d&&d<today()&&!poSalesOrder(po)}).length;
+  const overdue=list.filter(function(po){const d=poDeadline(po);return d&&d<today()&&!poDelivered(po)}).length;
   const rows=list.map(function(po){
     const c=poCustomer(po);
     const dl=poDeadline(po);
     const so=poSalesOrder(po);
-    const late=dl&&dl<today()&&!so;
+    const late=dl&&dl<today()&&!poDelivered(po);
+    const days=dl?poDaysTo(dl):null;
+    /* The date is what he reads; the words after it say how much room is left
+       before it, or how far past it the order already is. */
+    const dnote=late&&days!==null?(' · '+Math.abs(days)+' day'+(Math.abs(days)===1?'':'s')+' late')
+      :(days!==null&&days>=0&&days<=7?(' · in '+days+' day'+(days===1?'':'s')):'');
     const first=(po.lines||[])[0]||{};
     return '<tr data-row="cpos|'+esc(po.id)+'"><td><b>'+esc(po.num)+'</b><div class="subdate">'+esc(fmtD(po.date))+'</div></td>'
       +'<td>'+esc(c?c.name:po.customerName||'')+'</td>'
       +'<td>'+esc(first.code||'')+(first.code&&!poMapped(first.code)?' <span class="tag t-SHORT" style="font-size:9px">not mapped</span>':'')+'</td>'
       +'<td class="num" style="text-align:right">'+esc(qtyFmt(num(first.qty)))+' '+esc(first.unit||'')+'</td>'
       +'<td>'+esc(fmtD(first.delivDate||''))+'</td>'
-      +'<td'+(late?' style="color:#d93a3a;font-weight:800"':'')+'>'+esc(fmtD(dl))+(late?' · overdue':'')+'</td>'
+      +'<td'+(late?' style="color:#d93a3a;font-weight:800"':'')+'>'+esc(fmtD(dl))+esc(dnote)+'</td>'
       +'<td>'+esc(so?so.num:'—')+'</td></tr>';
   }).join('');
   const head='<thead><tr><th style="width:120px">PO number</th><th>Customer</th><th>Item code</th><th style="width:110px;text-align:right">Quantity</th><th style="width:100px">Delivery date</th><th style="width:130px">Deadline</th><th style="width:100px">Sales order</th></tr></thead>';
