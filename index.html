@@ -6134,7 +6134,7 @@ function rfld(label,k,i,val,o){
   }else if(o.area){
     inp='<textarea data-rr="'+i+'|'+k+'" placeholder="'+esc(o.ph||'')+'">'+esc(val==null?'':val)+'</textarea>';
   }else{
-    inp='<input data-rr="'+i+'|'+k+'" type="'+(o.type||'text')+'" value="'+esc(val==null?'':val)+'" placeholder="'+esc(o.ph||'')+'">';
+    inp='<input data-rr="'+i+'|'+k+'"'+(o.list?' list="'+esc(o.list)+'"':'')+' type="'+(o.type||'text')+'" value="'+esc(val==null?'':val)+'" placeholder="'+esc(o.ph||'')+'">';
   }
   return '<div class="fld '+(o.full?'full':'')+'"><label>'+esc(label)+(o.req?' *':'')+'</label>'+inp+(o.hint?'<div class="note" style="font-size:11px;margin-top:3px">'+esc(o.hint)+'</div>':'')+'</div>';
 }
@@ -6152,7 +6152,7 @@ function rrDetail(r,i){
       ${rfld('Lessons learned from','lesson',i,r.lesson,{opts:RR_LESSON,hint:'IATF 6.1.2.1 asks at a minimum for recalls, product audits, field returns and repairs, complaints, scrap and rework'})}
       ${rfld('Likelihood','L',i,r.L,{opts:Lopts,req:1})}
       ${rfld('Consequence','C',i,r.C,{opts:Copts,req:1})}
-      ${rfld('Owner','owner',i,r.owner,{ph:'who carries it'})}
+      ${rfld('Owner','owner',i,r.owner,{ph:'who carries it',list:'tppl'})}
       ${rfld('Due','due',i,r.due,{type:'date'})}
       ${rfld('Status','status',i,r.status,{opts:RR_STATUS})}
       ${rfld('Last reviewed','review',i,r.review,{type:'date'})}
