@@ -13524,6 +13524,8 @@ function searchGo(g){
    explanatory paragraphs move: a refusal reason, a blocked action, a validation
    error and an empty-state line that says what to do next stay where they are. */
 function foldPanelNotes(){
+  /* Any popover left on the window from the last draw is removed first. */
+  document.querySelectorAll('body > .infopop').forEach(function(p){p.remove()});
   const secs=document.querySelectorAll('main section.panel');
   for(let i=0;i<secs.length;i++){
     const sec=secs[i];
@@ -13548,8 +13550,8 @@ function foldPanelNotes(){
     const pop=document.createElement('div');
     pop.className='infopop noprint';
     pop.innerHTML=html;
-    if(getComputedStyle(sec).position==='static')sec.style.position='relative';
-    sec.appendChild(pop);
+    /* On the window, not inside the panel: the panel clips its own corners. */
+    document.body.appendChild(pop);
     btn.addEventListener('click',function(e){
       e.stopPropagation();
       if(pop.classList.contains('on')){pop.classList.remove('on');return}
