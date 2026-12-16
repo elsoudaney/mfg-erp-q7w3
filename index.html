@@ -150,6 +150,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .kpis6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .kpis6 .kpi b{font-size:15px}
 .kpis6.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpis6.n5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .repgrid.nomoney{grid-template-columns:minmax(0,1fr)}
 table.floor{background:#101a26;color:var(--text);min-width:100%}
 table.floor th{background:var(--acc);color:#fff;font-size:11px;padding:6px}
@@ -4870,11 +4871,13 @@ function viewOrderBoard(kind){
   const pct=dueIn.length?Math.round(doneIn/dueIn.length*100):100;
   const kpi=(k,v,cap,warn)=>`<div class="kpi${warn?' warn':''}"><span class="k">${k}</span><b>${v}</b><span class="cap">${cap}</span></div>`;
   const range=days.length?`(${mdy(days[0])} – ${mdy(days[days.length-1])})`:'';
-  const kpis=`<div class="kpis6 n4">
+  const shipLateList=isSO?(DB.deliveries||[]).filter(shipLate):[];
+  const kpis=`<div class="kpis6 ${isSO?'n5':'n4'}">
     ${kpi(isSO?'On-time (30 days)':'Received on time (30 days)',dueIn.length?pct+'%':'—',dueIn.length?`${doneIn} of ${dueIn.length} ${isSO?'sales orders':'purchase orders'} on time`:`no ${isSO?'sales orders':'purchase orders'} due in the last 30 days`)}
     ${kpi(isSO?'Open sales orders':'Open purchase orders',open.length,`${open.length} still open`)}
     ${kpi(isSO?'Due this week':'Arriving this week',inWeek.length,`${inWeek.length} in this week`)}
     ${kpi('Late',late.length,`${late.length} past ${isSO?'its due date':'its expected date'}`,late.length?1:0)}
+    ${isSO?kpi('Shipments late',shipLateList.length,`${shipLateList.length} past the expected date`,shipLateList.length?1:0):''}
   </div>`;
   const parties=isSO?DB.customers:DB.suppliers;
   const pid=o=>isSO?o.customer:o.supplier;
@@ -14252,6 +14255,14 @@ function dueList(){
     if(pmState(j)==='Overdue')out.push({kind:'Planned maintenance',what:String(j.job||'')+(j.machine?' \u00b7 '+j.machine:''),when:pmNext(j),
       where:'Maintenance \u00b7 Planned jobs',go:{tab:'Maintenance',mtab:'Planned jobs'}});
   })}catch(e){}
+  try{(DB.deliveries||[]).forEach(function(d){
+    /* The same late rule the Shipments tab uses: it has an expected date, that
+       date is behind us, and the shipment is neither delivered nor returned. */
+    if(!shipLate(d))return;
+    const c=byId(DB.customers,d.customer);
+    out.push({kind:'Shipment past its expected date',what:String(d.num||'')+(c?' \u00b7 '+c.name:''),when:String(d.etaDate||''),
+      where:'Sales \u00b7 Shipments',go:{tab:'Customers',sstab:'Shipments'}});
+  })}catch(e){}
   try{(DB.ncrs||[]).forEach(function(n){
     const du=String(n.due||'');
     if(!du||du>t)return;
@@ -14281,7 +14292,7 @@ function notifBox(){
     return '<tr><td class="nw">'+esc(x.kind)+'</td><td style="min-width:280px">'+esc(x.what)+'</td><td class="nw">'+esc(fmtD(x.when))+'</td><td class="nw" style="min-width:170px">'+esc(x.where)+'</td><td class="nw"><button class="btn sec" data-act="notif-go" data-i="'+i+'">Open it</button></td></tr>';
   }).join('');
   return '<section class="panel" style="margin-bottom:10px"><div class="phead">What is due \u00b7 '+list.length+' item'+(list.length===1?'':'s')+'</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">Everything the records already say is due: a controlled document at or past its review date, an instrument at or past its calibration date, a planned maintenance job past its next due date, a nonconformity past its due date. Oldest first. "Open it" goes to the screen that holds the record.</div>'
+    +'<div class="note" style="padding:8px 10px 0">Everything the records already say is due: a controlled document at or past its review date, an instrument at or past its calibration date, a planned maintenance job past its next due date, a nonconformity past its due date, a shipment past its expected date that has not arrived. Oldest first. "Open it" goes to the screen that holds the record.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:190px">What it is</th><th>The item</th><th style="width:110px">Due</th><th>Where it is kept</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn sec" data-act="notif">Close</button><span class="note">Nothing is entered here.</span></div>'
     +'</div></section>';
