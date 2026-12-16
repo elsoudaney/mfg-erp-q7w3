@@ -15050,6 +15050,74 @@ function cpDelRow(i){
   c.products.splice(Number(i||0),1);
   render();
 }
+/* Two rows on the same customer with the same yarn and the same colour would
+   split that item's stock and its deliveries across two of his codes, so the
+   form says so the moment the second one is picked and offers the code that is
+   already on his list. It is a warning he can overrule, not a silent change. */
+function cpDupRows(){
+  const box=document.getElementById('cpTable');if(!box)return [];
+  return [].slice.call(box.querySelectorAll('tbody tr')).map(function(r){
+    const first=r.querySelector('[data-cp]');if(!first)return null;
+    const i=Number(String(first.dataset.cp||'').split('|')[1]);
+    if(isNaN(i))return null;
+    const g=function(f){const e=r.querySelector('[data-cp="'+f+'|'+i+'"]');return e?String(e.value||'').trim():''};
+    return {i:i,row:r,yarn:g('yarn'),colour:g('colour'),code:g('code')};
+  }).filter(Boolean);
+}
+function cpDupPairs(){
+  const rows=cpDupRows(),out=[];
+  rows.forEach(function(a,x){
+    rows.forEach(function(b,y){
+      if(y<=x||!a.yarn||!a.colour)return;
+      if(a.yarn===b.yarn&&a.colour===b.colour)out.push([a,b]);
+    });
+  });
+  return out;
+}
+function cpDupClear(){
+  const bar=document.getElementById('cpDup');if(bar)bar.parentElement.removeChild(bar);
+  [].slice.call(document.querySelectorAll('#cpTable tbody tr')).forEach(function(r){r.style.outline='';r.style.outlineOffset=''});
+}
+function cpYarnLabelOf(v){
+  const hit=cpYarnLabels().filter(function(o){return o.v===v})[0];
+  return hit?hit.l:v;
+}
+function cpDupShow(keep,drop){
+  cpDupClear();
+  const box=document.getElementById('cpTable');if(!box||!keep||!drop)return;
+  const code=keep.code||drop.code||'';
+  const d=document.createElement('div');
+  d.id='cpDup';
+  d.setAttribute('style','margin-top:8px;padding:9px 11px;border:1px solid #d93a3a;border-radius:6px;background:#3a1414;color:#ffe3e3;font-size:12px;line-height:1.6');
+  d.innerHTML='<b>This yarn and this colour are already on his list.</b> '+esc(cpYarnLabelOf(keep.yarn))+' in '+esc(keep.colour)
+    +' is registered'+(code?(' under his code <b>'+esc(code)+'</b>'):' on the row outlined below')
+    +'. A second code for the same item would split its stock and its deliveries between the two. '
+    +'<button class="btn sec" style="margin-left:8px" onclick="cpDupUse('+drop.i+')">Use '+esc(code||'that row')+' and drop this row</button>'
+    +' <button class="btn sec" style="margin-left:6px" onclick="cpDupKeep()">Keep both</button>';
+  box.parentElement.insertBefore(d,box.nextSibling);
+  if(keep.row){keep.row.style.outline='2px solid #d93a3a';keep.row.style.outlineOffset='1px'}
+}
+function cpCheckDup(i){
+  ui.cpDupOk=false;cpDupClear();
+  const rows=cpDupRows(),me=rows.filter(function(r){return r.i===i})[0];
+  if(!me||!me.yarn||!me.colour)return;
+  const other=rows.filter(function(r){return r.i!==i&&r.yarn===me.yarn&&r.colour===me.colour})[0];
+  if(!other)return;
+  cpDupShow(other,me);
+}
+function cpDupUse(dropI){
+  cpDupClear();
+  cpDelRow(Number(dropI));
+  toast('Dropped. His existing code stands.');
+}
+function cpDupKeep(){ui.cpDupOk=true;cpDupClear();toast('Kept both rows')}
+document.addEventListener('change',function(e){
+  const t=e.target;
+  if(!t||!t.dataset||!t.dataset.cp)return;
+  const parts=String(t.dataset.cp).split('|'),f=parts[0];
+  if(f!=='yarn'&&f!=='colour')return;
+  cpCheckDup(Number(parts[1]));
+});
 function DP(){
   if(['Stock','Products'].includes(ui.tab))return ui.draft.stock;
   if(ui.tab==='Customers'){const st=ui.sstab||'Customers';
@@ -16527,7 +16595,11 @@ function onClick(e){
       terms:(DB.payTerms||[])[0]||'',delivTerms:(k==='customers'?((DB.delivTerms||[])[0]||''):''),
       delivDays:(k==='customers'?(num(DB.settings.dueDays)||''):''),notes:''};render()}
   else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
-    if(k==='customers')p.products=cpCollect();
+    if(k==='customers'){
+      const pairs=cpDupPairs();
+      if(pairs.length&&!ui.cpDupOk){cpDupShow(pairs[0][0],pairs[0][1]);toast('Two rows carry the same yarn and colour. Settle the red note first.');return}
+      p.products=cpCollect();
+    }
     if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
     ui.draft[k]=JSON.parse(JSON.stringify(p));save();render();toast('Saved')}
   else if(a==='party-del'){const k=ui.tab.toLowerCase(),p=DP();
