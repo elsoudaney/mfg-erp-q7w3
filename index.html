@@ -5460,7 +5460,7 @@ function objBox(){
   if(cur){
     const m=objMet(cur,period);
     const acts=(cur.actions||[]).map((a,i)=>`<tr><td><input data-oa="${i}|what" value="${esc(a.what||'')}" style="width:100%"></td>
-      <td><input data-oa="${i}|owner" value="${esc(a.owner||'')}" style="width:100%"></td>
+      <td><input data-oa="${i}|owner" list="tppl" value="${esc(a.owner||'')}" style="width:100%"></td>
       <td><input data-oa="${i}|due" type="date" value="${esc(a.due||'')}"></td>
       <td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-oac="${i}"${a.done?' checked':''} style="width:auto"> done</label></td>
       <td><button class="clr" data-act="obj-actdel" data-i="${i}">✕</button></td></tr>`).join('');
@@ -5574,7 +5574,7 @@ function mrBox(){
         <td><input data-mri="${x.k}|note" value="${esc(v.note||'')}" placeholder="what it says" style="width:100%"></td>
         <td>${c.ok?'<span class="tag t-OK">covered</span>':'<span class="tag t-SHORT">missing</span>'}</td></tr>`}).join('');
     const acts=(cur.actions||[]).map((a,i)=>`<tr><td><input data-ra="${i}|what" value="${esc(a.what||'')}" style="width:100%"></td>
-      <td><input data-ra="${i}|owner" value="${esc(a.owner||'')}" style="width:100%"></td>
+      <td><input data-ra="${i}|owner" list="tppl" value="${esc(a.owner||'')}" style="width:100%"></td>
       <td><input data-ra="${i}|due" type="date" value="${esc(a.due||'')}"></td>
       <td><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-rac="${i}"${a.done?' checked':''} style="width:auto"> done</label></td>
       <td><button class="clr" data-act="mr-actdel" data-i="${i}">✕</button></td></tr>`).join('');
@@ -5602,7 +5602,7 @@ function mrBox(){
       <div class="h2" style="margin-top:12px">Action plan where a customer performance target was missed · IATF 9.3.3.1</div>
       <div class="form">
         <div class="fld"><label>Was a customer target missed</label><select data-mrf="missed"><option value=""${!cur.missed?' selected':''}>not answered</option><option value="No"${cur.missed==='No'?' selected':''}>No</option><option value="Yes"${cur.missed==='Yes'?' selected':''}>Yes</option></select></div>
-        <div class="fld"><label>Owner of the plan</label><input data-mrf="planOwner" value="${esc(cur.planOwner||'')}"></div>
+        <div class="fld"><label>Owner of the plan</label><input data-mrf="planOwner" list="tppl" value="${esc(cur.planOwner||'')}"></div>
         <div class="fld"><label>By</label><input type="date" data-mrf="planDue" value="${esc(cur.planDue||'')}"></div>
         <div class="fld full"><label>The action plan</label><textarea data-mrf="plan" rows="2" placeholder="what will be done, and how it will be shown to have worked">${esc(cur.plan||'')}</textarea></div>
       </div>
@@ -6242,6 +6242,12 @@ function prtDue(r){
 function regInput(attr,i,k,v,ph){
   return `<input ${attr}="${i}|${k}" value="${esc(v==null?'':v)}" placeholder="${esc(ph||'')}">`;
 }
+/* A person is picked from the People register by the datalist on this tab, and a
+   name that is not in it yet can still be typed, so no record is blocked by an
+   empty list. */
+function regPerson(attr,i,k,v,ph){
+  return `<input ${attr}="${i}|${k}" list="tppl" value="${esc(v==null?'':v)}" placeholder="${esc(ph||'a person')}">`;
+}
 function regSel(attr,i,k,v,vals){
   return `<select ${attr}="${i}|${k}">${[''].concat(vals).map(function(x){return `<option value="${esc(x)}"${String(v||'')===x?' selected':''}>${esc(x||'—')}</option>`}).join('')}</select>`;
 }
@@ -6258,7 +6264,7 @@ function ctxBox(){
       <td>${regInput('data-cx',i,'affects',r.affects,'what it affects')}</td>
       <td>${regSel('data-cx',i,'trend',r.trend,['improving','stable','worsening'])}</td>
       <td>${regSel('data-cx',i,'impact',r.impact,['high','medium','low'])}</td>
-      <td>${regInput('data-cx',i,'owner',r.owner,'')}</td>
+      <td>${regPerson('data-cx',i,'owner',r.owner,'who watches it')}</td>
       <td><input data-cx="${i}|raised" type="date" value="${esc(r.raised||'')}"></td>
       <td><input data-cx="${i}|review" type="date" value="${esc(r.review||'')}"></td>
       <td>${regSel('data-cx',i,'status',r.status,['open','monitored','closed'])}</td>
@@ -6432,7 +6438,7 @@ function prtBox(){
       <td>${regSel('data-cpr',i,'process',r.process,(typeof AUDIT_PROCESSES!=='undefined'?AUDIT_PROCESSES.map(function(p){return p.code}):[]))}</td>
       <td>${regInput('data-cpr',i,'monitor',r.monitor,'how we watch it')}</td>
       <td>${regSel('data-cpr',i,'freq',r.freq,['monthly','quarterly','twice a year','yearly'])}</td>
-      <td>${regInput('data-cpr',i,'owner',r.owner,'')}</td>
+      <td>${regPerson('data-cpr',i,'owner',r.owner,'who answers for it')}</td>
       <td><input data-cp="${i}|reviewed" type="date" value="${esc(r.reviewed||'')}"></td>
       <td><button class="clr" data-act="cp-del" data-i="${i}" title="Remove this party">&#10005;</button></td>
     </tr>`;
@@ -6512,7 +6518,7 @@ function commRegBox(){
       <td><input data-cmr="${i}|what" value="${esc(r.what||'')}" placeholder="what is said"></td>
       <td><input data-cmr="${i}|when" value="${esc(r.when||'')}" placeholder="when or how often"></td>
       <td>${regSel('data-cmr',i,'channel',r.channel,CH.slice(1))}</td>
-      <td><input data-cmr="${i}|owner" value="${esc(r.owner||'')}" placeholder="who sends it"></td>
+      <td><input data-cmr="${i}|owner" list="tppl" value="${esc(r.owner||'')}" placeholder="who sends it"></td>
       <td><input data-cmr="${i}|evidence" value="${esc(r.evidence||'')}" placeholder="what proves it happened"></td>
       <td><input data-cmr="${i}|last" type="date" value="${esc(r.last||'')}"></td>
       <td><input data-cmr="${i}|next" type="date" value="${esc(r.next||'')}"></td>
@@ -6667,6 +6673,18 @@ function ldAddMonths(d,n){
   x.setMonth(x.getMonth()+(+n||12));
   return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 }
+/* A process is picked from the register, so it is named the same way here as in
+   every other screen. A value already written and no longer in the register
+   stays visible instead of falling back to the first entry. */
+function procPick(path,val,ph){
+  const list=(typeof AUDIT_PROCESSES!=='undefined'?AUDIT_PROCESSES:[]);
+  const cur=String(val||'').trim();
+  const opts=['<option value="">'+esc(ph||'\u2014 pick a process')+'</option>'].concat(list.map(function(p){
+    return '<option value="'+esc(p.code)+'"'+(p.code===cur?' selected':'')+'>'+esc(p.code+' \u00b7 '+p.name)+'</option>';
+  }));
+  if(cur&&!list.some(function(p){return p.code===cur}))opts.push('<option value="'+esc(cur)+'" selected>'+esc(cur)+'</option>');
+  return '<select data-ld="'+path+'">'+opts.join('')+'</select>';
+}
 function ldIn(path,val,type,ph){
   return '<input data-ld="'+path+'"'+(type?' type="'+type+'"':'')+' value="'+esc(val||'')+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'>';
 }
@@ -6803,7 +6821,7 @@ function corpBox(){
       +'<td><button class="btn sec" data-act="ld-deleth" data-i="'+i+'">Delete</button></td></tr>';
   }).join('');
   const perfRows=L.perf.map(function(p,i){
-    return '<tr><td>'+ldIn('perf|'+i+'|proc',p.proc,'','process')+'</td>'
+    return '<tr><td>'+procPick('perf|'+i+'|proc',p.proc,'\u2014 pick a process')+'</td>'
       +'<td>'+ldIn('perf|'+i+'|period',p.period,'','month or year reviewed')+'</td>'
       +'<td>'+ldIn('perf|'+i+'|eff',p.eff,'','the measure and its result')+'</td>'
       +'<td>'+ldIn('perf|'+i+'|effy',p.effy,'','the measure and its result')+'</td>'
@@ -7093,7 +7111,11 @@ function plantBox(){
 function viewTopMgmt(){
   const dsub=docSub('TopMgmt')||'Indicators';
   const dtabs=`<div class="tabs">${['Indicators','Responsibility','Organisation chart','Corporate responsibility','Objectives','Management review','Context','Scope','Interested parties','Communication','Risk register','Contingency plans','Planning of changes','Assumptions','Documents'].map(x=>`<button data-dsub="TopMgmt|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
-  const head=`<section class="panel"><div class="phead">Top Management · Leadership (LS-P-01)</div><div class="pbody"><div class="note">Leadership is his own process, LS-P-01, and this is the first screen it has had. The indicators are read from the records the other departments keep, as the screen draws: nothing on this tab is a figure somebody typed in here. The objectives and the management review are the two things top management writes itself, and both are empty until the first one is entered. ISO 9001:2015 keeps the policy, the objectives, the review and the indicators together (5.2, 6.2, 9.3), which is why they sit on one tab.</div></div></section>`;
+  /* The People register, once for the whole tab: every field that names a person
+     offers the names already in it and still takes a name that is not there yet,
+     so a picker never stands in the way of a record. */
+  const ppl=`<datalist id="tppl">${(DB.employees||[]).map(function(e){return '<option value="'+esc(String(e.name||'').trim())+'">'}).join('')}</datalist>`;
+  const head=ppl+`<section class="panel"><div class="phead">Top Management · Leadership (LS-P-01)</div><div class="pbody"><div class="note">Leadership is his own process, LS-P-01, and this is the first screen it has had. The indicators are read from the records the other departments keep, as the screen draws: nothing on this tab is a figure somebody typed in here. The objectives and the management review are the two things top management writes itself, and both are empty until the first one is entered. ISO 9001:2015 keeps the policy, the objectives, the review and the indicators together (5.2, 6.2, 9.3), which is why they sit on one tab.</div></div></section>`;
   if(dsub==='Context')return head+dtabs+ctxBox();
   if(dsub==='Scope')return head+dtabs+scopeBox();
   if(dsub==='Interested parties')return head+dtabs+prtBox();
