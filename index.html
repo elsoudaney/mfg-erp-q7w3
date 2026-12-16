@@ -13371,7 +13371,7 @@ async function clauseWbLoad(file){
     if(rows.length<2)throw new Error('The Standards sheet has no rows under its heading.');
     const head=rows[0];
     const cCl=wbColIndex(head,['clause']),cTi=wbColIndex(head,['title']),cTx=wbColIndex(head,['content']);
-    const cIso=wbColIndex(head,['iso 9001','iso9001']),cIatf=wbColIndex(head,['iatf 16949','iatf']),cOwn=wbColIndex(head,['action owner','owner']),cPr=wbColIndex(head,['process']);
+    const cIso=wbColIndex(head,['iso 9001','iso9001']),cIatf=wbColIndex(head,['iatf 16949','iatf']);
     if(!cCl)throw new Error('The Standards sheet has no Clause column.');
     const iso=[],iatf=[];let read=0,both=0,neither=0;
     for(let i=1;i<rows.length;i++){
@@ -13385,8 +13385,10 @@ async function clauseWbLoad(file){
       if(!hasIso&&!hasIatf){neither++;continue}
       read++;
       if(hasIso&&hasIatf)both++;
+      /* Only the standard's own columns are taken: the clause number, its
+         title, its text, and which standard it belongs to. Action Owner and
+         PROCESS are not read. */
       const item={cl:cl,title:title,text:text};
-      if(cOwn||cPr)item.owner=String(row[cOwn]||'').trim(),item.proc=String(row[cPr]||'').trim();
       if(hasIso)iso.push(item);
       if(hasIatf)iatf.push(item);
     }
