@@ -17212,9 +17212,17 @@ function migrateProductsToWarehouse(){
     const oldInf=yarnInfo(old,false);
     const mat=String((oldInf&&oldInf.material)||cpYarnMaterial(old)||'').trim();
     const cnt=String((oldInf&&oldInf.grade)||cpYarnCount(old)||'').trim();
+    /* The size at the end of a name is what identifies a raw yarn: the warehouse
+       calls it "CF Polyester yarn dtex 410/3" where the old yarn record called the
+       same thing "CFP dtex 410/3". */
+    const sizeOf=function(t){const m=/(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?[A-Za-z]{0,3})\s*$/.exec(String(t||'').trim());return m?rkey(m[1].replace(/\s+/g,'')):''};
     let item=null;
     if(mat)item=rawYarnOf(mat);
     if(!item&&cnt)item=rawYarnItems().filter(function(i){return rkey(i.name).indexOf(rkey(cnt))>=0})[0]||null;
+    if(!item){
+      const want=sizeOf(mat)||sizeOf(cnt);
+      if(want)item=rawYarnItems().filter(function(i){return sizeOf(i.name)===want})[0]||null;
+    }
     if(!item){report.push(old);return}
     p.yarn=item.name;p.yarnFrom=old;
     if(oldInf&&!yarnInfo(item.name,false)){oldInf.name=item.name}
