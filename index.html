@@ -3132,7 +3132,7 @@ const APP_IATF=[
  ['8.3.4.1','Measure the design work at set stages and report the summary into the management review, and to the customer where they ask.','full','Every design record carries a measurement line: what is measured at each stage and the summary that goes to the management review, which reads it as an input.'],
  ['8.3.4.2','Validate the design against the customer\'s requirements and the applicable standards, at the timing agreed with the customer.','full','Every design record carries a validation line, so the process is shown to make the product to the specification before it is released to production.'],
  ['8.3.4.3','When the customer requires it, run a prototype programme with its own control plan, using production suppliers, tooling and processes where possible.','excluded','No prototype programme is run: the plant dyes and winds to the customer\u2019s specification, and product design is excluded by his decision. A first run is controlled by the control plan and the set-up verification instead.'],
- ['8.3.4.4','Approve the product and the process the way the customer requires, before shipping, and keep the record of the approval.','partial','Products - PPAP holds the eighteen elements per product with a status and the document for each. Nothing stops a shipment while the approval is missing, and no part submission warrant is signed in the app.',''],
+ ['8.3.4.4','Approve the product and the process the way the customer requires, before shipping, and keep the record of the approval.','full','Products \u00b7 PPAP holds the eighteen elements per product with a status and the document for each, and the part submission warrant is signed in the app: the date, the outcome, the approved, interim or rejected disposition the manual uses, and who signed for the company. Sales \u00b7 a delivery is stopped before it is written when the warrant is not approved or nobody signed it, naming the yarn and what is open; where the customer authorised the shipment in writing first, the delivery goes with that exception recorded against the order, with who and why.'],
  ['8.3.5.1','The design output must be checkable against the input and must carry the risk analysis, the reliability results, the special characteristics and the product definition.','excluded','Product design output is product design work, excluded by his decision. The process design output is on Products · Process design.'],
  ['8.3.5.2','The manufacturing process design output must be written so it can be checked against its input, and must carry the specifications, the special characteristics, the process variables, the tooling, the capability studies and the reaction plans.','full','The fourteen outputs of IATF 8.3.5.2 are fourteen lines on the record, from the specifications and the special characteristics through the flow, the capacity analysis, the PFMEA, the control plan, standard work, the acceptance criteria, the error-proofing and the rapid detection of a nonconformity.'],
  ['8.3.6.1','Judge every design change after the first approval for its effect on fit, form, function, performance and durability, validate it, and get the customer\'s approval where required.','full','Changes after approval carry their impact on fit, form, function, performance and durability, their validation against the customer requirements, the customer approval or waiver, and the software and hardware revision where the product carries software.'],
@@ -9480,13 +9480,13 @@ function recDiff(before,after){
 }
 /* The person and the reason are typed before a correction is accepted: the app
    cannot know who is at the keyboard, so it asks instead of guessing. */
-function askReason(title,body,cb){
+function askReason(title,body,cb,okLabel){
   const w=document.createElement('div');w.className='popwrap';
   w.innerHTML=`<div class="popbox"><div class="phead">${esc(title)}</div><div class="pbody">
     <div class="popmsg">${esc(body)}</div>
     <div class="form"><div class="fld"><label>Changed by *</label><input id="chg-by" value="${esc(curUser())}"></div>
       <div class="fld full"><label>Why *</label><input id="chg-why" placeholder="what was wrong and what is being corrected"></div></div>
-    <div class="btns"><button class="btn" data-chg-ok="1">Record the correction</button><button class="btn sec" data-chg-cancel="1">Cancel</button></div></div></div>`;
+    <div class="btns"><button class="btn" data-chg-ok="1">${esc(okLabel||"Record the correction")}</button><button class="btn sec" data-chg-cancel="1">Cancel</button></div></div></div>`;
   w.addEventListener('click',e=>{
     if(e.target.hasAttribute('data-chg-cancel')){w.remove();return}
     if(!e.target.hasAttribute('data-chg-ok'))return;
@@ -13759,7 +13759,7 @@ function onClick(e){
           DB.ppapExceptions.push({at:new Date().toISOString(),by:by,why:why,order:stored.num,open:ppapBad.slice()});
           save();ui.ppapOk=stored.id;toast('Recorded as an exception on '+stored.num);
           const db=document.querySelector('[data-act="so-deliver"]');if(db)db.click();
-        });
+        },'Record the exception and deliver');
       return}
     const blocked=deliveryGate(outLines);
     if(blocked.length){popup('Release gate: not yet','8.6 and 8.6.1: nothing leaves the plant before the planned arrangements are complete and somebody has authorised the release. This delivery is refused. '+blocked.join(' · ')+'. Record the inspection on the work order, then deliver again.');return}
