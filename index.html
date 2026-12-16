@@ -8653,7 +8653,7 @@ function coloursBox(){
     :'';
   const nameField=shade?`<div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn" data-act="colour-save">Save</button><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div>`:'';
   const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):(isNew?'':'<div class="note">Press + New Colour, then its recipe opens here.</div>');
-  return panel('Colours and their recipes',`<div class="pbody tight">
+  return panel('Colours',`<div class="pbody tight">
     <div class="note">A colour carries its own code and its own dye recipe. Press a colour to open it, then enter the dyes and chemicals it takes.</div>
     ${table('colours',cols,rows)}
     <div class="toolbar"><button class="btn" data-act="colour-new">+ New Colour</button><span class="note">${list.length} colour${list.length===1?'':'s'} · click a row to edit</span></div></div>
@@ -8794,7 +8794,7 @@ function viewProducts(){
   /* One product table now. The yarns list and the products list were the same
      subject, so they are one table and the old tab name reads as the new one. */
   const dsub=docSub('Products')||'Products';
-  const dtabs=`<div class="tabs">${['Products','Yarns','Colours & recipes','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Products','Yarns','Colours','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   /* The tab is Products. The process it runs sits inside it: Process Design and
      Improvement, PD-P-01, which is what his own process list calls this work. */
   const head='';
@@ -8803,7 +8803,7 @@ function viewProducts(){
   if(dsub==='Documents')return head+dtabs+deptDocs('Products');
   /* A colour and the dye recipe that makes it are one record, so they are one
      tab. The products that carry the colour are listed inside that record. */
-  if(dsub==='Colours & recipes')return head+dtabs+coloursBox();
+  if(dsub==='Colours'||dsub==='Colours & recipes')return head+dtabs+coloursBox();
   /* The shelf: the types and counts of thread he has, apart from the product
      records that say what is made for a customer. */
   if(dsub==='Yarns')return head+dtabs+yarnCatBox();
@@ -13080,7 +13080,7 @@ function ocFor(so){
     {n:'1',what:'The customer PO arrived and is recorded',where:'Sales \u00b7 Customer POs',r:ocPO(so)},
     {n:'2',what:'The order is reviewed before it is accepted',where:'Sales \u00b7 Order review',r:ocReview(so)},
     {n:'3',what:'The product is ready to make',where:'Products \u00b7 the yarn',r:ocProduct(so)},
-    {n:'4',what:'The colour and its recipe exist',where:'Products \u00b7 Colours & recipes',r:ocColour(so)},
+    {n:'4',what:'The colour and its recipe exist',where:'Products \u00b7 Colours',r:ocColour(so)},
     {n:'5',what:'A work order is raised for every line',where:'Production \u00b7 Orders',r:w},
     {n:'6',what:'The steps are run',where:'Production \u00b7 the work order',r:ocSteps(w.wos)},
     {n:'7',what:'The result is measured against the specification',where:'Production \u00b7 the work order, inspection',r:ocInsp(w.wos)},
@@ -14846,7 +14846,7 @@ function searchGo(g){
   if(g.customer)pick('customers',g.customer);
   if(g.item)pick('stock',g.item);
   if(g.yarn!==undefined){const i=(DB.productTypes||[]).indexOf(g.yarn);if(i>=0)ui.ysel=i;ui.ynew=false;docSubSet('Products','Products')}
-  if(g.colours!==undefined){ui.csel=g.colours;docSubSet('Products','Colours & recipes')}
+  if(g.colours!==undefined){ui.csel=g.colours;docSubSet('Products','Colours')}
   if(g.refStd)ui.refStd=g.refStd;
   if(g.refCl)ui.refCl=g.refCl;
   if(g.tab)ui.tab=g.tab;
