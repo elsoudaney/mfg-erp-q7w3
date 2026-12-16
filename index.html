@@ -8066,7 +8066,6 @@ function yarnCatBox(){
   const cols=[{k:'type',label:'Type'},
     {k:'count',label:'Count or size'},
     {k:'cat',label:'Category',html:function(r){return r.cat?esc(r.cat):'\u2014'}},
-    {k:'notes',label:'Notes'},
     {k:'on',label:'Yarn records on it',num:1,html:function(r){return r.on===''?'\u2014':esc(r.on)}}];
   const trows=rows.map(function(r,i){
     const n=onRecords(r.count);
@@ -8079,7 +8078,6 @@ function yarnCatBox(){
       <div class="fld"><label>Type *</label><input data-ycf="type" list="ycType" value="${esc(d.type||'')}" placeholder="Polyester, cotton, nylon"></div>
       <div class="fld"><label>Count or size *</label><input data-ycf="count" list="ycCount" value="${esc(d.count||'')}" placeholder="150D/48F, Ne 30/1"></div>
       <div class="fld"><label>Category</label><div class="withadd"><select data-ycf="cat"><option value=""></option>${(DB.productCats||[]).map(function(c){return '<option value="'+esc(c)+'"'+(String(d.cat||'')===c?' selected':'')+'>'+esc(c)+'</option>'}).join('')}${d.cat&&(DB.productCats||[]).indexOf(d.cat)<0?'<option value="'+esc(d.cat)+'" selected>'+esc(d.cat)+'</option>':''}</select>${addListButton('productCats','cat')}</div></div>
-      <div class="fld full"><label>Notes</label><textarea data-ycf="notes" placeholder="anything worth knowing: the finish, where it is kept">${esc(d.notes||'')}</textarea></div>
     </div>
     <div class="btns"><button class="btn" data-act="yc-save">Save</button>${isNew?'':'<button class="btn del" data-act="yc-del">Delete</button>'}</div>`
     :'<div class="note">Press + New yarn to add the first one.</div>';
@@ -15410,10 +15408,13 @@ function onClick(e){
   if(a==='yc-new'){ui.ycNew=true;ui.ycSel=undefined;render();return}
   if(a==='yc-save'){
     const read=function(k){const e=document.querySelector('[data-ycf="'+k+'"]');return e?String(e.value||'').trim():''};
-    const type=read('type'),count=read('count'),notes=read('notes');
+    const type=read('type'),count=read('count');
     if(!type||!count){toast('The type and the count are both needed');return}
     const rows=yarnCatRows();
-    const rec={type:type,count:count,notes:notes};
+    /* A line is the type, the count and the category. Anything a line carried in
+       its notes before they came off the table is kept in the record, untouched. */
+    const keepNotes=(!ui.ycNew&&ui.ycSel!==undefined&&rows[ui.ycSel])?(rows[ui.ycSel].notes||''):'';
+    const rec={type:type,count:count,cat:read('cat'),notes:keepNotes};
     if(ui.ycNew){rows.push(rec);ui.ycNew=false;ui.ycSel=rows.length-1}
     else if(ui.ycSel!==undefined&&rows[ui.ycSel])rows[ui.ycSel]=rec;
     else{rows.push(rec);ui.ycSel=rows.length-1}
