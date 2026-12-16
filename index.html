@@ -8239,7 +8239,7 @@ function yarnsBox(){
      Code, then the material as Yarn, then the rest. The values behind each column
      are the same ones; only where they sit and what they are called changed. */
   const cols=[{k:'customer',label:'Customer',html:r=>dash(r.customer)},
-              {k:'yarn',label:'Yarn',html:r=>r.yarn?(esc(r.yarn)+(r.material?'<div class="note" style="font-size:10px">'+esc(r.material)+'</div>':'')):'\u2014'},
+              {k:'yarn',label:'Yarn',html:r=>r.yarn?esc(yarnLabel(r.yarn)):'\u2014'},
               {k:'colour',label:'Colour',html:r=>r.colour?esc(colourLabel(r.colour)):'\u2014'},
               {k:'code',label:'Customer Code',html:r=>dash(r.code)},
               {k:'local',label:'Our local code',html:r=>dash(r.local)},
@@ -13560,7 +13560,7 @@ ${kind==='customers'?`<div class="h2">The products this customer orders \u00b7 $
       const tot=registeredProductTotals();
       return mine.map(function(p){
         const t=tot.filter(function(x){return x.id===p.id})[0]||{qty:0,ord:{}};
-        return '<tr><td>'+esc(p.yarn||'\u2014')+'</td><td>'+(p.colour?esc(colourLabel(p.colour)):'\u2014')+'</td><td>'+esc(p.code||'\u2014')+'</td><td>'+esc(p.local||'\u2014')+'</td><td class="num">'+esc(qtyFmt(t.qty))+'</td><td class="num">'+String(Object.keys(t.ord||{}).length)+'</td></tr>';
+        return '<tr><td>'+(p.yarn?esc(yarnLabel(p.yarn)):'\u2014')+'</td><td>'+(p.colour?esc(colourLabel(p.colour)):'\u2014')+'</td><td>'+esc(p.code||'\u2014')+'</td><td>'+esc(p.local||'\u2014')+'</td><td class="num">'+esc(qtyFmt(t.qty))+'</td><td class="num">'+String(Object.keys(t.ord||{}).length)+'</td></tr>';
       }).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No product registered for this customer yet. Register one on the Products tab.</td></tr>';
     })()}
   </tbody></table></div>`:''}
@@ -15157,6 +15157,22 @@ function cpFillRow(i){
    its type and its count or size, which is how that table reads. A yarn that
    already carries a record but is not on the catalogue stays pickable, and so
    does one a product already points at, so nothing stored becomes unpickable. */
+/* What a yarn is called on screen: the type and the count, the way his Yarns
+   table reads it. The type comes from the catalogue row that carries this yarn's
+   count, and falls back to the raw yarn the record is built on. The yarn's own
+   name stays on its record as the record's name, not as what he reads in a pick
+   or a column. */
+function yarnLabel(name){
+  const n=String(name||'').trim();
+  if(!n)return '';
+  const cnt=cpYarnCount(n);
+  const cat=yarnCatRows();
+  const hit=(cnt?cat.filter(function(r){return rkey(r.count)===rkey(cnt)})[0]:null)||null;
+  const type=hit&&String(hit.type||'').trim()?String(hit.type).trim():String(cpYarnMaterial(n)||'').trim();
+  const count=String((hit&&hit.count)||cnt||'').trim();
+  if(type&&count&&rkey(type).slice(-rkey(count).length)===rkey(count))return type;
+  return [type,count].filter(Boolean).join(' \u00b7 ')||n;
+}
 function yarnPickOptions(){
   const out=[],seen={};
   const add=function(v,l){const k=rkey(v);if(!String(v||'').trim()||seen[k])return;seen[k]=1;out.push({v:String(v),l:String(l||v)})};
@@ -15165,8 +15181,8 @@ function yarnPickOptions(){
     const label=[type,count].filter(Boolean).join(' \u00b7 ');
     if(label)add(label,label);
   });
-  (DB.productTypes||[]).forEach(function(n){add(n,n)});
-  productReg().forEach(function(p){if(p.yarn)add(p.yarn,p.yarn)});
+  (DB.productTypes||[]).forEach(function(n){add(n,yarnLabel(n))});
+  productReg().forEach(function(p){if(p.yarn)add(p.yarn,yarnLabel(p.yarn))});
   return out;
 }
 function cpYarnLabels(){
