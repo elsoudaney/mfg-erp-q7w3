@@ -8250,7 +8250,7 @@ function yarnsBox(){
                  (r.missing?' <span class="note" style="font-size:10px">'+r.missing+' missing</span>':'')}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
   const inf=((cur>=0||isNew)&&name)?yarnInfo(name,true):null;
-  const form=inf?`<div class="h2">${isNew?'New product':esc(name)}</div>
+  const form=inf?`<div class="h2">Yarn record \u00b7 ${esc(yarnLabel(name)||name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
       <div class="fld"><label>Count or size</label>${gradeField(inf.grade,name)}</div>
@@ -8272,7 +8272,7 @@ function yarnsBox(){
       <div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours per unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${rt.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}">${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===rt.length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
       <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`})()}
     <div class="form" style="margin-top:14px"><div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div></div>
-    <div class="btns"><button class="btn" data-act="yarn-save">Save</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
+    <div class="btns"><button class="btn sec" data-act="yarn-save">Save the yarn record</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete the yarn record</button>'}</div>`
     :'<div class="note">Press + New Product to add the first one.</div>';
   const custOpts=(DB.customers||[]).map(function(c){return [c.id,c.name]});
   const yarnOpts=yarnPickOptions().map(function(o){return [o.v,o.l]});
@@ -8305,7 +8305,7 @@ function yarnsBox(){
       }).join('')}
     </tbody></table></div>
     <div class="mini" style="margin-top:6px"><button class="btn sec" onclick="pcAddLine()">+ Add a colour</button></div>
-    <div class="btns"><button class="btn" data-act="prod-save">Save</button></div>`;
+    <div class="btns"><button class="btn" data-act="prod-save">Save the products</button></div>`;
   const fiveEdit=(!isNew&&picked)?`<div class="h2">Product ${esc(picked.code||picked.yarn||'')}</div>
     <div class="form">
       <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],picked.customer)}).join('')}</select></div>
