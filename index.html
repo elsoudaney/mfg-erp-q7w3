@@ -4287,6 +4287,62 @@ function altBox(){
     +'<div class="toolbar"><button class="btn" data-act="alt-add">+ Record an alternate control</button><button class="btn sec" data-act="alt-save">Save</button><span class="note">'+rows.length+' recorded</span></div>'
     +'</div></section>';
 }
+/* ---------- Shipments: the supplies that actually went out ----------
+   A delivery note is the record of what left the warehouse. This screen is where
+   that record is followed to the customer: the way it went, who carried it, its
+   tracking number, when it was expected and when it arrived. The quantities here
+   are the same delivery lines the Products table counts, so there is one set of
+   numbers, not two. */
+const SHIP_STATES=['Prepared','Handed to the carrier','In transit','Delivered','Returned'];
+/* The ways this plant ships, until he adds his own on the Admin list. */
+const SHIP_METHODS=['Own truck','Customer picks it up','Third-party carrier','Courier','Sea freight','Air freight'];
+function shipMethods(){return (DB.shipMethods&&DB.shipMethods.length)?DB.shipMethods:SHIP_METHODS}
+function shipState(d){
+  if(d.shipStatus)return d.shipStatus;
+  return d.delivDate?'Delivered':(d.dispatchDate?'In transit':'Prepared');
+}
+function shipLate(d){
+  const st=shipState(d);
+  return !!(d.etaDate&&st!=='Delivered'&&st!=='Returned'&&String(d.etaDate)<today());
+}
+function shipmentsBox(){
+  const list=(DB.deliveries||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))});
+  const y=String(new Date().getFullYear());
+  const thisYear=list.filter(function(d){return String(d.date||'').slice(0,4)===y});
+  const qty=d=>(d.lines||[]).reduce(function(a,l){return a+num(l.qty)},0);
+  const open=ui.shipOpen?list.find(function(d){return d.id===ui.shipOpen}):null;
+  if(ui.shipOpen&&!open)ui.shipOpen=null;
+  const cols=[{k:'num',label:'Shipment'},{k:'date',label:'Date',html:d=>esc(fmtD(d.date))},
+    {k:'cust',label:'Customer',get:d=>{const c=byId(DB.customers,d.customer);return c?c.name:''}},
+    {k:'against',label:'Against',get:d=>String(d.against||'')},
+    {k:'qty',label:'Quantity',num:1,get:qty,html:d=>esc(qtyFmt(qty(d)))},
+    {k:'method',label:'Way of shipping',get:d=>String(d.method||'')},
+    {k:'trackNo',label:'Tracking',get:d=>String(d.trackNo||'')},
+    {k:'eta',label:'Expected',html:d=>esc(d.etaDate?fmtD(d.etaDate):'—')},
+    {k:'st',label:'State',get:shipState,html:d=>'<span class="tag '+(shipLate(d)?'t-SHORT':(shipState(d)==='Delivered'?'t-OK':'t-EXPIRING'))+'">'+esc(shipState(d))+(shipLate(d)?' · late':'')+'</span>'}];
+  const counters=`<div class="kpis" style="margin-bottom:8px">
+      <div class="kpi"><b>${thisYear.length}</b><span>Shipments this year</span></div>
+      <div class="kpi"><b>${esc(qtyFmt(thisYear.reduce(function(a,d){return a+qty(d)},0)))}</b><span>Cones supplied this year</span></div>
+      <div class="kpi"><b>${list.filter(function(d){return shipState(d)!=='Delivered'&&shipState(d)!=='Returned'}).length}</b><span>Still on the way</span></div>
+      <div class="kpi"><b>${list.filter(shipLate).length}</b><span>Past the expected date</span></div>
+    </div>`;
+  const form=open?`<section class="panel" style="margin-top:10px"><div class="phead">Follow-up · ${esc(open.num)}</div><div class="pbody"><div class="form">
+      <div class="fld"><label>Way of shipping</label><select id="ship-method"><option value=""></option>${shipMethods().map(function(m){return '<option value="'+esc(m)+'"'+(String(open.method||'')===m?' selected':'')+'>'+esc(m)+'</option>'}).join('')}</select></div>
+      <div class="fld"><label>Carrier or truck</label><input id="ship-carrier" value="${esc(open.carrier||'')}"></div>
+      <div class="fld"><label>Tracking number</label><input id="ship-track" value="${esc(open.trackNo||'')}"></div>
+      <div class="fld"><label>State</label><select id="ship-status">${SHIP_STATES.map(function(x){return '<option value="'+esc(x)+'"'+(shipState(open)===x?' selected':'')+'>'+esc(x)+'</option>'}).join('')}</select></div>
+      <div class="fld"><label>Handed over on</label><input id="ship-dispatch" type="date" value="${esc(open.dispatchDate||'')}"></div>
+      <div class="fld"><label>Expected on</label><input id="ship-eta" type="date" value="${esc(open.etaDate||'')}"></div>
+      <div class="fld"><label>Arrived on</label><input id="ship-deliv" type="date" value="${esc(open.delivDate||'')}"></div>
+      <div class="fld full"><label>Follow-up note</label><input id="ship-note" value="${esc(open.shipNote||'')}"></div>
+    </div><div class="btns"><button class="btn" data-act="ship-save">Save the follow-up</button><button class="btn sec" data-act="ship-print">Print the delivery note</button><button class="btn sec" data-act="ship-back">Close</button></div></div></section>`:'';
+  return `<section class="panel"><div class="phead">Shipments</div><div class="pbody tight">
+    <div class="note">Every delivery note in the book, as the record of what actually left the warehouse, with its follow-up: the way it was shipped, who carried it, its tracking number, and when it was expected and when it arrived. The Products table at the top of the Products tab counts its quantities from these same shipments, so there is one set of numbers and no second copy. Open a shipment to follow it up.</div>
+    ${counters}
+    ${table('shipments',cols,list,{})}
+    ${form}
+  </div></section>`;
+}
 function viewStock(){
   const dsub=docSub('Stock')||'Items';
   const dtabs=`<div class="tabs">${['Items','Traceability','Preservation','Customer property','Documents'].map(x=>`<button data-dsub="Stock|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
@@ -13052,11 +13108,15 @@ function poCreateSO(po){
 }
 function viewSales(){
   const tab=ui.sstab||'Board';
-  const tabs=`<div class="tabs">${['Board','Customers','Customer POs','Sales Orders','Order review','Order chain','Customer requirements','Service','VOC','Documents'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Customers','Customer POs','Sales Orders','Shipments','Order review','Order chain','Customer requirements','Service','VOC','Documents'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Sales');
   if(tab==='Board')return tabs+viewOrderBoard('so');
   if(tab==='Customer POs')return tabs+posBox();
   if(tab==='Sales Orders')return tabs+salesOrdersBox();
+  /* Shipments live here: a supply is the execution of a customer's order, and
+     the follow-up and the way it went are looked at while working that order.
+     The Warehouse keeps stock movements only. */
+  if(tab==='Shipments')return tabs+shipmentsBox();
   if(tab==='Order review')return tabs+orevBox();
   if(tab==='Order chain')return tabs+ocBox();
   if(tab==='Customer requirements')return tabs+csrBox();
@@ -14591,6 +14651,7 @@ function onClick(e){
   if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(d.opendn){const dv=(DB.deliveries||[]).find(x=>x.id===d.opendn);if(dv){printOrder(Object.assign({type:'Delivery Note'},dv),false)}return}
   if(id==='cps'){guardThen(()=>{const p=(DB.controlPlans||[]).find(x=>x.id===rid);if(!p){toast('That plan is no longer in the register');return}ui.sel.cp=p.id;ui.draft.cp=JSON.parse(JSON.stringify(p));render()});return}if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
     if(id==='cpos'){ui.poOpen=rid;render();return}
+    if(id==='shipments'){ui.shipOpen=rid;render();return}
     if(id==='sales'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
     if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
       ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();});return}
@@ -15008,6 +15069,16 @@ function onClick(e){
       po.customer=c.id;const f=poCustFields(c);
       po.customerCode=f.code;po.customerAddr=f.addr;po.customerContact=f.contact;po.place=f.place}
     ui.poNewCust=false;save();render();toast('Customer added to the register');return}
+  if(a==='ship-open'){ui.shipOpen=d.id;render();return}
+  if(a==='ship-back'){ui.shipOpen=null;render();return}
+  if(a==='ship-print'){const dv=(DB.deliveries||[]).find(function(x){return x.id===ui.shipOpen});if(!dv)return;printOrder(Object.assign({type:'Delivery Note'},dv),false);return}
+  if(a==='ship-save'){const dv=(DB.deliveries||[]).find(function(x){return x.id===ui.shipOpen});if(!dv)return;
+    const g=function(id){const e=document.getElementById(id);return e?e.value.trim():''};
+    dv.method=g('ship-method');dv.carrier=g('ship-carrier');dv.trackNo=g('ship-track');
+    dv.shipStatus=g('ship-status');dv.dispatchDate=g('ship-dispatch');dv.etaDate=g('ship-eta');
+    dv.delivDate=g('ship-deliv');dv.shipNote=g('ship-note');
+    if(dv.shipStatus==='Delivered'&&!dv.delivDate)dv.delivDate=today();
+    save();render();toast('Follow-up saved for '+dv.num);return}
   if(a==='po-print'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);save();printCPO(po);return}
   if(a==='po-back'){ui.poOpen=null;render();return}
   if(a==='po-addline'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.lines.push({code:'',desc:'',qty:'',unit:'M',delivDate:''});save();render()}return}
