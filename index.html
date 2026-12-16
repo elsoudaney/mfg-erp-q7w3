@@ -3017,11 +3017,11 @@ const APP_ROWS=[
 ['6.2.1','Set objectives that can be measured.','full','Each objective names its indicator, its target, its direction and how often it is read, so it cannot be recorded without a measure.'],
 ['6.2.2','Plan who does what, by when, and how you will know it worked.','full','Objectives carry the action plan with what is done, an owner, a due date and a way to read the actual; and each objective now records the resources it needs and how the result will be evaluated, which are the two parts of the clause that were missing.'],
 ['6.3','Control changes to the system instead of letting them happen.','full','Planning of changes is a screen of its own: a change to a process, a supplier, a product, a document, the system, the organisation or a facility is a record with its purpose, its potential consequences, its effect on the integrity of the system, the resources it needs and who takes over what. Approval is refused while any of those is empty, and the effect is verified after it takes effect.'],
-['7','Provide what the system needs: people, equipment, knowledge and information.','partial','People, competence, awareness, communication, calibration, the environment and its premises check, the document register, the laboratory scope, the measurement studies and the knowledge register are all screens. Still partial: 7.1.1 and 7.1.2, because capacity is planned but manning levels against a requirement are not recorded, 7.1.3, because repairs and breakdowns are not records yet, 7.1.5.2, because the chain of traceability is not recorded, and 7.5.1.1, because no list says which documents make up the quality manual.'],
+ ['7','Provide what the system needs: people, equipment, knowledge and information.','full','Every part of the clause is a screen: People with competence and the training plan, awareness and communication, the calibration register and the measurement studies, the conditions and the premises check, the document register with the manual list drawn from it, the laboratory scope and the knowledge register. The four things that were still missing are now records: manning levels against a recorded requirement on People \u00b7 Manning, repairs and breakdowns per machine on Maintenance \u00b7 Breakdowns, spare parts with their minimum on Maintenance \u00b7 Spares, and planned maintenance jobs with a worked-out next due date on Maintenance \u00b7 Planned jobs. Measurement traceability is stated stage by stage on Warehouse \u00b7 Traceability.'],
  ['7.1','Provide the resources the work needs.','full','Work centres, machines, instruments and people are all records, capacity is planned on Production - Planning, and each resource request and the decision on it is a record on Top Management - Responsibility: what was asked for, what it was for, what was granted and by whom, with a refusal kept too.'],
  ['7.1.1','Decide what resources are needed and provide them.','full','The planning screen shows hours against capacity and flags an overload, and Top Management - Responsibility records what was asked for against what was granted, who asked and who decided, so a shortfall that was asked for and refused is visible rather than lost.'],
 ['7.1.2','Have enough people, competent for the work.','full','People holds employees and their competences, and monthly hours are recorded. People - Manning sets a requirement for each work centre with the competence the work needs, reads the headcount from People against it, and marks a work centre short or over. The requirement is written as an assumption because he did not name one, and it says so on the screen.'],
-['7.1.3','Keep the buildings, machines and equipment fit for the work.','full','Maintenance - Machines is the master list, read by the work order and by the essential-to-output rows. Maintenance - Breakdowns and repairs records every stop and repair per machine: the date, the machine, what failed, hours down, who did it, the order and the state, with the hours totalled and the machines with a history counted.'],
+['7.1.3','Keep the buildings, machines and equipment fit for the work.','full','Maintenance - Machines is the master list, read by the work order and by the essential-to-output rows. Maintenance - Breakdowns and repairs records every stop and repair per machine: the date, the machine, what failed, hours down, who did it, the order and the state, with the hours totalled and the machines with a history counted. Maintenance - Spares holds the parts and their minimum, and Maintenance - Planned jobs holds what is due with its next due date worked out from the interval, so equipment is kept up rather than only repaired.'],
 ['7.1.4','Provide the right conditions where the work is done.','full','Maintenance \u00b7 Conditions: per work centre, the condition that matters, its unit, the required range, how it is measured, how often and who checks; then dated readings judged in or out of range against that range, and an out of range reading raises a non-conformity in Quality with one press, with the link kept on both records.'],
 ['7.1.5','Use measuring equipment that is fit and known to be fit.','full','Quality · Calibration: instrument, model, serial, location, method, range, resolution, calibration interval, and the history with certificate and laboratory.'],
 ['7.1.5.1','Make sure measuring equipment is suitable and maintained.','full','Every instrument carries its range, resolution, method and interval, and each calibration is kept as its own record.'],
@@ -3151,7 +3151,7 @@ const APP_IATF=[
  ['8.5.1.2','The operator instructions must be understood by the operators, legible, in their language, available at the work area, and must carry the safety rules.','full','Documents · Manual list, operator instructions: each work instruction checked three ways, that the copy at the work area is legible, that it is in Arabic and English, and that it is posted at the work area it governs, with the date and who checked. The panel counts the checks that show a problem.'],
  ['8.5.1.3','Check every set-up, record who did it, use statistical checks where they apply, and approve the first-off and last-off parts.','full','Every work order step carries its set-up verification before it can be marked done: who set it up, when, who approved the first-off and when, and the app refuses to close a step while any of the four is empty. The records stay on the order.'],
  ['8.5.1.4','Decide what has to be done to the product after a planned or unplanned shutdown, and do it.','full','Production · Production control records every planned and unplanned shutdown as a row: the line or machine, what was checked before the restart, who verified it and what happened to the product, released, held or rejected.'],
- ['8.5.1.5','Run a written total productive maintenance system: the equipment, the spare parts, the resources, the objectives, the preventive and predictive work and the overhauls.','full','Production · Production control sets the maintenance objectives the clause names for each machine, overall equipment effectiveness, mean time between failures, mean time to repair and preventive maintenance compliance, with the methods used and the action where an objective was missed. Maintenance · Breakdowns and repairs supplies the history those figures are read against.'],
+ ['8.5.1.5','Run a written total productive maintenance system: the equipment, the spare parts, the resources, the objectives, the preventive and predictive work and the overhauls.','full','Production · Production control sets the maintenance objectives the clause names for each machine, overall equipment effectiveness, mean time between failures, mean time to repair and preventive maintenance compliance, with the methods used and the action where an objective was missed. Maintenance · Breakdowns and repairs supplies the history those figures are read against, Maintenance · Spares holds the spare parts the clause names with their minimum, and Maintenance · Planned jobs supplies the preventive work and the on-schedule figure, worked out from the jobs rather than typed.'],
  ['8.5.1.6','Manage the production, test and inspection tooling, whether the company owns it or the customer does, with maintenance, repair, identification and the customer\'s tooling marked as theirs.','full','Production · Production control holds the tooling register: each tool and gauge with its identification, who owns it, where it is kept, whether it is in production, in repair or for disposal, its maintenance and tool-change programme, and for customer-owned items the mark that says whose it is, with the count of customer-owned tools not yet marked.'],
  ['8.5.1.7','Schedule production to the customer\'s orders, just in time where that is what they want, on information that is current, and take the maintenance and calibration windows into account.','full','Production · Planning carries what the schedule is built on: each supplier with the deliveries received against the orders placed, the instruments past calibration, and the machines that missed a maintenance objective, all read from the records as the screen draws.'],
  ['8.5.2.1','Trace product to clear start and stop points, work out how much traceability the customer and the law require, and commit to a response time.','full','Production · Production control holds the traceability plan per product: where traceability starts and stops, how the product is identified, the response time the customer or the regulation requires, and how the requirement reaches bought-in parts that carry safety or regulatory characteristics. Warehouse · Traceability states the chain those plans run along.'],
@@ -7085,10 +7085,10 @@ function viewTopMgmt(){
   return head+dtabs+indBox();
 }
 /* ---------- Maintenance (MN-P-01) ----------
-   The tab is new. The two lists it shows already exist in Admin, and they stay
-   there: this screen reads them. The three records the department really needs
-   (a breakdown, a spare part, a planned job) do not exist yet, and the tab says
-   so instead of showing an empty table that looks like data nobody entered. */
+   The machine and work-centre lists stay in Admin and this tab reads them. The
+   department's own records are here: a breakdown or a repair per machine, a
+   spare part with its minimum, a planned job with its interval, and the
+   conditions at each work centre. */
 function cpRows(){DB.custProp=Array.isArray(DB.custProp)?DB.custProp:[];DB.custProp.forEach(r=>{if(!r.id)r.id=uid('cp')});return DB.custProp}
 const CP_STATUS=['Held','In use','Returned','Lost','Damaged'];
 function custPropBox(){
@@ -7168,8 +7168,101 @@ function brkBox(){
     +'<div class="toolbar"><button class="btn" data-act="brk-add">+ Record a breakdown or a repair</button><button class="btn sec" data-act="brk-save">Save</button><span class="note">'+(perMachine||'no machine has a history yet')+'</span></div>'
     +'</div></section>';
 }
-function maintTabs(){const mt=ui.mtab||'Overview';return `<div class="tabs">${['Overview','Machines','Breakdowns','Conditions','Documents'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x}</button>`).join('')}</div>`}
-function viewMaintenance(){const mt=ui.mtab||'Overview';if(mt==='Conditions')return maintTabs()+condBox()+premBox()+premisesBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintOverview();}
+/* ---------- Spare parts and planned maintenance jobs ----------
+   IATF 16949 8.5.1.5 asks for a written total productive maintenance system
+   covering the equipment, the spare parts, the resources, the objectives, the
+   preventive and predictive work and the overhauls. Breakdowns and repairs are
+   recorded on the tab beside this one. These two were the records still
+   missing: what is on the shelf and what is due, so the department reads them
+   instead of remembering them. */
+const SP_CATS=['Bearing','Belt','Motor','Sensor','Heater','Die','Filter','Lubricant','Electrical','Other'];
+function spRows(){DB.spares=Array.isArray(DB.spares)?DB.spares:[];DB.spares.forEach(function(x){if(!x.id)x.id=uid('sp')});return DB.spares}
+function pmRows(){DB.pmjobs=Array.isArray(DB.pmjobs)?DB.pmjobs:[];DB.pmjobs.forEach(function(x){if(!x.id)x.id=uid('pm')});return DB.pmjobs}
+/* The next due date is worked out from the last time the job was done and the
+   interval, so nobody types a date that then drifts out of step. */
+function pmNext(j){
+  const iv=Math.round(parseFloat(j.interval)||0);
+  if(!j.last||!iv)return '';
+  return shiftDays(j.last,iv);
+}
+function pmState(j){
+  const nx=pmNext(j);
+  if(!nx)return 'No date yet';
+  if(nx<today())return 'Overdue';
+  if(nx===today())return 'Due today';
+  return 'Scheduled';
+}
+function spState(r){
+  const q=parseFloat(r.qty),m=parseFloat(r.min);
+  if(!isFinite(q))return '';
+  if(q<=0)return 'Out';
+  if(isFinite(m)&&q<=m)return 'Below minimum';
+  return 'In stock';
+}
+function spBox(){
+  const rows=spRows();
+  const below=rows.filter(function(r){return spState(r)==='Below minimum'}).length;
+  const out=rows.filter(function(r){return spState(r)==='Out'}).length;
+  const body=rows.map(function(r,i){
+    const st=spState(r);
+    const cls=st==='Out'?'t-SHORT':(st==='Below minimum'?'t-EXPIRING':(st==='In stock'?'t-OK':''));
+    return '<tr><td><input data-sp="'+i+'|part" value="'+esc(r.part||'')+'" placeholder="the part"></td>'
+      +'<td><select data-sp="'+i+'|cat">'+SP_CATS.map(function(o){return '<option'+(r.cat===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td>'+pickList('sp',i+'|machine',r.machine,'any machine',(DB.machines||[]).map(String))+'</td>'
+      +'<td><input data-sp="'+i+'|qty" value="'+esc(r.qty||'')+'" placeholder="on hand" style="width:70px"></td>'
+      +'<td><input data-sp="'+i+'|min" value="'+esc(r.min||'')+'" placeholder="minimum" style="width:70px"></td>'
+      +'<td><input data-sp="'+i+'|unit" value="'+esc(r.unit||'')+'" placeholder="piece" style="width:70px"></td>'
+      +'<td><input data-sp="'+i+'|loc" value="'+esc(r.loc||'')+'" placeholder="where it is kept"></td>'
+      +'<td><input data-sp="'+i+'|sup" value="'+esc(r.sup||'')+'" placeholder="who it is bought from"></td>'
+      +'<td><input data-sp="'+i+'|last" type="date" value="'+esc(r.last||'')+'"></td>'
+      +'<td>'+(st?'<span class="tag '+cls+'">'+esc(st)+'</span>':'')+'</td>'
+      +'<td><button class="clr" data-act="sp-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  return '<div class="kpis" style="margin-bottom:8px">'
+    +'<div class="kpi"><b>'+rows.length+'</b><span>Parts on the list</span></div>'
+    +'<div class="kpi"><b>'+below+'</b><span>At or below the minimum</span></div>'
+    +'<div class="kpi"><b>'+out+'</b><span>Out of stock</span></div></div>'
+    +'<section class="panel"><div class="phead">Spare parts \u00b7 IATF 16949 8.5.1.5</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">What is on the shelf, what the minimum is and where it went. The machine is picked from the master list, so a part is read against the machine it serves without a name being typed twice. The state is worked out from the quantity against the minimum; it is not a field anybody fills in.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:200px">Part</th><th style="width:130px">Kind</th><th style="min-width:150px">For machine</th><th style="width:80px">On hand</th><th style="width:85px">Minimum</th><th style="width:80px">Unit</th><th style="min-width:150px">Kept where</th><th style="min-width:150px">Bought from</th><th style="width:130px">Last used</th><th style="width:130px">State</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="11" class="note">No spare part on the list yet. The minimum is what makes the low-stock warning mean something.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="sp-add">+ Add a spare part</button><button class="btn sec" data-act="sp-save">Save</button><span class="note">'+rows.length+' parts</span></div>'
+    +'</div></section>';
+}
+function pmBox(){
+  const rows=pmRows();
+  const states=rows.map(pmState);
+  const overdue=states.filter(function(x){return x==='Overdue'}).length;
+  const dueToday=states.filter(function(x){return x==='Due today'}).length;
+  const dated=states.filter(function(x){return x!=='No date yet'}).length;
+  const compliance=dated?Math.round((dated-overdue)/dated*100):null;
+  const body=rows.map(function(r,i){
+    const st=pmState(r),nx=pmNext(r);
+    const cls=st==='Overdue'?'t-SHORT':(st==='Due today'?'t-EXPIRING':(st==='Scheduled'?'t-OK':''));
+    return '<tr><td><input data-pm="'+i+'|job" value="'+esc(r.job||'')+'" placeholder="what is done"></td>'
+      +'<td>'+pickList('pm',i+'|machine',r.machine,'the machine',(DB.machines||[]).map(String))+'</td>'
+      +'<td><input data-pm="'+i+'|interval" value="'+esc(r.interval||'')+'" placeholder="days" style="width:70px"></td>'
+      +'<td><input data-pm="'+i+'|last" type="date" value="'+esc(r.last||'')+'"></td>'
+      +'<td><input value="'+(nx?esc(fmtD(nx)):'')+'" readonly placeholder="worked out"></td>'
+      +'<td>'+pickList('pm',i+'|by',r.by,'who does it',peopleNames())+'</td>'
+      +'<td><span class="tag '+cls+'">'+esc(st)+'</span></td>'
+      +'<td><button class="btn sec" data-act="pm-done" data-i="'+i+'">Done today</button></td>'
+      +'<td><button class="clr" data-act="pm-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  return '<div class="kpis" style="margin-bottom:8px">'
+    +'<div class="kpi"><b>'+rows.length+'</b><span>Planned jobs</span></div>'
+    +'<div class="kpi"><b>'+overdue+'</b><span>Overdue</span></div>'
+    +'<div class="kpi"><b>'+dueToday+'</b><span>Due today</span></div>'
+    +'<div class="kpi"><b>'+(compliance===null?'\u2014':compliance+'%')+'</b><span>On schedule, worked out</span></div></div>'
+    +'<section class="panel"><div class="phead">Planned maintenance jobs \u00b7 IATF 16949 8.5.1.5</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">What is due, on which machine, and how often. The next due date is worked out from the last time the job was done and the interval, so it is never typed. "Done today" writes the date and the person who did it and moves the next due on by itself, which is what the on-schedule figure at the top is read from.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:240px">The job</th><th style="min-width:150px">Machine</th><th style="width:80px">Every (days)</th><th style="width:130px">Last done</th><th style="width:130px">Next due</th><th style="min-width:150px">Done by</th><th style="width:120px">State</th><th></th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="9" class="note">No planned job yet. A job with an interval and a last date is what makes the on-schedule figure mean something.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="pm-add">+ Add a planned job</button><button class="btn sec" data-act="pm-save">Save</button><span class="note">'+rows.length+' jobs</span></div>'
+    +'</div></section>';
+}
+function maintTabs(){const mt=ui.mtab||'Overview';return `<div class="tabs">${['Overview','Machines','Breakdowns','Spares','Planned jobs','Conditions','Documents'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x}</button>`).join('')}</div>`}
+function viewMaintenance(){const mt=ui.mtab||'Overview';if(mt==='Conditions')return maintTabs()+condBox()+premBox()+premisesBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintOverview();}
 /* The machines live here now, not in Admin: one master list, read by the work
    order's machine picker, by the essential-to-output rows and by the breakdown
    and repair history. Work centres stay in Admin. */
@@ -7295,19 +7388,34 @@ function condBox(){
 }
 function maintOverview(){
   const wcs=DB.workCenters||[], machines=DB.machines||[];
+  const brk=brkRows(), sp=spRows(), pm=pmRows();
+  const openB=brk.filter(function(b){return b.state!=='Closed'}).length;
+  const down=brk.reduce(function(a,b){return a+(parseFloat(b.hours)||0)},0);
+  const pms=pm.map(pmState);
+  const overdue=pms.filter(function(x){return x==='Overdue'}).length;
+  const below=sp.filter(function(r){return spState(r)==='Below minimum'||spState(r)==='Out'}).length;
   const wcRows=wcs.map(w=>`<tr><td>${esc(w.name)}</td><td class="num">${esc(String(w.hours||''))}</td><td class="num">${(DB.employees||[]).filter(e=>e.wc===w.id).length}</td></tr>`).join('');
   const machinesHtml=machines.length?`<div>${machines.map(m=>`<span class="tag" style="margin:0 6px 6px 0">${esc(m)}</span>`).join('')}</div>`
     :'<div class="empty">No machine is on the list yet. The list is kept in Admin.</div>';
+  const links=[
+    ['Breakdowns','every stop and every repair per machine: when, what failed, hours down, who did it and against which order.'],
+    ['Spares','what is on the shelf, its minimum, where it is kept and where it went.'],
+    ['Planned jobs','what is due, on which machine and how often, with the next due date worked out.'],
+    ['Conditions','the condition that matters at each work centre, its range, and dated readings judged against it.']
+  ];
   return `<section class="panel"><div class="phead">Maintenance · MN-P-01</div><div class="pbody">
-    <div class="note">Maintenance is his process MN-P-01, and this is the first screen it has had. The work centres and the machine list are read from Admin, where they are kept and edited. What the department actually needs to record, a breakdown, a spare part and a planned job, does not exist in the app yet, so there is nothing on this tab to write until those are built. It says so rather than showing empty tables that look like data nobody filled in.</div>
-    <div class="kpis6 n4" style="margin-top:8px"><div class="kpi"><b>${wcs.length}</b><span>Work centres</span></div><div class="kpi"><b>${machines.length}</b><span>Machines listed</span></div><div class="kpi"><b>0</b><span>Breakdowns recorded</span></div><div class="kpi"><b>0</b><span>Planned jobs</span></div></div>
+    <div class="note">Maintenance is his process MN-P-01. The four records the department works from are kept on this tab: breakdowns and repairs, spare parts, planned jobs and the conditions at each work centre. The machine list is read from Admin, so a repair, a part and a job all name the same machine.</div>
+    <div class="kpis6 n4" style="margin-top:8px"><div class="kpi"><b>${brk.length}</b><span>Breakdowns and repairs</span></div><div class="kpi"><b>${openB}</b><span>Still open</span></div><div class="kpi"><b>${overdue}</b><span>Planned jobs overdue</span></div><div class="kpi"><b>${below}</b><span>Spares at or below minimum</span></div></div>
+    <div class="note" style="margin-top:8px">Hours down in total: <b>${Math.round(down*10)/10}</b>. That figure is read on Production · Production control as the maintenance objective per machine.</div>
   </div></section>
   <div class="cols" style="margin-top:12px"><div class="c1"><section class="panel"><div class="phead">Work centres</div><div class="pbody tight">
     <div class="scroll"><table><thead><tr><th>Work centre</th><th class="num">Hours / day</th><th class="num">People</th></tr></thead><tbody>${wcRows||'<tr><td colspan="3" style="text-align:center;padding:12px">No work centre</td></tr>'}</tbody></table></div>
     <div class="note">Read from Admin. A work centre is where a work order's steps are scheduled.</div></div></section></div>
   <div class="c2"><section class="panel"><div class="phead">Machines</div><div class="pbody">${machinesHtml}
-    <div class="note" style="margin-top:8px">Read from Admin. A work order names its machine from this list, so this is the list a repair would hang off once repairs are records.</div></div></section></div></div>
-  <section class="panel" style="margin-top:12px"><div class="phead">What is not here yet</div><div class="pbody"><div class="note">Three records belong to this department and none of them exists: a breakdown (machine, when it stopped, why, what was done), a spare part (what is on the shelf, its minimum, where it went) and a planned maintenance job (what is due, on which machine, at what interval). They are new data structures rather than screens that already live somewhere else, so they were not built with the tab. Until they are, a breakdown is written where a nonconformity is written, and a repair that costs money is a line in the ledger under Maintenance.</div></div></section>`;
+    <div class="note" style="margin-top:8px">Read from Admin. A work order names its machine from this list, and every repair, spare part and planned job hangs off the same name.</div></div></section></div></div>
+  <section class="panel" style="margin-top:12px"><div class="phead">What this tab records</div><div class="pbody tight">
+    <div class="scroll"><table><thead><tr><th style="width:150px">Record</th><th>What it holds</th></tr></thead><tbody>${links.map(function(x){return '<tr><td><b>'+esc(x[0])+'</b></td><td>'+esc(x[1])+'</td></tr>'}).join('')}</tbody></table></div>
+    <div class="note">Each is its own tab beside this one. Nothing here is typed twice: a machine comes from the master list, a person from People, and a next due date from the interval and the last date.</div></div></section>`;
 }
 /* ---------- Planning ---------- */
 function demandWeeks(){
@@ -13540,7 +13648,7 @@ function onClick(e){
   if(a==='spa-reqadd'){spaRec().req.push('');save();render();return}
   if(a==='spa-reqdel'){spaRec().req.splice(+d.i,1);save();render();return}
   if(a==='spa-save'){save();toast('Saved');render();return}
-  if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}
+  if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
   if(a==='brk-save'){save();toast('Saved');render();return}
   if(a==='mot-add'){if(!needUser())return;motRows().push({id:uid('mo'),date:today(),kind:'Recognition'});save();render();return}
@@ -14691,7 +14799,7 @@ document.addEventListener('input',e=>{
   if(d.lab!==undefined){const L=labRec();L[d.lab]=t.value;markDirty();return}
   if(d.msa!==undefined){const pp=String(d.msa).split('|');const r=msaRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.kn!==undefined){const pp=String(d.kn).split('|');const r=knowRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.brk!==undefined){const pp=String(d.brk).split('|');const r=brkRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.brk!==undefined){const pp=String(d.brk).split('|');const r=brkRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}   if(d.sp!==undefined){const pp=String(d.sp).split('|');const r=spRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}   if(d.pm!==undefined){const pp=String(d.pm).split('|');const r=pmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.mot!==undefined){const pp=String(d.mot).split('|');const r=motRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.man!==undefined){const pp=String(d.man).split('|');const r=manRec().rows[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.chn!==undefined){const pp=String(d.chn).split('|');const r=chainRec().stages[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
