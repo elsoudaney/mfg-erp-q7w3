@@ -1339,6 +1339,15 @@ function backupRaw(raw){
     return k;
   }catch(e){return null}
 }
+/* The four types the app itself works by. A saved data set from an older
+   build can be missing one, and then the form that creates a finished product
+   offers no such type while the product list is already full of them. They are
+   put back on every load, so this cannot happen on any device. */
+const CORE_ITEM_TYPES=['Finished product','Raw yarn','Dye','Chemical','Packaging'];
+function ensureCoreLists(){
+  DB.itemTypes=Array.isArray(DB.itemTypes)?DB.itemTypes:[];
+  CORE_ITEM_TYPES.forEach(function(t){if(DB.itemTypes.indexOf(t)<0)DB.itemTypes.push(t)});
+}
 function load(){
   booting=true;
   try{
@@ -1348,13 +1357,13 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
+      DB=d;ensureCoreLists();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
       const bk=backupRaw(raw);
       loadNotice={kind:'unreadable',key:bk,detail:(e&&e.message)||'could not be read'};
-      DB=seed();save();return;
+      DB=seed();ensureCoreLists();save();return;
     }
   }
   DB=seed();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();save();
@@ -8058,6 +8067,10 @@ function viewProducts(){
   /* A colour and the dye recipe that makes it are one record, so they are one
      tab. The products that carry the colour are listed inside that record. */
   if(dsub==='Colours & recipes')return head+dtabs+coloursBox();
+  if(dsub==='Products'){
+    const yr=(ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
+    return head+dtabs+`<div class="toolbar" style="margin-bottom:8px"><button class="btn" data-act="item-new">+ New stock item</button><span class="note">A yarn is added below with + New Yarn. The stock line behind it, the finished product the warehouse holds and Sales ships, is a stock item, and this button opens that form where it lives.</span></div>`+yarnsBox()+(yr?productRecord(yr):'');
+  }
   const yrec=(ui.ysel!==undefined&&!ui.ynew)?yarnInfo(DB.productTypes[ui.ysel],true):null;
   return head+dtabs+yarnsBox()+(yrec?productRecord(yrec):'');
 }
