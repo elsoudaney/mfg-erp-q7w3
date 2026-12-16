@@ -8227,10 +8227,6 @@ function yarnsBox(){
   const rows=reg.map(function(p){
     const t=tot.filter(function(x){return x.id===p.id})[0]||{qty:0,ord:{}};
     const ready=yarnReady(p.yarn);
-    /* A colour with no dyeing recipe cannot be run, so it is part of readiness
-       and it is read from the colour's own recipe, not from the yarn. */
-    const rec=colourRecipe(p.colour,false);
-    ready.push({what:'Dye recipe for the colour',short:'Recipe',ok:!!(rec&&(rec.lines||[]).length)});
     const c=byId(DB.customers,p.customer);
     return {id:p.id,customer:c?c.name:'',yarn:p.yarn||'',material:cpYarnMaterial(p.yarn)||'',
       colour:p.colour||'',code:p.code||'',local:p.local||'',qty:t.qty,dn:Object.keys(t.ord||{}).length,
