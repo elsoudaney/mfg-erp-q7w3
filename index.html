@@ -13238,7 +13238,7 @@ function viewReference(){
   const pick=ui.refStd||'All';
   const rows=covUnified();
   const n=st=>rows.filter(function(r){return r.cover===st}).length;
-  const shown=pick==='All'?rows:rows.filter(function(r){return r.std===pick});
+  const shown=ui.refCl?rows.filter(function(r){return r.cl===String(ui.refCl)}):(pick==='All'?rows:rows.filter(function(r){return r.std===pick}));
   const tagOf=function(c){
     if(c==='full')return '<span class="tag t-OK">Covered</span>';
     if(c==='partial')return '<span class="tag t-EXPIRING">Partly covered</span>';
@@ -13268,7 +13268,7 @@ function viewReference(){
       <div class="note">The records column is a count of the records the app holds for that requirement where this screen knows how to count them, and a dash where it does not.</div>
     </div>`);
   const table=panel('Requirement by requirement',`<div class="pbody tight">
-      <div class="tabs" style="margin-bottom:8px">${stds.map(function(x){return `<button data-refstd="${esc(x)}" class="${pick===x?'on':''}">${esc(x)}</button>`}).join('')}</div>
+      <div class="tabs" style="margin-bottom:8px">${stds.map(function(x){return `<button data-refstd="${esc(x)}" class="${pick===x?'on':''}">${esc(x)}</button>`}).join('')}${ui.refCl?'<button class="btn sec" data-act="ref-clr">Show every clause</button>':''}</div>
       <div class="scroll"><table class="reftbl"><thead><tr><th style="width:90px">Clause</th><th style="width:22%">Requirement</th><th style="width:104px">Module</th><th>Where it lives in the app</th><th style="width:126px">State</th><th style="width:64px">Records</th></tr></thead>
       <tbody>${body||'<tr><td colspan="6" style="text-align:center;padding:10px">Nothing under this standard.</td></tr>'}</tbody></table></div>
       <div class="note">One list, one source. A requirement with no honest home is listed rather than given a field it does not need.</div>
@@ -13354,7 +13354,7 @@ function render(){
       <div class="note">No data was changed. If it happens again, send this message to your assistant.</div></div></section>`;
   }
   const __due=(function(){try{return dueList()}catch(e){return []}})();const __docDue=(function(){try{return docReviewDueList().length}catch(e){return 0}})();
-  $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co"><img class="brand" src="${LOGO}" alt="GLOBE"><span>${esc(DB.settings.company)}</span></div><div class="hact"><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button><div class="badge">${esc(DB.settings.company)}</div></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.notif?notifBox():''}${v}</main></div>`;
+  $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co"><img class="brand" src="${LOGO}" alt="GLOBE"><span>${esc(DB.settings.company)}</span></div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button><div class="badge">${esc(DB.settings.company)}</div></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif?notifBox():''}${v}</main></div>`;
   fitTitle();
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
@@ -13429,6 +13429,88 @@ function notifBox(){
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:190px">What it is</th><th>The item</th><th style="width:110px">Due</th><th>Where it is kept</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn sec" data-act="notif">Close</button><span class="note">Nothing is entered here.</span></div>'
     +'</div></section>';
+}
+/* ---------- Search across everything the app holds ----------
+   One box, one list of what can be found: the orders, the products and their
+   codes, the colours and their recipes, the controlled documents, the standard
+   clauses, the instruments, the nonconformities, the suppliers and the
+   customers. Typing filters as it goes; picking a result opens the record
+   itself, not the tab that holds it. Nothing is entered here. */
+function searchIndex(){
+  const out=[];
+  const push=function(kind,code,name,go){out.push({kind:kind,code:String(code||''),name:String(name||''),go:go})};
+  (DB.orders||[]).forEach(function(o){
+    if(o.type==='Sales Order')push('Sales order',o.num,((byId(DB.customers,o.customer)||{}).name||''),{tab:'Customers',sstab:'Sales Orders',order:o.id});
+    else if(o.type==='Work Order')push('Work order',o.num,(o.yarn||''),{tab:'Production',ptab:'Orders',order:o.id});
+    else push('Purchase order',o.num,((byId(DB.suppliers,o.supplier)||{}).name||''),{tab:'Production',ptab:'Orders',order:o.id});
+  });
+  (DB.productTypes||[]).forEach(function(y,i){push('Yarn',y,'',{tab:'Products',yarn:y})});
+  (DB.items||[]).forEach(function(it){push('Stock item',it.code,it.name,{tab:'Warehouse',item:it.id})});
+  (DB.colours||[]).forEach(function(c,i){push('Colour',c,'',{tab:'Products',colours:i})});
+  (DB.recipes||[]).forEach(function(r){push('Recipe',r.code,r.shade,{tab:'Products',colours:0})});
+  (DB.docs||[]).forEach(function(d){push('Document',d.code,docTitle(d),{tab:'Documents',doc:d.id})});
+  covUnified().forEach(function(r){push('Clause',r.cl,r.req,{tab:'Reference',refStd:r.std,refCl:r.cl})});
+  (DB.instruments||[]).forEach(function(i){push('Instrument',i.serial||i.code||'',i.name||'',{tab:'Quality',qtab:'Calibration'})});
+  (DB.ncrs||[]).forEach(function(n){push('Nonconformity',n.num,String(n.desc||'').slice(0,80),{tab:'Quality',qtab:'Non-conformities',ncr:n.id})});
+  (DB.suppliers||[]).forEach(function(x){push('Supplier',x.code||'',x.name,{tab:'Suppliers',supplier:x.id})});
+  (DB.customers||[]).forEach(function(x){push('Customer',x.code||'',x.name,{tab:'Customers',sstab:'Customers',customer:x.id})});
+  return out;
+}
+function searchHits(q){
+  const t=String(q||'').trim().toLowerCase();
+  if(!t)return [];
+  const all=ui.srchAll||(ui.srchAll=searchIndex());
+  const out=[];
+  for(let i=0;i<all.length;i++){
+    const r=all[i];
+    const hay=(r.kind+' '+r.code+' '+r.name).toLowerCase();
+    if(hay.indexOf(t)>=0)out.push(r);
+    if(out.length>=60)break;
+  }
+  /* An exact code comes first, then codes that start with what was typed. */
+  out.sort(function(a,b){
+    const ac=a.code.toLowerCase()===t?0:(a.code.toLowerCase().indexOf(t)===0?1:2);
+    const bc=b.code.toLowerCase()===t?0:(b.code.toLowerCase().indexOf(t)===0?1:2);
+    return ac-bc;
+  });
+  return out;
+}
+function searchResultsHtml(q){
+  const hits=searchHits(q);
+  if(!String(q||'').trim())return '<div class="note" style="padding:10px">Type a code or a name. Every order, product, colour, recipe, document, clause, instrument, nonconformity, supplier and customer is searched.</div>';
+  if(!hits.length)return '<div class="note" style="padding:10px">Nothing matches that.</div>';
+  ui.srchList=hits;
+  return '<div class="scroll"><table class="regtab"><thead><tr><th style="width:150px">What it is</th><th style="width:130px">Code</th><th>Name</th><th style="width:90px"></th></tr></thead><tbody>'
+    +hits.map(function(r,i){return '<tr><td>'+esc(r.kind)+'</td><td><b>'+esc(r.code||'\u2014')+'</b></td><td>'+esc(r.name||'')+'</td><td><button class="btn sec" data-act="srch-go" data-i="'+i+'">Open</button></td></tr>'}).join('')
+    +'</tbody></table></div>';
+}
+function searchPanel(){
+  return '<section class="panel" id="srchpanel" style="margin-bottom:10px"><div class="phead">Search</div><div class="pbody tight">'
+    +'<div class="toolbar"><input id="sq" autocomplete="off" placeholder="A code, a name, a clause\u2026" value="'+esc(ui.sq||'')+'" style="flex:1 1 320px">'
+    +'<button class="btn sec" data-act="srch">Close</button>'
+    +'<span class="note">Enter opens the first result. Esc closes this.</span></div>'
+    +'<div id="sres">'+searchResultsHtml(ui.sq||'')+'</div>'
+    +'</div></section>';
+}
+function searchGo(g){
+  if(!g)return;
+  ui.search=false;
+  if(g.order)pick('orders',g.order);
+  if(g.doc)ui.docOpen=g.doc;
+  if(g.ncr)pick('ncrs',g.ncr);
+  if(g.supplier)pick('suppliers',g.supplier);
+  if(g.customer)pick('customers',g.customer);
+  if(g.item)pick('stock',g.item);
+  if(g.yarn!==undefined){const i=(DB.productTypes||[]).indexOf(g.yarn);if(i>=0)ui.ysel=i;ui.ynew=false;docSubSet('Products','Products')}
+  if(g.colours!==undefined){ui.csel=g.colours;docSubSet('Products','Colours & recipes')}
+  if(g.refStd)ui.refStd=g.refStd;
+  if(g.refCl)ui.refCl=g.refCl;
+  if(g.tab)ui.tab=g.tab;
+  if(g.sstab)ui.sstab=g.sstab;
+  if(g.ptab)ui.ptab=g.ptab;
+  if(g.qtab)ui.qtab=g.qtab;
+  try{localStorage.setItem('mfgerp.tab',ui.tab)}catch(e){}
+  render();
 }
 function pick(id,rid){
   ui.sel[id]=rid;ui.scrollTo=1;
@@ -13574,7 +13656,7 @@ function onClick(e){
   if(d.ytab){ui.ytab=d.ytab;render();return}
   if(d.adtab){ui.adtab=d.adtab;render();return}
   if(d.dsub){const[dep,v]=d.dsub.split('|');docSubSet(dep,v);ui.docOpen=null;render();return}
-  if(d.refstd){ui.refStd=d.refstd;render();return}
+  if(d.refstd){ui.refStd=d.refstd;ui.refCl=null;render();return}
   if(d.bkpick){guardThen(()=>restoreFromServer(d.bkpick));return}
   if(d.bkrepo!==undefined){DB.settings.bkRepo=String(d.bkrepo||'');save();return}
   if(d.row&&/^docs\|/.test(d.row)){const rid=d.row.split('|')[1];const rec=docById(rid);if(rec){ui.docDraft=Object.assign({},rec,{__open:true,__img:''});ui.sel.docs=rid;ui.docOpen=null}render();return}
@@ -13810,7 +13892,8 @@ function onClick(e){
   if(a==='spa-reqadd'){spaRec().req.push('');save();render();return}
   if(a==='spa-reqdel'){spaRec().req.splice(+d.i,1);save();render();return}
   if(a==='spa-save'){save();toast('Saved');render();return}
-  if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='notif'){ui.notif=!ui.notif;render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
+  if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='ref-clr'){ui.refCl=null;render();return}
+   if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){searchGo((ui.srchList||[])[+d.i]);return}   if(a==='notif'){ui.notif=!ui.notif;render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
   if(a==='brk-save'){save();toast('Saved');render();return}
   if(a==='mot-add'){if(!needUser())return;motRows().push({id:uid('mo'),date:today(),kind:'Recognition'});save();render();return}
@@ -14843,6 +14926,12 @@ function onClick(e){
     ask('Remove the company logo?','The logo comes off the screen and off every printed document.','Remove it',()=>{DB.settings.logo='';save();render();undoBar('Logo removed',snap)},{cancel:'Keep it'})}
 }
 
+document.addEventListener('keydown',function(e){
+  const t=e.target;
+  if(!t||t.id!=='sq')return;
+  if(e.key==='Escape'){ui.search=false;render();return}
+  if(e.key==='Enter'){e.preventDefault();const first=(ui.srchList||[])[0];if(first)searchGo(first);return}
+},true);
 document.addEventListener('click',e=>{try{onClick(e)}catch(err){console.error('click',err);try{toast('Action failed: '+((err&&err.message)||err))}catch(x){}}});
 document.addEventListener('dragstart',e=>{const t=e.target.closest('[data-drag]');if(t){ui.dragging=t.dataset.drag;e.dataTransfer.effectAllowed='move'}});
 document.addEventListener('dragover',e=>{const c=e.target.closest('[data-drop],[data-bdrop]');if(c&&ui.dragging){e.preventDefault();c.classList.add('over')}});
@@ -14949,7 +15038,8 @@ document.addEventListener('input',e=>{
   if(d.lab!==undefined){const L=labRec();L[d.lab]=t.value;markDirty();return}
   if(d.msa!==undefined){const pp=String(d.msa).split('|');const r=msaRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.kn!==undefined){const pp=String(d.kn).split('|');const r=knowRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.brk!==undefined){const pp=String(d.brk).split('|');const r=brkRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}   if(d.sp!==undefined){const pp=String(d.sp).split('|');const r=spRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const tag=tr.querySelector('.tag');const st=spState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Out'?'t-SHORT':st==='Below minimum'?'t-EXPIRING':st==='In stock'?'t-OK':'')}}return}   if(d.chainso!==undefined){ui.chainSo=t.value;render();return}
+  if(d.brk!==undefined){const pp=String(d.brk).split('|');const r=brkRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}   if(d.sp!==undefined){const pp=String(d.sp).split('|');const r=spRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const tag=tr.querySelector('.tag');const st=spState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Out'?'t-SHORT':st==='Below minimum'?'t-EXPIRING':st==='In stock'?'t-OK':'')}}return}   if(t&&t.id==='sq'){ui.sq=t.value;ui.srchAll=null;const box=document.getElementById('sres');if(box)box.innerHTML=searchResultsHtml(t.value);return}
+   if(d.chainso!==undefined){ui.chainSo=t.value;render();return}
    if(d.pm!==undefined){const pp=String(d.pm).split('|');const r=pmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const nx=pmNext(r);const rd=tr.querySelector('input[readonly]');if(rd)rd.value=nx?fmtD(nx):'';const tag=tr.querySelector('.tag');const st=pmState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Overdue'?'t-SHORT':st==='Due today'?'t-EXPIRING':st==='Scheduled'?'t-OK':'')}}return}
   if(d.mot!==undefined){const pp=String(d.mot).split('|');const r=motRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.man!==undefined){const pp=String(d.man).split('|');const r=manRec().rows[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
