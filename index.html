@@ -14284,8 +14284,12 @@ function dateFirstDay(){
     const hid=document.createElement('input');
     hid.type='hidden';
     if(e.id)hid.id=e.id;
-    const df=e.getAttribute('data-f');
-    if(df)hid.setAttribute('data-f',df);
+    /* Every data- attribute the field carried moves to the hidden field, so
+       whatever read it before still reads it, and still reads an ISO date. */
+    [].slice.call(e.attributes).forEach(function(at){
+      if(at.name.indexOf('data-')===0)hid.setAttribute(at.name,at.value);
+    });
+    if(e.getAttribute('onchange'))txt.setAttribute('onchange',e.getAttribute('onchange'));
     let held=iso;
     const txt=document.createElement('input');
     txt.type='text';
