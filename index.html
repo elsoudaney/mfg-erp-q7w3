@@ -8259,6 +8259,7 @@ function yarnsBox(){
       <div class="fld"><label>Count or size</label>${gradeField(inf.grade,recName)}</div>
       <div class="fld"><label>Category</label><input id="y-catview" value="${esc(yarnCategoryOf(name).cat)}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" placeholder="${yarnCategoryOf(name).cat?'':'no category on the Yarns line for this count yet'}" title="Written on the Yarns list, against the count${yarnCategoryOf(name).from==='record'?' \u00b7 this yarn\u2019s count is not on the list yet, so it still shows the category it held':''}"></div>
       <div class="fld full"><label>Registered on</label><input value="${esc(isNew?'not registered: save the product first, then put it on a customer\u2019s product list':(yarnRegisteredOn(name)||'no customer has this product on its list yet'))}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the product list of each customer, in Sales"></div>
+      ${(inf.specSource&&inf.specSource.provisional)?`<div class="note" style="padding:7px 9px;border:1px solid #c9a227;border-radius:6px">Specifications copied from <b>${esc(inf.specSource.from)}</b> on ${esc(fmtD(inf.specSource.at))}. They are starting values for this customer until someone here checks them and presses Save on this record.<button class="btn sec" style="margin-left:8px" data-act="spec-confirm">I have checked them</button></div>`:''}
       <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px"><input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>`})()}</div>
     </div>
@@ -16188,16 +16189,29 @@ function onClick(e){
     const saved=(productReg().filter(function(p){return p.customer===rec.customer&&rkey(p.yarn)===rkey(rec.yarn)&&rkey(p.colour)===rkey(rec.colour)})[0]||{}).id;
     ui.pdupOk=false;ui.pnew=false;ui.sel.preg=saved;
     save();render();toast('Saved '+rec.code)}
+  else if(a==='spec-confirm'){
+    const cur=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
+    const ti=cur?yarnInfo(cur.yarn,true):null;
+    if(!ti){toast('Open the product first');return}
+    ti.specSource=Object.assign({},ti.specSource,{provisional:0,checkedBy:(DB.settings&&DB.settings.user)||'current user',checkedOn:today()});
+    (ti.specRows||[]).forEach(function(r){r.provisional=0});
+    save();render();toast('Marked as checked for this customer');
+  }
   else if(a==='prod-copy-preview'){
     const sel=$('#copy-from');const src=sel?productReg().filter(function(x){return x.id===sel.value})[0]:null;
     const box=$('#copy-preview');
     if(!src){if(box)box.innerHTML='<div class="note">Choose the product to copy from first.</div>';return}
-    const si=yarnInfo(src.yarn,false)||{};
-    const tb=Array.isArray(si.bom)?si.bom.length:0, rt=Array.isArray(si.routing)?si.routing.length:0, sp=Array.isArray(si.specRows)?si.specRows.length:0;
-    if(box)box.innerHTML='<div class="note" style="padding:8px 10px;border:1px solid #8fb0cf;border-radius:6px">'
-      +'From <b>'+esc((byId(DB.customers,src.customer)||{}).name||'')+' \u00b7 '+esc(yarnLabel(src.yarn))+' \u00b7 '+esc(colourLabel(src.colour))+'</b>: '
-      +'<b>'+tb+'</b> bill of materials line'+(tb===1?'':'s')+', <b>'+rt+'</b> route step'+(rt===1?'':'s')+', <b>'+sp+'</b> specification row'+(sp===1?'':'s')+'. '
-      +'<button class="btn" style="margin-left:8px" data-act="prod-copy-do" data-src="'+esc(src.id)+'">Copy them onto this product</button></div>';
+    const cur=productReg().filter(function(x){return x.id===ui.sel.preg})[0]||{};
+    const si=yarnInfo(src.yarn,false)||{}, ti=yarnInfo(cur.yarn,false)||{};
+    const n1=function(a){return Array.isArray(a)?a.length:0};
+    const tb=n1(si.bom), rt=n1(si.routing), sp=n1(si.specRows);
+    const cb=n1(ti.bom), cr=n1(ti.routing), cs=n1(ti.specRows);
+    const who=function(p){return esc((byId(DB.customers,p.customer)||{}).name||'')+' \u00b7 '+esc(yarnLabel(p.yarn))+' \u00b7 '+esc(colourLabel(p.colour))};
+    if(box)box.innerHTML='<div class="note" style="padding:9px 11px;border:1px solid #8fb0cf;border-radius:6px;line-height:1.6">'
+      +'<b>From</b> '+who(src)+'<br><b>Onto</b> '+who(cur)+'<br>'
+      +'It replaces this product\u2019s bill of materials ('+cb+' line'+(cb===1?'':'s')+' now), its route ('+cr+' step'+(cr===1?'':'s')+' now) and its specifications ('+cs+' row'+(cs===1?'':'s')+' now) with <b>'+tb+'</b> line'+(tb===1?'':'s')+', <b>'+rt+'</b> step'+(rt===1?'':'s')+' and <b>'+sp+'</b> row'+(sp===1?'':'s')+' from the source. '
+      +'The colour and its recipe, the customer, the approval and release state, and all order and lot history stay as they are.'
+      +'<div style="margin-top:7px"><button class="btn" data-act="prod-copy-do" data-src="'+esc(src.id)+'">Copy them onto this product</button></div></div>';
     return}
   else if(a==='prod-copy-do'){
     const srcId=(e.target&&e.target.closest?e.target.closest('[data-src]'):null);
@@ -16208,13 +16222,17 @@ function onClick(e){
     const si=yarnInfo(src.yarn,false)||{}, ti=yarnInfo(cur.yarn,true);
     const tb=(si.bom||[]).length, rt=(si.routing||[]).length, sp=(si.specRows||[]).length;
     if(!tb&&!rt&&!sp){toast('That product has nothing to copy yet');return}
-    ask('Copy onto '+yarnLabel(cur.yarn)+'?',
-      'The bill of materials ('+tb+' line'+(tb===1?'':'s')+'), the route ('+rt+' step'+(rt===1?'':'s')+') and the specifications ('+sp+' row'+(sp===1?'':'s')+') of '+yarnLabel(src.yarn)+' replace what this product holds now.',
+    const srcName=(byId(DB.customers,src.customer)||{}).name||'';
+    const curName=(byId(DB.customers,cur.customer)||{}).name||'';
+    ask('Copy onto '+curName+' '+colourLabel(cur.colour)+'?',
+      'The bill of materials ('+tb+' line'+(tb===1?'':'s')+'), the route ('+rt+' step'+(rt===1?'':'s')+') and the specifications ('+sp+' row'+(sp===1?'':'s')+') of '+srcName+' '+colourLabel(src.colour)+' replace what this product holds now. '
+      +'The specifications arrive as starting values to be checked for this customer, not as agreed values.',
       'Copy them',function(){
         ti.bom=JSON.parse(JSON.stringify(si.bom||[]));
         ti.routing=JSON.parse(JSON.stringify(si.routing||[]));
-        ti.specRows=JSON.parse(JSON.stringify(si.specRows||[]));
-        save();render();toast('Copied '+tb+' line'+(tb===1?'':'s')+', '+rt+' step'+(rt===1?'':'s')+', '+sp+' spec row'+(sp===1?'':'s'));
+        ti.specRows=JSON.parse(JSON.stringify(si.specRows||[])).map(function(r){const o=Object.assign({},r);o.from=srcName||'another product';o.provisional=1;return o});
+        ti.specSource={from:srcName+' '+colourLabel(src.colour),yarn:src.yarn,at:today(),provisional:1};
+        save();render();toast('Copied '+tb+' line'+(tb===1?'':'s')+', '+rt+' step'+(rt===1?'':'s')+', '+sp+' spec row'+(sp===1?'':'s')+' as starting values');
       },{cancel:'Leave it as it is'});
     return}
   else if(a==='prod-del'){
