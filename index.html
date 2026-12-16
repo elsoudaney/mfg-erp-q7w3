@@ -13550,7 +13550,19 @@ function foldPanelNotes(){
     pop.innerHTML=html;
     if(getComputedStyle(sec).position==='static')sec.style.position='relative';
     sec.appendChild(pop);
-    btn.addEventListener('click',function(e){e.stopPropagation();pop.classList.toggle('on')});
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(pop.classList.contains('on')){pop.classList.remove('on');return}
+      /* The panel clips its own corners, so the popover is placed on the window
+         under the icon rather than inside the panel. */
+      const r=btn.getBoundingClientRect();
+      pop.style.position='fixed';
+      pop.style.top=Math.round(r.bottom+6)+'px';
+      pop.style.left=Math.round(Math.max(8,Math.min(r.left-8,window.innerWidth-Math.min(520,window.innerWidth-24)-12)))+'px';
+      pop.style.right='auto';
+      pop.style.width=Math.min(520,window.innerWidth-24)+'px';
+      pop.classList.add('on');
+    });
     pop.addEventListener('click',function(e){e.stopPropagation()});
   }
 }
