@@ -13418,10 +13418,12 @@ function viewParty(kind){
   const placeOpts=uniqVals(function(x){return x.place});
   const termNote='<div class="note" style="font-size:11px;margin-top:3px">Payment terms and Delivery terms are kept in Admin, Lists, so a term is written once and picked everywhere.</div>';
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
+  const buyBlock='<div class="h2" style="margin-top:14px">'+(kind==='customers'?'How he buys':'How we buy from him')+'</div><div class="form">'
+    +(kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1,opts:delivOpts,blank:1})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):'')
+    +fld('Payment terms','terms',cur.terms,{opts:payOpts,blank:1})+lead+'</div>'+(kind==='customers'?termNote:'');
   const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="h2">${kind==='customers'?'The customer':'The supplier'}</div>
   <div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Our code for him','code',cur.code)}${fld('Contact person','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email)}${fld('Fax','fax',cur.fax)}${fld('Address','address',cur.address,{full:1})}${fld('Place of delivery','place',cur.place,{full:1,opts:placeOpts,blank:1})}</div>
-  <div class="h2" style="margin-top:14px">How he buys</div>
-  <div class="form">${kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1,opts:delivOpts,blank:1})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):''}${fld('Payment terms','terms',cur.terms,{opts:payOpts,blank:1})}${lead}</div>${kind==='customers'?termNote:''}
+${kind==='customers'?'':buyBlock}
 ${kind==='customers'?`<div class="h2">The products this customer orders \u00b7 ${esc(cur.name||'')}</div>
   <div class="note">The order he works in: the customer is the record you are on, then his own product code, then our yarn picked from a list that reads as the material and the count together, then the colour from the saved colours, then the company's own local code for that product. Nothing here is typed twice: the material and the count are read off the yarn record, so the row cannot disagree with it.</div>
   <div class="scroll"><table id="cpTable"><thead><tr><th style="min-width:150px">His code</th><th style="min-width:260px">Yarn</th><th style="min-width:150px">Colour</th><th style="min-width:150px">Our local code</th><th></th></tr></thead><tbody>
@@ -13439,6 +13441,7 @@ ${kind==='customers'?`<div class="h2">The products this customer orders \u00b7 $
     })()}
   </tbody></table></div>
   <div class="mini" style="margin-top:6px"><button class="btn sec" onclick="cpAddRow()">+ Add a product</button></div>`:''}
+  ${kind==='customers'?buyBlock:''}
   <div class="h2" style="margin-top:14px">Notes</div><div class="form">${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
   <div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
