@@ -3296,7 +3296,7 @@ function viewDocuments(){
   const dtb=ui.docTab||'Documents';
   if(dtb==='Matrix')return docSubTabs()+`<div style="margin-top:10px">${viewMatrix()}</div>`;
   const body=dtb==='Manual'?(manualListBox()+instrBox()):(dtb==='Register'?docRegisterBox():(dtb==='Requests'?docRequestsBox():(dtb==='CustSpecs'?custSpecBox():(dtb==='Readers'?readersBox():docManagerBox()))));
-  return docSubTabs()+recCheckBoxAll()+`<div style="margin-top:10px">${body}</div>`;
+  return docSubTabs()+recCheckBoxAll()+(dtb==='Documents'?docDash():'')+`<div style="margin-top:10px">${body}</div>`;
 }
 /* The register as it was loaded, with the defects the list itself carries shown
    instead of hidden: a code on two documents, a document whose retention is not
@@ -13659,6 +13659,18 @@ function trainDash(){
   const m={};list.forEach(function(t){const k=monthOf(t.date);if(k)m[k]=(m[k]||0)+1});
   return dashWrap([dashMonths('Training actions by month','dash-tr-month',m,'Press a month to see the actions planned in it')]);
 }
+/* Documents: what is past its review date and what falls due in the next thirty
+   days, counted from the review date each document already carries. */
+function docDash(){
+  const docs=(DB.docs||[]);
+  if(!docs.length)return dashWrap(['<div class="dashcard"><div class="dasht">Documents</div><div class="dashnote">No document is on the register yet. File one and the ones past their review date and the reviews falling due appear here.</div></div>']);
+  const over=docs.filter(function(d){return docReviewState(d)==='overdue'});
+  const soon=docs.filter(function(d){return docReviewState(d)==='due'});
+  return dashWrap([
+    dashNumber('Past their review date',over.length,over.length?'documents whose review date has gone by':'every document is inside its review period','dash-doc-overdue',''),
+    dashNumber('Reviews due in 30 days',soon.length,soon.length?'documents coming up for review':'nothing falls due in the next thirty days','dash-doc-due','')
+  ]);
+}
 function viewSales(){
   const tab=ui.sstab||'Board';
   const tabs=`<div class="tabs">${['Board','Customers','Customer POs','Sales Orders','Shipments','Order review','Order chain','Customer requirements','Service','VOC','Documents'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
@@ -16388,6 +16400,12 @@ function onClick(e){
     if(kind==='dash-tr-month'){
       const rows=(DB.training||[]).filter(function(t){return monthOf(t.date)===key});
       popupActs('Training actions in '+monthLabel(key),rows.length+' action'+(rows.length===1?'':'s')+' planned in that month.',rows.slice(0,8).map(function(t){return btn((t.num||'no number')+' \u00b7 '+(t.need||'')+' \u00b7 '+(t.emp?((byId(DB.employees,t.emp)||{}).name||''):(t.role||'')),function(){ui.dsub='People|Training plan';ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-doc-overdue'||kind==='dash-doc-due'){
+      const want=kind==='dash-doc-overdue'?'overdue':'due';
+      const rows=(DB.docs||[]).filter(function(d){return docReviewState(d)===want});
+      popupActs(want==='overdue'?'Documents past their review date':'Reviews due in the next 30 days',rows.length+' document'+(rows.length===1?'':'s')+(want==='overdue'?' whose review date has gone by.':' coming up for review.'),rows.slice(0,8).map(function(d){return btn((d.code||'no code')+' \u00b7 '+docTitle(d),function(){ui.docTab='Documents';ui.docDraft=JSON.parse(JSON.stringify(d));ui.sel.docs=d.id;render()})}),{noOk:false});
       return;
     }
     return}
