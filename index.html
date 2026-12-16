@@ -622,7 +622,9 @@ main{padding:10px}
   #genbar{padding:6px 6px 0}
   #genbar .pvbar{font-size:11px}
 }
-#genbar{position:sticky;top:0;left:0;right:0;z-index:20;display:flex;justify-content:center;padding:8px 8px 0;pointer-events:none}
+#genbar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:center;padding:8px 8px 0;pointer-events:none}
+/* The bar sits over the top of the sheet, so the sheet starts below it. Screen only: a printed page has no bar. */
+@media screen{body.pv #printdoc{padding-top:54px}}
 #genbar .pvbar{pointer-events:auto;margin:0;width:100%;max-width:210mm;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 @media print{.a4sheet{margin:0;box-shadow:none;page-break-after:always;break-after:page}#genbar{display:none !important}@page{size:A4;margin:0}}
 
