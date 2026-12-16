@@ -12724,7 +12724,11 @@ function poDeadlineDays(po){
 }
 function poDeadline(po){
   const d=poDeadlineDays(po);
-  if(!d||!po.date)return '';
+  if(!d){/* the delivery date the customer wrote on the line is the deadline */
+    const ds=(po.lines||[]).map(function(l){return String(l.delivDate||'')}).filter(Boolean).sort();
+    return ds.length?ds[0]:'';
+  }
+  if(!po.date)return '';
   const x=new Date(po.date);
   if(isNaN(x.getTime()))return '';
   x.setDate(x.getDate()+d);
@@ -12770,12 +12774,11 @@ function posBox(){
       +'<td>'+esc(c?c.name:po.customerName||'')+'</td>'
       +'<td>'+esc(first.code||'')+(first.code&&!poMapped(first.code)?' <span class="tag t-SHORT" style="font-size:9px">not mapped</span>':'')+'</td>'
       +'<td class="num" style="text-align:right">'+esc(qtyFmt(num(first.qty)))+' '+esc(first.unit||'')+'</td>'
-      +'<td class="num" style="text-align:right">'+esc(num(poTotal(po)).toLocaleString('en-US',{maximumFractionDigits:2}))+'</td>'
       +'<td>'+esc(fmtD(first.delivDate||''))+'</td>'
       +'<td'+(late?' style="color:#d93a3a;font-weight:800"':'')+'>'+esc(fmtD(dl))+(late?' · overdue':'')+'</td>'
       +'<td>'+esc(so?so.num:'—')+'</td></tr>';
   }).join('');
-  const head='<thead><tr><th style="width:120px">PO number</th><th>Customer</th><th>Item code</th><th style="width:110px;text-align:right">Quantity</th><th style="width:110px;text-align:right">Total</th><th style="width:100px">Delivery date</th><th style="width:130px">Deadline</th><th style="width:100px">Sales order</th></tr></thead>';
+  const head='<thead><tr><th style="width:120px">PO number</th><th>Customer</th><th>Item code</th><th style="width:110px;text-align:right">Quantity</th><th style="width:100px">Delivery date</th><th style="width:130px">Deadline</th><th style="width:100px">Sales order</th></tr></thead>';
   return panel('Customer purchase orders',`<div class="pbody tight">
       <div class="kpis" style="margin-bottom:8px">
         <div class="kpi"><b>${list.length}</b><span>Purchase orders</span></div>
@@ -12784,7 +12787,7 @@ function posBox(){
         <div class="kpi"><b>${overdue}</b><span>Past the delivery deadline</span></div>
       </div>
       <div class="toolbar"><button class="btn" data-act="po-new">+ New customer PO</button><span class="note">A purchase order is recorded as the customer wrote it, with the paper attached, and one press turns it into the sales order.</span></div>
-      <div class="scroll"><table class="reftbl">${head}<tbody>${rows||'<tr><td colspan="8" style="text-align:center;padding:10px">No customer purchase order recorded yet. Press + New customer PO and copy the paper.</td></tr>'}</tbody></table></div>
+      <div class="scroll"><table class="reftbl">${head}<tbody>${rows||'<tr><td colspan="7" style="text-align:center;padding:10px">No customer purchase order recorded yet. Press + New customer PO and copy the paper.</td></tr>'}</tbody></table></div>
       ${unmapped?poMapBox(Object.keys(unmap).map(function(k){return unmap[k]})):''}
     </div>`);
 }
@@ -12814,9 +12817,7 @@ function poForm(po){
       +'<td><input data-pof="desc|'+i+'" value="'+esc(l.desc||'')+'" style="width:100%"></td>'
       +'<td><input data-pof="qty|'+i+'" value="'+esc(l.qty||'')+'" style="width:90px;text-align:right"></td>'
       +'<td><input data-pof="unit|'+i+'" value="'+esc(l.unit||'')+'" style="width:56px"></td>'
-      +'<td><input data-pof="price|'+i+'" value="'+esc(l.price||'')+'" style="width:96px;text-align:right"><div class="subdate" id="polast'+i+'">'+esc(poLastNote(l.code))+'</div></td>'
       +'<td><input data-pof="delivDate|'+i+'" type="date" value="'+esc(l.delivDate||'')+'" style="width:140px"></td>'
-      +'<td class="num" style="text-align:right">'+esc(num(num(l.qty)*num(l.price)).toLocaleString('en-US',{maximumFractionDigits:2}))+'</td>'
       +'<td>'+(m?'<span class="tag t-OK">'+(m.kind==='yarn'?'yarn '+esc(m.yarn):'item '+esc(m.item.code))+'</span>':'<span class="tag t-SHORT">not mapped</span>')+'</td></tr>';
   }).join('');
   const atts=(po.atts||[]).map(function(a,i){
@@ -12829,15 +12830,8 @@ function poForm(po){
       <div class="fld"><label>PO number</label><input id="po-num" value="${esc(po.num||'')}"></div>
       <div class="fld"><label>PO date</label><input id="po-date" type="date" value="${esc(po.date||today())}"></div>
       <div class="fld"><label>Customer</label><div class="withadd"><select id="po-cust" onchange="poFillCustomer()">${(DB.customers||[]).map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===po.customer?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')}</select><button class="btn sec" data-act="po-cust-new" title="Add a customer who is not in the register yet">+ New</button></div></div>
-      <div class="fld"><label>Customer code</label><input id="po-ccode" value="${esc(po.customerCode||cf.code||'')}"></div>
-      <div class="fld"><label>Customer address</label><input id="po-caddr" value="${esc(po.customerAddr||cf.addr||'')}"></div>
-      <div class="fld"><label>Contact, email, phone / fax</label><input id="po-ccont" value="${esc(po.customerContact||cf.contact||'')}"></div>
-      <div class="fld"><label>Vendor quote number</label><input id="po-quote" value="${esc(po.quote||'')}"></div>
-      <div class="fld"><label>Sent via</label><input id="po-via" value="${esc(po.sentVia||'')}"></div>
-      <div class="fld"><label>Forwarder</label><input id="po-fwd" value="${esc(po.forwarder||'')}"></div>
-      <div class="fld"><label>Place of delivery</label><input id="po-place" value="${esc(po.place||cf.place||'')}"></div>
-      <div class="fld"><label>Delivery terms</label><input id="po-terms" value="${esc(po.terms||'')}"></div>
-      <div class="fld"><label>Total in words</label><input id="po-words" value="${esc(po.words||'')}" placeholder="worked out from the total"></div>
+      <div class="fld full"><label>Customer address</label><input id="po-caddr" value="${esc(po.customerAddr||cf.addr||'')}"></div>
+      <div class="fld full"><label>Contact, email, phone / fax</label><input id="po-ccont" value="${esc(po.customerContact||cf.contact||'')}"></div>
     </div>
     ${ui.poNewCust?`<div class="phead" style="margin-top:10px">New customer, added to the register</div><div class="form">
       <div class="fld"><label>Name *</label><input id="ponc-name"></div>
@@ -12850,15 +12844,13 @@ function poForm(po){
       <div class="fld full"><label>Place of delivery</label><input id="ponc-place"></div>
     </div><div class="btns"><button class="btn" data-act="po-cust-add">Add and use this customer</button><button class="btn sec" data-act="po-cust-cancel">Cancel</button></div>`:''}
     <div class="phead" style="margin-top:10px">Lines</div>
-    <div class="scroll"><table class="reftbl"><thead><tr><th style="width:160px">Customer item code</th><th>Description</th><th style="width:90px">Qty</th><th style="width:56px">Unit</th><th style="width:96px">Unit price</th><th style="width:140px">Delivery date</th><th style="width:110px;text-align:right">Item value</th><th style="width:150px">Mapped to</th></tr></thead>
-      <tbody>${lines||'<tr><td colspan="8" style="text-align:center;padding:8px">No line yet. Press + Add line.</td></tr>'}</tbody></table></div>
+    <div class="scroll"><table class="reftbl"><thead><tr><th style="width:160px">Customer item code</th><th>Description</th><th style="width:90px">Qty</th><th style="width:56px">Unit</th><th style="width:140px">Delivery date</th><th style="width:150px">Mapped to</th></tr></thead>
+      <tbody>${lines||'<tr><td colspan="6" style="text-align:center;padding:8px">No line yet. Press + Add line.</td></tr>'}</tbody></table></div>
     <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="po-addline">+ Add line</button></div>
-    <div class="phead" style="margin-top:10px">The numbered notes at the foot of the paper</div>
-    <textarea id="po-notes" rows="5" style="width:100%">${esc(po.notes||'')}</textarea>
     <div class="phead" style="margin-top:10px">The paper</div>
     <div class="btns"><input type="file" id="po-file" multiple accept="image/*,application/pdf" style="display:none"><button class="btn sec" data-act="po-att">Attach the PO document</button></div>
     ${atts||'<div class="note" id="ponoatt">No document attached yet. Attach the customer\u2019s own paper so it stays with the record.</div>'}
-    <div class="note" style="margin-top:10px">Deadline: <b>${esc(fmtD(dl))}</b>${dl?(late?' <span style="color:#d93a3a;font-weight:800">overdue</span>':'')+(poDeadlineDays(po)?' ('+poDeadlineDays(po)+' days from the PO date, as the paper states)':''):' — the paper states no number of days'}. Total: <b>${esc(num(poTotal(po)).toLocaleString('en-US',{maximumFractionDigits:2}))}</b>.</div>
+    <div class="note" style="margin-top:10px">Delivery deadline: <b>${esc(fmtD(dl))}</b>${dl?(late?' <span style="color:#d93a3a;font-weight:800">overdue</span>':'')+(poDeadlineDays(po)?' ('+poDeadlineDays(po)+' days from the PO date)':' (the earliest delivery date on the lines)'):' — no delivery date on the lines yet'}</div>
     <div class="btns" style="margin-top:10px">
       <button class="btn" data-act="po-save">Save the PO</button>
       ${po.id?'<button class="btn sec" data-act="po-so">Create the sales order</button>':''}
@@ -12920,23 +12912,23 @@ function poFillLine(i){
   const u=poLastUse(codeEl.value.trim());
   if(u){
     const put=function(k,v){const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');if(e&&v!==undefined&&v!==null&&String(v)!=='')e.value=v};
-    put('desc',u.desc);put('unit',u.unit);put('price',u.price);
+    put('desc',u.desc);put('unit',u.unit);
   }
   poReadForm(po);save();render();
 }
 function poReadForm(po){
   const g=function(id){const e=document.getElementById(id);return e?e.value:''};
   po.num=g('po-num').trim();po.date=g('po-date');po.customer=g('po-cust');
-  po.customerCode=g('po-ccode');po.customerAddr=g('po-caddr');po.customerContact=g('po-ccont');
-  po.quote=g('po-quote');po.sentVia=g('po-via');po.forwarder=g('po-fwd');po.place=g('po-place');
-  po.terms=g('po-terms');po.notes=g('po-notes');po.words=g('po-words');
+  po.customerAddr=g('po-caddr');po.customerContact=g('po-ccont');
+  /* A field he took off the form does not stay in the record behind it. */
+  ['customerCode','quote','sentVia','forwarder','place','terms','notes','words'].forEach(function(k){delete po[k]});
   (po.lines||[]).forEach(function(l,i){
-    ['code','desc','qty','unit','price','delivDate'].forEach(function(k){
+    ['code','desc','qty','unit','delivDate'].forEach(function(k){
       const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');
       if(e)l[k]=e.value;
     });
+    delete l.price;
   });
-  if(!po.words)po.words=poWords(poTotal(po));
   return po;
 }
 function poCreateSO(po){
@@ -12945,8 +12937,9 @@ function poCreateSO(po){
   (po.lines||[]).forEach(function(l){
     const m=poMapped(l.code);
     if(!m){missing.push(l.code);return}
-    if(m.kind==='item')lines.push({item:m.item.id,qty:num(l.qty),price:num(l.price)});
-    else lines.push({yarn:m.yarn,shade:'',qty:num(l.qty),price:num(l.price)});
+    /* No price comes across: the app carries no prices anywhere. */
+    if(m.kind==='item')lines.push({item:m.item.id,qty:num(l.qty)});
+    else lines.push({yarn:m.yarn,shade:'',qty:num(l.qty)});
   });
   if(missing.length){toast('Map these item codes first: '+missing.join(', '));return}
   if(!lines.length){toast('The PO has no line to carry into a sales order');return}
@@ -12965,7 +12958,7 @@ function poCreateSO(po){
   o.lines=lines;
   o.date=po.date||today();
   o.due=(po.lines&&po.lines[0]&&po.lines[0].delivDate)||poDeadline(po)||o.due;
-  o.notes='Customer PO '+po.num+(po.words?' · '+po.words:'');
+  o.notes='Customer PO '+po.num;
   o.poNum=po.num;o.fromPO=po.id;
   o.status='Draft';
   DB.orders.push(o);
@@ -14917,7 +14910,7 @@ function onClick(e){
   if(a==='ref-import'){const f=$('#refpackfile');if(f)f.click();return}
   if(a==='wb-import'){const f=$('#clausewbfile');if(f)f.click();return}
   if(a==='wb-template'){downloadClauseTemplate();return}
-  if(a==='po-new'){const po={id:uid('po'),num:'',date:today(),customer:(DB.customers||[])[0]?DB.customers[0].id:'',lines:[{code:'',desc:'',qty:'',unit:'M',price:'',delivDate:''}],notes:'',atts:[],terms:'',words:''};(DB.customerPOs=DB.customerPOs||[]).push(po);ui.poOpen=po.id;render();return}
+  if(a==='po-new'){const po={id:uid('po'),num:'',date:today(),customer:(DB.customers||[])[0]?DB.customers[0].id:'',lines:[{code:'',desc:'',qty:'',unit:'M',delivDate:''}],atts:[]};(DB.customerPOs=DB.customerPOs||[]).push(po);ui.poOpen=po.id;render();return}
   if(a==='po-cust-new'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);save()}ui.poNewCust=true;render();return}
   if(a==='po-cust-cancel'){ui.poNewCust=false;render();return}
   if(a==='po-cust-add'){
@@ -14932,7 +14925,7 @@ function onClick(e){
       po.customerCode=f.code;po.customerAddr=f.addr;po.customerContact=f.contact;po.place=f.place}
     ui.poNewCust=false;save();render();toast('Customer added to the register');return}
   if(a==='po-back'){ui.poOpen=null;render();return}
-  if(a==='po-addline'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.lines.push({code:'',desc:'',qty:'',unit:'M',price:'',delivDate:''});save();render()}return}
+  if(a==='po-addline'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.lines.push({code:'',desc:'',qty:'',unit:'M',delivDate:''});save();render()}return}
   if(a==='po-att'){const f=document.getElementById('po-file');if(f)f.click();return}
   if(a==='po-att-del'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.atts.splice(Number(d.i||0),1);save();render()}return}
   if(a==='po-save'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);
