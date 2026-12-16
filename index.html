@@ -12830,8 +12830,6 @@ function poForm(po){
       <div class="fld"><label>PO number</label><input id="po-num" value="${esc(po.num||'')}"></div>
       <div class="fld"><label>PO date</label><input id="po-date" type="date" value="${esc(po.date||today())}"></div>
       <div class="fld"><label>Customer</label><div class="withadd"><select id="po-cust" onchange="poFillCustomer()">${(DB.customers||[]).map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===po.customer?' selected':'')+'>'+esc(x.name)+'</option>'}).join('')}</select><button class="btn sec" data-act="po-cust-new" title="Add a customer who is not in the register yet">+ New</button></div></div>
-      <div class="fld full"><label>Customer address</label><input id="po-caddr" value="${esc(po.customerAddr||cf.addr||'')}"></div>
-      <div class="fld full"><label>Contact, email, phone / fax</label><input id="po-ccont" value="${esc(po.customerContact||cf.contact||'')}"></div>
     </div>
     ${ui.poNewCust?`<div class="phead" style="margin-top:10px">New customer, added to the register</div><div class="form">
       <div class="fld"><label>Name *</label><input id="ponc-name"></div>
@@ -12853,6 +12851,7 @@ function poForm(po){
     <div class="note" style="margin-top:10px">Delivery deadline: <b>${esc(fmtD(dl))}</b>${dl?(late?' <span style="color:#d93a3a;font-weight:800">overdue</span>':'')+(poDeadlineDays(po)?' ('+poDeadlineDays(po)+' days from the PO date)':' (the earliest delivery date on the lines)'):' — no delivery date on the lines yet'}</div>
     <div class="btns" style="margin-top:10px">
       <button class="btn" data-act="po-save">Save the PO</button>
+      <button class="btn sec" data-act="po-print">Print the PO</button>
       ${po.id?'<button class="btn sec" data-act="po-so">Create the sales order</button>':''}
       ${so?'<span class="tag t-OK">Sales order '+esc(so.num)+'</span>':''}
       <button class="btn sec" data-act="po-back">Back to the list</button>
@@ -12879,7 +12878,6 @@ function poFillCustomer(){
   if(c){
     const f=poCustFields(c);
     const put=function(id,v){const e=document.getElementById(id);if(e)e.value=v||''};
-    put('po-ccode',f.code);put('po-caddr',f.addr);put('po-ccont',f.contact);put('po-place',f.place);
     if(po)po.customer=c.id;
   }
   if(po){poReadForm(po);save();render()}
@@ -12916,12 +12914,42 @@ function poFillLine(i){
   }
   poReadForm(po);save();render();
 }
+/* The PO on one sheet, laid out like the paper the customer sent: his own
+   details come from the customer record at the moment of printing, so the form
+   never asks for them and the record never holds a stale copy. */
+function printCPO(po){
+  if(!po)return;
+  const s=DB.settings,c=poCustomer(po),cf=poCustFields(c);
+  const dl=poDeadline(po),late=dl&&dl<today();
+  const rows=(po.lines||[]).map(function(l){
+    const m=poMapped(l.code);
+    const mapped=m?(m.kind==='yarn'?('yarn '+m.yarn):('item '+m.item.code)):'';
+    return '<tr><td>'+esc(l.code||'')+'</td><td>'+esc(l.desc||'')+'</td><td class="num">'+esc(qtyFmt(num(l.qty)))+'</td><td>'+esc(l.unit||'')+'</td><td>'+esc(fmtD(l.delivDate||''))+'</td><td>'+esc(mapped)+'</td></tr>';
+  }).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No lines</td></tr>';
+  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
+      <div class="pright"><div class="ptitle">CUSTOMER PURCHASE ORDER</div><div class="pnum">${esc(po.num||'(no number)')}</div></div></div>
+    <div class="pstrip">
+      <div class="pcell"><span>PO date</span><b>${esc(fmtD(po.date))}</b></div>
+      <div class="pcell"><span>Delivery deadline</span><b>${esc(dl?fmtD(dl):'not stated')}${late?' · overdue':''}</b></div>
+      <div class="pcell"><span>Customer</span><b>${esc(c?c.name:'')}</b></div>
+    </div>
+    <div class="pbody2"><div class="pparty"><div class="plabel">CUSTOMER</div><b>${esc(c?c.name:'')}</b>
+      ${cf.code?`<div>Code ${esc(cf.code)}</div>`:''}
+      ${cf.addr?`<div>${esc(cf.addr)}</div>`:''}
+      ${cf.contact?`<div>${esc(cf.contact)}</div>`:''}
+    </div></div>
+    <div class="psec">The order</div>
+    <table class="plines"><thead><tr><th>Customer item code</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th>Delivery date</th><th>Mapped to</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="pfoot"><span>${esc(s.company)}</span><span>Customer PO ${esc(po.num||'')}</span><span>Printed ${esc(fmtD(new Date()))}</span></div>`;
+  printAndClear();
+}
 function poReadForm(po){
   const g=function(id){const e=document.getElementById(id);return e?e.value:''};
   po.num=g('po-num').trim();po.date=g('po-date');po.customer=g('po-cust');
-  po.customerAddr=g('po-caddr');po.customerContact=g('po-ccont');
-  /* A field he took off the form does not stay in the record behind it. */
-  ['customerCode','quote','sentVia','forwarder','place','terms','notes','words'].forEach(function(k){delete po[k]});
+  /* A field he took off the form does not stay in the record behind it. The
+     customer's address and contact live on the customer and are read from there
+     when the PO is printed, never copied onto the order. */
+  ['customerCode','customerAddr','customerContact','quote','sentVia','forwarder','place','terms','notes','words'].forEach(function(k){delete po[k]});
   (po.lines||[]).forEach(function(l,i){
     ['code','desc','qty','unit','delivDate'].forEach(function(k){
       const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');
@@ -14924,6 +14952,7 @@ function onClick(e){
       po.customer=c.id;const f=poCustFields(c);
       po.customerCode=f.code;po.customerAddr=f.addr;po.customerContact=f.contact;po.place=f.place}
     ui.poNewCust=false;save();render();toast('Customer added to the register');return}
+  if(a==='po-print'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);save();printCPO(po);return}
   if(a==='po-back'){ui.poOpen=null;render();return}
   if(a==='po-addline'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.lines.push({code:'',desc:'',qty:'',unit:'M',delivDate:''});save();render()}return}
   if(a==='po-att'){const f=document.getElementById('po-file');if(f)f.click();return}
