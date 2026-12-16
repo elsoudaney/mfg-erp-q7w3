@@ -12587,7 +12587,10 @@ function partySummary(kind,p){
   const mine=os.filter(o=>o.customer===p.id&&o.type!=='Purchase Order');
   const sos=mine.filter(o=>o.type==='Sales Order'),wos=mine.filter(o=>o.type==='Work Order');
   return [['Sales orders',sos.length],['Sales orders accepted',sos.filter(o=>o.status==='Accepted').length],
-          ['Work orders',wos.length],['Work orders open',wos.filter(o=>o.status!=='Done').length]];
+          ['Work orders',wos.length],['Work orders open',wos.filter(o=>o.status!=='Done').length],
+          ['Delivery terms',p.delivTerms||'not set on the customer'],
+          ['Days allowed for delivery',p.delivDays?(p.delivDays+' days from the PO date'):'the delivery date on his PO lines'],
+          ['Payment terms',p.terms||'not set on the customer']];
 }
 /* ---------- Sales: customers, the sales documents and the voice of the customer ---------- */
 function salesPartyOf(o){return o?partyName(o):''}
@@ -13283,6 +13286,7 @@ function printCPO(po){
       <div class="pcell"><span>Delivery deadline</span><b>${esc(dl?fmtD(dl):'not stated')}${late?' · overdue':''}</b></div>
       <div class="pcell"><span>Customer</span><b>${esc(c?c.name:'')}</b></div>
       <div class="pcell"><span>Delivery terms</span><b>${esc(c&&c.delivTerms?c.delivTerms:'not set on the customer')}</b></div>
+      <div class="pcell"><span>Payment terms</span><b>${esc(c&&c.terms?c.terms:'not set on the customer')}</b></div>
       <div class="pcell"><span>Deadline from</span><b>${esc(poDeadlineDays(po)?(poDeadlineDays(po)+' days from the PO date'):'the delivery date on the lines')}</b></div>
     </div>
     <div class="pbody2"><div class="pparty"><div class="plabel">CUSTOMER</div><b>${esc(c?c.name:'')}</b>
@@ -13427,7 +13431,7 @@ function viewParty(kind){
 ${kind==='customers'?'':buyBlock}
 ${kind==='customers'?`<div class="h2">The products this customer orders \u00b7 ${esc(cur.name||'')}</div>
   <div class="note">The order he works in: the customer is the record you are on, then his own product code, then our yarn picked from a list that reads as the material and the count together, then the colour from the saved colours, then the company's own local code for that product. Nothing here is typed twice: the material and the count are read off the yarn record, so the row cannot disagree with it.</div>
-  <div class="scroll"><table id="cpTable"><thead><tr><th style="min-width:150px">His code</th><th style="min-width:260px">Yarn</th><th style="min-width:150px">Colour</th><th style="min-width:150px">Our local code</th><th></th></tr></thead><tbody>
+  <div class="scroll"><table id="cpTable"><thead><tr><th style="min-width:120px">His code</th><th style="min-width:190px">Yarn</th><th style="min-width:120px">Colour</th><th style="min-width:120px">Our local code</th><th style="width:28px"></th></tr></thead><tbody>
     ${(function(){
       const labels=cpYarnLabels();
       return (cur.products||[]).map(function(p,i){
