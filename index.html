@@ -7969,6 +7969,28 @@ function productsUnregistered(){
    behind it. Both columns offer what is already in the list, so a second count of
    a type already there is one pick rather than a line typed from the start. */
 function yarnCatRows(){DB.yarnCat=Array.isArray(DB.yarnCat)?DB.yarnCat:[];return DB.yarnCat}
+/* The count on a yarn record is picked from the catalogue of yarns on hand, so one
+   count cannot sit in the app under two spellings and the catalogue's own counter
+   matches. A count already written on a record and no longer on the list stays
+   visible and chosen, so nothing he has stored disappears from the screen. */
+function gradeField(val){
+  const cur=String(val||'').trim();
+  const seen={},list=[];
+  yarnCatRows().forEach(function(r){
+    const c=String(r.count||'').trim();
+    if(!c)return;
+    const k=rkey(c);
+    if(seen[k])return;
+    seen[k]=1;list.push(c);
+  });
+  list.sort(function(a,b){const x=a.toLowerCase(),y=b.toLowerCase();return x<y?-1:(x>y?1:0)});
+  const opts=['<option value="">\u2014 no count set</option>'].concat(list.map(function(c){
+    return '<option value="'+esc(c)+'"'+(rkey(c)===rkey(cur)?' selected':'')+'>'+esc(c)+'</option>';
+  }));
+  if(cur&&!seen[rkey(cur)])opts.push('<option value="'+esc(cur)+'" selected>'+esc(cur)+' \u2014 not on the yarn list</option>');
+  return '<select id="y-grade">'+opts.join('')+'</select>'
+    +(list.length?'':'<div class="note" style="font-size:11px;margin-top:3px">The yarn list is empty. Add the types and counts in Products, Yarns, and they appear here.</div>');
+}
 function yarnCatBox(){
   const rows=yarnCatRows();
   const types=[],counts=[];
@@ -8054,7 +8076,7 @@ function yarnsBox(){
   const form=inf?`<div class="h2">${isNew?'New yarn':esc(name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
-      <div class="fld"><label>Grade</label><input id="y-grade" value="${esc(inf.grade||'')}" placeholder="the grade or count he asks for"></div>
+      <div class="fld"><label>Grade \u00b7 the yarn count</label>${gradeField(inf.grade)}</div>
       <div class="fld"><label>Customer who needs it</label><select id="y-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${inf.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
       <div class="fld"><label>Category</label><div class="withadd"><select id="y-cat"><option value=""></option>${(DB.productCats||[]).map(c=>`<option value="${esc(c)}"${inf.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>${addListButton('productCats','cat')}</div></div>
       <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
