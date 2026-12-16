@@ -8276,6 +8276,13 @@ function yarnsBox(){
     :'<div class="note">Press + New Product to add the first one.</div>';
   const custOpts=(DB.customers||[]).map(function(c){return [c.id,c.name]});
   const yarnOpts=yarnPickOptions().map(function(o){return [o.v,o.l]});
+  /* A yarn he has just picked stays in the list and stays chosen, even when the
+     record behind it is not on the catalogue yet: without this the list is
+     rebuilt on every render and the pick can come back empty. */
+  if(isNew&&ui.pnewYarn&&!yarnOpts.some(function(o){return String(o[0])===String(ui.pnewYarn)}))
+    yarnOpts.push([ui.pnewYarn,yarnLabel(ui.pnewYarn)||ui.pnewYarn]);
+  if(picked&&picked.yarn&&!yarnOpts.some(function(o){return String(o[0])===String(picked.yarn)}))
+    yarnOpts.push([picked.yarn,yarnLabel(picked.yarn)||picked.yarn]);
   const colourOpts=(DB.colours||[]).map(function(c){return [c,c]});
   const opt=function(v,l,cur2){return '<option value="'+esc(v)+'"'+(String(v)===String(cur2)?' selected':'')+'>'+esc(l)+'</option>'};
   /* A customer takes one or two yarns but ten or twenty colours, so a new
