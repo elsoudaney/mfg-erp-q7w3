@@ -1670,12 +1670,13 @@ function popup(title,msg){
 }
 /* A message that can carry one button per record it names, so the way out of a
    refusal is a press away instead of a name to go and hunt for. */
-function popupActs(title,msg,acts){
+function popupActs(title,msg,acts,opts){
+  opts=opts||{};
   const w=document.createElement('div');
   w.className='popwrap';
   w.innerHTML=`<div class="popbox"><div class="phead">${esc(title)}</div><div class="pbody"><div class="popmsg">${esc(msg)}</div>`
     +((acts&&acts.length)?`<div class="btns">${acts.map(function(a,i){return '<button class="btn sec" data-popact="'+i+'">'+esc(a.label)+'</button>'}).join('')}</div>`:'')
-    +`<div class="btns"><button class="btn" data-popclose="1">OK</button></div></div></div>`;
+    +(opts.noOk?'':'<div class="btns"><button class="btn" data-popclose="1">OK</button></div>')+`</div></div>`;
   w.addEventListener('click',function(e){
     const b=(e.target&&e.target.closest)?e.target.closest('[data-popact]'):null;
     if(b){const a=(acts||[])[+b.dataset.popact];if(a&&typeof a.go==='function'){w.remove();try{a.go()}catch(err){}}return}
@@ -15952,8 +15953,9 @@ function onClick(e){
       const cn=(byId(DB.customers,rec.customer)||{}).name||'this customer';
       popupActs('This yarn and this colour are already on his list',
         'On '+cn+', the yarn '+rec.yarn+' in '+(rec.colour||'no colour')+' is already registered under his code '+(dup.code||'(no code yet)')+'. A second code for the same item would split its stock and its deliveries between the two.',
-        [{label:'Use '+(dup.code||'the row already there'),go:function(){ui.pnew=false;ui.pdupOk=false;ui.sel.preg=dup.id;render();toast('Using the code already on his list')}},
-         {label:'Keep both',go:function(){ui.pdupOk=true;const b=document.querySelector('[data-act=prod-save]');if(b)b.click()}}]);
+        [{label:'Use '+(dup.code||'the row already there')+' and drop this one',go:function(){ui.pnew=false;ui.pdupOk=false;ui.sel.preg=dup.id;render();toast('Using the code already on his list')}},
+         {label:'Keep both, as a second code',go:function(){ui.pdupOk=true;const b=document.querySelector('[data-act=prod-save]');if(b)b.click()}}],
+        {noOk:true});
       return;
     }
     if(curRec)Object.assign(curRec,rec);
