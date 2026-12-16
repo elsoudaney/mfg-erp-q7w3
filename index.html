@@ -619,9 +619,11 @@ main{padding:10px}
 @media(max-width:640px){
   #printdoc .a4sheet{zoom:.46}
   #printdoc.genout{padding:6px 0}
-  #genbar{top:4px;right:4px;padding:4px 6px}
+  #genbar{padding:6px 6px 0}
+  #genbar .pvbar{font-size:11px}
 }
-#genbar{position:fixed;top:8px;right:8px;z-index:20;display:flex;gap:8px;background:#111;padding:6px 8px;border-radius:8px}
+#genbar{position:sticky;top:0;left:0;right:0;z-index:20;display:flex;justify-content:center;padding:8px 8px 0;pointer-events:none}
+#genbar .pvbar{pointer-events:auto;margin:0;width:100%;max-width:210mm;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 @media print{.a4sheet{margin:0;box-shadow:none;page-break-after:always;break-after:page}#genbar{display:none !important}@page{size:A4;margin:0}}
 
 table.scaletbl thead th{white-space:normal;cursor:default}
@@ -11228,17 +11230,27 @@ function docGenPrint(d,revN){
   if(!docA4Fill(d,r,docGenBlocks(d,r)))return toast('Nothing to print');
   printAndClear();
 }
+/* One preview bar for everything the app prints. A tab report, a record and a
+   generated document all show the same bar: what is about to print and how many
+   pages, who is printing it, and the same two buttons in the same places. */
+function genBar(title,num){
+  const by=curUser();
+  const pd=document.getElementById('printdoc');
+  const total=Math.max(1,(pd?pd.querySelectorAll('.a4sheet').length:0));
+  let bar=document.getElementById('genbar');
+  if(!bar){bar=document.createElement('div');bar.id='genbar';document.body.appendChild(bar)}
+  bar.innerHTML=`<div class="pvbar"><span class="lbl">Print preview \u00b7 ${esc(title||'')}${num?' \u00b7 '+esc(num):''} \u00b7 ${total} page${total===1?'':'s'}</span>`
+    +`<span class="lbl">Current user: ${esc(by||'not set')}</span>`
+    +`<button class="btn" data-act="docgen-pvprint">Print</button><button class="btn sec" data-act="docgen-pvclose">Close</button></div>`;
+  return bar;
+}
 function docGenPreview(d,revN){
   if(!d)return;
   if(gsSheetType(d))return gsRender(d,revN,false);
   const r=revN?docRevList(d).find(x=>x.n===revN):docCurRev(d);
   if(!docA4Fill(d,r,docGenBlocks(d,r)))return toast('Nothing to print');
   document.body.classList.add('pv');
-  if(!document.getElementById('genbar')){
-    const bar=document.createElement('div');bar.id='genbar';
-    bar.innerHTML=`<button class="btn" data-act="docgen-pvprint">Print</button><button class="btn sec" data-act="docgen-pvclose">Close the preview</button>`;
-    document.body.appendChild(bar);
-  }
+  genBar(docTitle(d),d.code||'');
   PV_KEY=pvKey();
   return;
 }
@@ -11697,11 +11709,7 @@ function gsRender(d,revN,print){
        leaving the sheet under another module. */
     if(print){PV_KEY=pvKey();return printAndClear();}
     document.body.classList.add('pv');
-    if(!document.getElementById('genbar')){
-      const bar=document.createElement('div');bar.id='genbar';
-      bar.innerHTML=`<button class="btn" data-act="docgen-pvprint">Print</button><button class="btn sec" data-act="docgen-pvclose">Close the preview</button>`;
-      document.body.appendChild(bar);
-    }
+    genBar(docTitle(d),d.code||'');
     PV_KEY=pvKey();
   });
 }
