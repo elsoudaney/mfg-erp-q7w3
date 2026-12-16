@@ -13084,21 +13084,7 @@ const STD_INDEX=[
  {name:'ISO 19011:2018',ed:'2018',copy:'No copy held',gov:'Internal audit: the audit programme, the auditor competence',text:'Not reproduced. Asked for the copy'},
  {name:'ISO 10002:2018',ed:'2018',copy:'No copy held',gov:'Complaints on Sales, VOC: the handling and the closure',text:'Not reproduced. Asked for the copy'}
 ];
-function stdIndexBox(){
-  const rows=STD_INDEX.map(function(s){
-    const has=!!(refPack()&&(refPack().standards||[]).some(function(x){return x.name===s.name}));
-    return '<tr><td style="white-space:nowrap"><button class="btn sec" data-act="std-open" data-name="'+esc(s.name)+'" style="padding:2px 8px">'+esc(s.name)+'</button>'+(has?'':'<div class="note" style="margin:2px 0 0">no text loaded</div>')+'</td>'
-      +'<td style="min-width:120px">'+esc(s.ed)+'</td>'
-      +'<td style="min-width:190px">'+esc(s.copy)+'</td>'
-      +'<td>'+esc(s.gov)+'</td>'
-      +'<td style="min-width:120px">'+esc(s.text)+'</td></tr>';
-  }).join('');
-  return panel('The standards we work to',`<div class="pbody tight">
-      <div class="note" style="padding:8px 10px">Every requirement in this app was read from these copies, not from memory. What is listed here is the edition, the copy it was read from, and which screens it governs. The text of a standard is not reproduced anywhere in the published app: anyone with the link can open it, and the text is not ours to publish. If the full texts are carried at all, they go in a copy of the app opened from his own device, and that is waiting on his word.</div>
-      <div class="scroll"><table class="reftbl"><thead><tr><th>Standard</th><th>Edition</th><th>The copy we read</th><th>What it governs here</th><th>Text in the app</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>
-    </div>`);
-}
+
 /* ---------- The standard texts, held in the data and never in this file ----------
    The published app is reachable by anyone with the link, so no text of a
    standard is written into it, not even a sample. The texts arrive as a pack
@@ -13115,53 +13101,63 @@ function stdIndexBox(){
 function refEdits(){DB.refEdits=DB.refEdits&&typeof DB.refEdits==='object'?DB.refEdits:{};return DB.refEdits}
 function refStd(){const p=refPack();if(!p)return null;const n=ui.refStdOpen;return (p.standards||[]).find(function(s){return s.name===n})||null}
 function refEditKey(si,ci){return si+':'+ci}
-function refTextBox(){
+/* ---------- Work standards, one panel ----------
+   There were two panels here: a table of the standards and the copies they were
+   read from, and a separate panel for the standard texts. They are one panel
+   now, called Work standards: the standard with its edition in its own name,
+   what it governs here, how many clauses the pack carries, and the way into
+   them. The copy-we-read and text-in-the-app columns are gone. */
+function workStdBox(){
   const p=refPack();
-  if(!p){
-    return panel('The standards in full',`<div class="pbody">
-      <div class="note" style="padding:8px 10px">Nothing loaded yet. The text of a standard is deliberately not in this app: anyone with the link can open it, and the text is not ours to publish. Load the reference pack once and the standards open here, kept in this browser's own data and never in the file on the link.</div>
-      <div class="btns"><button class="btn" data-act="ref-import">Load the reference pack</button></div>
-      <input type="file" id="refpackfile" accept="application/json,.json" style="display:none">
-    </div>`);
-  }
   const std=refStd();
-  if(!std){
-    const list=(p.standards||[]).map(function(s){
-      return '<tr><td><button class="btn sec" data-act="std-open" data-name="'+esc(s.name)+'" style="padding:2px 8px">'+esc(s.name)+'</button></td><td>'+(s.clauses||[]).length+'</td><td>'+esc(s.edition||'')+'</td></tr>';
-    }).join('');
-    return panel('The standards in full',`<div class="pbody">
-      <div class="note" style="padding:8px 10px">${(p.standards||[]).length} standards loaded ${esc(p.loadedAt||'')} from ${esc(p.source||'a pack')}. Pick one to read it. The text lives in this browser's own data, not in the app file.</div>
-      <table class="regtab"><thead><tr><th style="min-width:220px">Standard</th><th style="width:90px">Clauses</th><th style="min-width:150px">Edition</th></tr></thead><tbody>${list}</tbody></table>
-      <div class="btns" style="margin-top:8px"><button class="btn sec" data-act="ref-import">Replace the pack</button><button class="btn sec" data-act="ref-clear">Remove the texts</button></div>
-      <input type="file" id="refpackfile" accept="application/json,.json" style="display:none">
-    </div>`);
-  }
+  if(std){
   const si=(p.standards||[]).indexOf(std);
-  const E=refEdits();
-  const q=String(ui.refQ||'').trim().toLowerCase();
-  const rows=(std.clauses||[]).map(function(c,ci){
-    const key=refEditKey(si,ci);
-    const ed=E[key];
-    const text=ed?ed.text:(c.text||'');
-    const hay=(String(c.cl||'')+' '+String(c.title||'')+' '+String(text)).toLowerCase();
-    if(q&&hay.indexOf(q)<0)return '';
-    const editing=ui.refEdit===key;
-    const head='<div class="mini" style="display:flex;gap:8px;align-items:center;padding:2px 0 4px"><b style="color:var(--amber)">'+esc(c.cl||'')+'</b><span style="flex:1">'+esc(c.title||'')+'</span>'
-      +'<button class="btn sec" data-act="ref-edit" data-key="'+key+'" style="padding:1px 7px" title="Edit this clause">\u270e</button>'
-      +'<button class="btn sec" data-act="ref-save" data-key="'+key+'" style="padding:1px 7px" title="Save and lock">\u{1F4BE}</button>'
-      +'</div>';
-    const body=editing
-      ? '<textarea data-reftext="'+key+'" rows="8" style="width:100%;background:#0b1220;color:#e6edf7;border-radius:6px;padding:8px">'+esc(text)+'</textarea>'
-      : '<div class="note" style="white-space:pre-wrap;line-height:1.5;max-height:340px;overflow:auto;background:#0b1220;padding:8px;border-radius:6px">'+esc(text)+'</div>';
-    return '<div class="fld full" style="margin-bottom:12px">'+head+body+'</div>';
+      const E=refEdits();
+      const q=String(ui.refQ||'').trim().toLowerCase();
+      const rows=(std.clauses||[]).map(function(c,ci){
+        const key=refEditKey(si,ci);
+        const ed=E[key];
+        const text=ed?ed.text:(c.text||'');
+        const hay=(String(c.cl||'')+' '+String(c.title||'')+' '+String(text)).toLowerCase();
+        if(q&&hay.indexOf(q)<0)return '';
+        const editing=ui.refEdit===key;
+        const head='<div class="mini" style="display:flex;gap:8px;align-items:center;padding:2px 0 4px"><b style="color:var(--amber)">'+esc(c.cl||'')+'</b><span style="flex:1">'+esc(c.title||'')+'</span>'
+          +'<button class="btn sec" data-act="ref-edit" data-key="'+key+'" style="padding:1px 7px" title="Edit this clause">\u270e</button>'
+          +'<button class="btn sec" data-act="ref-save" data-key="'+key+'" style="padding:1px 7px" title="Save and lock">\u{1F4BE}</button>'
+          +'</div>';
+        const body=editing
+          ? '<textarea data-reftext="'+key+'" rows="8" style="width:100%;background:#0b1220;color:#e6edf7;border-radius:6px;padding:8px">'+esc(text)+'</textarea>'
+          : '<div class="note" style="white-space:pre-wrap;line-height:1.5;max-height:340px;overflow:auto;background:#0b1220;padding:8px;border-radius:6px">'+esc(text)+'</div>';
+        return '<div class="fld full" style="margin-bottom:12px">'+head+body+'</div>';
+      }).join('');
+      return panel(std.name,`<div class="pbody">
+        <div class="btns" style="margin-bottom:6px"><button class="btn sec" data-act="std-back">\u2190 All the standards</button></div>
+        <div class="note" style="padding:6px 0">${esc(std.edition||'')} \u00b7 ${(std.clauses||[]).length} clauses. The text is his copy, held in this browser's data. A clause can be edited in place with the pencil and locked again with the disk.</div>
+        <div class="form"><div class="fld full"><label>Search this standard</label><input data-refq value="${esc(ui.refQ||'')}" placeholder="a word or a clause number"></div></div>
+        ${rows||'<div class="note">Nothing matches that search.</div>'}
+      </div>`);
+  }
+  const rows=STD_INDEX.map(function(x){
+    const pack=(p&&(p.standards||[]).find(function(y){return y.name===x.name}))||null;
+    const cnt=pack?(pack.clauses||[]).length:0;
+    return '<tr><td style="white-space:nowrap"><button class="btn sec" data-act="std-open" data-name="'+esc(x.name)+'" style="padding:2px 8px">'+esc(x.name)+'</button>'
+      +(pack?'':'<div class="note" style="margin:2px 0 0">no text loaded</div>')+'</td>'
+      +'<td>'+esc(x.gov)+'</td>'
+      +'<td class="num" style="text-align:right">'+(pack?cnt:'\u2014')+'</td></tr>';
   }).join('');
-  return panel(std.name,`<div class="pbody">
-    <div class="btns" style="margin-bottom:6px"><button class="btn sec" data-act="std-back">\u2190 All the standards</button></div>
-    <div class="note" style="padding:6px 0">${esc(std.edition||'')} \u00b7 ${(std.clauses||[]).length} clauses. The text is his copy, held in this browser's data. A clause can be edited in place with the pencil and locked again with the disk.</div>
-    <div class="form"><div class="fld full"><label>Search this standard</label><input data-refq value="${esc(ui.refQ||'')}" placeholder="a word or a clause number"></div></div>
-    ${rows||'<div class="note">Nothing matches that search.</div>'}
-  </div>`);
+  const loaded=(p&&(p.standards||[]).length)?(p.standards.length+' standards loaded '+esc(p.loadedAt||'')+' from '+esc(p.source||'a pack')+'. Pick one to read it.'):'Nothing loaded yet. The text of a standard is deliberately not in this app: anyone with the link can open it, and the text is not ours to publish. Load the reference pack once and each standard opens here, kept in this browser\u2019s own data and never in the file on the link.';
+  return panel('Work standards',`<div class="pbody tight">
+      <div class="note" style="padding:8px 10px 0">Every requirement in this app was read from these copies, not from memory. The name carries its edition, and the column beside it says which screens the standard governs. The text of a standard is not reproduced in the published app. If the full texts are carried at all, they live in this browser\u2019s own data and are loaded once from his own pack.</div>
+      <div class="toolbar" style="background:transparent;border:0"><span class="note">${loaded}</span>
+        <button class="btn sec" data-act="ref-import">${p?'Replace the pack':'Load the reference pack'}</button>
+        ${p?'<button class="btn sec" data-act="ref-clear">Remove the texts</button>':''}
+      </div>
+      <input type="file" id="refpackfile" accept="application/json,.json" style="display:none">
+      <div class="scroll"><table class="reftbl"><thead><tr><th style="width:230px">Standard</th><th>What it governs here</th><th style="width:90px">Clauses</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    </div>`);
 }
+
 function refPack(){DB.refTexts=DB.refTexts&&typeof DB.refTexts==='object'?DB.refTexts:null;return DB.refTexts}
 function refPackCount(){
   const p=refPack();if(!p||!Array.isArray(p.standards))return {stds:0,cls:0};
@@ -13273,7 +13269,7 @@ function viewReference(){
       <tbody>${body||'<tr><td colspan="6" style="text-align:center;padding:10px">Nothing under this standard.</td></tr>'}</tbody></table></div>
       <div class="note">One list, one source. A requirement with no honest home is listed rather than given a field it does not need.</div>
     </div>`);
-  return stdIndexBox()+refTextBox()+`<div class="c2">${summary}${table}</div>`;
+  return workStdBox()+`<div class="c2">${summary}${table}</div>`;
 }
 
 function riskScaleBox(){
