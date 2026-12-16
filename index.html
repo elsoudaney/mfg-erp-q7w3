@@ -13412,7 +13412,9 @@ async function clauseWbLoad(file){
       if(hasIso)iso.push(item);
       if(hasIatf)iatf.push(item);
     }
-    if(!iso.length&&!iatf.length)throw new Error('No row in the Standards sheet carries an ISO 9001 or an IATF 16949 tick.');
+    if(!iso.length&&!iatf.length)throw new Error(shape==='template'
+      ?'No row names a standard yet. Put ISO 9001:2015 or IATF 16949:2016 in the Standard column beside each clause, then import the file again.'
+      :'No row in the Standards sheet carries an ISO 9001 or an IATF 16949 tick.');
     /* What the app already carries, so the import can say what matched. */
     const appRows=covUnified();
     const appIso=appRows.filter(function(x){return x.std==='ISO 9001:2015'}).map(function(x){return String(x.cl)});
