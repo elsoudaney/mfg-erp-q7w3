@@ -14987,7 +14987,29 @@ function cpYarnMaterial(name){
 }
 function cpYarnCount(name){
   const inf=yarnInfo(name,false);
-  return inf?String(inf.grade||''):'';
+  const g=inf?String(inf.grade||'').trim():'';
+  return g||countFromName(name);
+}
+/* The count or size at the end of a yarn's name: GLOFIL 20 gives 20, SIM 300D
+   gives 300D, CFP dtex 410/3 gives 410/3. It is read from the name he typed, so
+   a yarn whose record has no count still shows one, and a count he set himself
+   is never overwritten. */
+function countFromName(name){
+  const m=/(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?[A-Za-z]{0,3})\s*$/.exec(String(name||'').trim());
+  return m?m[1].replace(/\s+/g,''):'';
+}
+function syncYarnCounts(){
+  let changed=false;
+  (DB.productTypes||[]).forEach(function(n){
+    const inf=yarnInfo(n,true);if(!inf)return;
+    const derived=countFromName(n);if(!derived)return;
+    const has=String(inf.grade||'').trim();
+    if(!has||inf.gradeFrom==='name'){
+      if(String(inf.grade||'')!==derived){inf.grade=derived;inf.gradeFrom='name';changed=true}
+    }
+  });
+  if(changed)save();
+  return changed;
 }
 /* The two lists the customer's product row picks from. The material types are
    the raw yarns registered in the app; the counts are the grades held on the
@@ -15993,6 +16015,7 @@ function onClick(e){
        the yarn is for, and this record reads it back. */
     /* The category is written on the Yarns list now, against the count. */
     inf.grade=(($('#y-grade')||{}).value||'').trim();
+    if(!inf.grade){inf.grade=countFromName(name);inf.gradeFrom='name'}else{inf.gradeFrom='typed'}
     if($('#y-supply'))inf.supply=(($('#y-supply')||{}).value||'').trim();
     inf.notes=(($('#y-notes')||{}).value||'');
     ui.ynew=false;ui.ysel=DB.productTypes.findIndex(n=>rkey(n)===rkey(name));
@@ -16988,6 +17011,7 @@ document.addEventListener('change',e=>{
 });
 load();
 migrateProductReg();
+syncYarnCounts();
 /* Leaving by the browser's own back button or a changed address is leaving the screen:
    nothing a preview or a print built may stay behind. */
 window.addEventListener('hashchange',()=>{if(!document.getElementById('genbar'))pvClear();});
