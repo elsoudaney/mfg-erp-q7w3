@@ -4640,16 +4640,17 @@ function viewOrders(){
   const sel=ui.sel.orders,cur=ui.draft.orders;
   /* Sales orders moved to Sales. This tab is the production side: the work
      orders, and the document they open in. */
-  const rows=DB.orders.filter(o=>o.type==='Work Order');
+  const allWo=DB.orders.filter(o=>o.type==='Work Order');
+  const rows=ui.pstage?allWo.filter(o=>pipelineStage(o)===ui.pstage):allWo;
   const cols=[{k:'num',label:'Order #',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
     {k:'party',label:'Customer',get:partyName},
     {k:'stage',label:'Stage',get:pipelineStage,html:o=>esc(stageShort(o))},
     {k:'next',label:'Next step',get:nextStepText,html:o=>`<span title="${esc(nextStepText(o))}">${esc(nextStepShort(o))}</span>`},
     {k:'status',label:'Status'}];
-  const newMenu=`<div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Work Order">+ Work Order</button><span class="note">${rows.length} work orders · click a row to open it</span></div>`;
+  const newMenu=`<div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Work Order">+ Work Order</button>${ui.pstage?`<button class="btn sec" data-pstage-clear="1">Clear the stage filter</button>`:''}<span class="note">${rows.length} shown${ui.pstage?' · stage: '+esc(ui.pstage):' · click a row to open it'}</span></div>`;
   /* A purchase order opened on the Purchasing tab must not follow him here. */
   const curOrd=(cur&&cur.type==='Work Order')?cur:null;
-  const left=`<section class="panel"><div class="phead">Work Orders</div><div class="pbody tight">${table('orders',cols,rows)}${newMenu}
+  const left=`<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section><section class="panel"><div class="phead">Work Orders</div><div class="pbody tight">${table('orders',cols,rows)}${newMenu}
     <div class="note">The production side of every order. Sales orders are on the Sales tab; a sales order becomes a work order with "Make Work Order" on it.</div></div></section>`;
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${curOrd?orderDetail(curOrd,sel==='new'):panel('Order Details','<div class="empty">Select a work order, or press + Work Order</div>')}</div></div>`;
 }
@@ -4888,7 +4889,10 @@ function nextStepText(o){
 }
 const PIPE_STAGES=['New','Ordered','Materials','In production','Done'];
 function pipeBuckets(){
-  const orders=DB.orders.filter(o=>o.type!=='Purchase Order');
+  /* The five stages are the stages of a work order: a sales order is only ever
+     New or Ordered. Counting both records in one strip made a card read 8 while
+     the sales list under it held 2, so the strip is scoped to the tab it sits on. */
+  const orders=DB.orders.filter(o=>o.type==='Work Order');
   const st={};orders.forEach(o=>{const k=pipelineStage(o);(st[k]=st[k]||[]).push(o)});
   return st;
 }
@@ -4909,11 +4913,11 @@ function nextStepShort(o){
 function pipeStrip(){
   const st=pipeBuckets(),label={};
   const cards=PIPE_STAGES.map(k=>{const list=st[k]||[];
-    return `<div class="pstage${ui.pstage===k?' on':''}" data-pstage="${esc(k)}" title="${esc((label[k]||k)+' · '+list.length+' orders · click to filter the orders list')}">
+    return `<div class="pstage${ui.pstage===k?' on':''}" data-pstage="${esc(k)}" title="${esc((label[k]||k)+' · '+list.length+' work orders · click to filter the work orders below')}">
       <div class="pname">${esc(label[k]||k)}</div><div class="pnum">${list.length}</div></div>`}).join('');
   const note=ui.pstage
     ?`<span class="note">Showing <b>${esc(ui.pstage)}</b> only <button class="btn sec" data-pstage-clear="1" style="margin-left:8px;padding:4px 10px">Show every stage</button></span>`
-    :`<span class="note">Click a stage to filter the orders list below</span>`;
+    :`<span class="note">Click a stage to filter the work orders below</span>`;
   return `<div class="pstrip">${cards}</div><div class="toolbar" style="background:transparent;border:0;padding:6px 0 0">${note}</div>`;
 }
 
@@ -5292,7 +5296,7 @@ function viewPeople(){
   const dtabs=`<div class="tabs">${['People','Competence','Manning','Resources','Training plan','Knowledge','Motivation','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(dsub==='Knowledge')return dtabs+knowBox();
   if(dsub==='Documents')return dtabs+deptDocs('People');
-  if(dsub==='Training plan')return dtabs+trainBox();
+  if(dsub==='Training plan')return dtabs+trainDash()+trainBox();
   if(dsub==='Motivation')return dtabs+motBox();
   if(dsub==='Competence')return dtabs+compBox()+awBox();
   if(dsub==='Manning')return dtabs+manBox();
@@ -7395,7 +7399,7 @@ function pmBox(){
     +'</div></section>';
 }
 function maintTabs(){const mt=ui.mtab||'Overview';return `<div class="tabs">${['Overview','Machines','Breakdowns','Spares','Planned jobs','Conditions','Documents'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x}</button>`).join('')}</div>`}
-function viewMaintenance(){const mt=ui.mtab||'Overview';if(mt==='Conditions')return maintTabs()+condBox()+premBox()+premisesBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintOverview();}
+function viewMaintenance(){const mt=ui.mtab||'Overview';if(mt==='Conditions')return maintTabs()+condBox()+premBox()+premisesBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintDash()+maintOverview();}
 /* The machines live here now, not in Admin: one master list, read by the work
    order's machine picker, by the essential-to-output rows and by the breakdown
    and repair history. Work centres stay in Admin. */
@@ -12767,9 +12771,8 @@ function salesCustomerOfNcr(r){
    Nothing jumps him to Production for a sales document: the work order he
    makes from it is the only thing that lives on the production side. */
 function salesOrdersBox(){
-  const filt=ui.pstage||null;
   const all=(DB.orders||[]).filter(o=>o.type==='Sales Order');
-  const rows=filt?all.filter(o=>pipelineStage(o)===filt):all;
+  const rows=all;
   const cols=[{k:'num',label:'No',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
     {k:'party',label:'Customer',get:salesPartyOf},
     {k:'stage',label:'Stage',get:pipelineStage},
@@ -12777,15 +12780,14 @@ function salesOrdersBox(){
   const sel=ui.sel.orders,cur=ui.draft.orders;
   /* A work order opened on the production tab must not follow him here. */
   const curSale=(cur&&cur.type==='Sales Order')?cur:null;
-  const left=`<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section>
-  <section class="panel"><div class="phead">Sales Orders</div><div class="pbody tight">
+  const left=`<section class="panel"><div class="phead">Sales Orders</div><div class="pbody tight">
     <div class="kpis" style="margin-bottom:8px">
       <div class="kpi"><b>${all.length}</b><span>Sales orders</span></div>
       <div class="kpi"><b>${all.filter(o=>o.status==='Accepted').length}</b><span>Accepted</span></div>
       <div class="kpi"><b>${all.filter(o=>o.status!=='Accepted'&&o.status!=='Declined').length}</b><span>Still open</span></div></div>
     ${table('sales',cols,rows)}
     <div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Sales Order">+ Sales Order</button>
-      ${filt?`<button class="btn sec" data-pstage-clear="1">Clear the stage filter</button>`:''}<span class="note">${rows.length} shown${filt?' · stage: '+esc(filt):''}</span></div>
+      <span class="note">${rows.length} shown</span></div>
   </div></section>`;
   const right=curSale?orderDetail(curSale,sel==='new'):panel('Sales Document','<div class="empty">Select a sales order, or press + Sales Order</div>');
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
@@ -13640,6 +13642,22 @@ function ncrDash(){
     dashMonths('Non-conformities by month','dash-ncr-month',m,'Press a month to see its non-conformities'),
     dashNumber('Open non-conformities',open.length,open.length?'not closed yet':'every one closed','dash-ncr-open','')
   ]);
+}
+/* Maintenance: the breakdowns and repairs by month. The counts of open jobs and
+   overdue planned jobs are already on the overview, so this adds the trend, not
+   the same figures again. */
+function maintDash(){
+  const rows=brkRows().filter(function(b){return String(b.date||'').trim()});
+  if(!rows.length)return dashWrap(['<div class="dashcard"><div class="dasht">Breakdowns and repairs</div><div class="dashnote">No breakdown or repair is recorded with a date yet. Record one on the Breakdowns tab and its months appear here.</div></div>']);
+  const m={};rows.forEach(function(b){const k=monthOf(b.date);if(k)m[k]=(m[k]||0)+1});
+  return dashWrap([dashMonths('Breakdowns and repairs by month','dash-brk-month',m,'Press a month to see what stopped and what was done')]);
+}
+/* People: the training actions by month, from the training plan. */
+function trainDash(){
+  const list=(DB.training||[]).filter(function(t){return String(t.date||'').trim()});
+  if(!list.length)return dashWrap(['<div class="dashcard"><div class="dasht">Training actions</div><div class="dashnote">No training action is in the plan yet. Add one on the Training plan tab and its months appear here.</div></div>']);
+  const m={};list.forEach(function(t){const k=monthOf(t.date);if(k)m[k]=(m[k]||0)+1});
+  return dashWrap([dashMonths('Training actions by month','dash-tr-month',m,'Press a month to see the actions planned in it')]);
 }
 function viewSales(){
   const tab=ui.sstab||'Board';
@@ -16360,6 +16378,16 @@ function onClick(e){
     if(kind==='dash-st-held'){
       const rows=(DB.items||[]).filter(function(i){return num(i.open)>0});
       popupActs('Items holding stock',rows.length+' item'+(rows.length===1?'':'s')+' hold stock.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open)),function(){ui.dsub='Stock|Items';ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-brk-month'){
+      const rows=brkRows().filter(function(b){return monthOf(b.date)===key});
+      popupActs('Breakdowns and repairs in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(b){return btn(fmtD(b.date)+' \u00b7 '+(b.machine||'no machine')+' \u00b7 '+(b.what||b.kind||'')+' \u00b7 '+(b.hours||'0')+' h',function(){ui.mtab='Breakdowns';render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-tr-month'){
+      const rows=(DB.training||[]).filter(function(t){return monthOf(t.date)===key});
+      popupActs('Training actions in '+monthLabel(key),rows.length+' action'+(rows.length===1?'':'s')+' planned in that month.',rows.slice(0,8).map(function(t){return btn((t.num||'no number')+' \u00b7 '+(t.need||'')+' \u00b7 '+(t.emp?((byId(DB.employees,t.emp)||{}).name||''):(t.role||'')),function(){ui.dsub='People|Training plan';ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()})}),{noOk:false});
       return;
     }
     return}
