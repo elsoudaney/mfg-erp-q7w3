@@ -6364,7 +6364,7 @@ function prtBox(){
         <th style="min-width:150px">Party</th><th>Kind</th><th style="min-width:220px">Requirement</th><th>Process it touches</th><th style="min-width:150px">How it is watched</th><th>How often</th><th style="min-width:110px">Owner</th><th>Last reviewed</th><th></th>
       </tr></thead><tbody>${body||''}</tbody></table></div>
       <div class="toolbar"><button class="btn" data-act="cp-add">+ Add a party</button>
-        <button class="btn sec" data-act="cp-save">Save the list</button>
+        <button class="btn sec" data-act="ip-save">Save the list</button>
         <span class="note">${rows.length} part${rows.length===1?'y':'ies'} · ${dirty?'changed, not saved yet':'saved'}</span></div>
     </div></section>`;
 }
@@ -13328,7 +13328,7 @@ function onClick(e){
   if(a==='cx-save'){save();toast('Context list saved');return}
   if(a==='cp-add'){prtRows().push({name:'',kind:'customer',freq:'yearly'});render();return}
   if(a==='cp-del'){prtRows().splice(+d.i,1);render();return}
-  if(a==='cp-save'){save();toast('Interested parties saved');return}
+  if(a==='ip-save'){save();toast('Interested parties saved');return}
   if(a==='cm-save'){save();toast('Policy communication saved');render();return}
   if(a==='cmr-add'){commRows().push({topic:'',audience:'',what:'',when:'',channel:'',owner:'',evidence:'',last:'',next:''});render();return}
   if(a==='cmr-del'){commRows().splice(+d.i,1);render();return}
