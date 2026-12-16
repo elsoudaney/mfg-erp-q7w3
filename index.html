@@ -8103,9 +8103,9 @@ function gradeField(val,yarnName){
   const opts=['<option value="">\u2014 no count set</option>'].concat(list.map(function(c){
     return '<option value="'+esc(c)+'"'+(rkey(c)===rkey(cur)?' selected':'')+'>'+esc(c)+'</option>';
   }));
-  if(cur&&!seen[rkey(cur)])opts.push('<option value="'+esc(cur)+'" selected>'+esc(cur)+' \u2014 not on the yarn list</option>');
+  if(cur&&!seen[rkey(cur)])opts.push('<option value="'+esc(cur)+'" selected>'+esc(cur)+' \u2014 from the yarn name</option>');
   return '<select id="y-grade" onchange="yGradeChanged()">'+opts.join('')+'</select>'
-    +(list.length?'':'<div class="note" style="font-size:11px;margin-top:3px">The yarn list is empty. Add the types and counts in Products, Yarns, and they appear here.</div>');
+    +(list.length?'':'<div class="note" style="font-size:11px;margin-top:3px">No raw yarn is registered in the Warehouse yet. Add it in Warehouse, Items, and its counts appear here.</div>');
 }
 /* The category lives on the yarn list, against the count, so it is written in one
    place. A yarn record reads it from the line whose count it carries; a yarn whose
@@ -8135,16 +8135,16 @@ function yGradeChanged(){
   const c=document.getElementById('y-catview');
   if(!g||!c)return;
   const k=rkey(String(g.value||''));
-  if(!k){c.value='';c.placeholder='pick the count first';c.title='The category is read from the Yarns list, on the line for the count';return}
+  if(!k){c.value='';c.placeholder='pick the count first';c.title='The category is read from the raw yarn in the Warehouse, for this count';return}
   const line=(DB.yarnCat||[]).find(function(r){return rkey(String(r.count||''))===k})||null;
   if(line&&String(line.cat||'').trim()){
     c.value=String(line.cat);
     c.placeholder='';
-    c.title='Read from the Yarns list, on the line for '+String(line.count||'');
+    c.title='Read from the raw yarn in the Warehouse, for '+String(line.count||'');
   }else{
     c.value='';
-    c.placeholder='no category on the Yarns line for this count yet';
-    c.title='Set it in Products, Yarns, on the line for '+String((line&&line.count)||g.value||'');
+    c.placeholder='no category set for this count in the Warehouse yet';
+    c.title='Set the category on the raw yarn in the Warehouse, for '+String((line&&line.count)||g.value||'');
   }
 }
 function yarnCategoryOf(name){
@@ -8258,7 +8258,7 @@ function yarnsBox(){
       <div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
       <div class="fld"><label>Count or size</label>${gradeField(inf.grade,recName)}</div>
       <div class="fld"><label>Category</label><input id="y-catview" value="${esc(yarnCategoryOf(name).cat)}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" placeholder="${yarnCategoryOf(name).cat?'':'no category on the Yarns line for this count yet'}" title="Written on the Yarns list, against the count${yarnCategoryOf(name).from==='record'?' \u00b7 this yarn\u2019s count is not on the list yet, so it still shows the category it held':''}"></div>
-      <div class="fld full"><label>Registered on</label><input value="${esc(isNew?'not registered: save the product first, then put it on a customer\u2019s product list':(yarnRegisteredOn(name)||'no customer has this product on its list yet'))}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the product list of each customer, in Sales"></div>
+      <div class="fld full"><label>Registered on</label><input value="${esc(isNew?'not registered: save the product first, then put it on a customer\u2019s product list':(yarnRegisteredOn(recName)||'no customer has this product on its list yet'))}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the product list of each customer, in Sales"></div>
       ${(inf.specSource&&inf.specSource.provisional)?`<div class="note" style="padding:7px 9px;border:1px solid #c9a227;border-radius:6px">Specifications copied from <b>${esc(inf.specSource.from)}</b> on ${esc(fmtD(inf.specSource.at))}. They are starting values for this customer until someone here checks them and presses Save on this record.<button class="btn sec" style="margin-left:8px" data-act="spec-confirm">I have checked them</button></div>`:''}
       <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px"><input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>`})()}</div>
