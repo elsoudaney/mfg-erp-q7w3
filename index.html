@@ -8024,6 +8024,15 @@ function gradeField(val){
    place. A yarn record reads it from the line whose count it carries; a yarn whose
    count is not on the list yet still shows the category it already held, so nothing
    recorded before this move disappears from the screen. */
+/* The customers a yarn is registered with, read from their own product lists. It
+   is written on the customer, never on the yarn, so there is one place for it. */
+function yarnRegisteredOn(name){
+  const out=[];
+  (DB.customers||[]).forEach(function(c){
+    (c.products||[]).forEach(function(p){if(rkey(p.yarn)===rkey(name)&&out.indexOf(c.name)<0)out.push(c.name)});
+  });
+  return out.join(', ');
+}
 function yarnCatFor(name){
   const inf=yarnInfo(name,false)||{};
   const k=rkey(String(inf.grade||''));
@@ -8135,12 +8144,11 @@ function yarnsBox(){
   const form=inf?`<div class="h2">${isNew?'New yarn':esc(name)}</div>
     <div class="form">
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
-      <div class="fld"><label>Grade \u00b7 the yarn count</label>${gradeField(inf.grade)}</div>
-      <div class="fld"><label>Customer who needs it</label><select id="y-customer"><option value=""></option>${(DB.customers||[]).map(c=>`<option value="${esc(c.id)}"${inf.customer===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Count or size</label>${gradeField(inf.grade)}</div>
       <div class="fld"><label>Category</label><input value="${esc(yarnCategoryOf(name).cat)}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Written on the Yarns list, against the count${yarnCategoryOf(name).from==='record'?' \u00b7 this yarn\u2019s count is not on the list yet, so it still shows the category it held':''}"></div>
+      <div class="fld full"><label>Registered on</label><input value="${esc(yarnRegisteredOn(name)||'no customer has this yarn on its product list yet')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the product list of each customer, in Sales"></div>
       <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px"><input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>`})()}</div>
-      <div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div>
     </div>
     ${isNew?'':(()=>{
       const mats=DB.items.filter(x=>x.type!=='Finished product');
@@ -8154,6 +8162,7 @@ function yarnsBox(){
       <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
       <div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours per unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${rt.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}">${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===rt.length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
       <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`})()}
+    <div class="form" style="margin-top:14px"><div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div></div>
     <div class="btns"><button class="btn" data-act="yarn-save">Save</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete</button>'}</div>`
     :'<div class="note">Press + New Yarn to add the first one.</div>';
   const unreg=productsUnregistered();
@@ -15796,7 +15805,8 @@ function onClick(e){
       const prev=yarnInfo(old,false);if(prev)prev.name=name;
     }
     const inf=yarnInfo(name,true);
-    inf.customer=(($('#y-customer')||{}).value||'');
+    /* The customer is not written here: the product list on each customer says who
+       the yarn is for, and this record reads it back. */
     /* The category is written on the Yarns list now, against the count. */
     inf.grade=(($('#y-grade')||{}).value||'').trim();
     if($('#y-supply'))inf.supply=(($('#y-supply')||{}).value||'').trim();
