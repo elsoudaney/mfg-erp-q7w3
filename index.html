@@ -69,6 +69,15 @@ tbody tr.sel{background:#b9d4ef}
 .dashnum{cursor:pointer}
 .dashbig{font-size:26px;font-weight:800;color:#eaf3fb;line-height:1.1}
 .dashnote{font-size:11px;color:#9fc2e0;margin-top:5px}
+.dashcols{flex:1 1 460px}
+.dashsum{float:right;font-size:10px;letter-spacing:0;text-transform:none;color:#9fc2e0;font-weight:600}
+.cols12{display:flex;gap:3px;align-items:flex-end;height:96px;margin-top:3px}
+.col12{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;cursor:pointer;border-radius:3px;padding:0 1px}
+.col12:hover{background:#20405f}
+.col12v{font-size:10px;font-weight:700;color:#eaf3fb;height:12px;line-height:12px}
+.col12track{flex:1 1 auto;width:100%;display:flex;align-items:flex-end}
+.col12track i{display:block;width:100%;background:linear-gradient(#5aa9e6,#2f7cb8);border-radius:2px 2px 0 0}
+.col12m{font-size:9px;color:#9fc2e0;white-space:nowrap;margin-top:2px}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .empty{padding:20px;text-align:center;color:var(--muted);background:var(--panel)}
 .cmpkpi{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0}
@@ -4409,7 +4418,7 @@ function viewStock(){
     <div class="h2">Material</div>${table('stock',cols,mat,{nobar:true})}
     <div class="h2" style="margin-top:14px">Finished products</div>${table('stock',cols,fin,{nobar:true})}
     <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
-  return dtabs+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
+  return dtabs+whDash()+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
 function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
 /* A finished product is asked for by sales orders and built by work orders. The
@@ -9133,10 +9142,7 @@ function purchaseOrdersBox(){
     {k:'supplier',label:'Supplier',get:o=>{const s=byId(DB.suppliers,o.supplier);return s?s.name:''}},
     {k:'lines',label:'Lines',num:1,get:o=>(o.lines||[]).length},
     {k:'status',label:'Status',html:o=>`<span class="tag t-${o.status==='Received'?'OK':'MADE'}">${esc(o.status)}</span>`}];
-  const kpis=`<div class="kpis" style="margin-bottom:8px">
-    <div class="kpi"><b>${open.length}</b><span>Open purchase orders</span></div>
-    <div class="kpi"><b>${late.length}</b><span>Past their due date</span></div>
-    <div class="kpi"><b>${pos.filter(o=>o.status==='Received').length}</b><span>Received</span></div></div>`;
+  const kpis=purchDash();
   const left=panel('Purchase orders',`<div class="pbody tight">${table('pos',cols,pos)}
     <div class="toolbar"><button class="btn" data-act="po-new">+ New Purchase Order</button><span class="note">${pos.length} purchase order${pos.length===1?'':'s'} · click a row to open it</span></div></div>`);
   const cur=ui.draft.orders;
@@ -10693,7 +10699,7 @@ function viewQMS(){
       ${ncrButtons(cur,sel,'qms-del')}${changeLogBox(cur)}</div></section>`
       :panel('Non-conformity','<div class="empty">Select a record or press New</div>');
   }
-  return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}<div class="note">Every lot that leaves the dyehouse is tested, and a failed test raises a non-conformity with one press, with the link kept on both records. A non-conformity cannot be closed on a status alone: it holds what was done with the product, what was contained, the root cause and how it was found, the corrective action with its owner and date, and the effectiveness check that proves the action worked. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+  return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}${tab==='Non-conformities'?ncrDash():''}<div class="note">Every lot that leaves the dyehouse is tested, and a failed test raises a non-conformity with one press, with the link kept on both records. A non-conformity cannot be closed on a status alone: it holds what was done with the product, what was contained, the root cause and how it was found, the corrective action with its owner and date, and the effectiveness check that proves the action worked. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 /* ================= Document generator =================
    One shell for every document the company writes: the same A4 page, the same
@@ -13533,6 +13539,24 @@ function lastMonths(n,counts){
   const keys=Object.keys(counts).sort().slice(-n);
   return keys.map(function(k){return {key:k,label:monthLabel(k),value:counts[k]}});
 }
+/* Months are drawn as columns on a fixed twelve-month axis, so a chart with one
+   month of records still reads as a chart and shows the trend as records build.
+   Every column is pressable, including an empty one, which says so. */
+function dashMonths(title,id,counts,note){
+  const keys=[],now=new Date();
+  for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);keys.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
+  const vals=keys.map(function(k){return counts[k]||0});
+  const max=Math.max.apply(null,vals.concat([1]));
+  const total=vals.reduce(function(a,b){return a+b},0);
+  return '<div class="dashcard dashcols"><div class="dasht">'+esc(title)+'<span class="dashsum">'+total+' in the last 12 months</span></div>'
+    +'<div class="cols12">'+keys.map(function(k,i){
+        const v=vals[i],h=v?Math.max(7,Math.round(v/max*100)):0;
+        return '<div class="col12" data-dash="'+esc(id)+'|'+esc(k)+'" title="'+esc(monthLabel(k)+': '+v)+'">'
+          +'<div class="col12v">'+(v?v:'')+'</div>'
+          +'<div class="col12track"><i style="height:'+h+'%"></i></div>'
+          +'<div class="col12m">'+esc(monthLabel(k))+'</div></div>';
+      }).join('')+'</div>'+(note?'<div class="dashnote">'+esc(note)+'</div>':'')+'</div>';
+}
 /* Sales: what came in, what is late against the deadline the PO carries, and
    what is still open. */
 function salesDash(tab){
@@ -13542,7 +13566,7 @@ function salesDash(tab){
     const m={};sos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
     const open=sos.filter(function(o){return o.status!=='Delivered'});
     return dashWrap([
-      dashChart('Orders by month','dash-so-month',lastMonths(6,m),'Press a month to see its orders'),
+      dashMonths('Orders by month','dash-so-month',m,'Press a month to see its orders'),
       dashNumber('Open orders',open.length,'not delivered yet','dash-so-open','')
     ]);
   }
@@ -13554,7 +13578,7 @@ function salesDash(tab){
     const onTime=withDl.filter(function(p){const dl=poDeadline(p);const done=(DB.deliveries||[]).filter(function(d){return d.poId===p.id||(d.soId&&byId(DB.orders,d.soId)&&byId(DB.orders,d.soId).poId===p.id)});return !dl||done.some(function(d){return String(d.date||'')<=dl})});
     const pct=withDl.length?Math.round(onTime.length/withDl.length*100)+'%':'\u2014';
     return dashWrap([
-      dashChart('POs by month','dash-po-month',lastMonths(6,m),'Press a month to see its POs'),
+      dashMonths('POs by month','dash-po-month',m,'Press a month to see its POs'),
       dashNumber('On time against the PO deadline',pct,withDl.length?(onTime.length+' of '+withDl.length+' POs with a deadline delivered in time'):'no PO carries a deadline yet','dash-po-late','')
     ]);
   }
@@ -13562,9 +13586,60 @@ function salesDash(tab){
     const dns=DB.deliveries||[];
     if(!dns.length)return dashWrap(['<div class="dashcard"><div class="dasht">Shipments</div><div class="dashnote">No delivery note is recorded yet. Record one and the shipments by month appear here.</div></div>']);
     const m={};dns.forEach(function(d){const k=monthOf(d.date);if(k)m[k]=(m[k]||0)+1});
-    return dashWrap([dashChart('Shipments by month','dash-dn-month',lastMonths(6,m),'Press a month to see its delivery notes')]);
+    return dashWrap([dashMonths('Shipments by month','dash-dn-month',m,'Press a month to see its delivery notes')]);
   }
   return '';
+}
+/* Purchasing: what was ordered, what is still open and what is past its due
+   date. The three figures the tab used to carry are here with the trend. */
+function purchDash(){
+  const pos=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'});
+  if(!pos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Purchasing</div><div class="dashnote">No purchase order is recorded yet. Record one and its months, the open orders and the late ones appear here.</div></div>']);
+  const m={};pos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
+  const open=pos.filter(function(o){return o.status!=='Received'});
+  const late=open.filter(function(o){return o.due&&String(o.due)<today()});
+  return dashWrap([
+    dashMonths('Purchase orders by month','dash-pur-month',m,'Press a month to see its purchase orders'),
+    dashNumber('Open purchase orders',open.length,open.length?(late.length+' past their due date'):'every purchase order received','dash-pur-open','')
+  ]);
+}
+/* Production: the work orders by month, the ones still open, and which machine
+   they sit on. */
+function prodDash(){
+  const wos=(DB.orders||[]).filter(function(o){return o.type==='Work Order'});
+  if(!wos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Production</div><div class="dashnote">No work order is recorded yet. Record one and its months, the open ones and the machines appear here.</div></div>']);
+  const m={};wos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
+  const open=wos.filter(function(o){return o.status!=='Done'});
+  const byMach={};wos.forEach(function(o){const n=o.machine?String(o.machine):'no machine';byMach[n]=(byMach[n]||0)+1});
+  const bars=Object.keys(byMach).sort(function(a,b){return byMach[b]-byMach[a]}).slice(0,6).map(function(n){return {key:n,label:n,value:byMach[n]}});
+  return dashWrap([
+    dashMonths('Work orders by month','dash-wo-month',m,'Press a month to see its work orders'),
+    dashNumber('Open work orders',open.length,'not done yet','dash-wo-open',''),
+    bars.length?dashChart('Work orders by machine','dash-wo-machine',bars,'Press a machine to see its work orders'):null
+  ]);
+}
+/* Warehouse: what sits at or under the reorder point set on the item, and how
+   many items hold stock at all. */
+function whDash(){
+  const items=(DB.items||[]);
+  if(!items.length)return dashWrap(['<div class="dashcard"><div class="dasht">Warehouse</div><div class="dashnote">No item is on the list yet. Add the first item and the ones below the reorder point and the items holding stock appear here.</div></div>']);
+  const short=items.filter(function(i){return num(i.open)<num(i.reorder)});
+  const held=items.filter(function(i){return num(i.open)>0});
+  return dashWrap([
+    dashNumber('Below the reorder point',short.length,short.length?'items at or under the level set on the item':'every item is above its reorder point','dash-st-short',''),
+    dashNumber('Items holding stock',held.length,'of '+items.length+' on the item list','dash-st-held','')
+  ]);
+}
+/* Quality: the non-conformities by month and the ones still open. */
+function ncrDash(){
+  const ncrs=(DB.ncrs||[]);
+  if(!ncrs.length)return dashWrap(['<div class="dashcard"><div class="dasht">Non-conformities</div><div class="dashnote">No non-conformity is recorded yet. Record one and its months and the open ones appear here.</div></div>']);
+  const m={};ncrs.forEach(function(n){const k=monthOf(n.date);if(k)m[k]=(m[k]||0)+1});
+  const open=ncrs.filter(function(n){return n.status!=='Closed'});
+  return dashWrap([
+    dashMonths('Non-conformities by month','dash-ncr-month',m,'Press a month to see its non-conformities'),
+    dashNumber('Open non-conformities',open.length,open.length?'not closed yet':'every one closed','dash-ncr-open','')
+  ]);
 }
 function viewSales(){
   const tab=ui.sstab||'Board';
@@ -15521,7 +15596,7 @@ function viewProduction(){
   const tab=ui.ptab||'Floor';
   const tabs=`<div class="tabs">${['Floor','Orders','Planning','Production control','Documents'].map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Production');
-  if(tab==='Orders')return tabs+viewOrders();
+  if(tab==='Orders')return tabs+prodDash()+viewOrders();
   if(tab==='Planning')return tabs+viewPlanning()+schedBasisBox();
   if(tab==='Production control')return tabs+shutdownBox()+tpmBox()+toolingBox()+tracePlanBox()+altBox();
   return tabs+viewFloor();
@@ -16240,6 +16315,51 @@ function onClick(e){
     if(kind==='dash-po-late'){
       const pos=(DB.customerPOs||[]).filter(function(p){return poDeadline(p)});
       popupActs('POs with a deadline',pos.length+' PO'+(pos.length===1?'':'s')+' carry a deadline from the customer\u2019s days allowed for delivery.',pos.slice(0,8).map(function(p){return btn((p.num||'no number')+' \u00b7 deadline '+fmtD(poDeadline(p)),function(){ui.tab='Sales';ui.sstab='Customer POs';ui.poOpen=p.id;render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-pur-month'){
+      const rows=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'&&monthOf(o.date)===key});
+      popupActs('Purchase orders in '+monthLabel(key),rows.length+' order'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+((byId(DB.suppliers,o.supplier)||{}).name||'no supplier')+' \u00b7 '+fmtD(o.date),function(){ui.stab='Purchase orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-pur-open'){
+      const rows=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'&&o.status!=='Received'});
+      popupActs('Open purchase orders',rows.length+' order'+(rows.length===1?'':'s')+' not received yet.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+((byId(DB.suppliers,o.supplier)||{}).name||'no supplier')+' \u00b7 due '+fmtD(o.due),function(){ui.stab='Purchase orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-wo-month'){
+      const rows=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&monthOf(o.date)===key});
+      popupActs('Work orders in '+monthLabel(key),rows.length+' work order'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+fmtD(o.date),function(){ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-wo-open'){
+      const rows=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&o.status!=='Done'});
+      popupActs('Open work orders',rows.length+' work order'+(rows.length===1?'':'s')+' not done yet.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+o.status,function(){ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-wo-machine'){
+      const rows=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&((o.machine?String(o.machine):'no machine')===key)});
+      popupActs('Work orders on '+key,rows.length+' work order'+(rows.length===1?'':'s')+' on that machine.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+o.status,function(){ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-ncr-month'){
+      const rows=(DB.ncrs||[]).filter(function(n){return monthOf(n.date)===key});
+      popupActs('Non-conformities in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 '+n.status,function(){ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-ncr-open'){
+      const rows=(DB.ncrs||[]).filter(function(n){return n.status!=='Closed'});
+      popupActs('Open non-conformities',rows.length+' record'+(rows.length===1?'':'s')+' not closed yet.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 due '+fmtD(n.due),function(){ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-st-short'){
+      const rows=(DB.items||[]).filter(function(i){return num(i.open)<num(i.reorder)});
+      popupActs('Below the reorder point',rows.length?'These items are at or under the level set on the item.':'No item is below its reorder point.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open))+' \u00b7 reorder at '+qtyFmt(num(i.reorder)),function(){ui.dsub='Stock|Items';ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-st-held'){
+      const rows=(DB.items||[]).filter(function(i){return num(i.open)>0});
+      popupActs('Items holding stock',rows.length+' item'+(rows.length===1?'':'s')+' hold stock.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open)),function(){ui.dsub='Stock|Items';ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
       return;
     }
     return}
