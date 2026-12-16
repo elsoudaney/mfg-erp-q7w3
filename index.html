@@ -4388,6 +4388,9 @@ function shipmentsBox(){
       <div class="fld"><label>Handed over on</label><input id="ship-dispatch" type="date" value="${esc(open.dispatchDate||'')}"></div>
       <div class="fld"><label>Expected on</label><input id="ship-eta" type="date" value="${esc(open.etaDate||'')}"></div>
       <div class="fld"><label>Arrived on</label><input id="ship-deliv" type="date" value="${esc(open.delivDate||'')}"></div>
+      <div class="fld"><label>Released by</label><select id="ship-releasedby"><option value=""></option>${peopleNames().map(function(n){return '<option'+(String(open.releasedBy||'')===n?' selected':'')+'>'+esc(n)+'</option>'}).join('')}</select></div>
+      <div class="fld"><label>Released on</label><input id="ship-releasedon" type="date" value="${esc(open.releasedOn||'')}"></div>
+      <div class="fld full"><label>Acceptance criteria</label><input id="ship-criteria" value="${esc(open.criteria||'')}" placeholder="what the product was released against"></div>
       <div class="fld full"><label>Follow-up note</label><input id="ship-note" value="${esc(open.shipNote||'')}"></div>
     </div><div class="btns"><button class="btn" data-act="ship-save">Save the follow-up</button><button class="btn sec" data-act="ship-print">Print the delivery note</button><button class="btn sec" data-act="ship-back">Close</button></div></div></section>`:'';
   return `<section class="panel"><div class="phead">Shipments</div><div class="pbody tight">
@@ -16120,6 +16123,10 @@ function onClick(e){
     dv.method=g('ship-method');dv.carrier=g('ship-carrier');dv.trackNo=g('ship-track');
     dv.shipStatus=g('ship-status');dv.dispatchDate=g('ship-dispatch');dv.etaDate=g('ship-eta');
     dv.delivDate=g('ship-deliv');dv.shipNote=g('ship-note');
+    /* ISO 9001 8.6: the release carries the acceptance criteria it was judged
+       against and the person who authorised it. The printed note already had the
+       three lines and the form had no field to fill them. */
+    dv.releasedBy=g('ship-releasedby');dv.releasedOn=g('ship-releasedon');dv.criteria=g('ship-criteria');
     if(dv.shipStatus==='Delivered'&&!dv.delivDate)dv.delivDate=today();
     save();render();toast('Follow-up saved for '+dv.num);return}
   if(a==='po-print'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);save();printCPO(po);return}
