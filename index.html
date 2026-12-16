@@ -13183,7 +13183,9 @@ function wbReportBox(){
     +'<div class="note" id="wbreport" style="display:block">'
     +'<b>'+esc(r.file||'the workbook')+'</b>, '+r.at+'.<br>'
     +'Read as '+(r.shape==='template'?'the template shape: one Standard column':'his own workbook shape: two tick columns')+'.<br>'
-    +'Rows under the heading: '+r.rows+'. Clauses read: '+r.read+' ('+r.iso+' ISO 9001:2015, '+r.iatf+' IATF 16949:2016'+(r.shape==='ticks'?', '+r.both+' with both ticks':', '+r.noStd+' with no standard named')+'). Rows carrying no standard: '+r.neither+'. Rows with no clause text: '+r.noText+'.<br>'
+    +'Rows under the heading: '+r.rows+'. Clauses read: '+r.read+'. Rows with no standard named: '+r.noStd+'. Rows with no clause text: '+r.noText+'.<br>'
+    +'Standards in this file: '+(r.carried||[]).map(function(c){return c.name+' '+c.n+(c.replaced?' replaced':' added')}).join('; ')+'.<br>'
+    +'Rows it could not place: '+r.unplacedCount+((r.unplaced&&r.unplaced.length)?' ('+r.unplaced.map(function(u){return u.cl+' '+u.why}).join('; ')+')':'')+'.<br>'
     +'Matched to a clause the app already carries: '+r.hitIso+' of '+r.iso+' ISO 9001 and '+r.hitIatf+' of '+r.iatf+' IATF 16949.<br>'
     +'In the app, not in the workbook: ISO 9001 '+list(r.onlyAppIso)+'; IATF 16949 '+list(r.onlyAppIatf)+'.<br>'
     +'In the workbook, not in the app: ISO 9001 '+list(r.onlyWbIso)+'; IATF 16949 '+list(r.onlyWbIatf)+'.'
@@ -13394,41 +13396,55 @@ async function clauseWbLoad(file){
        the standard written in it. The heading row decides which. */
     const cStd=(cIso||cIatf)?null:wbColIndex(head,['standard']);
     const shape=cStd?'template':'ticks';
+    /* The written standard name is the authority. A name the app already lists is
+       matched ignoring case, spacing and a missing year; a name it does not list
+       becomes a new standard carrying exactly what the file wrote. */
+    const normStd=function(t){
+      return String(t||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/20\d\d/g,'');
+    };
+    const knownStds=STD_INDEX.map(function(x){return x.name});
     const stdOf=function(txt){
-      const t=String(txt||'');
-      if(/iso\s*9001/i.test(t))return 'iso';
-      if(/iatf\s*16949/i.test(t))return 'iatf';
-      return '';
+      const t=String(txt||'').trim();
+      if(!t)return null;
+      const n=normStd(t);
+      const hit=knownStds.find(function(x){return normStd(x)===n});
+      if(hit)return hit;
+      const loose=knownStds.find(function(x){return normStd(x).indexOf(n)===0||n.indexOf(normStd(x))===0});
+      return loose||t;
     };
     if(!cCl)throw new Error('The Standards sheet has no Clause column.');
-    const iso=[],iatf=[];let read=0,both=0,neither=0,noStd=0;
+    const byStd=new Map();let read=0,both=0,neither=0,noStd=0;
+    const unplaced=[];
     for(let i=1;i<rows.length;i++){
       const row=rows[i];
       const cl=wbClauseNo(row[cCl]);
       if(!cl)continue;
       const title=String(row[cTi]||'').trim();
       const text=String(row[cTx]||'');
-      let hasIso=false,hasIatf=false;
-      if(shape==='template'){
-        const w=stdOf(row[cStd]);
-        hasIso=(w==='iso');hasIatf=(w==='iatf');
-        if(!w)noStd++;
-      }else{
-        hasIso=!!String(row[cIso]||'').trim();
-        hasIatf=!!String(row[cIatf]||'').trim();
-      }
-      if(!hasIso&&!hasIatf){neither++;continue}
-      read++;
-      if(hasIso&&hasIatf)both++;
       /* Only the standard's own columns are taken: the clause number, its
          title, its text, and which standard it belongs to. Action Owner and
          PROCESS are not read. */
       const item={cl:cl,title:title,text:text};
-      if(hasIso)iso.push(item);
-      if(hasIatf)iatf.push(item);
+      const names=[];
+      if(shape==='template'){
+        const w=stdOf(row[cStd]);
+        if(w)names.push(w);
+        else {noStd++;unplaced.push({cl:cl,why:'the Standard column is empty'});continue}
+      }else{
+        if(String(row[cIso]||'').trim())names.push('ISO 9001:2015');
+        if(String(row[cIatf]||'').trim())names.push('IATF 16949:2016');
+        if(!names.length){neither++;unplaced.push({cl:cl,why:'neither tick column is set'});continue}
+        if(names.length===2)both++;
+      }
+      read++;
+      names.forEach(function(nm){
+        if(!byStd.has(nm))byStd.set(nm,[]);
+        byStd.get(nm).push({cl:cl,title:title,text:text});
+      });
     }
-    if(!iso.length&&!iatf.length)throw new Error(shape==='template'
-      ?'No row names a standard yet. Put ISO 9001:2015 or IATF 16949:2016 in the Standard column beside each clause, then import the file again.'
+    const iso=byStd.get('ISO 9001:2015')||[],iatf=byStd.get('IATF 16949:2016')||[];
+    if(!byStd.size)throw new Error(shape==='template'
+      ?'No row names a standard yet. Put the standard name in the Standard column beside each clause, then import the file again.'
       :'No row in the Standards sheet carries an ISO 9001 or an IATF 16949 tick.');
     /* What the app already carries, so the import can say what matched. */
     const appRows=covUnified();
@@ -13441,15 +13457,29 @@ async function clauseWbLoad(file){
     const onlyAppIatf=appIatf.filter(function(c){return wbIatf.indexOf(c)<0});
     const onlyWbIso=wbIso.filter(function(c){return appIso.indexOf(c)<0});
     const onlyWbIatf=wbIatf.filter(function(c){return appIatf.indexOf(c)<0});
+    /* What this file carries, and whether each of those standards is new. */
+    const carried=[];
+    byStd.forEach(function(list,nm){
+      const had=(refPack()&&(refPack().standards||[]).some(function(x){return x.name===nm}));
+      carried.push({name:nm,n:list.length,replaced:had});
+    });
     ui.wbReport={file:file.name,shape:shape,noStd:noStd,rows:rows.length-1,read:read,both:both,neither:neither,
+      carried:carried,unplaced:unplaced.slice(0,60),unplacedCount:unplaced.length,
       iso:iso.length,iatf:iatf.length,hitIso:hitIso.length,hitIatf:hitIatf.length,
       onlyAppIso:onlyAppIso,onlyAppIatf:onlyAppIatf,onlyWbIso:onlyWbIso,onlyWbIatf:onlyWbIatf,
       noText:iso.concat(iatf).filter(function(x){return !String(x.text||'').trim()}).length,at:today()};
-    ask('Import the clause workbook?','It reads '+read+' clauses: '+iso.length+' for ISO 9001:2015 and '+iatf.length+' for IATF 16949:2016'+(shape==='ticks'?', with '+both+' of them carrying both ticks':'')+'. The text goes into this browser\u2019s own data as the reference pack, replacing whatever pack is there now. Nothing is written into the app file.','Import it',function(){
-      DB.refTexts={v:1,loadedAt:today(),source:file.name,standards:[
-        {name:'ISO 9001:2015',edition:'2015',clauses:iso},
-        {name:'IATF 16949:2016',edition:'2016',clauses:iatf}
-      ]};
+    const carriedTxt=carried.map(function(c){return c.name+' '+c.n+(c.replaced?' (replaces the copy already there)':' (new standard)')}).join('; ');
+    ask('Import the clause workbook?','It reads '+read+' clauses: '+carriedTxt+'. Every other standard keeps its text. The text goes into this browser\u2019s own data, never into the app file.','Import it',function(){
+      /* An import only touches the standards the file carries. Every other
+         standard keeps the text it already had. */
+      const old=(refPack()&&(refPack().standards||[]))||[];
+      const keep=old.filter(function(x){return !byStd.has(x.name)});
+      const fresh=[];
+      byStd.forEach(function(list,nm){
+        const prev=old.find(function(x){return x.name===nm});
+        fresh.push({name:nm,edition:(prev&&prev.edition)||(/20\d\d/.exec(nm)||[''])[0],clauses:list});
+      });
+      DB.refTexts={v:1,loadedAt:today(),source:file.name,standards:keep.concat(fresh)};
       ui.refStdOpen=null;ui.refQ='';ui.refEdit=null;ui.covTab='std';
       save();render();toast('Clause workbook imported');
     },{cancel:'Cancel'});
