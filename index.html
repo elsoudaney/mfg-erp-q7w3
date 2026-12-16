@@ -3300,7 +3300,7 @@ function recCheckBoxAll(){
 function viewDocuments(){
   const t=ui.docTab||'Documents';
   if(DOC_SUBTABS.every(x=>x[0]!==t))ui.docTab='Documents';
-  const dtb=ui.docTab||'Documents';const body=dtb==='Register'?docRegisterBox():(dtb==='Requests'?docRequestsBox():(dtb==='CustSpecs'?custSpecBox():(dtb==='Readers'?readersBox():docManagerBox())));
+  const dtb=ui.docTab||'Documents';const body=dtb==='Manual'?(manualListBox()+instrBox()):(dtb==='Register'?docRegisterBox():(dtb==='Requests'?docRequestsBox():(dtb==='CustSpecs'?custSpecBox():(dtb==='Readers'?readersBox():docManagerBox()))));
   return docSubTabs()+recCheckBoxAll()+`<div style="margin-top:10px">${body}</div>`;
 }
 /* The register as it was loaded, with the defects the list itself carries shown
