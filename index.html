@@ -7960,13 +7960,12 @@ function yarnsBox(){
   const cur=(!isNew&&ui.ysel!==undefined&&list[ui.ysel]!==undefined)?ui.ysel:-1;
   const name=isNew?'':(cur>=0?(list[cur]||''):'');
   const rows=list.map((n,i)=>{const inf=yarnInfo(n,false)||{};
-    const c=inf.customer?byId(DB.customers,inf.customer):null;
     const ready=yarnReady(n);
-    return {id:String(i),name:n,customer:c?c.name:'',category:inf.cat||'',ready:ready,missing:ready.filter(function(x){return !x.ok}).length}});
+    return {id:String(i),name:n,category:inf.cat||'',ready:ready,missing:ready.filter(function(x){return !x.ok}).length}});
   /* The yarn's material is not a field of its own: it is the raw yarn line of
      the yarn's bill of materials, so there is one place for it. */
   const cols=[{k:'name',label:'Yarn'},
-              {k:'customer',label:'Customer'},{k:'category',label:'Category'},
+              {k:'category',label:'Category'},
               {k:'ready',label:'Ready to run',html:r=>r.ready.map(function(x){
                  return '<span class="tag '+(x.ok?'t-OK':'t-SHORT')+'" title="'+esc(x.what)+'">'+esc(x.short)+'</span>'}).join(' ')+
                  (r.missing?' <span class="note" style="font-size:10px">'+r.missing+' missing</span>':'')}];
