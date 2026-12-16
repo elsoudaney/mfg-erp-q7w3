@@ -15204,7 +15204,6 @@ function yarnChoices(){
   const out=[],seen={};
   const add=function(v){const k=rkey(v);if(!String(v||'').trim()||seen[k])return;seen[k]=1;out.push(String(v))};
   rawYarnItems().forEach(function(i){add(i.name)});
-  (DB.productTypes||[]).forEach(add);
   productReg().forEach(function(p){if(p.yarn)add(p.yarn)});
   return out.sort(function(a,b){return a.localeCompare(b)});
 }
@@ -15212,7 +15211,6 @@ function yarnPickOptions(){
   const out=[],seen={};
   const add=function(v,l){const k=rkey(v);if(!String(v||'').trim()||seen[k])return;seen[k]=1;out.push({v:String(v),l:String(l||v)})};
   rawYarnItems().forEach(function(i){add(i.name,i.name)});
-  (DB.productTypes||[]).forEach(function(n){add(n,yarnLabel(n))});
   productReg().forEach(function(p){if(p.yarn)add(p.yarn,yarnLabel(p.yarn))});
   return out;
 }
