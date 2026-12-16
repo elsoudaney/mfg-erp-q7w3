@@ -1772,8 +1772,9 @@ function table(id,cols,rows,opts={}){
   if(s){const c=cols.find(c=>c.k===s.k);const g=x=>c.get?c.get(x):x[c.k];r=r.slice().sort((a,b)=>{let A=g(a),B=g(b);const d=c.num?num(A)-num(B):String(A).localeCompare(String(B));return s.d*d})}
   const tb=opts.nobar?'':tableBar(id,cols);
   const th=cols.map(c=>`<th class="${c.num?'num':''}${s&&s.k===c.k?' sorted':''}" data-sort="${id}|${c.k}">${esc(c.label)}<span class="ar">${s&&s.k===c.k?(s.d>0?'▲':'▼'):'▲▼'}</span></th>`).join('');
+  const emptyMsg=rows.length?'No matches':(opts.empty||'No matches');
   const body=r.map(x=>`<tr data-row="${id}|${x.id}" class="${ui.sel[id]===x.id?'sel':''}">${cols.map(c=>{const v=c.get?c.get(x):x[c.k];return `<td class="${c.num?'num':''}">${c.html?c.html(x):esc(c.fmt?c.fmt(v):v)}</td>`}).join('')}</tr>`).join('');
-  return `${tb}<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length}" style="text-align:center;padding:16px">No matches</td></tr>`}</tbody></table></div>`;
+  return `${tb}<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length}" style="text-align:center;padding:16px">${esc(emptyMsg)}</td></tr>`}</tbody></table></div>`;
 }
 function fld(label,name,val,o={}){
   let inp;
@@ -8017,7 +8018,7 @@ function gradeField(val){
     return '<option value="'+esc(c)+'"'+(rkey(c)===rkey(cur)?' selected':'')+'>'+esc(c)+'</option>';
   }));
   if(cur&&!seen[rkey(cur)])opts.push('<option value="'+esc(cur)+'" selected>'+esc(cur)+' \u2014 not on the yarn list</option>');
-  return '<select id="y-grade">'+opts.join('')+'</select>'
+  return '<select id="y-grade" onchange="yGradeChanged()">'+opts.join('')+'</select>'
     +(list.length?'':'<div class="note" style="font-size:11px;margin-top:3px">The yarn list is empty. Add the types and counts in Products, Yarns, and they appear here.</div>');
 }
 /* The category lives on the yarn list, against the count, so it is written in one
@@ -8028,6 +8029,7 @@ function gradeField(val){
    is written on the customer, never on the yarn, so there is one place for it. */
 function yarnRegisteredOn(name){
   const out=[];
+  if(!String(name||'').trim())return '';
   (DB.customers||[]).forEach(function(c){
     (c.products||[]).forEach(function(p){if(rkey(p.yarn)===rkey(name)&&out.indexOf(c.name)<0)out.push(c.name)});
   });
@@ -8038,6 +8040,26 @@ function yarnCatFor(name){
   const k=rkey(String(inf.grade||''));
   if(!k)return null;
   return (DB.yarnCat||[]).find(function(r){return rkey(String(r.count||''))===k})||null;
+}
+/* The category on the record follows the count the moment it is picked, before
+   anything is saved, and says in words when that line on the Yarns list has no
+   category yet, rather than showing a blank that reads as a fault. */
+function yGradeChanged(){
+  const g=document.getElementById('y-grade');
+  const c=document.getElementById('y-catview');
+  if(!g||!c)return;
+  const k=rkey(String(g.value||''));
+  if(!k){c.value='';c.placeholder='pick the count first';c.title='The category is read from the Yarns list, on the line for the count';return}
+  const line=(DB.yarnCat||[]).find(function(r){return rkey(String(r.count||''))===k})||null;
+  if(line&&String(line.cat||'').trim()){
+    c.value=String(line.cat);
+    c.placeholder='';
+    c.title='Read from the Yarns list, on the line for '+String(line.count||'');
+  }else{
+    c.value='';
+    c.placeholder='no category on the Yarns line for this count yet';
+    c.title='Set it in Products, Yarns, on the line for '+String((line&&line.count)||g.value||'');
+  }
 }
 function yarnCategoryOf(name){
   const inf=yarnInfo(name,false)||{};
@@ -8145,8 +8167,8 @@ function yarnsBox(){
     <div class="form">
       <div class="fld full"><label>Yarn *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example CF Polyester 150D/48F"></div>
       <div class="fld"><label>Count or size</label>${gradeField(inf.grade)}</div>
-      <div class="fld"><label>Category</label><input value="${esc(yarnCategoryOf(name).cat)}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Written on the Yarns list, against the count${yarnCategoryOf(name).from==='record'?' \u00b7 this yarn\u2019s count is not on the list yet, so it still shows the category it held':''}"></div>
-      <div class="fld full"><label>Registered on</label><input value="${esc(yarnRegisteredOn(name)||'no customer has this yarn on its product list yet')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the product list of each customer, in Sales"></div>
+      <div class="fld"><label>Category</label><input id="y-catview" value="${esc(yarnCategoryOf(name).cat)}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" placeholder="${yarnCategoryOf(name).cat?'':'no category on the Yarns line for this count yet'}" title="Written on the Yarns list, against the count${yarnCategoryOf(name).from==='record'?' \u00b7 this yarn\u2019s count is not on the list yet, so it still shows the category it held':''}"></div>
+      <div class="fld full"><label>Registered on</label><input value="${esc(isNew?'not registered: save the yarn first, then put it on a customer\u2019s product list':(yarnRegisteredOn(name)||'no customer has this yarn on its product list yet'))}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the product list of each customer, in Sales"></div>
       <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px"><input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>`})()}</div>
     </div>
@@ -8168,7 +8190,7 @@ function yarnsBox(){
   const unreg=productsUnregistered();
   return panel('Products',`<div class="pbody tight">
     <div class="note">One table for the products: the yarn he makes, the colour, the customer who needs it and the customer's own code on one row, with what actually went out this year beside them. The material type is the raw yarn line of the yarn's bill of materials and the yarn count is the grade on the yarn record, so neither is typed here. Click a row to open the yarn behind it: its customer specification, its bill of materials and its route.</div>
-    ${table('yarns',cols,rows)}
+    ${table('yarns',cols,rows,{empty:'No yarn yet. Press + New Yarn to add the first one, or put a product on a customer and it appears here.'})}
     <div class="note">This is the product master every other screen reads: a sales order takes the yarn and the colour from it, production runs it, and quality inspects against the specification held on the yarn. Its process is Process Design and Improvement, PD-P-01: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
     <div class="toolbar"><button class="btn" data-act="yarn-new">+ New Yarn</button><span class="note">${list.length} yarn${list.length===1?'':'s'} · ${rows.length} row${rows.length===1?'':'s'} · click a row to edit</span></div>
     ${unreg.length?`<div class="note">Customers with shipments this year but no product registered on them: ${esc(unreg.join(', '))}. Register their products on the customer, in Sales.</div>`:''}</div>
