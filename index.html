@@ -13147,7 +13147,7 @@ function workStdBox(){
   const rows=STD_INDEX.map(function(x){
     const pack=(p&&(p.standards||[]).find(function(y){return y.name===x.name}))||null;
     const cnt=pack?(pack.clauses||[]).length:0;
-    return '<tr><td style="white-space:nowrap"><button class="btn sec" data-act="std-open" data-name="'+esc(x.name)+'" style="padding:2px 8px">'+esc(x.name)+'</button>'
+    return '<tr data-stdtext="'+esc(x.name)+'" title="Double click to open this standard'+(pack?'':' (no text loaded)')+'"><td style="white-space:nowrap"><button class="btn sec" data-act="std-open" data-name="'+esc(x.name)+'" style="padding:2px 8px">'+esc(x.name)+'</button>'
       +(pack?'':'<div class="note" style="margin:2px 0 0">no text loaded</div>')+'</td>'
       +'<td>'+esc(x.gov)+'</td>'
       +'<td class="num" style="text-align:right">'+(pack?cnt:'\u2014')+'</td></tr>';
@@ -13160,6 +13160,7 @@ function workStdBox(){
         ${p?'<button class="btn sec" data-act="ref-clear">Remove the texts</button>':''}
       </div>
       <input type="file" id="refpackfile" accept="application/json,.json" style="display:none">
+      ${p?'':'<div class="note" id="refnopackmsg" style="margin:6px 0 0;padding:6px 8px;border-left:3px solid var(--amber)"><b>No reference pack is loaded.</b> The app holds no clause text, so a double click on a standard or on a requirement has nothing to open. Load the pack with the button above and the clauses become readable here and on the requirement table.</div>'}
       <div class="scroll"><table class="reftbl"><thead><tr><th style="width:230px">Standard</th><th>What it governs here</th><th style="width:90px">Clauses</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     </div>`);
@@ -13236,9 +13237,62 @@ function covUnified(){
   });
   return rows;
 }
+/* ---------- Reading one clause ----------
+   A double click on a requirement, or on a standard on the Work standards
+   screen, opens the text that standard's pack holds for it. When no pack is
+   loaded there is no text to open, and the screen says so in plain words rather
+   than doing nothing. */
+function refFindClause(std,cl){
+  const p=refPack();
+  if(!p||!Array.isArray(p.standards))return {pack:null};
+  const so=p.standards.find(function(x){return x.name===std})||null;
+  if(!so)return {pack:p,std:null};
+  const E=refEdits();
+  const si=p.standards.indexOf(so);
+  const ci=(so.clauses||[]).findIndex(function(c){return String(c.cl)===String(cl)});
+  const c=ci<0?null:so.clauses[ci];
+  if(!c)return {pack:p,std:so,clause:null};
+  const ed=E[refEditKey(si,ci)];
+  return {pack:p,std:so,clause:c,text:ed?ed.text:(c.text||'')};
+}
+function clauseSheet(title,text){
+  const w=document.createElement('div');
+  w.className='popwrap';
+  w.innerHTML='<div class="popbox"><div class="phead">'+esc(title)+'</div><div class="pbody">'
+    +'<div style="white-space:pre-wrap;line-height:1.55;max-height:60vh;overflow:auto">'+esc(text)+'</div>'
+    +'<div class="btns"><button class="btn sec" data-closesheet="1">Close</button></div></div></div>';
+  document.body.appendChild(w);
+  const close=function(){document.removeEventListener('keydown',key,true);w.remove()};
+  const key=function(e){if(e.key==='Escape'){e.preventDefault();close()}};
+  document.addEventListener('keydown',key,true);
+  w.addEventListener('click',function(e){if(e.target===w||e.target.closest('[data-closesheet]'))close()});
+}
+function onDblClick(e){
+  const st=e.target.closest('[data-stdtext]');
+  if(st){
+    const name=st.dataset.stdtext;
+    const r=refFindClause(name,'');
+    if(!r.pack||!r.std){toast('No text is loaded for '+name+'. Load the reference pack on this screen to read its clauses.');return}
+    ui.refStdOpen=name;ui.refQ='';ui.refEdit=null;render();return;
+  }
+  const t=e.target.closest('[data-cltext]');
+  if(!t)return;
+  const p=t.dataset.cltext.split('|');
+  const std=p[0],cl=p[1];
+  const r=refFindClause(std,cl);
+  if(!r.pack){clauseSheet('No reference pack loaded','No reference pack is loaded, so the app holds no clause text to open.\n\nLoad the pack on Coverage, Work standards, with the button there, and a double click on any requirement opens the clause text here.');return}
+  if(!r.std){clauseSheet('No text for '+std,'The reference pack holds no copy of '+std+', so there is no clause text to open for this line.');return}
+  if(!r.clause){clauseSheet(std+' '+cl,'The pack holds '+std+' but no clause numbered '+cl+', so there is no text to open for this line.');return}
+  clauseSheet(std+' · '+(r.clause.cl||cl)+(r.clause.title?' · '+r.clause.title:''),String(r.text||''));
+}
 function viewReference(){
   const stds=['All','ISO 9001:2015','IATF 16949:2016','ISO 19011:2018','ISO 10002:2018'];
   const pick=ui.refStd||'All';
+  const ctab=ui.covTab||'req';
+  const covtabs='<div class="tabs" style="margin-bottom:10px">'
+    +'<button data-covtab="req" class="'+(ctab==='req'?'on':'')+'">Requirements</button>'
+    +'<button data-covtab="std" class="'+(ctab==='std'?'on':'')+'">Work standards</button></div>';
+  if(ctab==='std')return covtabs+workStdBox();
   const rows=covUnified();
   const n=st=>rows.filter(function(r){return r.cover===st}).length;
   const shown=ui.refCl?rows.filter(function(r){return r.cl===String(ui.refCl)}):(pick==='All'?rows:rows.filter(function(r){return r.std===pick}));
@@ -13250,7 +13304,12 @@ function viewReference(){
   };
   const body=shown.map(function(r){
     const si=r.si?` <span class="tag t-EXPIRING" style="font-size:9px;padding:1px 4px;letter-spacing:0" title="Sanctioned Interpretation ${esc(r.si)}">SI</span>`:'';
-    return `<tr>
+    /* The running number is the position in the whole list, so it never jumps
+       where the ISO 9001 clauses end and the IATF 16949 clauses begin, and it
+       stays the same number when the list is filtered to one standard. */
+    const no=rows.indexOf(r)+1;
+    return `<tr data-cltext="${esc(r.std)}|${esc(r.cl)}" title="Double click to read the clause text">
+      <td class="num" style="text-align:right;width:46px;opacity:.75">${no}</td>
       <td style="white-space:nowrap"><b>${esc(r.cl)}</b>${si}<div style="font-size:9px;opacity:.7;white-space:nowrap">${esc(r.std)}</div></td>
       <td>${esc(r.req)}</td>
       <td style="width:104px">${esc(r.mod||'')}</td>
@@ -13272,11 +13331,11 @@ function viewReference(){
     </div>`);
   const table=panel('Requirement by requirement',`<div class="pbody tight">
       <div class="tabs" style="margin-bottom:8px">${stds.map(function(x){return `<button data-refstd="${esc(x)}" class="${pick===x?'on':''}">${esc(x)}</button>`}).join('')}${ui.refCl?'<button class="btn sec" data-act="ref-clr">Show every clause</button>':''}</div>
-      <div class="scroll"><table class="reftbl"><thead><tr><th style="width:90px">Clause</th><th style="width:22%">Requirement</th><th style="width:104px">Module</th><th>Where it lives in the app</th><th style="width:126px">State</th><th style="width:64px">Records</th></tr></thead>
-      <tbody>${body||'<tr><td colspan="6" style="text-align:center;padding:10px">Nothing under this standard.</td></tr>'}</tbody></table></div>
+      <div class="scroll"><table class="reftbl"><thead><tr><th style="width:46px;text-align:right">#</th><th style="width:90px">Clause</th><th style="width:22%">Requirement</th><th style="width:104px">Module</th><th>Where it lives in the app</th><th style="width:126px">State</th><th style="width:64px">Records</th></tr></thead>
+      <tbody>${body||'<tr><td colspan="7" style="text-align:center;padding:10px">Nothing under this standard.</td></tr>'}</tbody></table></div>
       <div class="note">One list, one source. A requirement with no honest home is listed rather than given a field it does not need.</div>
     </div>`);
-  return workStdBox()+`<div class="c2">${summary}${table}</div>`;
+  return covtabs+`<div class="c2">${summary}${table}</div>`;
 }
 
 function riskScaleBox(){
@@ -13616,6 +13675,7 @@ function foldPanelNotes(){
     pop.addEventListener('click',function(e){e.stopPropagation()});
   });
 }
+document.addEventListener('dblclick',onDblClick);
 document.addEventListener('click',function(){
   const open=document.querySelectorAll('.infopop.on');
   for(let i=0;i<open.length;i++)open[i].classList.remove('on');
@@ -13757,13 +13817,14 @@ function viewProduction(){
   return tabs+viewFloor();
 }
 function onClick(e){
-  const t=e.target.closest('[data-ppitem],[data-ytab],[data-bkpick],[data-adtab],[data-dsub],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso]');
+  const t=e.target.closest('[data-ppitem],[data-ytab],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso]');
   if(!t)return;const d=t.dataset;
   if(d.tab){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.ynew=false;ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();navPush()});return}
   if(d.ppitem!==undefined){ui.ppapItem=(d.ppitem==='back'?null:+d.ppitem);render();return}
   if(d.ytab){ui.ytab=d.ytab;render();return}
   if(d.adtab){ui.adtab=d.adtab;render();return}
   if(d.dsub){const[dep,v]=d.dsub.split('|');docSubSet(dep,v);ui.docOpen=null;render();return}
+  if(d.covtab){ui.covTab=d.covtab;render();return}
   if(d.refstd){ui.refStd=d.refstd;ui.refCl=null;render();return}
   if(d.bkpick){guardThen(()=>restoreFromServer(d.bkpick));return}
   if(d.bkrepo!==undefined){DB.settings.bkRepo=String(d.bkrepo||'');save();return}
