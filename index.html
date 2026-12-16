@@ -15405,10 +15405,24 @@ function onClick(e){
     else{rows.push(rec);ui.ycSel=rows.length-1}
     save();render();toast('Saved');return}
   if(a==='yc-del'){const rows=yarnCatRows();if(ui.ycSel===undefined||!rows[ui.ycSel])return;
+    const rec=rows[ui.ycSel];
+    /* A count on the shelf is held by the yarn records that carry it, so those are
+       named before the row can go, each a press away from opening that yarn. */
+    const k=rkey(String(rec.count||''));
+    const holders=(DB.productTypes||[]).filter(function(n){
+      const inf=yarnInfo(n,false)||{};
+      return k&&(rkey(String(inf.grade||''))===k||rkey(String(n||''))===k);
+    });
+    if(holders.length){
+      popupActs('Count still in use',
+        (rec.count||'This count')+' is on '+holders.length+' yarn record'+(holders.length===1?'':'s')+' in the product table, so it stays on the list until those change. Press a name to open that yarn.',
+        holders.slice(0,8).map(function(n){return {label:n,go:function(){
+          const i=(DB.productTypes||[]).indexOf(n);
+          if(i>=0){ui.ynew=false;ui.ysel=i;ui.tab='Products';ui.dsub={Products:'Products'};render()}}}}));
+      return}
     const snap=snapDB();
-    const gone=rows[ui.ycSel];
     rows.splice(ui.ycSel,1);ui.ycSel=undefined;
-    save();render();undoBar('"'+(gone.type||'yarn')+(gone.count?' \u00b7 '+gone.count:'')+'" removed from the list',snap);return}
+    save();render();undoBar('"'+(rec.type||'yarn')+(rec.count?' \u00b7 '+rec.count:'')+'" removed from the list',snap);return}
   if(a==='cx-del'){ctxRows().splice(+d.i,1);render();return}
   if(a==='cx-save'){save();toast('Context list saved');return}
   if(a==='cp-add'){prtRows().push({name:'',kind:'customer',freq:'yearly'});render();return}
