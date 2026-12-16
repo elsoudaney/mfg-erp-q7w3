@@ -12899,6 +12899,7 @@ function poLastUse(code){
   const key=poMapKey(code);if(!key)return null;
   let best=null;
   (DB.customerPOs||[]).forEach(function(p){
+    if(p.id===ui.poOpen)return;/* the PO being written is not its own history */
     (p.lines||[]).forEach(function(l){
       if(poMapKey(l.code)!==key)return;
       const d=String(p.date||'');
