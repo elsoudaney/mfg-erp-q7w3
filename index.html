@@ -57,6 +57,18 @@ thead th .ar{opacity:.5;font-size:9px;margin-left:3px}thead th.sorted .ar{opacit
 tbody td{padding:6px 9px;border-bottom:1px solid var(--cream-line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 tbody tr:nth-child(even){background:var(--band)}tbody tr{cursor:pointer}tbody tr:hover{background:var(--band-hover)}
 tbody tr.sel{background:#b9d4ef}
+.dash{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 10px}
+.dashcard{flex:1 1 260px;background:var(--bg2);border:1px solid #2b4a68;border-radius:8px;padding:9px 11px}
+.dasht{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#9fc2e0;font-weight:800;margin-bottom:6px}
+.dashbars{display:flex;flex-direction:column;gap:4px}
+.dashrow{display:grid;grid-template-columns:64px 1fr 34px;align-items:center;gap:6px;cursor:pointer;border-radius:4px;padding:1px 2px}
+.dashrow:hover{background:#20405f}
+.dashlab{font-size:11px;color:#cfe1f2}
+.dashbar{height:9px;background:#3d8fd1;border-radius:3px;display:block;min-width:2px}
+.dashval{font-size:11px;font-weight:700;text-align:right;color:#eaf3fb}
+.dashnum{cursor:pointer}
+.dashbig{font-size:26px;font-weight:800;color:#eaf3fb;line-height:1.1}
+.dashnote{font-size:11px;color:#9fc2e0;margin-top:5px}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .empty{padding:20px;text-align:center;color:var(--muted);background:var(--panel)}
 .cmpkpi{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0}
@@ -13497,17 +13509,74 @@ function poCreateSO(po){
   save();render();
   toast('Sales order '+o.num+' created from PO '+po.num);
 }
+/* ===== Dashboards =====
+   Every figure on these cards is counted from records the app already holds, at
+   the moment the screen draws. A module with nothing recorded says what to
+   record first instead of drawing a flat line at zero. Each bar is a press away
+   from the rows behind it. */
+function dashChart(title,id,bars,note){
+  const max=Math.max.apply(null,bars.map(function(b){return b.value}).concat([1]));
+  return '<div class="dashcard"><div class="dasht">'+esc(title)+'</div>'
+    +'<div class="dashbars">'+bars.map(function(b){
+        const w=Math.max(2,Math.round(b.value/max*100));
+        return '<div class="dashrow" data-dash="'+esc(id)+'|'+esc(b.key)+'" title="'+esc(b.label+': '+b.value)+'"><span class="dashlab">'+esc(b.label)+'</span>'
+          +'<span class="dashbar" style="width:'+w+'%"></span><span class="dashval">'+esc(String(b.value))+'</span></div>';
+      }).join('')+'</div>'+(note?'<div class="dashnote">'+esc(note)+'</div>':'')+'</div>';
+}
+function dashNumber(title,value,sub,id,key){
+  return '<div class="dashcard dashnum" '+(id?'data-dash="'+esc(id)+'|'+esc(key||'')+'"':'')+'><div class="dasht">'+esc(title)+'</div><div class="dashbig">'+esc(String(value))+'</div>'+(sub?'<div class="dashnote">'+esc(sub)+'</div>':'')+'</div>';
+}
+function dashWrap(cards){return cards.filter(Boolean).length?'<div class="dash">'+cards.filter(Boolean).join('')+'</div>':''}
+function monthOf(d){return String(d||'').slice(0,7)}
+function monthLabel(k){const p=k.split('-');return p.length===2?(p[1]+'/'+p[0].slice(2)):k}
+function lastMonths(n,counts){
+  const keys=Object.keys(counts).sort().slice(-n);
+  return keys.map(function(k){return {key:k,label:monthLabel(k),value:counts[k]}});
+}
+/* Sales: what came in, what is late against the deadline the PO carries, and
+   what is still open. */
+function salesDash(tab){
+  const sos=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'});
+  if(tab==='Sales Orders'){
+    if(!sos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Sales orders</div><div class="dashnote">No sales order is recorded yet. Record the first one and its months, its open count and its on-time record appear here.</div></div>']);
+    const m={};sos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
+    const open=sos.filter(function(o){return o.status!=='Delivered'});
+    return dashWrap([
+      dashChart('Orders by month','dash-so-month',lastMonths(6,m),'Press a month to see its orders'),
+      dashNumber('Open orders',open.length,'not delivered yet','dash-so-open','')
+    ]);
+  }
+  if(tab==='Customer POs'){
+    const pos=DB.customerPOs||[];
+    if(!pos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Customer POs</div><div class="dashnote">No customer PO is recorded yet. Record one and the on-time record against its deadline appears here.</div></div>']);
+    const m={};pos.forEach(function(p){const k=monthOf(p.date);if(k)m[k]=(m[k]||0)+1});
+    const withDl=pos.filter(function(p){return poDeadline(p)});
+    const onTime=withDl.filter(function(p){const dl=poDeadline(p);const done=(DB.deliveries||[]).filter(function(d){return d.poId===p.id||(d.soId&&byId(DB.orders,d.soId)&&byId(DB.orders,d.soId).poId===p.id)});return !dl||done.some(function(d){return String(d.date||'')<=dl})});
+    const pct=withDl.length?Math.round(onTime.length/withDl.length*100)+'%':'\u2014';
+    return dashWrap([
+      dashChart('POs by month','dash-po-month',lastMonths(6,m),'Press a month to see its POs'),
+      dashNumber('On time against the PO deadline',pct,withDl.length?(onTime.length+' of '+withDl.length+' POs with a deadline delivered in time'):'no PO carries a deadline yet','dash-po-late','')
+    ]);
+  }
+  if(tab==='Shipments'){
+    const dns=DB.deliveries||[];
+    if(!dns.length)return dashWrap(['<div class="dashcard"><div class="dasht">Shipments</div><div class="dashnote">No delivery note is recorded yet. Record one and the shipments by month appear here.</div></div>']);
+    const m={};dns.forEach(function(d){const k=monthOf(d.date);if(k)m[k]=(m[k]||0)+1});
+    return dashWrap([dashChart('Shipments by month','dash-dn-month',lastMonths(6,m),'Press a month to see its delivery notes')]);
+  }
+  return '';
+}
 function viewSales(){
   const tab=ui.sstab||'Board';
   const tabs=`<div class="tabs">${['Board','Customers','Customer POs','Sales Orders','Shipments','Order review','Order chain','Customer requirements','Service','VOC','Documents'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Sales');
   if(tab==='Board')return tabs+viewOrderBoard('so');
-  if(tab==='Customer POs')return tabs+posBox();
-  if(tab==='Sales Orders')return tabs+salesOrdersBox();
+  if(tab==='Customer POs')return tabs+salesDash(tab)+posBox();
+  if(tab==='Sales Orders')return tabs+salesDash(tab)+salesOrdersBox();
   /* Shipments live here: a supply is the execution of a customer's order, and
      the follow-up and the way it went are looked at while working that order.
      The Warehouse keeps stock movements only. */
-  if(tab==='Shipments')return tabs+shipmentsBox();
+  if(tab==='Shipments')return tabs+salesDash(tab)+shipmentsBox();
   if(tab==='Order review')return tabs+orevBox();
   if(tab==='Order chain')return tabs+ocBox();
   if(tab==='Customer requirements')return tabs+csrBox();
@@ -16140,6 +16209,40 @@ function onClick(e){
     if((r.lines||[]).some(x=>x&&x.id===c.id)){toast(c.name+' is already in this recipe. Change its quantity instead of adding it again');return}
     const u=($('#crunit-'+k)||{}).value||c.unit;
     r.lines=r.lines||[];r.lines.push({id:c.id,qty:num(($('#crqty-'+k)||{}).value)||1,unit:u});markDirty();render();toast('Added '+c.name+' — press Save to keep it')}
+  else if(a==='dash'){
+    const raw=t.getAttribute('data-dash')||'';
+    const parts=raw.split('|'),kind=parts[0],key=parts[1]||'';
+    const btn=function(label,go){return {label:label,go:go}};
+    const openOrder=function(id){return function(){ui.tab='Sales';ui.sstab='Sales Orders';ui.sel.orders=id;ui.draft.orders=JSON.parse(JSON.stringify(byId(DB.orders,id)||{}));render()}};
+    let acts=[];
+    if(kind==='dash-so-month'){
+      const rows=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'&&monthOf(o.date)===key});
+      rows.slice(0,8).forEach(function(o){acts.push(btn((o.num||'no number')+' \u00b7 '+(byId(DB.customers,o.customer)||{}).name+' \u00b7 '+fmtD(o.date),openOrder(o.id)))});
+      popupActs('Sales orders in '+monthLabel(key),rows.length+' order'+(rows.length===1?'':'s')+' recorded in that month.',acts,{noOk:false});
+      return;
+    }
+    if(kind==='dash-so-open'){
+      const rows=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'&&o.status!=='Delivered'});
+      rows.slice(0,8).forEach(function(o){acts.push(btn((o.num||'no number')+' \u00b7 '+(byId(DB.customers,o.customer)||{}).name+' \u00b7 '+o.status,openOrder(o.id)))});
+      popupActs('Open sales orders',rows.length+' order'+(rows.length===1?'':'s')+' not delivered yet.',acts,{noOk:false});
+      return;
+    }
+    if(kind==='dash-po-month'){
+      const rows=(DB.customerPOs||[]).filter(function(p){return monthOf(p.date)===key});
+      popupActs('Customer POs in '+monthLabel(key),rows.length+' PO'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(p){return btn((p.num||'no number')+' \u00b7 '+fmtD(p.date),function(){ui.tab='Sales';ui.sstab='Customer POs';ui.poOpen=p.id;render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-dn-month'){
+      const rows=(DB.deliveries||[]).filter(function(d){return monthOf(d.date)===key});
+      popupActs('Delivery notes in '+monthLabel(key),rows.length+' note'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date),function(){ui.tab='Sales';ui.sstab='Shipments';render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-po-late'){
+      const pos=(DB.customerPOs||[]).filter(function(p){return poDeadline(p)});
+      popupActs('POs with a deadline',pos.length+' PO'+(pos.length===1?'':'s')+' carry a deadline from the customer\u2019s days allowed for delivery.',pos.slice(0,8).map(function(p){return btn((p.num||'no number')+' \u00b7 deadline '+fmtD(poDeadline(p)),function(){ui.tab='Sales';ui.sstab='Customer POs';ui.poOpen=p.id;render()})}),{noOk:false});
+      return;
+    }
+    return}
   else if(a==='prod-new'){ui.pnew=true;ui.pdupOk=false;ui.ysel=undefined;ui.sel.preg=null;ui.pnewCust='';ui.pnewYarn='';ui.pcolours=[{colour:'',code:'',local:''}];render()}
   else if(a==='prod-save'){
     const isNew=!!ui.pnew;
