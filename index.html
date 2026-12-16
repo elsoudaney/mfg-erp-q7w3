@@ -14243,6 +14243,7 @@ function render(){
   $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co"><img class="brand" src="${LOGO}" alt="GLOBE"><span>${esc(DB.settings.company)}</span></div><div class="title">${esc(DB.settings.headerText===undefined||DB.settings.headerText===null?'Manufacturing ERP':DB.settings.headerText)}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif?notifBox():''}${v}</main></div>`;
   fitTitle();
   try{foldPanelNotes()}catch(e){}
+  try{foldTitleRefs()}catch(e){}
   try{fitKpiRows()}catch(e){}
   try{dateFirstDay()}catch(e){}
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
@@ -14471,6 +14472,76 @@ function fitKpiRows(){
     box.style.overflowX=(box.scrollWidth>box.clientWidth+1)?'auto':'hidden';
   }
 }
+/* One owner for a panel's info icon and the box behind it, so a panel's
+   explanations and the standard's clause numbers land in the same place. */
+function panelInfoFor(sec){
+  const head=sec.querySelector('.phead');
+  if(!head)return null;
+  let btn=head.querySelector('.infoi'),pop=null;
+  document.querySelectorAll('body > .infopop').forEach(function(p){if(p.__owner===sec)pop=p});
+  if(!btn){
+    btn=document.createElement('button');
+    btn.type='button';btn.className='infoi noprint';btn.textContent='!';
+    btn.setAttribute('aria-label','What this panel is for');
+    btn.title='What this panel is for';
+    head.appendChild(btn);
+  }
+  if(!pop){
+    pop=document.createElement('div');pop.className='infopop noprint';
+    pop.__owner=sec;document.body.appendChild(pop);
+  }
+  if(!btn.__wired){
+    btn.__wired=1;
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(pop.classList.contains('on')){pop.classList.remove('on');return}
+      const r=btn.getBoundingClientRect();
+      pop.style.position='fixed';
+      pop.style.top=Math.round(r.bottom+6)+'px';
+      pop.style.left=Math.round(Math.max(8,Math.min(r.left-8,window.innerWidth-Math.min(520,window.innerWidth-24)-12)))+'px';
+      pop.style.right='auto';
+      pop.style.width=Math.min(520,window.innerWidth-24)+'px';
+      pop.classList.add('on');
+    });
+    pop.addEventListener('click',function(e){e.stopPropagation()});
+  }
+  return {btn:btn,pop:pop};
+}
+/* A panel title names the screen, not the standard. A clause or spec number in a
+   title belongs behind the info icon with the explanation, so the title reads as
+   what the panel is and the numbers are there when they are wanted. */
+function isClauseRef(p){
+  const t=String(p||'').trim();if(!t)return false;
+  if(/\b(ISO|IATF|EN|AS|ASTM|DIN|BS)\s?\d{3,5}/i.test(t))return true;
+  if(/^(clause|cl\.|\u00a7)\s*[\d.]+/i.test(t))return true;
+  if(/^\d+(\.\d+)+(\s*[,;]\s*\d+(\.\d+)+)*$/.test(t))return true;
+  return false;
+}
+function clauseRefsIn(txt){
+  const parts=String(txt||'').split(/\s*[\u00b7|\u2022]\s*|\s+[\u2014\u2013]\s+/);
+  const refs=[],keep=[];
+  parts.forEach(function(p){const t=p.trim();if(!t)return;if(isClauseRef(t))refs.push(t);else keep.push(t)});
+  return {refs:refs,keep:keep.join(' \u00b7 ')};
+}
+function foldTitleRefs(){
+  document.querySelectorAll('main section.panel').forEach(function(sec){
+    const head=sec.querySelector('.phead');if(!head)return;
+    const btn=head.querySelector('.infoi');
+    const parts=[].slice.call(head.childNodes).filter(function(n){
+      return n.nodeType===3||(n.nodeType===1&&n!==btn)});
+    const raw=parts.map(function(n){return n.textContent}).join(' ').replace(/\s+/g,' ').trim();
+    if(!raw)return;
+    const r=clauseRefsIn(raw);
+    if(!r.refs.length||!r.keep)return;
+    parts.forEach(function(n){
+      if(n.nodeType===3)n.textContent='';
+      else if(n.nodeType===1&&n!==btn)n.parentNode.removeChild(n);
+    });
+    head.insertBefore(document.createTextNode(r.keep),head.firstChild);
+    const io=panelInfoFor(sec);if(!io)return;
+    io.pop.innerHTML='<div class="note"><b>'+esc(r.refs.join(' \u00b7 '))+'</b></div>'+io.pop.innerHTML;
+  });
+}
 function foldPanelNotes(){
   /* A popover left on the window by a screen that has since been redrawn is
      removed; one whose panel is still on the page is left alone so its text is
@@ -14499,8 +14570,6 @@ function foldPanelNotes(){
     groups.get(owner).push(el);
   }
   groups.forEach(function(els,sec){
-    const head=sec.querySelector('.phead');
-    if(!head||head.querySelector('.infoi'))return;
     let html='';
     els.forEach(function(el){
       html+=el.outerHTML;
@@ -14509,29 +14578,10 @@ function foldPanelNotes(){
       /* A row that held nothing but that line goes with it. */
       if(tr&&tr.parentNode&&!tr.textContent.replace(/\s+/g,'')&&!tr.querySelector('input,select,button,a,img'))tr.style.display='none';
     });
-    const btn=document.createElement('button');
-    btn.type='button';btn.className='infoi noprint';btn.textContent='!';
-    btn.setAttribute('aria-label','What this panel is for');
-    btn.title='What this panel is for';
-    head.appendChild(btn);
-    const pop=document.createElement('div');
-    pop.className='infopop noprint';
-    pop.innerHTML=html;
     /* On the window, not inside the panel: the panel clips its own corners. */
-    pop.__owner=sec;
-    document.body.appendChild(pop);
-    btn.addEventListener('click',function(e){
-      e.stopPropagation();
-      if(pop.classList.contains('on')){pop.classList.remove('on');return}
-      const r=btn.getBoundingClientRect();
-      pop.style.position='fixed';
-      pop.style.top=Math.round(r.bottom+6)+'px';
-      pop.style.left=Math.round(Math.max(8,Math.min(r.left-8,window.innerWidth-Math.min(520,window.innerWidth-24)-12)))+'px';
-      pop.style.right='auto';
-      pop.style.width=Math.min(520,window.innerWidth-24)+'px';
-      pop.classList.add('on');
-    });
-    pop.addEventListener('click',function(e){e.stopPropagation()});
+    const io=panelInfoFor(sec);
+    if(!io)return;
+    io.pop.innerHTML=io.pop.innerHTML+html;
   });
 }
 document.addEventListener('dblclick',onDblClick);
