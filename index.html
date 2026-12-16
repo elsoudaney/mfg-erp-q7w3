@@ -1261,6 +1261,10 @@ function ensureCoreLists(){
   if(DB&&DB.settings){delete DB.settings.sampleMode;delete DB.settings.sampleAnchor}
   DB.itemTypes=Array.isArray(DB.itemTypes)?DB.itemTypes:[];
   CORE_ITEM_TYPES.forEach(function(t){if(DB.itemTypes.indexOf(t)<0)DB.itemTypes.push(t)});
+  /* The two sets of terms repeat on every customer and supplier, so they are
+     lists in Admin, written once, and the record picks from them. */
+  DB.payTerms=Array.isArray(DB.payTerms)?DB.payTerms:[];
+  DB.delivTerms=Array.isArray(DB.delivTerms)?DB.delivTerms:[];
   ensurePolicyDoc();
 }
 function load(){
@@ -13317,8 +13321,13 @@ function viewParty(kind){
     });
     return out;
   };
-  const termLists=`<datalist id="dterms">${uniqVals(function(x){return x.delivTerms}).map(function(v){return '<option value="'+esc(v)+'">'}).join('')}</datalist>`
-    +`<datalist id="pterms">${uniqVals(function(x){return x.terms}).map(function(v){return '<option value="'+esc(v)+'">'}).join('')}</datalist>`
+  const withAdmin=function(adminKey,fromRecords){
+    const out=(DB[adminKey]||[]).map(function(v){return String(v||'').trim()}).filter(Boolean);
+    fromRecords.forEach(function(v){if(v&&!out.some(function(y){return rkey(y)===rkey(v)}))out.push(v)});
+    return out;
+  };
+  const termLists=`<datalist id="dterms">${withAdmin('delivTerms',uniqVals(function(x){return x.delivTerms})).map(function(v){return '<option value="'+esc(v)+'">'}).join('')}</datalist>`
+    +`<datalist id="pterms">${withAdmin('payTerms',uniqVals(function(x){return x.terms})).map(function(v){return '<option value="'+esc(v)+'">'}).join('')}</datalist>`
     +`<datalist id="places">${uniqVals(function(x){return x.place}).map(function(v){return '<option value="'+esc(v)+'">'}).join('')}</datalist>`;
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
   const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody">${termLists}<div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Code','code',cur.code)}${fld('Fax','fax',cur.fax)}${fld('Place of delivery','place',cur.place,{full:1,list:'places'})}${kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1,list:'dterms'})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):''}${fld('Payment terms','terms',cur.terms,{list:'pterms'})}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
@@ -13383,7 +13392,7 @@ async function shareBackup(){
 }
 /* Every list the app reads from. A backup that leaves one out gets it empty and
    the usual migrations run over the result, the same ones a normal load runs. */
-const BACKUP_ARRAYS=['workCenters','itemTypes','categories','units','moneyCats','payMethods','roles',
+const BACKUP_ARRAYS=['workCenters','itemTypes','categories','units','moneyCats','payMethods','roles','payTerms','delivTerms',
   'items','customers','suppliers','employees','orders','recipes','qmsTests','ncrs','colours',
   'productTypes','ledger','timeEntries'];
 /* The records the app cannot work without. A file missing any of these is not a
@@ -14347,7 +14356,7 @@ function viewAdmin(){
   if(atab==='company')return dtabs+atabs+curUserPanel()+set;
   if(atab==='planning')return dtabs+atabs+plan+wc;
   if(atab==='backup')return dtabs+atabs+data;
-  return dtabs+atabs+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}</div>`;
+  return dtabs+atabs+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Payment terms','payTerms','The terms a customer or a supplier is on. A customer record picks from this list, and a term typed on a record that is not here still shows on that record.')}${listBox('Delivery terms','delivTerms','How the goods travel and who pays for them. The customer record picks from this list.')}</div>`;
 }
 /* ---------- shell ---------- */
 /* The mark is 34px tall, so the phone bar gives the title a fixed slice of the
@@ -16341,7 +16350,12 @@ function onClick(e){
   else if(a==='sup-item-del'){const it=byId(DB.items,t.dataset.sid);
     if(!it)return;
     it.supplier='';save();render();toast(it.name+' is no longer linked to this supplier')}
-  else if(a==='party-new'){const k=ui.tab.toLowerCase();ui.sel[k]='new';ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:'',notes:''};render()}
+  else if(a==='party-new'){const k=ui.tab.toLowerCase();ui.sel[k]='new';
+    /* A new record starts from the lists in Admin and from the company's own
+       delivery days, so the three values that repeat are already filled in. */
+    ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',
+      terms:(DB.payTerms||[])[0]||'',delivTerms:(k==='customers'?((DB.delivTerms||[])[0]||''):''),
+      delivDays:(k==='customers'?(num(DB.settings.dueDays)||''):''),notes:''};render()}
   else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
     if(k==='customers')p.products=cpCollect();
     if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
