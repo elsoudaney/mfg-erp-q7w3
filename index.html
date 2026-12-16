@@ -7943,39 +7943,52 @@ function yarnReady(name){
    copied into it, so a delivery that is recorded moves the table with it. */
 function orderedProductsBox(){
   const y=String(new Date().getFullYear());
-  const rows={};
+  /* The list of products comes from what is registered on each customer; only
+     the quantity comes from the shipments. A registered product with nothing
+     delivered yet shows zero rather than disappearing. */
+  const rows=[];
+  (DB.customers||[]).forEach(function(c){
+    (c.products||[]).forEach(function(p){
+      let qty=0;const ord={};
+      (DB.deliveries||[]).forEach(function(d){
+        if(String(d.date||'').slice(0,4)!==y)return;
+        const so=d.soId?byId(DB.orders,d.soId):null;
+        const dc=d.customer||(so?so.customer:'');
+        if(dc!==c.id)return;
+        (d.lines||[]).forEach(function(l){
+          const yc=lineYC(l);
+          if(p.yarn&&rkey(yc.y)!==rkey(p.yarn))return;
+          if(p.colour&&rkey(yc.c)!==rkey(p.colour))return;
+          qty+=num(l.qty);ord[d.num||d.id]=1;
+        });
+      });
+      rows.push({code:p.code||'',mat:p.material||'',grd:p.count||'',col:p.colour||'',cust:c.name||'',yarn:p.yarn||'',qty:qty,ord:ord});
+    });
+  });
+  rows.sort(function(a,b){return b.qty-a.qty});
+  /* A customer with shipments but no product registered is named here, so the
+     missing rows are visible instead of silently absent. */
+  const reg={};
+  (DB.customers||[]).forEach(function(c){if((c.products||[]).length)reg[c.id]=1});
+  const missing=[];
   (DB.deliveries||[]).forEach(function(d){
     if(String(d.date||'').slice(0,4)!==y)return;
     const so=d.soId?byId(DB.orders,d.soId):null;
-    const c=byId(DB.customers,d.customer||(so?so.customer:''));
-    (d.lines||[]).forEach(function(l){
-      const yc=lineYC(l);
-      const name=yc.y||l.yarn||'';
-      const inf=name?(yarnInfo(name,false)||{}):{};
-      const raw=(inf.bom||[]).map(function(b){const it=byId(DB.items,b.id);return it?it.name:''}).filter(Boolean);
-      const mat=raw.length?raw[0]:'';
-      const grd=inf.grade||'';
-      const col=yc.c||l.shade||'';
-      const cust=c?c.name:'';
-      const key=[mat,grd,col,cust].join('|');
-      if(!rows[key])rows[key]={mat:mat,grd:grd,col:col,cust:cust,qty:0,ord:{}};
-      rows[key].qty+=num(l.qty);
-      rows[key].ord[d.num||d.id]=1;
-    });
+    const dc=d.customer||(so?so.customer:'');
+    const c=byId(DB.customers,dc);
+    if(c&&!reg[c.id]&&missing.indexOf(c.name)<0)missing.push(c.name);
   });
-  const list=Object.keys(rows).map(function(k){return rows[k]}).sort(function(a,b){return b.qty-a.qty});
-  const body=list.map(function(r){
-    return '<tr><td>'+esc(r.mat||'\u2014')+'</td><td>'+esc(r.grd||'\u2014')+'</td><td>'+esc(r.col||'\u2014')+'</td><td>'+esc(r.cust||'\u2014')+'</td>'
+  const body=rows.map(function(r){
+    return '<tr><td>'+esc(r.code||'\u2014')+'</td><td>'+esc(r.mat||'\u2014')+'</td><td>'+esc(r.grd||'\u2014')+'</td><td>'+esc(r.col||'\u2014')+'</td><td>'+esc(r.cust)+'</td>'
       +'<td class="num" style="text-align:right">'+esc(qtyFmt(r.qty))+'</td><td class="num" style="text-align:right">'+Object.keys(r.ord).length+'</td></tr>';
   }).join('');
-  const tot=list.reduce(function(a,r){return a+r.qty},0);
-  return panel('The products the customers took \u00b7 '+y,`<div class="pbody tight">
-    <div class="note">The product master every other screen reads: Sales prices from it, Production runs it, Quality inspects against the specifications on it, and the order report prints it. The yarns, the colours and their recipes, the route of each product, and the turtle diagram that reads the route.</div>
-    <div class="note" style="margin-top:8px"><b>Its process: Process Design and Improvement \u00b7 PD-P-01.</b> Designing the product and improving it: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step. That is the process his own process list names PD-P-01, and it is worked here, inside the Products tab.</div>
-    <div class="note" style="margin-top:8px">One row per material, grade, colour and customer, counted from the delivery notes of this year \u2014 what actually went out to the customer, not what was ordered. Nothing is typed here: the material is the raw yarn line of the yarn\u2019s bill of materials, the grade is the yarn record\u2019s own grade, the colour comes from the delivered line and the customer from the delivery. Fill a yarn\u2019s grade once in its record and every row for it reads it.</div>
-    <div class="scroll"><table class="reftbl"><thead><tr><th>Material</th><th>Grade</th><th>Colour</th><th>Customer</th><th style="width:140px;text-align:right">Total supplied this year</th><th style="width:90px;text-align:right">Deliveries</th></tr></thead><tbody>${body||'<tr><td colspan="6" style="text-align:center;padding:10px">No delivery note in '+y+' yet.</td></tr>'}</tbody></table></div>
-    <div class="note" style="margin-top:6px">${list.length} row${list.length===1?'':'s'} \u00b7 ${esc(qtyFmt(tot))} cones supplied in total. An order that has not been delivered yet is not counted here.</div>
-  </div>`);
+  const tot=rows.reduce(function(a,r){return a+r.qty},0);
+  return `<div class="phead" style="margin-top:10px">The products the customers took \u00b7 ${y}</div>
+    <div class="note">The product master every other screen reads: Sales prices from it, Production runs it, Quality inspects against the specifications on it, and the order report prints it.</div>
+    <div class="note" style="margin-top:8px"><b>Its process: Process Design and Improvement \u00b7 PD-P-01.</b> Designing the product and improving it: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
+    <div class="note" style="margin-top:8px">The list of products comes from the products registered on each customer, in the customer's own code, material type, yarn count and colour. Only the quantity comes from the delivery notes of this year \u2014 what actually went out, not what was ordered. Nothing is typed on this table and nothing is copied into it.</div>
+    <div class="scroll"><table class="reftbl"><thead><tr><th>His code</th><th>Material type</th><th>Yarn count</th><th>Colour</th><th>Customer</th><th style="width:140px;text-align:right">Total supplied this year</th><th style="width:90px;text-align:right">Deliveries</th></tr></thead><tbody>${body||'<tr><td colspan="7" style="text-align:center;padding:10px">No product is registered on any customer yet. Register them on the customer, in Customers.</td></tr>'}</tbody></table></div>
+    <div class="note" style="margin-top:6px">${rows.length} row${rows.length===1?'':'s'} \u00b7 ${esc(qtyFmt(tot))} cones supplied in total.${missing.length?' Customers with shipments but no product registered: '+esc(missing.join(', '))+'.':''}</div>`;
 }
 function yarnsBox(){
   const list=DB.productTypes||[];
@@ -13163,7 +13176,18 @@ function viewParty(kind){
   ]:[{k:'name',label:'Name'},{k:'contact',label:'Contact'},{k:'phone',label:'Phone'},{k:'email',label:'Email'},{k:'terms',label:'Terms'}];
   const left=panel(one+'s',`<div class="pbody tight">${table(id,cols,DB[kind])}<div class="toolbar"><button class="btn" data-act="party-new">+ New ${one}</button><span class="note">${DB[kind].length} ${kind}</span></div></div>`);
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
-  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Code','code',cur.code)}${fld('Fax','fax',cur.fax)}${fld('Place of delivery','place',cur.place,{full:1})}${kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):''}${fld('Payment terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div><div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
+  const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Code','code',cur.code)}${fld('Fax','fax',cur.fax)}${fld('Place of delivery','place',cur.place,{full:1})}${kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):''}${fld('Payment terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
+${kind==='customers'?`<div class="h2">The products this customer orders</div>
+  <div class="note">His own code, the material type, the yarn count and the colour, with which of our yarns that product is made as. This is where the product list per customer is taken from; the quantities come from Shipments, so nothing is counted twice. The yarn is picked, never typed.</div>
+  <div class="scroll"><table><thead><tr><th>His code</th><th>Material type</th><th>Yarn count</th><th>Colour</th><th>Our yarn</th><th></th></tr></thead><tbody>
+    ${(cur.products||[]).map(function(p,i){return '<tr><td><input data-cp="code|'+i+'" value="'+esc(p.code||'')+'" style="width:100%"></td>'
+      +'<td><input data-cp="material|'+i+'" value="'+esc(p.material||'')+'" style="width:100%"></td>'
+      +'<td><input data-cp="count|'+i+'" value="'+esc(p.count||'')+'" style="width:100%"></td>'
+      +'<td><input data-cp="colour|'+i+'" value="'+esc(p.colour||'')+'" style="width:100%"></td>'
+      +'<td><select data-cp="yarn|'+i+'"><option value=""></option>'+(DB.productTypes||[]).map(function(y){return '<option value="'+esc(y)+'"'+(String(p.yarn||'')===y?' selected':'')+'>'+esc(y)+'</option>'}).join('')+'</select></td>'
+      +'<td><button class="clr" data-act="cp-del" data-i="'+i+'" title="Remove this product">\u2715</button></td></tr>'}).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No product registered for this customer yet</td></tr>'}
+  </tbody></table></div>
+  <div class="mini" style="margin-top:6px"><button class="btn sec" data-act="cp-add">+ Add a product</button></div>`:''}<div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
 /* ---------- Backup & restore ---------- */
@@ -14535,6 +14559,18 @@ const D=()=>ui.draft.stock;
    is saved - otherwise the click is lost when the panel redraws. */
 function commitStock(){const it=ui.draft.stock;if(it&&it.id){const i=DB.items.findIndex(x=>x.id===it.id);if(i>=0)DB.items[i]=it;save();clearDirty();return true}return false}
 function commitOrder(){const o=ui.draft.orders;if(o&&o.id){const i=DB.orders.findIndex(x=>x.id===o.id);if(i>=0)DB.orders[i]=o;save();clearDirty();if(o.type==='Sales Order'){const mv=syncFromSales(o);if(mv)save()}return true}return false}
+/* The customer's product rows, read from the form they are written on. */
+function cpCollect(){
+  const out=[];
+  document.querySelectorAll('[data-cp]').forEach(function(el){
+    const parts=String(el.dataset.cp||'').split('|');
+    const i=Number(parts[0]),f=parts[1];
+    if(!f||isNaN(i))return;
+    out[i]=out[i]||{code:'',material:'',count:'',colour:'',yarn:''};
+    out[i][f]=el.value.trim();
+  });
+  return out.filter(function(x){return x&&(x.code||x.yarn||x.material)});
+}
 function DP(){
   if(['Stock','Products'].includes(ui.tab))return ui.draft.stock;
   if(ui.tab==='Customers'){const st=ui.sstab||'Customers';
@@ -15954,7 +15990,10 @@ function onClick(e){
     if(!it)return;
     it.supplier='';save();render();toast(it.name+' is no longer linked to this supplier')}
   else if(a==='party-new'){const k=ui.tab.toLowerCase();ui.sel[k]='new';ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:'',notes:''};render()}
+  else if(a==='cp-add'){const c=ui.draft.customers;if(!c)return;c.products=cpCollect();c.products.push({code:'',material:'',count:'',colour:'',yarn:''});render();return}
+  else if(a==='cp-del'){const c=ui.draft.customers;if(!c)return;c.products=cpCollect();c.products.splice(Number(d.i||0),1);render();return}
   else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
+    if(k==='customers')p.products=cpCollect();
     if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
     ui.draft[k]=JSON.parse(JSON.stringify(p));save();render();toast('Saved')}
   else if(a==='party-del'){const k=ui.tab.toLowerCase(),p=DP();
