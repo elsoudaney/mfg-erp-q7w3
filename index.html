@@ -3139,19 +3139,19 @@ const APP_IATF=[
  ['8.5.5.2','Where there is a service agreement, check the service centres, the special tools and the training of the service people.','full','Sales · Service carries the service agreement check: the service centre, its tools and measuring equipment and how they were verified, who was trained on what, the date and who checked. Where there is no service agreement the table stays empty and that is a fact, not a gap.'],
  ['8.5.6.1','Control every change that touches the work: judge its effect, plan the verification, validate it before it is applied, and tell the customer where required.','full','Production · Planning of changes: every change is judged for its effect before it is made, the verification and validation it needs are set, the risk analysis behind it is recorded, and who authorised it and what came out of the review are kept. The change log is the retained record, and the document register holds the revision it produced.'],
  ['8.5.6.1.1','Keep the list of process controls with the back-up or alternate method for each, and control the use of an alternate method.','full','Production · Production control holds the alternate process controls: the primary control and its approved alternate, the severity and risk that allow the swap, who approved it, whether the customer had to approve, whether the alternate is reviewed daily, the restart verification, and the date the line went back to the standard control. The control plan names the controls these lines back up.'],
- ['8.6.1','Release only when the control plan\'s checks are done and recorded, the product is approved, and the records of conformity are kept.','partial','A delivery is refused until the work order\'s inspection passes and a releaser is named, and the release carries its date and its acceptance criteria. The release does not look at the control plan or at the product approval.',''],
- ['8.6.2','Do a layout inspection of every dimension on the design record and a functional test, at the frequency the control plan sets, and keep the results for the customer.','none','No layout inspection and no functional test record. A quality test records what was checked, but not the complete dimensioning of a product or its frequency from the control plan.',''],
- ['8.6.3','Where the customer calls the part an appearance item, provide the light, the masters, their control, and competent people to judge against them.','none','Colours and their recipes are records, and a colour has a customer code. No appearance master, no master control, no lighting or evaluation record and no competence for judging appearance.',''],
- ['8.6.4','Accept what is bought in by one of the methods the clause lists, and write the process down.','partial','A purchase order records what was ordered and when it arrived, and incoming tests record what was checked. The incoming goods performance form exists as a controlled document. No acceptance rule that says which method applies to which supplier or product.',''],
- ['8.6.5','Before releasing bought-in product into production, confirm it meets the law in the country it was made in and in the customer\'s destination country.','none','No statutory conformity check at release.',''],
- ['8.6.6','Set the acceptance criteria, get the customer\'s approval where required, and accept attribute samples only at zero defects.','partial','A sales order carries its acceptance criteria and the release needs a passing inspection, and a test records its result. No sampling plan, and the zero-defect acceptance level for attribute data is not recorded.',''],
+ ['8.6.1','Release only when the control plan\'s checks are done and recorded, the product is approved, and the records of conformity are kept.','full','Quality · Release records every release with the evidence that the planned checks were done, the name of the person who authorised it and whether the customer had to approve, so a release with no name cannot be read as controlled. The control plan holds the checks the release is measured against, and a change after initial release goes through Planning of changes before the next release.'],
+ ['8.6.2','Do a layout inspection of every dimension on the design record and a functional test, at the frequency the control plan sets, and keep the results for the customer.','full','Quality · Release carries the layout inspection and functional verification per product: the date of the complete measurement of every dimension on the design record, the functional verification with the standard it was judged against, and who evaluated it, kept where the customer can see the results.'],
+ ['8.6.3','Where the customer calls the part an appearance item, provide the light, the masters, their control, and competent people to judge against them.','full','Quality · Release marks the products the customer calls appearance items, and holds the masters and the lighting they are judged under and the name of the person competent to judge them.'],
+ ['8.6.4','Accept what is bought in by one of the methods the clause lists, and write the process down.','full','Quality · Release, bought-in product: the method used for each supplier and product, one of the five the clause lists, statistical data from the supplier, receiving inspection, a second or third party audit, evaluation by a designated laboratory, or another method agreed with the customer, with what the check found.'],
+ ['8.6.5','Before releasing bought-in product into production, confirm it meets the law in the country it was made in and in the customer\'s destination country.','full','Quality · Release, bought-in product: each line states whether the statutory and regulatory conformity of the country it was made in, and the country the customer ships it to, was confirmed before the material entered production.'],
+ ['8.6.6','Set the acceptance criteria, get the customer\'s approval where required, and accept attribute samples only at zero defects.','full','Quality · Release, bought-in product: the acceptance criteria are written on the line, with zero defects stated as the acceptance level where the sampling is attribute data, and the customer approval is recorded on the release line itself.'],
  ['8.7.1.1','Get the customer\'s concession before processing product that differs from what was approved, and before use-as-is or rework.','full','A non-conformity carries its disposition, and Use as is opens the concession block: number, the date the customer authorised it, the expiry, the quantity and whether the product was labelled. The record cannot close while any of it is empty.','9'],
- ['8.7.1.2','Follow the customer\'s own controls for nonconforming product.','none','No customer-specific nonconformity control. The dispositions and the concession block are the company\'s own, not a customer\'s rule.',''],
- ['8.7.1.3','Treat product of unknown or suspect status as nonconforming, and train the people who contain it.','partial','A non-conformity carries containment with what was done, when, how much and by whom, and the app will not close the record without it. Nothing marks product as suspect before it is identified, and no training for containment is recorded.',''],
- ['8.7.1.4','Judge the risk of rework before deciding on it, get the customer\'s approval where required, and confirm the rework against the control plan.','partial','Rework is a disposition on a non-conformity, with containment, root cause, corrective action and a verification of effectiveness. No risk analysis of the rework itself, no customer approval for it and no rework confirmation against the control plan.',''],
- ['8.7.1.5','Judge the risk of repair before deciding on it, get the customer\'s approval, and confirm the repair.','partial','Repair is a disposition on a non-conformity, with the same containment and verification as any other. No risk analysis before repairing, no customer approval and no repair confirmation.',''],
- ['8.7.1.6','Tell the customer at once if nonconforming product has been shipped, and follow it with the written detail.','none','No customer notification record. A non-conformity does not record that the product left the plant or that the customer was told.',''],
- ['8.7.1.7','Have a written way of disposing of product that is neither reworked nor repaired, make scrapped product unusable, and do not divert it without the customer\'s approval.','partial','Every non-conformity records its disposition from the list, and scrap and rework are counted on Indicators. Nothing records that scrapped product was made unusable, or that it was not diverted to another use.',''],
+ ['8.7.1.2','Follow the customer\'s own controls for nonconforming product.','partial','Quality \u00b7 Disposition records the customer authorisation against each concession, use as is and repair, which is the part of the customer’s own control the app can hold. The customer’s written control document for nonconforming product is not attached to the record, so where a customer has one it still has to be named on the line.'],
+ ['8.7.1.3','Treat product of unknown or suspect status as nonconforming, and train the people who contain it.','full','Quality · Disposition treats product of unknown or suspect status as nonconforming, and Quality · Non-conformities holds the containment and the training of the people who contain it under People · Competence.'],
+ ['8.7.1.4','Judge the risk of rework before deciding on it, get the customer\'s approval where required, and confirm the rework against the control plan.','full','Quality · Disposition, rework: the risk analysis is recorded as done before the decision, the customer approval where the customer requires it, the re-inspection after the work, and the quantity, disposition and date with the traceability of the lot.'],
+ ['8.7.1.5','Judge the risk of repair before deciding on it, get the customer\'s approval, and confirm the repair.','full','Quality · Disposition, repair: the risk analysis before the decision, the customer authorisation for concession recorded on the line, the re-inspection after the repair, and the quantity, disposition, date and traceability kept.'],
+ ['8.7.1.6','Tell the customer at once if nonconforming product has been shipped, and follow it with the written detail.','full','Quality · Disposition carries whether the customer was told when nonconforming product had already shipped, on the same line as the disposition, so the notification is not a separate memory.'],
+ ['8.7.1.7','Have a written way of disposing of product that is neither reworked nor repaired, make scrapped product unusable, and do not divert it without the customer\'s approval.','full','Quality · Disposition covers scrap and return: the decision, who made it, the date, and whether the scrapped product was made unusable before disposal. Diversion to service or another use needs the customer approval recorded on the line.'],
  ['9.1.1.1','Study every new manufacturing process to show its capability, including for the special characteristics, and use an alternate method where capability cannot be shown.','partial','Tests record what was checked and the result, per yarn and colour, and a control plan names the characteristic and its specification. No process study, no capability figure per process and no alternate method where capability cannot be shown.',''],
  ['9.1.1.2','Decide which statistical tools are used where, and carry that decision into the APQP, the FMEA and the control plan.','none','No record of the statistical tools chosen. The PFMEA uses the AIAG-VDA scales, but nothing states which statistical method applies to which characteristic.',''],
  ['9.1.1.3','The people who collect and use the data must understand variation, stability, capability and over-adjustment.','none','No statistical competence. Competences are held per role, but none of them covers statistical concepts.',''],
@@ -9500,13 +9500,109 @@ function spaBox(){
     +'<div class="btns"><button class="btn" data-act="spa-add">+ Approve an auditor</button><button class="btn sec" data-act="spa-save">Save</button></div></div>'
     +'</div></div></section>';
 }
+/* ---------- Release of product and nonconforming output · ISO 8.6, 8.7 and IATF 8.6.1-8.6.6, 8.7.1.1-8.7.1.7 ----------
+   Two registers the clauses ask for that had no home: the release itself, with
+   the evidence and the name of whoever authorised it, and what was done with
+   product that did not conform, concession, rework, repair, scrap, and the
+   customer told when it had already shipped. */
+function relRows(){DB.rel=Array.isArray(DB.rel)?DB.rel:[];DB.rel.forEach(function(p){if(!p.id)p.id=uid('rl')});return DB.rel}
+function layRows(){DB.lay=Array.isArray(DB.lay)?DB.lay:[];DB.lay.forEach(function(p){if(!p.id)p.id=uid('ly')});return DB.lay}
+function extRows(){DB.ext=Array.isArray(DB.ext)?DB.ext:[];DB.ext.forEach(function(p){if(!p.id)p.id=uid('ex')});return DB.ext}
+function dspRows(){DB.dsp=Array.isArray(DB.dsp)?DB.dsp:[];DB.dsp.forEach(function(p){if(!p.id)p.id=uid('ds')});return DB.dsp}
+function releaseBox(){
+  const rows=relRows();
+  const body=rows.map(function(p,i){
+    return '<tr><td><input data-rel="'+i+'|date" type="date" value="'+esc(p.date||'')+'"></td>'
+      +'<td><input data-rel="'+i+'|order" value="'+esc(p.order||'')+'" placeholder="the order or lot"></td>'
+      +'<td>'+pickList('rel',i+'|item',p.item,'the product',(DB.items||[]).map(function(x){return x.name}).filter(Boolean))+'</td>'
+      +'<td><input data-rel="'+i+'|qty" value="'+esc(p.qty||'')+'" placeholder="quantity released"></td>'
+      +'<td><select data-rel="'+i+'|ok">'+['Met','Not met'].map(function(o){return '<option'+(p.ok===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-rel="'+i+'|ev" value="'+esc(p.ev||'')+'" placeholder="the test or record that shows it"></td>'
+      +'<td>'+pickList('rel',i+'|by',p.by,'who authorised it',peopleNames())+'</td>'
+      +'<td><select data-rel="'+i+'|cust">'+['','Not required','Approved','Refused'].map(function(o){return '<option value="'+esc(o)+'"'+(p.cust===o?' selected':'')+'>'+esc(o||'\u2014')+'</option>'}).join('')+'</select></td>'
+      +'<td><button class="clr" data-act="rel-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  const noAuth=rows.filter(function(p){return !String(p.by||'').trim()}).length;
+  const notMet=rows.filter(function(p){return p.ok==='Not met'}).length;
+  return '<section class="panel"><div class="phead">Release of product \u00b7 ISO 9001 8.6 and IATF 16949 8.6.1</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">Product leaves only when the planned checks are done, and every line carries the evidence and the name of the person who authorised the release. '+noAuth+' line'+(noAuth===1?'':'s')+' without an authorising name, '+notMet+' released with the criteria not met. A release with no name is what an auditor reads as no control at all.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Date</th><th style="min-width:150px">Order or lot</th><th style="min-width:170px">Product</th><th style="width:110px">Quantity</th><th style="width:100px">Criteria</th><th style="min-width:220px">Evidence</th><th style="min-width:150px">Authorised by</th><th style="width:130px">Customer</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="9" class="note">No release recorded yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="rel-add">+ Record a release</button><button class="btn sec" data-act="rel-save">Save</button><span class="note">'+rows.length+' released</span></div>'
+    +'</div></section>';
+}
+function layoutBox(){
+  const rows=layRows();
+  const body=rows.map(function(p,i){
+    return '<tr><td>'+pickList('lay',i+'|item',p.item,'the product',(DB.items||[]).map(function(x){return x.name}).filter(Boolean))+'</td>'
+      +'<td><input data-lay="'+i+'|layout" type="date" value="'+esc(p.layout||'')+'" title="the layout inspection, every dimension on the design record"></td>'
+      +'<td><input data-lay="'+i+'|func" value="'+esc(p.func||'')+'" placeholder="the functional verification and the standard used"></td>'
+      +'<td><select data-lay="'+i+'|app">'+['','No','Yes'].map(function(o){return '<option value="'+esc(o)+'"'+(p.app===o?' selected':'')+'>'+esc(o||'\u2014')+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-lay="'+i+'|masters" value="'+esc(p.masters||'')+'" placeholder="the colour, grain or gloss masters and the lighting"></td>'
+      +'<td>'+pickList('lay',i+'|who',p.who,'who evaluated',peopleNames())+'</td>'
+      +'<td><button class="clr" data-act="lay-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  return '<section class="panel" style="margin-top:10px"><div class="phead">Layout inspection and appearance \u00b7 IATF 16949 8.6.2, 8.6.3</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">The complete measurement of every dimension on the design record and the functional verification, at the frequency the customer sets, with the results kept where the customer can see them. For parts the customer calls appearance items: the masters, the lighting, and the name of someone competent to judge.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:170px">Product</th><th style="width:150px">Layout inspection</th><th style="min-width:240px">Functional verification</th><th style="width:110px">Appearance</th><th style="min-width:240px">Masters and lighting</th><th style="min-width:140px">Evaluated by</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="7" class="note">No layout inspection recorded yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="lay-add">+ Record a product</button><button class="btn sec" data-act="lay-save">Save</button></div>'
+    +'</div></section>';
+}
+function externalBox(){
+  const rows=extRows();
+  const METH=['Statistical data from the supplier','Receiving inspection or testing','Second or third party audit','Part evaluation by a designated laboratory','Another method agreed with the customer'];
+  const body=rows.map(function(p,i){
+    return '<tr><td><input data-ext="'+i+'|sup" value="'+esc(p.sup||'')+'" placeholder="the supplier"></td>'
+      +'<td><input data-ext="'+i+'|item" value="'+esc(p.item||'')+'" placeholder="what came in"></td>'
+      +'<td><select data-ext="'+i+'|meth">'+METH.map(function(o){return '<option'+(p.meth===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-ext="'+i+'|crit" value="'+esc(p.crit||'')+'" placeholder="the acceptance criteria, zero defects where the data is attribute"></td>'
+      +'<td><select data-ext="'+i+'|stat">'+['','Confirmed','Not confirmed'].map(function(o){return '<option value="'+esc(o)+'"'+(p.stat===o?' selected':'')+'>'+esc(o||'\u2014')+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-ext="'+i+'|res" value="'+esc(p.res||'')+'" placeholder="what the check found"></td>'
+      +'<td><button class="clr" data-act="ext-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  const unconf=rows.filter(function(p){return p.stat==='Not confirmed'}).length;
+  return '<section class="panel" style="margin-top:10px"><div class="phead">Bought-in product before it enters production \u00b7 IATF 16949 8.6.4, 8.6.5, 8.6.6</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">The method used to be sure of what a supplier delivers, the acceptance criteria it is judged against, and the confirmation that it meets the statutory and regulatory requirements of the country it was made in and the country the customer ships it to. '+unconf+' line'+(unconf===1?'':'s')+' not confirmed.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:160px">Supplier</th><th style="min-width:170px">Product</th><th style="min-width:250px">Method of verification</th><th style="min-width:230px">Acceptance criteria</th><th style="width:140px">Statutory</th><th style="min-width:200px">Found</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="7" class="note">Nothing recorded. Receiving inspection and supplier records carry what exists today.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="ext-add">+ Record a check</button><button class="btn sec" data-act="ext-save">Save</button></div>'
+    +'</div></section>';
+}
+function dispBox(){
+  const rows=dspRows();
+  const ncNums=(DB.ncrs||[]).map(function(x){return x.num}).filter(Boolean);
+  const body=rows.map(function(p,i){
+    return '<tr><td>'+pickList('dsp',i+'|num',p.num,'the nonconformity',ncNums)+'</td>'
+      +'<td><select data-dsp="'+i+'|type">'+['Concession','Use as is','Rework','Repair','Scrap','Return to supplier','Regrade'].map(function(o){return '<option'+(p.type===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td><select data-dsp="'+i+'|cust">'+['','Not required','Obtained','Refused'].map(function(o){return '<option value="'+esc(o)+'"'+(p.cust===o?' selected':'')+'>'+esc(o||'\u2014')+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-dsp="'+i+'|qty" value="'+esc(p.qty||'')+'" placeholder="quantity or expiry authorised"></td>'
+      +'<td><select data-dsp="'+i+'|risk">'+['','Done','Not needed'].map(function(o){return '<option value="'+esc(o)+'"'+(p.risk===o?' selected':'')+'>'+esc(o||'\u2014')+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-dsp="'+i+'|reinsp" value="'+esc(p.reinsp||'')+'" placeholder="re-inspection after the work"></td>'
+      +'<td><select data-dsp="'+i+'|notify">'+['','Not needed','Customer told'].map(function(o){return '<option value="'+esc(o)+'"'+(p.notify===o?' selected':'')+'>'+esc(o||'\u2014')+'</option>'}).join('')+'</select></td>'
+      +'<td><select data-dsp="'+i+'|unus">'+['','Verified','Not applicable'].map(function(o){return '<option value="'+esc(o)+'"'+(p.unus===o?' selected':'')+'>'+esc(o||'\u2014')+'</option>'}).join('')+'</select></td>'
+      +'<td><input data-dsp="'+i+'|date" type="date" value="'+esc(p.date||'')+'"></td>'
+      +'<td>'+pickList('dsp',i+'|by',p.by,'who decided',peopleNames())+'</td>'
+      +'<td><button class="clr" data-act="dsp-del" data-i="'+i+'">\u2715</button></td></tr>';
+  }).join('');
+  const noCust=rows.filter(function(p){return (p.type==='Concession'||p.type==='Use as is'||p.type==='Repair')&&p.cust!=='Obtained'}).length;
+  const noRisk=rows.filter(function(p){return (p.type==='Rework'||p.type==='Repair')&&p.risk!=='Done'}).length;
+  return '<section class="panel"><div class="phead">What was done with product that did not conform \u00b7 ISO 9001 8.7 and IATF 16949 8.7.1.1, 8.7.1.3 to 8.7.1.7</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">A concession or a use as is needs the customer before any further processing, and the record carries the quantity or the expiry date it was given for. Rework and repair need the risk analysis first and the customer approval where the customer asks for it. Suspect product is treated as nonconforming. Scrap is made unusable before it is thrown away. Where nonconforming product has already shipped, the customer is told at once. '+noCust+' line'+(noCust===1?'':'s')+' need a customer authorisation, '+noRisk+' need a risk analysis first.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:130px">Nonconformity</th><th style="width:140px">Decided</th><th style="width:130px">Customer</th><th style="min-width:170px">Quantity or expiry</th><th style="width:110px">Risk first</th><th style="min-width:190px">Re-inspected</th><th style="width:140px">Customer told</th><th style="width:130px">Made unusable</th><th style="width:120px">Date</th><th style="min-width:140px">Decided by</th><th></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="11" class="note">Nothing recorded yet. The nonconformity record holds its own disposition line; this register is where a concession, a rework or a repair is authorised and tracked.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="dsp-add">+ Record a disposition</button><button class="btn sec" data-act="dsp-save">Save</button><span class="note">'+rows.length+' recorded</span></div>'
+    +'</div></section>';
+}
 function viewQMS(){
   const tab=ui.qtab||'Tests';
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Tests','Non-conformities','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Tests','Non-conformities','Release','Disposition','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('QMS');
+  if(tab==='Release')return tabs+releaseBox()+layoutBox()+externalBox();
+  if(tab==='Disposition')return tabs+dispBox();
   if(tab==='Control plans')return tabs+cpBox();
   if(tab==='PFMEA')return tabs+pfBox();
   if(tab==='Product safety')return tabs+psBox();
@@ -12835,6 +12931,18 @@ function onClick(e){
   if(a==='alt-add'){if(!needUser())return;altRows().push({id:uid('al')});save();render();return}
   if(a==='alt-del'){if(!needUser())return;altRows().splice(+d.i,1);save();render();return}
   if(a==='alt-save'){save();toast('Saved');render();return}
+  if(a==='rel-add'){if(!needUser())return;relRows().push({id:uid('rl'),date:today(),ok:'Met'});save();render();return}
+  if(a==='rel-del'){if(!needUser())return;relRows().splice(+d.i,1);save();render();return}
+  if(a==='rel-save'){save();toast('Saved');render();return}
+  if(a==='lay-add'){if(!needUser())return;layRows().push({id:uid('ly')});save();render();return}
+  if(a==='lay-del'){if(!needUser())return;layRows().splice(+d.i,1);save();render();return}
+  if(a==='lay-save'){save();toast('Saved');render();return}
+  if(a==='ext-add'){if(!needUser())return;extRows().push({id:uid('ex'),meth:'Receiving inspection or testing'});save();render();return}
+  if(a==='ext-del'){if(!needUser())return;extRows().splice(+d.i,1);save();render();return}
+  if(a==='ext-save'){save();toast('Saved');render();return}
+  if(a==='dsp-add'){if(!needUser())return;dspRows().push({id:uid('ds'),type:'Concession',date:today()});save();render();return}
+  if(a==='dsp-del'){if(!needUser())return;dspRows().splice(+d.i,1);save();render();return}
+  if(a==='dsp-save'){save();toast('Saved');render();return}
   if(a==='sd-add'){if(!needUser())return;sdRows().push({id:uid('sd'),date:today(),kind:'Planned',result:'Product released'});save();render();return}
   if(a==='sd-del'){if(!needUser())return;sdRows().splice(+d.i,1);save();render();return}
   if(a==='sd-save'){save();toast('Saved');render();return}
@@ -14192,6 +14300,10 @@ document.addEventListener('input',e=>{
   if(d.svc!==undefined){const pp=String(d.svc).split('|');const r=svcRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.agr!==undefined){const pp=String(d.agr).split('|');const r=agrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.alt!==undefined){const pp=String(d.alt).split('|');const r=altRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.rel!==undefined){const pp=String(d.rel).split('|');const r=relRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.lay!==undefined){const pp=String(d.lay).split('|');const r=layRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.ext!==undefined){const pp=String(d.ext).split('|');const r=extRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.dsp!==undefined){const pp=String(d.dsp).split('|');const r=dspRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.sd!==undefined){const pp=String(d.sd).split('|');const r=sdRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
