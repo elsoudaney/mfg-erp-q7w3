@@ -7925,7 +7925,9 @@ function orderedProductsBox(){
           qty+=num(l.qty);ord[d.num||d.id]=1;
         });
       });
-      rows.push({code:p.code||'',mat:p.material||'',grd:p.count||'',col:p.colour||'',cust:c.name||'',yarn:p.yarn||'',qty:qty,ord:ord});
+      /* The row's own material and count are what he picked on the customer; a
+         row registered before they were picked still reads them off its yarn. */
+      rows.push({code:p.code||'',mat:p.material||(p.yarn?cpYarnMaterial(p.yarn):''),grd:p.count||(p.yarn?cpYarnCount(p.yarn):''),col:p.colour||'',cust:c.name||'',yarn:p.yarn||'',qty:qty,ord:ord});
     });
   });
   rows.sort(function(a,b){return b.qty-a.qty});
@@ -13188,18 +13190,22 @@ function viewParty(kind){
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
   const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}${fld('Code','code',cur.code)}${fld('Fax','fax',cur.fax)}${fld('Place of delivery','place',cur.place,{full:1})}${kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):''}${fld('Payment terms','terms',cur.terms)}${lead}${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
 ${kind==='customers'?`<div class="h2">The products this customer orders</div>
-  <div class="note">Only his own code is typed. Pick our yarn and the material type and the yarn count come from the yarn record; the colour is picked from the colours already registered. This is where the product list per customer is taken from; the quantities come from Shipments, so nothing is counted twice.</div>
+  <div class="note">Only his own code is typed. The material type and the yarn count are both picked from what is registered in the app: the material types are the raw yarns registered in it, and the yarn counts are the grades held on the yarn records. Picking our yarn fills the two as a starting point and either can still be changed from its list. The colour is picked from the registered colours. This is where the product list per customer is taken from; the quantities come from Shipments, so nothing is counted twice.</div>
   <div class="scroll"><table id="cpTable"><thead><tr><th>His code</th><th>Material type</th><th>Yarn count</th><th>Colour</th><th>Our yarn</th><th></th></tr></thead><tbody>
-    ${(cur.products||[]).map(function(p,i){
-      /* Whatever the picked yarn already says wins over the copy on the row. */
-      const mat=p.yarn?cpYarnMaterial(p.yarn):(p.material||'');
-      const cnt=p.yarn?cpYarnCount(p.yarn):(p.count||'');
+    ${(function(){
+      const mats=cpMaterialList(),cnts=cpCountList();
+      return (cur.products||[]).map(function(p,i){
+      /* The yarn fills the row when it is picked; what he picks from the lists
+         afterwards is what is saved, so a change he makes is kept. */
+      const mat=p.material||(p.yarn?cpYarnMaterial(p.yarn):'');
+      const cnt=p.count||(p.yarn?cpYarnCount(p.yarn):'');
       return '<tr><td><input data-cp="code|'+i+'" value="'+esc(p.code||'')+'" style="width:100%" title="The customer\u2019s own code"></td>'
-      +'<td><input data-cp="material|'+i+'" value="'+esc(mat)+'" style="width:100%" readonly title="From the yarn record"></td>'
-      +'<td><input data-cp="count|'+i+'" value="'+esc(cnt)+'" style="width:100%" readonly title="From the yarn record"></td>'
+      +'<td>'+cpSel('material',i,mat,mats,'Picked from the raw yarns registered in the app')+'</td>'
+      +'<td>'+cpSel('count',i,cnt,cnts,'Picked from the yarn counts in use')+'</td>'
       +'<td><select data-cp="colour|'+i+'"><option value=""></option>'+(DB.colours||[]).map(function(c){return '<option value="'+esc(c)+'"'+(String(p.colour||'')===c?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></td>'
       +'<td><select data-cp="yarn|'+i+'" onchange="cpFillRow('+i+')"><option value=""></option>'+(DB.productTypes||[]).map(function(y){return '<option value="'+esc(y)+'"'+(String(p.yarn||'')===y?' selected':'')+'>'+esc(y)+'</option>'}).join('')+'</select></td>'
-      +'<td><button class="clr" onclick="cpDelRow('+i+')" title="Remove this product">\u2715</button></td></tr>'}).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No product registered for this customer yet</td></tr>'}
+      +'<td><button class="clr" onclick="cpDelRow('+i+')" title="Remove this product">\u2715</button></td></tr>'}).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No product registered for this customer yet</td></tr>';
+    })()}
   </tbody></table></div>
   <div class="mini" style="margin-top:6px"><button class="btn sec" onclick="cpAddRow()">+ Add a product</button></div>`:''}<div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
@@ -14709,14 +14715,56 @@ function cpYarnCount(name){
   const inf=yarnInfo(name,false);
   return inf?String(inf.grade||''):'';
 }
+/* The two lists the customer's product row picks from. The material types are
+   the raw yarns registered in the app; the counts are the grades held on the
+   yarn records. A value already saved on a customer's row stays in its list even
+   when nothing registers it any more, so opening a customer never drops what he
+   recorded before. Nothing is typed freehand in either field. */
+function cpValueList(gather){
+  const out=[],seen={};
+  const add=function(v){const s=String(v==null?'':v).trim();if(!s)return;const k=rkey(s);if(seen[k])return;seen[k]=1;out.push(s)};
+  gather(add);
+  return out.sort(function(a,b){const x=a.toLowerCase(),y=b.toLowerCase();return x<y?-1:(x>y?1:0)});
+}
+function cpMaterialList(){
+  return cpValueList(function(add){
+    (DB.items||[]).forEach(function(it){if(it.type==='Raw yarn')add(it.name)});
+    (DB.productTypes||[]).forEach(function(n){const inf=yarnInfo(n,false);if(inf)add(inf.material)});
+    (DB.customers||[]).forEach(function(c){(c.products||[]).forEach(function(p){add(p.material)})});
+  });
+}
+function cpCountList(){
+  return cpValueList(function(add){
+    (DB.productTypes||[]).forEach(function(n){const inf=yarnInfo(n,false);if(inf)add(inf.grade)});
+    (DB.customers||[]).forEach(function(c){(c.products||[]).forEach(function(p){add(p.count)})});
+  });
+}
+/* One cell of the customer's product row: a list of what is registered, with the
+   row's own value already chosen. A value no register holds is added as its own
+   entry, so an older row keeps what it says instead of showing blank. */
+function cpSel(f,i,val,list,title){
+  const v=String(val||'');
+  const opts=list.slice();
+  if(v&&!opts.some(function(x){return rkey(x)===rkey(v)}))opts.push(v);
+  return '<select data-cp="'+f+'|'+i+'" title="'+esc(title)+'"><option value=""></option>'
+    +opts.map(function(x){return '<option value="'+esc(x)+'"'+(rkey(x)===rkey(v)?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select>';
+}
 /* Picking the yarn fills the row: the material and the count come from the yarn
    record, and the colour is picked from the registered colours. Only his own
-   code is typed. */
+   code is typed. What he then picks from the two lists is what is saved. */
 function cpFillRow(i){
   const y=document.querySelector('[data-cp="yarn|'+i+'"]');
   if(!y)return;
   const name=y.value||'';
-  const set=function(f,v){const e=document.querySelector('[data-cp="'+f+'|'+i+'"]');if(e)e.value=v||''};
+  const set=function(f,v){
+    const e=document.querySelector('[data-cp="'+f+'|'+i+'"]');
+    if(!e)return;
+    const val=String(v||'');
+    if(val&&e.tagName==='SELECT'&&!Array.prototype.some.call(e.options,function(o){return o.value===val})){
+      const o=document.createElement('option');o.value=val;o.textContent=val;e.appendChild(o);
+    }
+    e.value=val;
+  };
   set('material',cpYarnMaterial(name));
   set('count',cpYarnCount(name));
 }
