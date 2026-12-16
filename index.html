@@ -13418,9 +13418,10 @@ function viewParty(kind){
   const placeOpts=uniqVals(function(x){return x.place});
   const termNote='<div class="note" style="font-size:11px;margin-top:3px">Payment terms and Delivery terms are kept in Admin, Lists, so a term is written once and picked everywhere.</div>';
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
+  const cb=cur||{};
   const buyBlock='<div class="h2" style="margin-top:14px">'+(kind==='customers'?'How he buys':'How we buy from him')+'</div><div class="form">'
-    +(kind==='customers'?fld('Delivery terms','delivTerms',cur.delivTerms,{full:1,opts:delivOpts,blank:1})+fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number'}):'')
-    +fld('Payment terms','terms',cur.terms,{opts:payOpts,blank:1})+lead+'</div>'+(kind==='customers'?termNote:'');
+    +(kind==='customers'?fld('Delivery terms','delivTerms',cb.delivTerms,{full:1,opts:delivOpts,blank:1})+fld('Days allowed for delivery','delivDays',cb.delivDays,{type:'number'}):'')
+    +fld('Payment terms','terms',cb.terms,{opts:payOpts,blank:1})+lead+'</div>'+(kind==='customers'?termNote:'');
   const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="h2">${kind==='customers'?'The customer':'The supplier'}</div>
   <div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Our code for him','code',cur.code)}${fld('Contact person','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email)}${fld('Fax','fax',cur.fax)}${fld('Address','address',cur.address,{full:1})}${fld('Place of delivery','place',cur.place,{full:1,opts:placeOpts,blank:1})}</div>
 ${kind==='customers'?'':buyBlock}
