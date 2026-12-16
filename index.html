@@ -15073,10 +15073,13 @@ function cpFillRow(i){
    Where two yarns would read the same, the yarn's own name is added so they can be
    told apart. */
 function cpYarnLabels(){
+  /* The pick reads the yarn's own name. The count is added after it only when
+     the name does not already end with that count, so nothing reads twice. */
   const base=(DB.productTypes||[]).map(function(y){
-    const mat=cpYarnMaterial(y),cnt=cpYarnCount(y);
-    const label=[mat,cnt].filter(Boolean).join(' \u00b7 ');
-    return {v:y,l:label||y};
+    const name=String(y||''),cnt=cpYarnCount(y);
+    const ends=cnt&&rkey(name).slice(-rkey(cnt).length)===rkey(cnt);
+    const label=(cnt&&!ends)?(name+' \u00b7 '+cnt):name;
+    return {v:y,l:label||name};
   });
   const seen={};
   base.forEach(function(o){seen[o.l]=(seen[o.l]||0)+1});
