@@ -6128,11 +6128,10 @@ function mrBox(){
       <div class="scroll"><table><thead><tr><th>Input</th><th>What the app holds</th><th>Where it came from</th><th>What it says</th><th></th></tr></thead><tbody>${inpRows}</tbody></table></div>
       <div class="h2" style="margin-top:12px">Cost of poor quality · SI 13, no prices in this app by his decision</div>
       <div class="form">
-        <div class="fld"><label>Figure</label><input data-copq="value" value="${esc(copq.value||'')}"></div>
-        <div class="fld"><label>Where the figure came from</label><input data-copq="source" value="${esc(copq.source||'')}" placeholder="the account, the report, who produced it"></div>
+        <div class="fld"><label>Where the figure comes from</label><input data-copq="source" value="${esc(copq.source||'')}" placeholder="the account, the report, who produces it"></div>
         <div class="fld full"><label>What it covers</label><textarea data-copq="note">${esc(copq.note||'')}</textarea></div>
       </div>
-      <div class="note">The app holds the quantities: ${esc(String((indicators(period).find(r=>r.k==='scrap')||{}).note||''))}. The money figure is entered here with its source, because nothing in this app carries a price.</div>
+      <div class="note">The app holds the quantities: ${esc(String((indicators(period).find(r=>r.k==='scrap')||{}).note||''))}. No money figure is kept or typed anywhere in this app, by his decision, so the review records where that figure is produced and what it covers, and the figure itself stays with the account or the report that produces it.</div>
       <div class="h2" style="margin-top:12px">How often, and what would make it sooner · IATF 9.3.1.1</div>
       <div class="form">
         <div class="fld"><label>Held at least every</label><input data-mrf="freq" value="${esc(cur.freq||'')}" placeholder="a year, which the clause sets as the minimum"></div>
@@ -10570,7 +10569,7 @@ function printMR(r){
     <table class="plines"><thead><tr><th>Input</th><th>What it says</th><th>Where it came from</th></tr></thead><tbody>
     ${MR_INPUTS.map(x=>{const c=mrCovered(r,x.k,period,prev);const v=(r.inputs||{})[x.k]||{};return `<tr><td>${esc(x.label)}</td><td>${esc(c.auto||v.note||'')}</td><td>${esc(v.source||(c.auto?'this app':''))}</td></tr>`}).join('')}</tbody></table>
     <div class="psec">Cost of poor quality</div>
-    <div class="pbody2"><div class="pdetails"><div><span>Figure</span><b>${esc((r.copq||{}).value||'')}</b></div><div><span>Source</span><b>${esc((r.copq||{}).source||'')}</b></div></div><div>${esc((r.copq||{}).note||'')}</div></div>
+    <div class="pbody2"><div class="pdetails"><div><span>Produced by</span><b>${esc((r.copq||{}).source||'')}</b></div></div><div>${esc((r.copq||{}).note||'')}</div></div>
     <div class="psec">Process performance and product trends · twelve months</div>
     <div class="pbody2" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 14px">
       ${indicators(period).map(r=>{const t=trendBlock(r.k);
