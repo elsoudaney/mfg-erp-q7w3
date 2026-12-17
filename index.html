@@ -1572,7 +1572,7 @@ function specResult(required,notes,measured){
   const m=String(measured==null?'':measured).trim();
   if(!m)return '';
   const req=String(required||'').trim();
-  const v=parseFloat(m.replace(',','.'));
+  const v=/^[+-]?\d+(?:[.,]\d+)?$/.test(m)?Number(m.replace(',','.')):NaN;
   /* A range is written 18-25 or 18 - 25 (an en dash works too); the hyphen in a
      range must not be read as a minus sign. */
   const rng=req.match(/(-?\d+(?:[.,]\d+)?)\s*(?:-|\u2013|\u2014|to)\s*(-?\d+(?:[.,]\d+)?)/i);
@@ -5066,14 +5066,33 @@ function layOutSteps(o,raw){
   });
   return {steps,finish:steps.length?steps[steps.length-1].endDay:ymd(o.date)};
 }
+function exactOrderProduct(o,l){
+  const v=l||{},yc=lineYC(v);
+  const id=v.product;
+  if(id){const p=byId(productReg(),id);return p&&p.customer===o.customer&&rkey(p.yarn)===rkey(yc.y)&&rkey(p.colour)===rkey(yc.c)?p:null}
+  if(!o.customer||!yc.y)return null;
+  const hits=productReg().filter(p=>p.customer===o.customer&&rkey(p.yarn)===rkey(yc.y)&&rkey(p.colour)===rkey(yc.c));
+  return hits.length===1?hits[0]:null;
+}
+function lineTechnical(o,l){
+  const v=l||{},p=exactOrderProduct(o,v);
+  return p||(v.product?null:productRec(lineYC(v).y||o.yarn||'',false));
+}
+function orderTechnical(o){return lineTechnical(o,((o&&o.lines)||[])[0])}
+function registeredWork(o){return o&&o.type==='Work Order'&&(o.lines||[]).some(l=>l.product)}
+function acceptanceKey(o){return JSON.stringify([o.customer,o.date,o.due,(o.lines||[]).map(l=>[l.product||'',lineYC(l),Number(l.qty),l.cone||'',l.desc||'',l.poCode||'',l.due||''])])}
+function acceptanceValid(o){return !!(o&&o.acceptedBy&&o.acceptedOn&&o.acceptanceCriteria&&o.acceptedCriteria===o.acceptanceCriteria&&o.acceptanceKey===acceptanceKey(o))}
+function salesStatus(o){return o.status==='Accepted'&&!acceptanceValid(o)?'Acceptance not recorded':o.status}
 function scheduleOrder(o){
   const raw=[];
   (o.lines||[]).forEach(l=>{
-    const it=byId(DB.items,l.item);if(!it)return;
-    productRouting(it).forEach(r=>{
-      const h=num(r.hours)*num(l.qty);
+    const it=byId(DB.items,l.item),tech=lineTechnical(o,l);
+    if(!it||!tech)return;
+    const basis=l.product?num(o.plannedKg):num(l.qty);
+    (tech.routing||[]).forEach(r=>{
+      const h=+(num(r.hours)*basis).toPrecision(12);
       if(h<=0)return;
-      raw.push({wc:r.wc,name:r.name||'',item:it.id,qty:num(l.qty),hours:h});
+      raw.push({wc:r.wc,name:r.name||(byId(DB.workCenters,r.wc)||{}).name||'',item:it.id,qty:num(l.qty),hours:h});
     });
   });
   return layOutSteps(o,raw);
@@ -5177,14 +5196,14 @@ function printOrderReport(so,skip){
   const wyc0=woYarnColour(so);
   const yarn=wyc0.y||lineInfo.yc.y||(lineInfo.it?productKeyOf(lineInfo.it):'');
   const orderColour=wyc0.c||lineInfo.yc.c||so.shade||'';
-  const pr=productRec(yarn,false);
+  const pr=orderTechnical(so);
   const recipe=colourRecipe(orderColour,false);
   const spec=(pr&&pr.specRows)||[];
   const insp=wos.map(w=>w.inspection).filter(Boolean)[0]||null;
   const parts=[];
   parts.push(`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
     <div class="pright"><div class="ptitle">ORDER REPORT</div><div class="pnum">${esc(so.num)}</div></div></div>`);
-  parts.push(kv([['Customer',c?c.name:''],['Order date',fmtD(so.date)],['Status',so.status],['Lines',(so.lines||[]).length]]));
+  parts.push(kv([['Customer',c?c.name:''],['Customer PO',so.poNum],['Order date',fmtD(so.date)],['Status',salesStatus(so)],['Accepted by',acceptanceValid(so)?so.acceptedBy:'Not recorded'],['Order acceptance criteria',acceptanceValid(so)?so.acceptanceCriteria:''],['Lines',(so.lines||[]).length]]));
   parts.push(sec('The order',`<table class="plines"><thead><tr><th>Yarn</th><th>Colour</th><th class="num">Qty (cones)</th><th>Length (m)</th><th>Description</th></tr></thead><tbody>
     ${(so.lines||[]).map(l=>{const yc=lineYC(l);return `<tr><td>${esc(yc.y)}</td><td>${esc(yc.c)}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||so.coneLength||'')}</td><td>${esc(l.desc||'')}</td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:10px">No lines</td></tr>'}</tbody></table>`));
   parts.push(sec('The product',kv([['Yarn',yarn],['Colour',colourLabel(orderColour)],['Length',so.coneLength||'']])+
@@ -5219,9 +5238,9 @@ function printOrder(o,skip){
   const p=isPO?(o.supplier?byId(DB.suppliers,o.supplier):null):(o.customer?byId(DB.customers,o.customer):null);
   const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER','Delivery Note':'DELIVERY NOTE'}[o.type]||String(o.type).toUpperCase();
   const meta=[];
-  if(isSO){meta.push(['Order No.',o.num],['Date',fmtD(o.date)],['Status',o.status]);if(num(o.editCount))meta.push(['Edits carried into work orders',num(o.editCount)])}
+  if(isSO){meta.push(['Order No.',o.num],['Date',fmtD(o.date)],['Status',salesStatus(o)],['Accepted by',acceptanceValid(o)?o.acceptedBy:'Not recorded']);if(num(o.editCount))meta.push(['Edits carried into work orders',num(o.editCount)])}
   else if(isWO){meta.push(['Work order',o.num],['Receive date',fmtD(o.received||o.date)],['Scheduled start',fmtD(o.date)],['Actual end',actualEnd(o)?fmtD(actualEnd(o)):'not finished'],['Status',o.status]);
-    const wyc=woYarnColour(o);const wy=productRec(wyc.y,false);
+    const wyc=woYarnColour(o);const wy=orderTechnical(o);
     const wsp=((wy&&wy.specRows)||[]).filter(x=>x.sc);
     const wcp=cpFor(wyc.y,wyc.c||o.shade||'');
     if(wcp)meta.push(['Control plan',wcp.num+' rev '+String(wcp.rev||1)+' · '+(wcp.status||'Draft')]);
@@ -5378,7 +5397,7 @@ function viewFloor(){
 }
 /* ---------- Pipeline ---------- */
 function pipelineStage(o){
-  if(o.type==='Sales Order')return o.status==='Accepted'?'Ordered':'New';
+  if(o.type==='Sales Order')return o.status==='Accepted'&&acceptanceValid(o)?'Ordered':'New';
   if(o.type==='Work Order'){
     if(woShortList(o).length)return 'Materials';
     if(o.status==='Done')return 'Done';
@@ -5456,7 +5475,7 @@ function viewOrderBoard(kind){
   ui.bweek=ui.bweek||{so:0,po:0};
   const off=ui.bweek[kind]||0,days=boardWeekDays(off),todayS=todayStr();
   const all=DB.orders.filter(o=>o.type===type);
-  const isDone=o=>isSO?o.status==='Accepted':o.status==='Received';
+  const isDone=o=>isSO?o.status==='Accepted'&&acceptanceValid(o):o.status==='Received';
   const open=all.filter(o=>!isDone(o)&&o.status!=='Declined');
   const inWeek=open.filter(o=>days.indexOf(o.due)>=0);
   const late=open.filter(o=>o.due&&o.due<todayS);
@@ -8444,7 +8463,7 @@ function orderDetail(o,isNew){
             <div class="docsmall">${esc(p&&p.address?p.address:'')}</div>
             <div class="docsmall">${esc(p&&p.contact?p.contact:'')} ${esc(p&&p.phone?p.phone:'')}</div>
             ${isPO?poFields(o,poSup,p):`<div class="form" style="margin-top:10px">
-              ${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
+              ${fld('Order No.','num',o.num)}${o.type==='Sales Order'||registeredWork(o)?fld('Status','status',o.status==='Accepted'&&!acceptanceValid(o)&&o.type==='Sales Order'?'Acceptance not recorded':o.status,{ro:1}):fld('Status','status',o.status,{opts:statuses})}
               ${o.type==='Work Order'
                 ? `${fld('Scheduled production start date','date',o.date,{type:'date'})}
               <div class="fld"><label>Actual end date</label><input value="${esc(actualEnd(o)?fmtD(actualEnd(o)):'not finished')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="The last day an operation was marked done"></div>
@@ -8453,7 +8472,11 @@ function orderDetail(o,isNew){
               ${isPO?'':`${o.type==='Sales Order'?'':`${fld('Machine','machine',o.machine,{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}
               <div class="fld"><label>Sales order</label><input value="${soSrc?esc(soSrc.num)+(o.lineGone?' \u00b7 line removed':(o.fromLine?' \u00b7 line '+o.fromLine:'')):'—'}" readonly tabindex="-1" ${soSrc?`data-openso="${esc(o.fromSales)}" title="Open the sales order"`:'title="This work order is not linked to a sales order"'} style="background:var(--bg2);${soSrc?'cursor:pointer;color:var(--acc-t);font-weight:800':'cursor:default'}"></div>`}
 `}
-            ${o.type==='Sales Order'?`${fld('Released by','releaseBy',o.releaseBy,empPick())}${fld('Acceptance criteria','releaseCriteria',o.releaseCriteria)}`:''}
+            ${o.type==='Sales Order'?`${fld('Accepted by','acceptedBy',acceptanceValid(o)?o.acceptedBy:'Not recorded',{ro:1})}
+              ${fld('Accepted on','acceptedOn',acceptanceValid(o)?fmtD(o.acceptedOn):'',{ro:1})}
+              ${fld('Order acceptance criteria','acceptanceCriteria',o.acceptanceCriteria,{area:1,full:1})}
+              ${fld('Released by (delivery)','releaseBy',o.releaseBy,empPick())}${fld('Release criteria (delivery)','releaseCriteria',o.releaseCriteria)}`:''}
+            ${registeredWork(o)?`<div class="fld full"><label>Planned net batch weight (kg)</label><input id="wo-planned-kg" type="number" min="0" step="any" value="${esc(o.plannedKg||'')}"${['In progress','Done'].includes(o.status)?' readonly':''}><div class="fldnote">Used for the product's hours and materials per kg. The order quantity remains in cones. ${orderTechnical(o)?`Product: ${esc(orderTechnical(o).code||orderTechnical(o).name||'')}.`:''} Press Schedule to apply.</div></div>`:''}
             </div>`}
           </div>
           ${(o.type==='Sales Order'||o.type==='Work Order')?'':`          <div class="docmeta">
@@ -8471,11 +8494,11 @@ function orderDetail(o,isNew){
           return dvs.length?`<div class="h2">Deliveries (${dvs.length})</div><div class="scroll"><table><thead><tr><th>Note</th><th>Date</th><th class="num">Qty (cones)</th><th>Batches</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr data-opendn="${esc(d.id)}" title="Print this delivery note"><td><b>${esc(d.num)}</b></td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(((d.lines||[]).map(l=>l.batch).filter((v,i,a)=>v&&a.indexOf(v)===i).join(', '))||'no batch behind it')}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table></div>`:''})():''}
         ${o.type==='Work Order'?(()=>{
           const yc0=woYarnColour(o);
-          const pr=yc0.y?productRec(yc0.y,false):null;const sp=(pr&&pr.specRows)||[];
+          const pr=orderTechnical(o);const sp=(pr&&pr.specRows)||[];
           const insp=o.inspection||{};const got=insp.rows||[];
           const cp=cpFor(yc0.y,yc0.c);
           const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'<div class="note">No control plan for this yarn and colour yet. Quality &gt; Control plans builds one from the route, the specifications and the recipe.</div>';
-          if(!sp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">This yarn carries no customer specification yet. Its specifications are entered in Products, on the yarn, and the inspection sheet is built from them and from the control plan.</div>`;
+          if(!sp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">No customer specification is attached to this order’s product. Open its product record in Products > PPAP > Design records to add the customer’s requirements.</div>`;
           return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};const res=g.result||specResult(r.value,r.notes,g.measured);return `<tr><td>${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td>${esc(r.value||'')}${r.notes?' <span class="note">'+esc(r.notes)+'</span>':''}</td><td>${esc(r.unit||'')}</td><td><input data-insmeas="${i}" value="${esc(g.measured||'')}" style="width:90px" placeholder="measured"></td><td>${res==='pass'?'<span class="tag t-OK">Pass</span>':res==='fail'?'<span class="tag t-MADE" style="background:#c93a30;color:#fff">Fail</span>':res?'<span class="note">checked</span>':''}</td></tr>`}).join('')}</tbody></table></div>
           <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
         ${o.type==='Work Order'?(()=>{
@@ -8484,9 +8507,9 @@ function orderDetail(o,isNew){
           const rows=steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};
             return `<tr${s.done?' style="opacity:.75"':''}><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td class="nw">${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td class="nw">${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td class="num nw">${isNew?num(s.hours).toFixed(2):`<input data-sth="${i}" type="number" step="any" value="${num(s.hours)}" style="width:52px" title="Hours this step takes">`}</td><td class="nw">${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td><td class="acts nw">${isNew?'':`<button class="clr" data-act="wo-step-up" data-i="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-act="wo-step-down" data-i="${i}" title="Move this step down"${i===steps.length-1?' disabled':''}>▼</button><button class="clr" data-act="wo-step-del" data-i="${i}" title="Remove this step">✕</button>`}</td></tr>`}).join('');
           const addRow=isNew?'':`<tr class="addrow"><td></td><td colspan="2"><select id="stwc" title="Work center">${wcOpts}</select></td><td></td><td></td><td class="num"><input id="sthrs" type="number" step="any" value="1" style="width:52px" title="Hours this step takes"></td><td></td><td class="acts"><button class="btn" data-act="wo-step-add" title="Add this step">+</button></td></tr>`;
-          const yarnRoute=(()=>{const pr=o.yarn?productRec(o.yarn,false):null;return (pr&&pr.routing)?pr.routing:[]})();
-          const pullBtn=(!steps.length&&yarnRoute.length&&!isNew)?`<button class="btn" data-act="wo-pull-route" title="Copy the route this yarn now carries">Use the yarn's route (${yarnRoute.length} steps)</button>`:'';
-          return `<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'this yarn now carries a route of '+yarnRoute.length+' steps, and this work order was made before it. Use the yarn\u2019s route to copy them in, or add the steps by hand.':'this yarn carries no route. Add the steps here, or set the route on the yarn in Products, on the yarn record.'}</span>${pullBtn}`}</div><div class="scroll"><table class="stepstbl"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
+          const product=orderTechnical(o), yarnRoute=(product&&product.routing)||[];
+          const pullBtn=(!steps.length&&yarnRoute.length&&!isNew)?`<button class="btn" data-act="wo-pull-route" title="Copy the route from the product record">Use the product route (${yarnRoute.length} steps)</button>`:'';
+          return `<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'the product already has '+yarnRoute.length+' steps. Enter the planned weight and press Schedule.':'open this product in Products > PPAP > Process flow diagram and enter its route.'}</span>${pullBtn}`}</div><div class="scroll"><table class="stepstbl"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const su=o.setups||{};
           const rows=steps.map((st,i)=>{const r=su[i]||{};const wc=byId(DB.workCenters,st.wc);
@@ -8528,7 +8551,7 @@ function orderDetail(o,isNew){
               <button class="btn sec" data-act="wo-stepdone"${(o.steps||[]).length&&o.status!=='Done'?'':' disabled'}>Step Done</button>
               <button class="btn sec" data-act="wo-complete"${o.status==='Done'?' disabled':''}>Complete</button>
               <button class="btn" data-act="wo-receive"${o.status!=='Done'||o.receivedQty?' disabled':''}>${o.receivedQty?'Received '+num(o.receivedQty)+' into stock':'Receive into stock'}</button>`:''}
-            ${o.type==='Sales Order'&&!isNew?`<button class="btn sec" data-act="to-wo">Make Work Order</button>
+            ${o.type==='Sales Order'&&!isNew?`${o.status==='Delivered'?'':`<button class="btn sec" data-act="so-accept">${acceptanceValid(o)?'Record acceptance again':'Accept sales order'}</button>`}<button class="btn sec" data-act="to-wo">Make Work Order</button>
               <button class="btn" data-act="so-deliver">Deliver</button>
               <button class="btn sec" data-act="so-report">Order report</button>`:''}
             <button class="btn sec" data-act="order-print">Print</button>
@@ -12953,6 +12976,7 @@ function woInspState(wo){
   const blank=rows.filter(r=>!String(r.measured||'').trim());
   if(fail.length)return {ok:false,why:fail.length+' value'+(fail.length===1?'':'s')+' outside the specification ('+fail.map(r=>r.property||'a property').join(', ')+')'};
   if(blank.length)return {ok:false,why:blank.length+' specification row'+(blank.length===1?'':'s')+' with nothing measured'};
+  if(registeredWork(wo)&&(!insp.by||rows.some(r=>r.result!=='pass')))return {ok:false,why:'not all inspection rows have a verified pass or a named inspector'};
   return {ok:true,date:insp.date,rows:rows.length};
 }
 /* 8.3.4.4: a product does not ship before its part submission warrant is
@@ -13043,12 +13067,14 @@ function woNeed(o){
   const need={};
   (o.lines||[]).forEach(l=>{
     const it=byId(DB.items,l.item);if(!it)return;
-    const q=num(l.qty);if(!q)return;
-    allBomLines(it).forEach(b=>{
+    const tech=lineTechnical(o,l);
+    const q=l.product?num(o.plannedKg):num(l.qty);if(!q||(l.product&&!tech))return;
+    const basis=tech?{...tech,shade:l.shade||it.shade}:it;
+    allBomLines(basis).forEach(b=>{
       const c=byId(DB.items,b.id);if(!c)return;
       const qty=num(b.qty)*q;if(!qty)return;
       const conv=convQty(qty,ucode(b.unit||c.unit),c.unit,c);
-      need[c.id]=(need[c.id]||0)+(conv===null?qty:conv);
+      if(conv!==null)need[c.id]=(need[c.id]||0)+conv;
     });
   });
   return Object.keys(need).map(id=>({item:byId(DB.items,id),need:need[id]})).filter(r=>r.item);
@@ -13349,7 +13375,7 @@ function partySummary(kind,p){
   }
   const mine=os.filter(o=>o.customer===p.id&&o.type!=='Purchase Order');
   const sos=mine.filter(o=>o.type==='Sales Order'),wos=mine.filter(o=>o.type==='Work Order');
-  return [['Sales orders',sos.length],['Sales orders accepted',sos.filter(o=>o.status==='Accepted').length],
+  return [['Sales orders',sos.length],['Sales orders accepted',sos.filter(o=>o.status==='Accepted'&&acceptanceValid(o)).length],
           ['Work orders',wos.length],['Work orders open',wos.filter(o=>o.status!=='Done').length],
           ['Delivery terms',p.delivTerms||'not set on the customer'],
           ['Days allowed for delivery',p.delivDays?(p.delivDays+' days from the PO date'):'the delivery date on his PO lines'],
@@ -13370,14 +13396,14 @@ function salesOrdersBox(){
   const cols=[{k:'num',label:'No',html:o=>`<b>${esc(o.num)}</b><div class="subdate">${esc(fmtD(o.date))}</div>`},
     {k:'party',label:'Customer',get:salesPartyOf},
     {k:'stage',label:'Stage',get:pipelineStage},
-    {k:'status',label:'Status'}];
+    {k:'status',label:'Status',get:salesStatus}];
   const sel=ui.sel.orders,cur=ui.draft.orders;
   /* A work order opened on the production tab must not follow him here. */
   const curSale=(cur&&cur.type==='Sales Order')?cur:null;
   const left=`<section class="panel"><div class="phead">Sales Orders</div><div class="pbody tight">
     <div class="kpis" style="margin-bottom:8px">
       <div class="kpi"><b>${all.length}</b><span>Sales orders</span></div>
-      <div class="kpi"><b>${all.filter(o=>o.status==='Accepted').length}</b><span>Accepted</span></div>
+      <div class="kpi"><b>${all.filter(o=>o.status==='Accepted'&&acceptanceValid(o)).length}</b><span>Accepted</span></div>
       <div class="kpi"><b>${all.filter(o=>o.status!=='Accepted'&&o.status!=='Declined').length}</b><span>Still open</span></div></div>
     ${table('sales',cols,rows)}
     <div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Sales Order">+ Sales Order</button>
@@ -16849,12 +16875,13 @@ function onClick(e){
   else if(a==='order-email'){const o=ui.draft.orders;const p=o.customer?byId(DB.customers,o.customer):byId(DB.suppliers,o.supplier);
     const to=p&&p.email?p.email:'';location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(o.type+' '+o.num+' from '+DB.settings.company)}
   else if(a==='wo-pull-route'){const o=ui.draft.orders;if(!o)return;
-    const pr=o.yarn?productRec(o.yarn,false):null;
+    const pr=orderTechnical(o);
     const rt=(pr&&pr.routing)||[];
-    if(!rt.length){toast('The yarn carries no route yet. Set it on the yarn in Products first');return}
+    if(!rt.length){toast('Set the route in Products > PPAP > Process flow diagram first');return}
+    if(registeredWork(o)){const button=document.querySelector('[data-act=wo-schedule]');if(button)button.click();return}
     if((o.steps||[]).length){toast('This work order already has steps. Delete them first if you mean to replace them');return}
     o.steps=rt.map(function(r){const wc=byId(DB.workCenters,r.wc);return {name:wc?wc.name:(r.name||''),wc:r.wc,hours:num(r.hours)||1,done:false}});
-    markDirty();render();toast(rt.length+' steps copied from the yarn\u2019s route — press Save to keep them');return}
+    markDirty();render();toast(rt.length+' steps copied from the product route — press Save to keep them');return}
   else if(a==='wo-step-add'){const o=ui.draft.orders;if(!o.id||ui.sel.orders==='new'){toast('Save the work order first');return}
     const wc=$('#stwc')?$('#stwc').value:'';if(!wc){toast('Choose a work center');return}
     const w=byId(DB.workCenters,wc);let h=num($('#sthrs')?$('#sthrs').value:0);if(h<=0)h=1;
@@ -16876,8 +16903,23 @@ function onClick(e){
       const r=(o.setups||{})[i]||{};
       if(i>=0&&!(String(r.by||'').trim()&&String(r.at||'').trim()&&String(r.firstBy||'').trim()&&String(r.firstAt||'').trim())){
         popup('Not yet','8.5.1.3: this step cannot be marked done before its set-up is verified and its first-off approved. Fill Set up by, Set up on, First off approved by and Approved on for step '+(i+1)+', save the set-up records, then mark the step done.');return}}
-    if(a==='wo-schedule'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish}
-    else if(a==='wo-release')o.status='Released';
+    if(a==='wo-schedule'&&registeredWork(o)){
+      if((o.steps||[]).some(s=>s.done)||['In progress','Done'].includes(o.status)){toast('This recorded schedule cannot be replaced after production begins');return}
+      const kg=Number(($('#wo-planned-kg')||{}).value);
+      if(!(kg>0&&Number.isFinite(kg))){toast('Enter the planned net batch weight in kg before scheduling');return}
+      const p=orderTechnical(o);
+      if(!p||!(p.routing||[]).length){toast('Give the registered product a route in Products > PPAP > Process flow diagram first');return}
+      const src=o.fromSales?byId(DB.orders,o.fromSales):null;
+      if(src&&!acceptanceValid(src)){toast('Record acceptance on '+src.num+' before scheduling this work order');return}
+      if(!needUser())return;
+      o.plannedKg=kg;
+      if(!(o.steps||[]).length&&o.status==='Released'&&!o.releaseRecordedBy)o.status='Planned';
+    }
+    if(registeredWork(o)&&['wo-release','wo-start','wo-stepdone'].includes(a)&&(!(num(o.plannedKg)>0)||!(o.steps||[]).length)){toast('Schedule this product from its route and planned batch weight first');return}
+    if(a==='wo-start'&&registeredWork(o)&&o.status!=='Released'){toast('Release the work order before starting it');return}
+    if(a==='wo-stepdone'&&registeredWork(o)&&o.status!=='In progress'){toast('Start the work order before marking a step done');return}
+    if(a==='wo-schedule'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(registeredWork(o))docLogAdd({id:o.id,code:o.num},'Scheduled work order',qtyFmt(o.plannedKg)+' kg planned, '+o.steps.length+' steps from the product route') }
+    else if(a==='wo-release'){const who=needUser();if(!who)return;o.status='Released';o.releaseRecordedBy=who;docLogAdd({id:o.id,code:o.num},'Released work order','Production authorised');}
     else if(a==='wo-start')o.status='In progress';
     else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}st.done=true;if((o.steps||[]).every(s=>s.done))o.status='Done'}
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
@@ -16901,6 +16943,7 @@ function onClick(e){
     if(String(stored.status||'')==='Delivered'||doneDeliveries.length){
       popup('Already delivered',stored.num+' has already left the plant on '+(doneDeliveries.map(x=>x.num).join(', ')||'a delivery note')+'. That note is the record of what went out, so it is not written a second time. A further dispatch of the same order needs its own sales order.');
       return}
+    if(!acceptanceValid(stored)){toast('Record the sales order acceptance before delivery');return}
     const lines=(stored.lines||[]).map(l=>Object.assign({},l));
     if(!lines.length){toast('The order has no lines to deliver');return}
     /* Each delivered quantity is taken out of a named batch, oldest first, so
@@ -16908,7 +16951,7 @@ function onClick(e){
     const outLines=[];
     lines.forEach(l=>{
       let need=num(l.qty);
-      batchesOf(l.item).filter(b=>b.remaining>0.0001).forEach(b=>{
+      batchesOf(l.item).filter(b=>b.remaining>0.0001&&(!l.product||b.wo.customer===stored.customer&&(b.wo.lines||[]).some(wl=>wl.product===l.product))).forEach(b=>{
         if(need<=0.0001)return;
         const take=Math.min(need,b.remaining);
         outLines.push(Object.assign({},l,{qty:take,wo:b.wo.id,batch:b.wo.num}));
@@ -16954,16 +16997,19 @@ function onClick(e){
     toast('Delivery '+dv.num+' recorded; finished goods taken out of stock')}
   else if(a==='wo-inspect'){const o=ui.draft.orders;
     if(!o.id){toast('Save the work order first');return}
-    const yci=woYarnColour(o);const pri=yci.y?productRec(yci.y,false):null;const sp=(pri&&pri.specRows)||[];
-    if(!sp.length){toast('This yarn has no specification to inspect against. Add them in Products, on the yarn.');return}
+    const who=needUser();if(!who)return;
+    const pri=orderTechnical(o);const sp=(pri&&pri.specRows)||[];
+    if(!sp.length){toast('Add the customer specification to the product in Products > PPAP > Design records first');return}
     const rows=sp.map((r,i)=>{const el=document.querySelector('[data-insmeas="'+i+'"]');const m=el?el.value.trim():'';
       return {property:r.property||'',required:r.value||'',unit:r.unit||'',notes:r.notes||'',sc:r.sc||'',measured:m,result:specResult(r.value,r.notes,m)}});
     const bad=rows.filter(r=>r.result==='fail').length;
-    o.inspection={date:ymd(new Date()),by:'',rows};
+    if(o.inspection){o.inspectionHistory=o.inspectionHistory||[];o.inspectionHistory.push(o.inspection)}
+    o.inspection={date:ymd(new Date()),by:who,rows};
+    docLogAdd({id:o.id,code:o.num},'Recorded inspection',bad?String(bad)+' outside specification':rows.every(r=>r.result==='pass')?'All passed':'Not all results verified');
     const k=DB.orders.findIndex(x=>x.id===o.id);if(k>=0)DB.orders[k]=o;
     ui.draft.orders=JSON.parse(JSON.stringify(o));
     save();render();
-    toast(bad?('Inspection saved: '+bad+' value'+(bad===1?'':'s')+' outside the specification'):'Inspection saved: everything inside the specification')}
+    toast(bad?('Inspection saved: '+bad+' value'+(bad===1?'':'s')+' outside the specification'):rows.every(r=>r.result==='pass')?'Inspection saved: everything inside the specification':'Inspection saved, but not all rows have a verified pass')}
   else if(a==='make-pos'){const {demand}=planningData();const rows=Object.keys(demand).map(id=>{const it=byId(DB.items,id);let bal=num(it?it.open:0),short=0;
       Object.values(demand[id]).forEach(q=>{bal-=num(q);if(bal<0)short+=-bal});
       return {it,need:Math.max(0,Math.ceil(short/10)*10)}}).filter(r=>r.need>0&&r.it);
@@ -17411,7 +17457,7 @@ function onClick(e){
       if(o.type==='Sales Order'&&!o.due)o.due=o.date||'';
       if(o.type==='Work Order'){o.shade=orderShade(o);if(!o.received)o.received=o.date||today()} 
       const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
-      if(o.type==='Work Order'){const src=o.fromSales?byId(DB.orders,o.fromSales):null;if(src&&src.customer)o.customer=src.customer;const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(o.status==='Done')(o.steps||[]).forEach(st=>st.done=true)}
+      if(o.type==='Work Order'){const src=o.fromSales?byId(DB.orders,o.fromSales):null;if(src&&src.customer)o.customer=src.customer;if(!registeredWork(o)){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(o.status==='Done')(o.steps||[]).forEach(st=>st.done=true)}}
       if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
       if(o.type==='Sales Order'){const mv=syncFromSales(o);save();ui.draft.orders=JSON.parse(JSON.stringify(o));clearDirty();render();toast(mv?('Saved, and carried into '+mv+' work order'+(mv===1?'':'s')):'Saved');return}
       ui.draft.orders=JSON.parse(JSON.stringify(o));save();clearDirty();render();toast('Saved');
@@ -17429,7 +17475,20 @@ function onClick(e){
       +(kids.length?' The '+kids.length+' work order'+(kids.length===1?'':'s')+' made from it stay on the floor ('+kids.join(', ')+').':''),
       'Delete '+o.num,()=>{DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render();undoBar(o.num+' deleted',snap)},
       {cancel:'Keep '+o.num})}
+  else if(a==='so-accept'){
+    const o=ui.draft.orders,who=needUser();if(!who)return;
+    if(!o||o.type!=='Sales Order'||!o.id||o.status==='Delivered')return;
+    if(!o.customer||!(o.lines||[]).length||!o.date||!o.due){toast('Save the customer, lines and dates before you accept this order');return}
+    const c=String((document.querySelector('[data-f=acceptanceCriteria]')||{}).value||'').trim();if(!c){toast('Enter the order acceptance criteria before accepting');return}
+    const recorded=byId(DB.orders,o.id);
+    if(!recorded||acceptanceKey(o)!==acceptanceKey(recorded)){toast('Save the order changes first, then record acceptance');return}
+    o.acceptanceCriteria=c;o.acceptedCriteria=c;o.acceptedBy=who;o.acceptedOn=today();o.acceptanceKey=acceptanceKey(o);o.status='Accepted';
+    docLogAdd({id:o.id,code:o.num},'Accepted sales order',c);persistOrder(o);toast(o.num+' accepted by '+who);
+  }
   else if(a==='to-wo'){const q=ui.draft.orders;
+    if(!q||!q.id||q.type!=='Sales Order'||q.status!=='Accepted'||!acceptanceValid(q)||!acceptanceValid(byId(DB.orders,q.id))){toast('Accept the saved sales order with the order criteria and a named user before making a work order');return}
+    const unresolved=(q.lines||[]).find(l=>l.product&&!exactOrderProduct(q,l));
+    if(unresolved){toast('Check registered product '+(unresolved.poCode||unresolved.yarn)+' for this customer before making a work order');return}
     /* One work order per sales line: each line is its own job on the floor, so
        each one gets its own number, its own schedule and its own due date. A
        line that already has a work order is skipped, so pressing this again
@@ -17445,14 +17504,13 @@ function onClick(e){
       const prod=pairItem(l.yarn||q.yarn||'',l.shade||q.shade||'',true);
       if(prod&&!l.item)l.item=prod.id;
       const w=JSON.parse(JSON.stringify(q));
-      w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status='Released';w.payments=[];
+      w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status=l.product?'Planned':'Released';w.payments=[];
       w.lines=[JSON.parse(JSON.stringify(l))];w.lines[0].unit='';w.lines[0].wo='';
       w.fromSales=q.id;w.fromLine=idx+1;w.syncCount=num(q.editCount)||0;w.received=todayStr();
       w.shade=l.shade||q.shade||'';w.yarn=l.yarn||q.yarn||'';
       const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;
       DB.orders.push(w);l.wo=w.id;made.push(w.num);
     });
-    q.status='Accepted';
     DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;
     save();ui.sel.orders=q.id;ui.draft.orders=JSON.parse(JSON.stringify(q));render();
     toast(made.length?made.length+' work order'+(made.length===1?'':'s')+' made: '+made.join(', '):'Every line already has a work order')}
@@ -17625,6 +17683,7 @@ function onClick(e){
     if(!o)return;
     if(o.receivedQty)return toast('Already received into stock');
     if(o.status!=='Done')return toast('Finish the work order first');
+    if(registeredWork(o)){const insp=woInspState(o);if(!insp.ok){toast('Cannot receive '+o.num+': '+insp.why);return}}
     let n=0;
     (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(it){it.open=num(it.open)+num(l.qty);n+=num(l.qty)}});
     o.receivedQty=n;o.receivedOn=today();
@@ -17635,7 +17694,7 @@ function onClick(e){
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
     ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
     toast(short.length?('Received '+num(n)+' into stock, but this batch is not traceable: '+short.map(x=>x.item).join(', ')+' was never issued'):('Received '+num(n)+' into stock'))}
-  else if(a==='wo-complete'){const o=ui.draft.orders;(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
+  else if(a==='wo-complete'){const o=ui.draft.orders;if(registeredWork(o)&&(!(o.steps||[]).length||(o.steps||[]).some(s=>!s.done))){toast('Mark each production step done after its set-up and first-off approval');return}(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
   else if(a==='voc-new'){ui.sel.voc='new';
     ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',rating:'',desc:'',action:'',closed:'',by:''};render()}
   else if(a==='voc-save'){const v=ui.draft.voc;if(!v)return;
