@@ -4918,11 +4918,11 @@ function nextStepShort(o){
 function pipeStrip(){
   const st=pipeBuckets(),label={};
   const cards=PIPE_STAGES.map(k=>{const list=st[k]||[];
-    return `<div class="pstage${ui.pstage===k?' on':''}" data-pstage="${esc(k)}" title="${esc((label[k]||k)+' · '+list.length+' work orders · click to filter the work orders below')}">
+    return `<div class="pstage${ui.pstage===k?' on':''}" data-pstage="${esc(k)}" title="${esc((label[k]||k)+' · '+list.length+' work orders · press to open them on the Orders tab')}">
       <div class="pname">${esc(label[k]||k)}</div><div class="pnum">${list.length}</div></div>`}).join('');
   const note=ui.pstage
-    ?`<span class="note">Showing <b>${esc(ui.pstage)}</b> only <button class="btn sec" data-pstage-clear="1" style="margin-left:8px;padding:4px 10px">Show every stage</button></span>`
-    :`<span class="note">Click a stage to filter the work orders below</span>`;
+    ?`<span class="note">Showing <b>${esc(ui.pstage)}</b> only on the Orders tab <button class="btn sec" data-pstage-clear="1" style="margin-left:8px;padding:4px 10px">Show every stage</button></span>`
+    :`<span class="note">Press a stage to open the work orders at that stage on the Orders tab</span>`;
   return `<div class="pstrip">${cards}</div><div class="toolbar" style="background:transparent;border:0;padding:6px 0 0">${note}</div>`;
 }
 
@@ -15653,7 +15653,10 @@ function onClick(e){
   if(d.row&&/^docs\|/.test(d.row)){const rid=d.row.split('|')[1];const rec=docById(rid);if(rec){ui.docDraft=Object.assign({},rec,{__open:true,__img:''});ui.sel.docs=rid;ui.docOpen=null}render();return}
   if(d.row&&/^docreqs\|/.test(d.row))return;
   if(d.ptab){guardThen(()=>{ui.ptab=d.ptab;render()});return}
-  if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;render();return}
+  /* The stage strip sits on the Board now, so a press cannot filter a list that
+     is not on the screen: it opens the work orders on their own tab with the
+     stage already applied. */
+  if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;ui.ptab='Orders';render();return}
   if(d.act==='notice-hide'){loadNotice=null;render();return}
   if(d.act==='tab-print'){guardThen(()=>printTab());return}
   if(d.act==='rec-print'){guardThen(()=>printRecord());return}
