@@ -1098,6 +1098,44 @@ function productRec(name,create){
   return r||null;
 }
 /* Works on an item or on the yarn record itself: a yarn record has no type. */
+/* The technical record belongs to the product, not to the yarn. Two products can
+   share one yarn and still differ in their bill of materials, their route and
+   the specifications their customer asks for, so each product row carries its
+   own three. The yarn record is kept as the starting point it was copied from. */
+function productTech(p,create){
+  if(!p)return null;
+  if(create){p.bom=p.bom||[];p.routing=p.routing||[];p.specRows=p.specRows||[]}
+  return p;
+}
+function prodLabel(p){
+  if(!p)return '';
+  const c=byId(DB.customers,p.customer)||{};
+  const bits=[c.name||'no customer',(p.local||p.code||'no code'),(p.colour||'no colour')];
+  return bits.filter(Boolean).join(' \u00b7 ');
+}
+/* Whatever a yarn holds today lands on every product that uses that yarn, as its
+   own copy. Nothing is moved off the yarn and nothing is invented: a product that
+   already has its own keeps it, and two products on one yarn each get the values.
+   Safe to run again. */
+function migrateTechToProducts(){
+  DB.settings=DB.settings||{};
+  if(DB.settings.techToProductsRev>=1)return false;
+  const moved={};let n=0;
+  productReg().forEach(function(p){
+    const src=productRec(p.yarn,false);
+    if(!src)return;
+    let took=0;
+    if((src.bom||[]).length&&!(p.bom||[]).length){p.bom=src.bom.map(function(b){return Object.assign({},b)});took++}
+    if((src.routing||[]).length&&!(p.routing||[]).length){p.routing=src.routing.map(function(r){return Object.assign({},r)});took++}
+    if((src.specRows||[]).length&&!(p.specRows||[]).length){p.specRows=src.specRows.map(function(r){return Object.assign({},r)});took++}
+    if(took){n++;moved[p.id]={product:prodLabel(p),yarn:p.yarn,bom:(p.bom||[]).length,routing:(p.routing||[]).length,specs:(p.specRows||[]).length}}
+  });
+  DB.settings.techToProductsRev=1;
+  DB.settings.techToProductsAt=new Date().toISOString();
+  DB.settings.techToProductsMoved=moved;
+  DB.settings.techToProductsCount=n;
+  return n>0;
+}
 function productBom(x){
   if(!x)return [];
   if(!x.type)return x.bom||[];
@@ -1297,7 +1335,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;ensureCoreLists();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateVOC();migrateSalesDocs();return;
+      DB=d;ensureCoreLists();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -8278,13 +8316,13 @@ function yarnsBox(){
   /* The record below belongs to the product that is open, so its yarn is read
      from that product, not from whatever yarn was open before. */
   const recName=isNew?(ui.pnewYarn||''):((picked&&picked.yarn)||name);
-  const inf=recName?yarnInfo(recName,true):null;
-  const form=inf?`<div class="h2">Yarn record \u00b7 ${esc(yarnLabel(recName)||recName)}</div>
+  const prodTech=picked?productTech(picked,true):null;
+  const inf=prodTech||(recName?yarnInfo(recName,true):null);
+  const techLabel=prodTech?prodLabel(picked):(yarnLabel(recName)||recName||'');
+  const form=inf?`<div class="h2">${prodTech?'Technical record \u00b7 '+esc(techLabel):'Yarn record \u00b7 '+esc(techLabel)}</div>
     <div class="form">
-      <div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
-      <div class="fld"><label>Count or size</label>${gradeField(inf.grade,recName)}</div>
-      <div class="fld"><label>Category</label><input id="y-catview" value="${esc(yarnCategoryOf(name).cat)}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" placeholder="${yarnCategoryOf(recName).cat?'':'no category set for this count in the Warehouse yet'}" title="Written on the Yarns list, against the count${yarnCategoryOf(name).from==='record'?' \u00b7 this yarn\u2019s count is not on the list yet, so it still shows the category it held':''}"></div>
-      <div class="fld full"><label>Registered on</label><input value="${esc(isNew?'not registered: save the product first, then put it on a customer\u2019s product list':(yarnRegisteredOn(recName)||'no customer has this product on its list yet'))}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the product list of each customer, in Sales"></div>
+      ${prodTech?`<div class="fld full"><label>Count or size</label><input value="${esc((yarnInfo(recName,false)&&yarnInfo(recName,false).grade)||countFromName(recName)||'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the yarn and its warehouse item; it is not typed here"></div>`:`<div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
+      <div class="fld"><label>Count or size</label>${gradeField(inf.grade,recName)}</div>`}
       ${(inf.specSource&&inf.specSource.provisional)?`<div class="note" style="padding:7px 9px;border:1px solid #c9a227;border-radius:6px">Specifications copied from <b>${esc(inf.specSource.from)}</b> on ${esc(fmtD(inf.specSource.at))}. They are starting values for this customer until someone here checks them and presses Save on this record.<button class="btn sec" style="margin-left:8px" data-act="spec-confirm">I have checked them</button></div>`:''}
       <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px"><input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>`})()}</div>
@@ -8292,17 +8330,17 @@ function yarnsBox(){
     ${isNew?'':(()=>{
       const mats=DB.items.filter(x=>x.type!=='Finished product');
       const rt=inf.routing||[],tot=rt.reduce((a,r)=>a+num(r.hours),0);
-      return `<div class="h2" style="margin-top:14px">Bill of materials — ${esc(name)}</div>
+      return `<div class="h2" style="margin-top:14px">Bill of materials — ${esc(techLabel)}</div>
       <div class="note">What one kg of this yarn takes: the raw material, cones, boxes, anything that does not follow the colour. The dyes come with the colour, on its own recipe.</div>
       ${bomTableHtml(inf,'kg')}
       <div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>
-      <div class="h2" style="margin-top:16px">Routing — ${esc(name)}</div>
+      <div class="h2" style="margin-top:16px">Routing — ${esc(techLabel)}</div>
       <div class="note">Steps and hours per unit, in the order the work runs (per one kg). This is what the work order steps are generated from.</div>
       <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
       <div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours per unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${rt.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}">${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===rt.length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
       <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`})()}
     <div class="form" style="margin-top:14px"><div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div></div>
-    <div class="btns"><button class="btn sec" data-act="yarn-save">Save the yarn record</button>${isNew?'':'<button class="btn del" data-act="yarn-del">Delete the yarn record</button>'}</div>`
+    <div class="btns"><button class="btn sec" data-act="yarn-save">${prodTech?'Save the product record':'Save the yarn record'}</button>${(isNew||prodTech)?'':'<button class="btn del" data-act="yarn-del">Delete the yarn record</button>'}</div>`
     :'<div class="note">Press + New Product to add the first one.</div>';
   const custOpts=(DB.customers||[]).map(function(c){return [c.id,c.name]});
   const yarnOpts=yarnPickOptions().map(function(o){return [o.v,o.l]});
@@ -13836,7 +13874,7 @@ function prepareBackup(j){
   DB=cand;
   try{
     if(!DB.deliveries)DB.deliveries=[];
-    migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();
+    migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();
     out=DB;
   }catch(e){err=((e&&e.message)||'unknown error')}
   DB=prev;
@@ -15252,7 +15290,15 @@ function CR(){
   if(r){ui.draft.colour=JSON.parse(JSON.stringify(r));return ui.draft.colour}
   return null;
 }
-function PR(){const list=DB.productTypes||[];if(ui.ynew)return null;const name=list[ui.ysel];return name?productRec(name,true):null}
+function PR(){
+  /* With a product open, a BOM line, a route step or a specification is written
+     against that product. With no product open the yarn record is still edited,
+     which is where a new yarn starts from. */
+  if(ui.tab==='Products'&&ui.sel&&ui.sel.preg){
+    const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
+    if(p)return productTech(p,true);
+  }
+  const list=DB.productTypes||[];if(ui.ynew)return null;const name=list[ui.ysel];return name?productRec(name,true):null}
 function persistOrder(o){const k=DB.orders.findIndex(x=>x.id===o.id);if(k>=0)DB.orders[k]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render()}
 const D=()=>ui.draft.stock;
 /* The record the visible form edits: the stock/product draft, the quality
@@ -16547,6 +16593,10 @@ function onClick(e){
     },{cancel:'Keep it'})}
   else if(a==='yarn-new'){ui.ynew=true;ui.ysel=undefined;render()}
   else if(a==='yarn-save'){
+    if(ui.tab==='Products'&&ui.sel&&ui.sel.preg){
+      const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
+      if(p){productTech(p,true);p.notes=(($('#y-notes')||{}).value||'');save();render();toast('Saved the technical record for '+prodLabel(p));return}
+    }
     const isNew=!!ui.ynew;
     const old=isNew?'':((DB.productTypes||[])[ui.ysel]||'');
     const name=(($('#y-name')||{}).value||'').trim();
