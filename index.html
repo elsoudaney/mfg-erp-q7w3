@@ -8292,11 +8292,11 @@ function poFields(o,sup,p){
         <option value="">— choose supplier —</option>
         ${DB.suppliers.map(x=>`<option value="${esc(x.id)}"${x.id===o.supplier?' selected':''}>${esc(x.name)}</option>`).join('')}
       </select>${supAddBtn()}</div>
-      <div class="fldnote">Who this order goes to. Their payment terms, currency and lead time are read from their record; add or change them in Purchasing › Suppliers data.</div></div>
+      <div class="fldnote">Who this order goes to. Their payment terms and lead time are read from their record; add or change them in Purchasing › Suppliers data.</div></div>
     ${fld('Order No.','num',o.num,{note:'Raised by the app. The same number is never given twice.'})}
     ${fld('Date','date',o.date,{type:'date',note:'Today unless the order was placed on another day.'})}
     ${fld('Expected date','',r.due?fmtD(r.due):'',{ro:1,note:r.lead>0?('Worked out from this supplier\'s lead time of '+r.lead+' working day'+(r.lead===1?'':'s')+'. Nothing to type.'):'This supplier has no lead time yet, so the date cannot be worked out. Fill it in Purchasing › Suppliers data and it appears here.'})}
-    ${fld('Payment terms','terms',r.terms,{opts:(DB.payTerms||[]).slice(),blank:1,note:(DB.payTerms||[]).length?'From the supplier\'s record. A term carrying a number of days sets the payment days below.':'No payment terms are registered yet. Add them in Admin › Lists and they appear here.'})}
+    ${fld('Payment terms','terms',r.terms,{opts:(DB.payTerms||[]).slice(),blank:1,note:(DB.payTerms||[]).length?'From the supplier\'s record. A term carrying a number of days sets the payment days below.':(r.terms?'This term is on the supplier\'s own record. The list in Admin › Lists is empty, so add it there to pick it next time.':'No payment terms are registered yet. Add them in Admin › Lists and they appear here.')})}
     ${fld('Payment days','',r.days?String(r.days):'',{ro:1,note:'Read from the payment terms. Nothing to type.'})}
     ${fld('Buyer','',r.buyer,{ro:1,note:r.buyer?'The current user, from Admin.':'No current user is set. Name yourself on Admin and the buyer appears here.'})}
     ${fld('Delivery place','deliveryPlace',o.deliveryPlace||poPlaces(o,sup)[0]||'',{opts:poPlaces(o,sup),blank:1,note:'Where the material is wanted. Your own address is on Admin › Company settings; the supplier\'s on their record.'})}
@@ -15330,7 +15330,7 @@ function viewAdmin(){
   const s=DB.settings;
   const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="flex:1">STARTS AT</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input style="flex:1" type="time" data-wcst="${i}" value="${esc(w.start||'08:00')}" title="The hour this work centre opens"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
   /* The company block also holds the four values an order reads instead of
-     asking for them: the currency, the tax name and rate, and the payment days
+     asking for them: the payment days
      a supplier's terms fall back on. */
   const sfCo=[['Company Name','company'],['Header text','headerText'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],
     ['Payment days','paidDays','number']];
