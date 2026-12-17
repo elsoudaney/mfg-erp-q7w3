@@ -2172,7 +2172,14 @@ const TAB_LABEL={TopMgmt:'Top Management',Customers:'Sales',Suppliers:'Purchasin
    so no bookmark dead-ends. Stock is Warehouse now, QMS and Audit are Quality,
    Reports is Top Management. */
 const ROUTE_ALIAS={Stock:'Warehouse',QMS:'Quality',Audit:'Quality',Reports:'TopMgmt'};
-const ui={tab:'Products',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,ptab:null,pnext:0};
+const ui={tab:'Products',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,ptab:null,pnext:0,keep:{}};
+/* A form that redraws itself - the product form redraws when a pick changes -
+   loses anything typed into a box that is not held anywhere else. A box marked
+   data-keep holds its value here from the moment it is typed, and every redraw
+   puts it back. One place, so a new box only has to say data-keep="itsName". */
+const keepVal=(id,fb)=>{const v=(ui.keep||{})[id];return (v===undefined||v===null||v==='')?(fb===undefined||fb===null?'':fb):v};
+const keepSet=(id,v)=>{ui.keep=ui.keep||{};ui.keep[id]=v};
+const keepClear=ids=>{ui.keep=ui.keep||{};(ids||[]).forEach(k=>{delete ui.keep[k]})};
 /* One search box can drive more than one table: the box is drawn once and each
    table reads the same query, so splitting a list in two keeps one search. */
 function tableBar(id,cols){
@@ -8808,7 +8815,7 @@ function yarnsBox(){
       return `<div class="h2" style="margin-top:14px">Bill of materials</div>
       <div class="note">What one kg of this yarn takes: the raw material, cones, boxes, anything that does not follow the colour. The dyes come with the colour, on its own recipe.</div>
       ${bomTableHtml(inf,'kg')}
-      <div class="mini"><select id="bomadd">${mats.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>
+      <div class="mini"><select id="bomadd" data-keep="bomadd">${mats.map(m=>`<option value="${esc(m.id)}"${keepVal('bomadd')===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>
       <div class="h2" style="margin-top:16px">Routing</div>
       <div class="note">Steps and hours per unit, in the order the work runs (per one kg). This is what the work order steps are generated from.</div>
       <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
@@ -8834,19 +8841,19 @@ function yarnsBox(){
   const fiveNew=`<div class="h2">New product</div>
     <div class="form">
       <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],ui.pnewCust||'')}).join('')}</select></div>
-      <div class="fld"><label>Customer Code *</label><input id="pre-code" value="" placeholder="his code for this product"></div>
+      <div class="fld"><label>Customer Code *</label><input id="pre-code" data-keep="pre-code" value="${esc(keepVal('pre-code'))}" placeholder="his code for this product"></div>
       <div class="fld"><label>Yarn *</label><select id="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],ui.pnewYarn||'')}).join('')}</select></div>
-      <div class="fld"><label>Colour</label><select id="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),'')}).join('')}</select></div>
-      <div class="fld"><label>Our local code</label><input id="pre-local" value=""></div>
+      <div class="fld"><label>Colour</label><select id="pre-colour" data-keep="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),keepVal('pre-colour'))}).join('')}</select></div>
+      <div class="fld"><label>Our local code</label><input id="pre-local" data-keep="pre-local" value="${esc(keepVal('pre-local'))}"></div>
     </div>
     <div class="btns"><button class="btn" data-act="prod-save">Save the product</button><button class="btn sec" data-act="prod-cancel">Close</button></div>`;
   const fiveEdit=(!isNew&&picked)?`<div class="h2">Product</div>
     <div class="form">
       <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],picked.customer)}).join('')}</select></div>
-      <div class="fld"><label>Customer Code *</label><input id="pre-code" value="${esc(picked.code)}" placeholder="his code for this product"></div>
+      <div class="fld"><label>Customer Code *</label><input id="pre-code" data-keep="pre-code" value="${esc(keepVal('pre-code',picked.code))}" placeholder="his code for this product"></div>
       <div class="fld"><label>Yarn *</label><select id="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],picked.yarn)}).join('')}</select></div>
-      <div class="fld"><label>Colour</label><select id="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),picked.colour)}).join('')}</select></div>
-      <div class="fld"><label>Our local code</label><input id="pre-local" value="${esc(picked.local)}"></div>
+      <div class="fld"><label>Colour</label><select id="pre-colour" data-keep="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),keepVal('pre-colour',picked.colour))}).join('')}</select></div>
+      <div class="fld"><label>Our local code</label><input id="pre-local" data-keep="pre-local" value="${esc(keepVal('pre-local',picked.local))}"></div>
     </div>
     <div class="btns"><button class="btn" data-act="prod-save">Save</button><button class="btn del" data-act="prod-del">Delete</button></div>`:'';
   /* The product opens in four tabs. The one long page is split where its own
@@ -17031,7 +17038,7 @@ function onClick(e){
     }
     return}
   else if(a==='prod-new'){ui.pnew=true;ui.pdupOk=false;ui.ysel=undefined;ui.sel.preg=null;ui.pnewCust='';ui.pnewYarn='';ui.pcolours=[{colour:'',code:'',local:''}];render()}
-  else if(a==='prod-save'){
+  else if(a==='prod-save'){keepClear(['pre-code','pre-local','pre-colour']);
     const isNew=!!ui.pnew;
     const curRec=isNew?null:(productReg().filter(function(p){return p.id===ui.sel.preg})[0]||null);
     const g=function(id){const e=$('#'+id);return e?String(e.value||'').trim():''};
@@ -17284,7 +17291,7 @@ function onClick(e){
       'The stock item is removed for good'+(oh>0?', and '+uqStock(oh,it)+' still on hand goes with it':'')+'.',
       'Delete '+it.name,()=>{DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();undoBar(it.name+' deleted',snap)},
       {cancel:'Keep it'})}
-  else if(a==='bom-add'){const c=byId(DB.items,$('#bomadd').value);if(!c)return;const it=PR();if(!it)return;it.bom=it.bom||[];it.bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});save();render()}
+  else if(a==='bom-add'){const pick=keepVal('bomadd',($('#bomadd')||{}).value);const c=byId(DB.items,pick);if(!c)return;const it=PR();if(!it)return;it.bom=it.bom||[];it.bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});save();render()}
   else if(a==='rt-add'){const it=PR();if(!it)return;it.routing=it.routing||[];it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});save();render()}
   else if(a==='rt-newstage'){const n=prompt('Name of the new stage');if(!n||!n.trim())return;
     const w={id:uid('w'),name:n.trim(),hours:8,start:'08:00',color:'#8a94a3'};DB.workCenters.push(w);
@@ -18126,8 +18133,13 @@ document.addEventListener('keydown',e=>{
    happens for the record forms as well, whatever module the record lives in, so
    a name typed on a new item is still there when Save is pressed. Writing the
    same value twice to the same draft is harmless. */
+document.addEventListener('input',function(e){
+  const t=e.target;
+  if(t&&t.dataset&&t.dataset.keep)keepSet(t.dataset.keep,t.value);
+});
 document.addEventListener('change',function(e){
   const t=e.target;
+  if(t&&t.dataset&&t.dataset.keep)keepSet(t.dataset.keep,t.value);
   if(!t||!t.dataset||t.dataset.f===undefined)return;
   if(String(t.dataset.f).startsWith('s:'))return;
   let o=null;
