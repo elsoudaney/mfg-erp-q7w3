@@ -950,7 +950,14 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
  table.paramtbl td span{text-transform:none}
  table.paramtbl td:empty{display:none}
  table.paramtbl input{width:100%!important;max-width:100%!important;box-sizing:border-box}
-}</style>
+}
+#printdoc .dye2b table.plines{table-layout:fixed;width:100%}
+#printdoc .dye2b table.plines th,#printdoc .dye2b table.plines td{white-space:normal!important;overflow-wrap:anywhere;word-break:normal;hyphens:none;font-size:7.6px;padding:2px 3px}
+#printdoc .dye2b table.plines th:nth-child(1){width:19%}#printdoc .dye2b table.plines th:nth-child(2){width:15%}
+#printdoc .dye2b table.plines th:nth-child(3){width:10%}#printdoc .dye2b table.plines th:nth-child(4){width:26%}
+#printdoc .dye2b table.plines th:nth-child(5){width:12%}#printdoc .dye2b table.plines th:nth-child(6){width:10%}
+#printdoc .dye2b table.plines th:nth-child(7){width:18%}
+</style>
 <div id="printdoc"></div>
 <div id="undobar"></div>
 <div id="toast"></div>
@@ -5842,8 +5849,8 @@ function printOrderReport(so,skip){
       dyeRows.push([it.name+(r?(' \u00b7 lot '+r.num):' \u00b7 not linked to a lot'),(r?supplierName(r.supplier):'')+(r&&r.invoiceNo?(' \u00b7 invoice '+r.invoiceNo):''),qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit)+' \u00b7 issue '+x.num,readings,st+(c&&c.concession?(' \u2014 concession by '+c.concession.by+': '+c.concession.reason):''),(c&&c.by?actorCell(c.by,'Items'):'not recorded')+(c?(' \u00b7 '+fmtD(c.at)):''),spec.length?(spec.map(function(s){return s.ref}).filter(Boolean).join('; ')||'no reference written'):'no specification recorded']);
     });
   });
-  parts.push(sec('2b. Dyes and chemicals: the lot each came from, what it measured, who accepted it',dyeRows.length
-    ?tbl(['Dye or chemical and the lot it came from','Supplier and invoice','Issued','What it measured against its limits','Verdict','Checked by and date','Reference the limits come from'],dyeRows)
+  parts.push(sec('2b. Dyes and chemicals: the lot each came from, what it measured, who accepted it',dyeRows.length?'<div class="dye2b">'+
+    +tbl(['Dye or chemical and the lot it came from','Supplier and invoice','Issued','What it measured against its limits','Verdict','Checked by and date','Reference the limits come from'],dyeRows)+'</div>'
     :empty('No dye or chemical issued','no dye or chemical from the colour recipe has been issued to the work orders of this order.')));
 
   /* 3. work order to route, planned hours against actual */
