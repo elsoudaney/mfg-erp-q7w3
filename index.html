@@ -957,6 +957,20 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 #printdoc .dye2b table.plines th:nth-child(3){width:10%}#printdoc .dye2b table.plines th:nth-child(4){width:26%}
 #printdoc .dye2b table.plines th:nth-child(5){width:12%}#printdoc .dye2b table.plines th:nth-child(6){width:10%}
 #printdoc .dye2b table.plines th:nth-child(7){width:18%}
+@media screen and (max-width:560px){
+ table.rectbl{table-layout:auto;display:block;width:100%;min-width:0!important;max-width:100%}
+ table.rectbl thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ table.rectbl tbody{display:block}
+ table.rectbl tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;padding:8px 9px;border-bottom:1px solid #ccd7e3}
+ table.rectbl td{display:block;min-width:0!important;max-width:100%!important;width:auto!important;white-space:normal!important;text-align:left!important;border:0;padding:0;overflow-wrap:anywhere}
+ table.rectbl td:before{content:attr(data-cap);display:block;color:#214767;font-size:9px;font-weight:700;margin-bottom:1px;letter-spacing:0;text-transform:uppercase}
+ table.rectbl td:empty{display:none}
+ table.rectbl td:first-child{grid-column:1/-1;font-weight:700}
+ table.rectbl td:first-child:before{content:''}
+ table.rectbl td input,table.rectbl td select{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box}
+ table.paramtbl.arrtbl tr{grid-template-columns:minmax(0,1fr)}
+ table.paramtbl.arrtbl td input{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box}
+}
 </style>
 <div id="printdoc"></div>
 <div id="undobar"></div>
@@ -5490,7 +5504,7 @@ function arrivalBox(it){
   }).join(''):'<tr><td colspan="6" style="text-align:center;padding:12px">No specification yet. A lot of this material cannot be checked until one is written, and it cannot be issued either.</td></tr>';
   return '<div class="h2" style="margin-top:16px">What this material must meet when it arrives ('+rows.length+')</div>'
     +'<div class="note">The properties the supplier guarantees, the limits this plant accepts them between, and the reference each limit comes from: the supplier\u2019s certificate, the standard, or the trial sheet. Nothing here is assumed. A property with no numeric limit gets no pass or fail, and a material with no specification at all cannot be checked, so its lots cannot be issued.</div>'
-    +'<div class="scroll"><table class="paramtbl"><thead><tr><th>Property</th><th>Unit</th><th>Low</th><th>High</th><th>Reference</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    +'<div class="scroll"><table class="paramtbl arrtbl"><thead><tr><th>Property</th><th>Unit</th><th>Low</th><th>High</th><th>Reference</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
     +'<div class="mini" style="margin-top:6px"><input id="arrprop" placeholder="Property" style="min-width:150px"><input id="arrunit" placeholder="Unit" style="max-width:80px">'
     +'<input id="arrlo" placeholder="Low" style="max-width:70px"><input id="arrhi" placeholder="High" style="max-width:70px"><input id="arrref" placeholder="Reference" style="min-width:170px">'
     +'<button class="btn" data-act="arr-add">Add a property</button></div>'
@@ -10389,12 +10403,12 @@ function colourRecipeHtml(it){
     const q=num(l.qty)*per,conv=c?convQty(q,cu,c.unit,c):null;
     const sp=c?byId(DB.suppliers||[],c.supplier):null;
     const supCell=sp?(esc(sp.name)+(supApproved(sp)?' <span class="tag t-OK">approved</span>':' <span class="tag t-SHORT">'+esc(String(sp.appr||'not approved').toLowerCase())+'</span>')):'<span class="tag t-SHORT">no supplier</span>';
-    return `<tr><td class="nmcell"><select data-crlid="${i}" style="width:100%">${dyes.map(x=>`<option value="${x.id}"${x.id===l.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
+    return `<tr><td class="nmcell" data-cap="${one}"><select data-crlid="${i}" style="width:100%">${dyes.map(x=>`<option value="${x.id}"${x.id===l.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
       <td data-cap="Supplier">${supCell}</td>
-      <td class="num"><input style="width:80px" type="number" step="any" value="${l.qty}" data-crlq="${i}"></td>
-      <td><select data-crlu="${i}">${(function(){const list=['g','mg'];const cu=ucode(l.unit||'');if(cu&&list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(l.unit||'')?' selected':''}>${esc(u)}</option>`).join('')}</select></td>
-      <td class="num">${conv===null?(c?'set the pack size':''):esc(uq(conv,c.unit))}</td>
-      <td class="num">${esc(qtyFmt(q))}</td>
+      <td class="num" data-cap="Qty per 1 ${esc(r.unit||'kg')}"><input style="width:80px" type="number" step="any" value="${l.qty}" data-crlq="${i}"></td>
+      <td data-cap="Unit"><select data-crlu="${i}">${(function(){const list=['g','mg'];const cu=ucode(l.unit||'');if(cu&&list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(l.unit||'')?' selected':''}>${esc(u)}</option>`).join('')}</select></td>
+      <td class="num" data-cap="In stock">${conv===null?(c?'set the pack size':''):esc(uq(conv,c.unit))}</td>
+      <td class="num" data-cap="Per 1 ${esc(pu)}">${esc(qtyFmt(q))}</td>
       <td><button class="clr" data-crlinedel="${i}">✕</button></td></tr>`};
   /* Dyes and chemicals are two tables now: he adds a dye in the dye table and a
      chemical in the chemical table, each with its own add row. The lines are the
