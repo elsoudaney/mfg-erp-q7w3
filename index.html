@@ -1292,6 +1292,27 @@ function ppapAttRemove(pid,i){
     render();toast('File removed');
   },{cancel:'Keep it'});
 }
+/* The copy control is the last thing on the PPAP tab, under everything it
+   copies, so it is built on its own and placed after the specifications. */
+function ppapCopyBox(p){
+  if(!p)return '';
+  return '<div class="h2" style="margin-top:14px">Copy the package from another product</div>'
+
+    +'<div class="note">Brings another product\u2019s bill of materials, route and specifications onto this one, and every file attached to its PPAP elements. The products on the same yarn are offered first, because twenty colours of one yarn are usually made the same way.</div>'
+
+    +'<div class="mini" style="margin-top:6px"><select id="copy-from"><option value="">\u2014 choose a product \u2014</option>'+(()=>{
+      const others=productReg().filter(function(x){return x.id!==p.id});
+      const same=others.filter(function(x){return rkey(x.yarn)===rkey(p.yarn)});
+      const rest=others.filter(function(x){return rkey(x.yarn)!==rkey(p.yarn)});
+      const lab=function(x){const c=byId(DB.customers,x.customer);return esc((c?c.name:'')+' \u00b7 '+yarnLabel(x.yarn)+' \u00b7 '+colourLabel(x.colour))};
+      return same.map(function(x){return '<option value="'+esc(x.id)+'">'+lab(x)+' \u2014 same yarn</option>'}).join('')
+        +rest.map(function(x){return '<option value="'+esc(x.id)+'">'+lab(x)+'</option>'}).join('');
+    })()+'</select>'
+
+    +'<button class="btn sec" data-act="prod-copy-preview">Show what will be copied</button></div>'
+
+    +'<div id="copy-preview"></div>';
+}
 function productPpapBox(p){
   if(!p)return '';
   const st=productPpapState(p);
@@ -1335,18 +1356,7 @@ function productPpapBox(p){
     +'<div class="note">Every element of the package, read from what the app already holds for this product. A green Present means the record behind it exists for this product; Missing names what is not there. The '+ppapAttSlots()+' elements the app keeps no record for carry the document itself, attached here: a photo or a PDF, up to '+ppapAttLimit()+' a file. Every other element is made on the screen named beside it.</div>'
     +'<div class="scroll" style="margin-top:8px"><table class="regtab"><thead><tr><th style="min-width:260px">Element</th><th>State</th><th style="min-width:320px">Where it comes from, or what is missing</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     +'<div class="note" style="margin-top:8px">Attached files on this package: <b>'+attN+'</b> of '+ppapAttSlots()+' elements. A file is kept in this browser, not in the app file, and it does not travel in a backup. Limit: '+ppapAttLimit()+' a file, '+ppapAttTotalLimit()+' in total for the whole app; '+(attUsed?'this browser is holding '+ppapAttSizeText(attUsed)+' of attachments.':'nothing is attached yet.')+'</div>'
-    +'<div class="h2" style="margin-top:14px">Copy the package from another product</div>'
-    +'<div class="note">Brings another product\u2019s bill of materials, route and specifications onto this one, and every file attached to its PPAP elements. The products on the same yarn are offered first, because twenty colours of one yarn are usually made the same way.</div>'
-    +'<div class="mini" style="margin-top:6px"><select id="copy-from"><option value="">\u2014 choose a product \u2014</option>'+(()=>{
-      const others=productReg().filter(function(x){return x.id!==p.id});
-      const same=others.filter(function(x){return rkey(x.yarn)===rkey(p.yarn)});
-      const rest=others.filter(function(x){return rkey(x.yarn)!==rkey(p.yarn)});
-      const lab=function(x){const c=byId(DB.customers,x.customer);return esc((c?c.name:'')+' \u00b7 '+yarnLabel(x.yarn)+' \u00b7 '+colourLabel(x.colour))};
-      return same.map(function(x){return '<option value="'+esc(x.id)+'">'+lab(x)+' \u2014 same yarn</option>'}).join('')
-        +rest.map(function(x){return '<option value="'+esc(x.id)+'">'+lab(x)+'</option>'}).join('');
-    })()+'</select>'
-    +'<button class="btn sec" data-act="prod-copy-preview">Show what will be copied</button></div>'
-    +'<div id="copy-preview"></div>';
+    ;
 }
 /* The PPAP pictures and statuses taken before the package moved to the product
    are still held against a yarn. They are listed here so they are seen and not
@@ -8663,7 +8673,7 @@ function yarnsBox(){
   const newNote=function(what){return '<div class="pbody"><div class="note">Save the product first, then '+what+' goes in here.</div></div>'};
   const pdtBody=!(picked||isNew)?'':(pdt==='bom'?(isNew?newNote('its bill of materials'):`<div class="pbody">${secBom}</div>`)
     :(pdt==='flow'?(isNew?newNote('its process flow'):`<div class="pbody">${secFlow}</div>`)
-    :(pdt==='ppap'?(isNew?newNote('the PPAP package read from its records'):`<div class="pbody">${productPpapBox(picked)}${secSpecs}</div>`)
+    :(pdt==='ppap'?(isNew?newNote('the PPAP package read from its records'):`<div class="pbody">${productPpapBox(picked)}${secSpecs}${ppapCopyBox(picked)}</div>`)
     :(isNew?`<div class="pbody">${five}</div>`:`<div class="pbody">${five}</div><div class="pbody">${secData}</div>`))));
   const unreg=productsUnregistered();
   return techMoveNote()+(()=>{const held=oldPpapHeld();if(!held.length)return '';
