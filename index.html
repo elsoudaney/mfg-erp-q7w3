@@ -1618,16 +1618,17 @@ function paramBox(p){
       +'<td data-cap="Nominal"><input data-ps="'+esc(s.id)+'|nominal" value="'+esc(s.nominal||'')+'" style="max-width:70px"></td>'
       +'<td data-cap="Low"><input data-ps="'+esc(s.id)+'|lo" value="'+esc(s.lo||'')+'" style="max-width:70px"></td>'
       +'<td data-cap="High"><input data-ps="'+esc(s.id)+'|hi" value="'+esc(s.hi||'')+'" style="max-width:70px"></td>'
+      +'<td data-cap="Reference"><input data-ps="'+esc(s.id)+'|ref" value="'+esc(s.ref||'')+'" placeholder="where the limit comes from" style="min-width:150px"></td>'
       +'<td data-cap="Recorded"><select data-ps="'+esc(s.id)+'|when">'+whenOpts(s.when||'setup')+'</select>'+(s.suggestion?' <span class="tag t-MADE">suggestion</span>':'')+'</td>'
       +'<td><button class="clr" data-act="ps-del" data-id="'+esc(s.id)+'" title="Delete this parameter">\u2715</button></td></tr>'}).join('')
-    :'<tr><td colspan="9" style="text-align:center;padding:12px">No parameters yet: add them one at a time, or start from a suggested list below.</td></tr>';
+    :'<tr><td colspan="10" style="text-align:center;padding:12px">No parameters yet: add them one at a time, or start from a suggested list below.</td></tr>';
   return '<div class="h2" style="margin-top:16px">Process parameters per step ('+rows.length+')</div>'
     +'<div class="note">What the machine is set to, for this product on one step and one machine. Two products on the same machine carry two different sets of numbers. The name, the unit, the nominal and the tolerance are his: nothing here carries a value until he types one, and a parameter with no numeric limit gets no pass or fail. The two lists below are suggestions drawn from what the process controls, not his standards: every row can be edited or deleted.</div>'
-    +'<div><table class="paramtbl"><thead><tr><th>Step</th><th>Machine</th><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Low</th><th>High</th><th>Recorded</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    +'<div><table class="paramtbl"><thead><tr><th>Step</th><th>Machine</th><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Low</th><th>High</th><th>Reference</th><th>Recorded</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
     +'<div class="mini" style="margin-top:6px"><select id="psstep">'+(stepOpts||'<option value="">No route step yet</option>')+'</select>'
     +'<select id="psmach"><option value="">Any machine</option>'+(machOpts||'')+'</select>'
     +'<input id="psname" placeholder="Parameter" style="min-width:150px"><input id="psunit" placeholder="Unit" style="max-width:80px">'
-    +'<input id="psnom" placeholder="Nominal" style="max-width:70px"><input id="pslo" placeholder="Low" style="max-width:70px"><input id="pshi" placeholder="High" style="max-width:70px">'
+    +'<input id="psnom" placeholder="Nominal" style="max-width:70px"><input id="pslo" placeholder="Low" style="max-width:70px"><input id="pshi" placeholder="High" style="max-width:70px"><input id="psref" placeholder="Reference" style="min-width:150px">'
     +'<select id="pswhen">'+whenOpts('setup')+'</select><button class="btn" data-act="ps-add">Add</button></div>'
     +'<div class="btns" style="margin-top:6px"><button class="btn sec" data-act="ps-sugg" data-kind="spin">Add the suggested Spinning list</button>'
     +'<button class="btn sec" data-act="ps-sugg" data-kind="dye">Add the suggested Dyeing list</button>'
@@ -1656,16 +1657,16 @@ function paramsPrinted(o){
         const m=String(p.measured||'').trim(),rn=String(p.runMeasured||'').trim();
         const nl=!paramHasLimit(p.lo,p.hi);
         const res=function(v){return nl?'not assessed':paramResult(v,p.lo,p.hi)};
-        if(m===''&&rn===''){g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded',(nl?'not assessed':'not measured'),rec.by||'',rec.at||''],n:nl});return}
-        if(m!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,res(m),rec.by||'',rec.at||''],n:nl});
-        if(rn!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,res(rn),rec.runBy||rec.by||'',rec.runAt||rec.at||''],n:nl});
+        if(m===''&&rn===''){g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded',(nl?'not assessed':'not measured'),rec.by||'',rec.at||'',p.ref||''],n:nl});return}
+        if(m!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,res(m),rec.by||'',rec.at||'',p.ref||''],n:nl});
+        if(rn!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,res(rn),rec.runBy||rec.by||'',rec.runAt||rec.at||'',p.ref||''],n:nl});
       });
     });
   });
   const ovHtml=overs.length?('<div class="pnote"><b>Overrides.</b> '+overs.map(function(x){return esc(x[0])+': '+esc(x[1].by||'')+' on '+esc(fmtD(x[1].at||''))+' \u2014 '+esc(x[1].reason)}).join(' \u00b7 ')+'</div>'):'';
   if(!groups.length)return '<div class="psec">Machine set-up and process parameters</div><div class="pnote">No parameter is recorded for this order: none is set on its product, or none was entered at set-up.</div>'+ovHtml;
   return groups.map(function(g){
-    return '<div class="psec">Machine set-up and process parameters \u00b7 '+esc(g.key)+'</div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th class="num">Nominal</th><th>Limits</th><th>When</th><th class="num">Measured</th><th>Result</th><th>By</th><th>Date</th></tr></thead><tbody>'
+    return '<div class="psec">Machine set-up and process parameters \u00b7 '+esc(g.key)+'</div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th class="num">Nominal</th><th>Limits</th><th>When</th><th class="num">Measured</th><th>Result</th><th>By</th><th>Date</th><th>Reference</th></tr></thead><tbody>'
       +g.rows.map(function(r){return '<tr'+(r.n?' class="pnolim"':'')+'>'+r.c.map(function(c,k){return '<td'+(k===2||k===5?' class="num"':'')+'>'+esc(String(c==null?'':c))+'</td>'}).join('')+'</tr>'}).join('')
       +'</tbody></table>';
   }).join('')+ovHtml;
@@ -1682,14 +1683,14 @@ function woParamPanels(o){
     if(!specs.length&&!stored.length)return;
     const rows=specs.length?specs.map(function(sp){
       const p=stored.filter(function(x){return x.specId===sp.id})[0]||{};
-      return {id:sp.id,name:sp.name,unit:sp.unit,nominal:sp.nominal,lo:sp.lo,hi:sp.hi,when:sp.when,measured:p.measured||'',runMeasured:p.runMeasured||'',result:paramResult(p.measured||'',sp.lo,sp.hi),runResult:paramResult(p.runMeasured||'',sp.lo,sp.hi)};
+      return {id:sp.id,name:sp.name,unit:sp.unit,nominal:sp.nominal,lo:sp.lo,hi:sp.hi,ref:sp.ref||'',when:sp.when,measured:p.measured||'',runMeasured:p.runMeasured||'',result:paramResult(p.measured||'',sp.lo,sp.hi),runResult:paramResult(p.runMeasured||'',sp.lo,sp.hi)};
     }):stored.map(function(p){
       return Object.assign({},p,{result:paramResult(p.measured||'',p.lo,p.hi),runResult:paramResult(p.runMeasured||'',p.lo,p.hi)});
     });
     out+='<div class="h2" style="margin-top:12px">Step '+(i+1)+' \u00b7 '+esc(sname)+(rec.machine?' \u00b7 '+esc(rec.machine):' \u00b7 no machine yet')+' \u00b7 '+esc(prodLabel(prod)||'no product')+'</div>'
-      +'<div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Limits</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
+      +'<div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Limits</th><th>Reference</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
       +rows.map(function(r){
-        return '<tr class="'+(!paramHasLimit(r.lo,r.hi)?'pnolim':'')+'"><td data-cap="Parameter">'+esc(r.name||'')+'</td><td data-cap="Unit">'+esc(r.unit||'')+'</td><td data-cap="Nominal" class="num">'+esc(r.nominal||'\u2014')+'</td><td data-cap="Limits"><span style="text-transform:none;letter-spacing:0">'+esc(paramLimitText(r.lo,r.hi))+'</span></td><td data-cap="Recorded">'+esc(paramWhenText(r.when))+'</td>'
+        return '<tr class="'+(!paramHasLimit(r.lo,r.hi)?'pnolim':'')+'"><td data-cap="Parameter">'+esc(r.name||'')+'</td><td data-cap="Unit">'+esc(r.unit||'')+'</td><td data-cap="Nominal" class="num">'+esc(r.nominal||'\u2014')+'</td><td data-cap="Limits"><span style="text-transform:none;letter-spacing:0">'+esc(paramLimitText(r.lo,r.hi))+'</span></td><td data-cap="Reference">'+esc(r.ref||'')+'</td><td data-cap="Recorded">'+esc(paramWhenText(r.when))+'</td>'
           +(r.when==='run'?'<td></td><td></td>':'<td data-cap="At set-up"><input data-wp="'+i+'|'+esc(r.id)+'|setup" value="'+esc(r.measured||'')+'" style="max-width:90px"></td><td data-cap="Result at set-up">'+paramTag(paramHasLimit(r.lo,r.hi)?r.result:'UNASSESSED')+'</td>')
           +(r.when==='setup'?'<td></td><td></td>':'<td data-cap="During the run"><input data-wp="'+i+'|'+esc(r.id)+'|run" value="'+esc(r.runMeasured||'')+'" style="max-width:90px"></td><td data-cap="Result during the run">'+paramTag(paramHasLimit(r.lo,r.hi)?r.runResult:'UNASSESSED')+'</td>')
           +'</tr>'}).join('')
@@ -5422,6 +5423,102 @@ function finishedBody(it){
     `<div class="h2" style="margin-top:12px">Work orders that added stock</div>`+
     tbl(['Work order','Date','Qty added','Unit'],madeRows,madeTotal,'No work order has been received into stock for this product yet');
 }
+
+/* ---------------- what a material must meet when it arrives ----------------
+   A dye or a chemical is bought on a specification: the properties the supplier
+   guarantees, the limits this plant accepts them between, and the reference each
+   limit comes from. Nothing is assumed here. A material with no rows is not
+   "probably fine": it is unassessed, and a lot of it cannot be issued to a work
+   order until somebody has written the specification and measured the lot
+   against it. A property with no numeric limit gets no pass or fail. */
+function arrivalRows(it){return ((it&&it.arrival)||[]).filter(function(r){return r&&(String(r.property||'').trim()||String(r.lo||'').trim()||String(r.hi||'').trim())})}
+function arrivalLimited(it){return arrivalRows(it).filter(function(r){return String(r.lo||'').trim()!==''||String(r.hi||'').trim()!==''})}
+function arrivalText(r){
+  const a=String(r.lo==null?'':r.lo).trim(),b=String(r.hi==null?'':r.hi).trim();
+  if(a===''&&b==='')return 'no numeric limit';
+  if(a!==''&&b!=='')return a+' to '+b;
+  return a!==''?('at least '+a):('at most '+b);
+}
+function arrivalResult(r,v){return paramResult(v,r.lo,r.hi)}
+function lotCheckOf(r){return (r&&r.check)||null}
+/* The state of one lot against its material's specification. The verdict is
+   read from the stored numbers, never typed in. */
+function lotState(r,it){
+  const spec=arrivalRows(it);
+  if(!spec.length)return {state:'no-spec',label:'no specification',text:'no specification is recorded for this material, so there is nothing to measure the lot against'};
+  if(!arrivalLimited(it).length)return {state:'no-limit',label:'no limit',text:'the specification on this material carries no numeric limit, so nothing can be judged'};
+  const c=lotCheckOf(r);
+  if(!c)return {state:'not-checked',label:'not checked',text:'no arrival check is recorded for this lot'};
+  const bad=(c.rows||[]).filter(function(x){return x.result==='FAIL'||x.result==='NOT A NUMBER'||x.result==='NOT MEASURED'});
+  if(bad.length)return c.concession?{state:'concession',label:'concession',text:'out of specification, accepted under concession',bad:bad}:{state:'fail',label:'fail',text:'out of specification',bad:bad};
+  return {state:'pass',label:'pass',text:'inside the specification'};
+}
+function lotTag(r,it){
+  const s=lotState(r,it);
+  if(s.state==='pass')return '<span class="tag t-OK">pass</span>';
+  if(s.state==='concession')return '<span class="tag t-MADE">concession</span>';
+  if(s.state==='fail')return '<span class="tag t-SHORT">fail</span>';
+  if(s.state==='not-checked')return '<span class="tag t-SHORT">not checked</span>';
+  return '<span class="tag t-SHORT">'+esc(s.label)+'</span>';
+}
+/* What stops a lot being issued: no specification, no limit, no check, or a
+   check that is out. A concession on the lot is the one way past it, and it is
+   a record with a name and a reason, not a button. */
+function lotBlocked(r,it){
+  const s=lotState(r,it);
+  if(s.state==='pass'||s.state==='concession')return null;
+  return s;
+}
+function arrivalBox(it){
+  if(!it||!it.id||it.type==='Finished product')return '';
+  const rows=arrivalRows(it);
+  const limited=arrivalLimited(it).length;
+  const body=rows.length?rows.map(function(r,i){
+    return '<tr><td data-cap="Property"><input data-arr="'+i+'|property" value="'+esc(r.property||'')+'"></td>'
+      +'<td data-cap="Unit"><input data-arr="'+i+'|unit" value="'+esc(r.unit||'')+'" style="max-width:80px"></td>'
+      +'<td data-cap="Low"><input data-arr="'+i+'|lo" value="'+esc(r.lo||'')+'" style="max-width:70px"></td>'
+      +'<td data-cap="High"><input data-arr="'+i+'|hi" value="'+esc(r.hi||'')+'" style="max-width:70px"></td>'
+      +'<td data-cap="Reference"><input data-arr="'+i+'|ref" value="'+esc(r.ref||'')+'" placeholder="certificate, standard, spec sheet"></td>'
+      +'<td><button class="clr" data-act="arr-del" data-i="'+i+'" title="Remove this property">\u2715</button></td></tr>';
+  }).join(''):'<tr><td colspan="6" style="text-align:center;padding:12px">No specification yet. A lot of this material cannot be checked until one is written, and it cannot be issued either.</td></tr>';
+  return '<div class="h2" style="margin-top:16px">What this material must meet when it arrives ('+rows.length+')</div>'
+    +'<div class="note">The properties the supplier guarantees, the limits this plant accepts them between, and the reference each limit comes from: the supplier\u2019s certificate, the standard, or the trial sheet. Nothing here is assumed. A property with no numeric limit gets no pass or fail, and a material with no specification at all cannot be checked, so its lots cannot be issued.</div>'
+    +'<div class="scroll"><table class="paramtbl"><thead><tr><th>Property</th><th>Unit</th><th>Low</th><th>High</th><th>Reference</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    +'<div class="mini" style="margin-top:6px"><input id="arrprop" placeholder="Property" style="min-width:150px"><input id="arrunit" placeholder="Unit" style="max-width:80px">'
+    +'<input id="arrlo" placeholder="Low" style="max-width:70px"><input id="arrhi" placeholder="High" style="max-width:70px"><input id="arrref" placeholder="Reference" style="min-width:170px">'
+    +'<button class="btn" data-act="arr-add">Add a property</button></div>'
+    +'<div class="btns" style="margin-top:6px"><button class="btn sec" data-act="arr-save">Save the specification</button>'
+    +'<span class="note">'+(limited?limited+' propert'+(limited===1?'y':'ies')+' with a numeric limit':(rows.length?'no numeric limit on any row yet':''))+'</span></div>';
+}
+/* The arrival check of one lot: the measured value of every property, the limit
+   it is judged against, the reference that limit comes from, and the verdict the
+   app computes from those numbers. */
+function lotCheckBox(it,lots){
+  const r=(lots||[]).filter(function(x){return x.id===ui.lotCheck})[0];
+  if(!r)return '';
+  const spec=arrivalRows(it);
+  const c=lotCheckOf(r);
+  const head='<div class="h2" style="margin-top:12px">Arrival check \u00b7 lot '+esc(r.num)+(r.invoiceNo?' \u00b7 invoice '+esc(r.invoiceNo):'')+'</div>';
+  if(!spec.length){
+    return head+'<div class="note">This material has no arrival specification recorded, so there is nothing to measure the lot against. The lot cannot be issued to a work order until the specification is written above and the lot is checked against it.</div>'
+      +'<div class="btns"><button class="btn sec" data-act="lot-close">Close</button></div>';
+  }
+  const body=spec.map(function(s,i){
+    const got=(c&&(c.rows||[])[i])||{};
+    const v=got.measured!=null?got.measured:'';
+    return '<tr><td data-cap="Property">'+esc(s.property||'')+'</td><td data-cap="Unit">'+esc(s.unit||'')+'</td>'
+      +'<td data-cap="Limits"><span style="text-transform:none;letter-spacing:0">'+esc(arrivalText(s))+'</span></td>'
+      +'<td data-cap="Reference">'+(String(s.ref||'').trim()?esc(s.ref):'<span class="note">no reference written</span>')+'</td>'
+      +'<td data-cap="Measured"><input data-lc="'+i+'" value="'+esc(v)+'"></td>'
+      +'<td data-cap="Result">'+paramTag(arrivalResult(s,v))+'</td></tr>';
+  }).join('');
+  const st=lotState(r,it);
+  const done=c&&(c.rows||[]).length?'<div class="note" style="margin-top:6px">Checked by <b>'+esc(c.by||'')+'</b> on '+esc(fmtD(c.at||''))+' \u2014 '+esc(st.text)+'.'+(c.concession?(' Accepted under concession by '+esc(c.concession.by||'')+' on '+esc(fmtD(c.concession.at||''))+': '+esc(c.concession.reason||'')):'')+'</div>':'';
+  return head+'<div class="scroll"><table class="paramtbl"><thead><tr><th>Property</th><th>Unit</th><th>Limits</th><th>Reference</th><th>Measured</th><th>Result</th></tr></thead><tbody>'+body+'</tbody></table></div>'+done
+    +'<div class="btns" style="margin-top:6px"><button class="btn" data-act="lot-check-save" data-lot="'+esc(r.id)+'">Record the arrival check</button>'
+    +(st.state==='pass'?'':'<button class="btn sec" data-act="lot-concession" data-lot="'+esc(r.id)+'">Accept this lot under concession</button>')
+    +'<button class="btn sec" data-act="lot-close">Close</button></div>';
+}
 function itemDetail(it,isNew){
   const t=ui.itab||'Details';
   /* Stock is the warehouse: quantities, units, movements. The route and the
@@ -5444,7 +5541,7 @@ function itemDetail(it,isNew){
       ${fld('Notes','notes',it.notes,{area:1,full:1})}
     ${packFieldsHtml(it)}</div>`;
   }
-  if(t==='Details')body+=traceHtml(it);
+  if(t==='Details')body+=arrivalBox(it)+traceHtml(it);
   /* The panel is the form and the two tables. What the old side card repeated -
      the name, the code, the type, the status badge, the on-hand figure - is
      already on the row in the stock list, which shows status and on hand for
@@ -5727,6 +5824,27 @@ function printOrderReport(so,skip){
   parts.push(sec('2. Bill of materials to the lots issued',bomRows.length
     ?tbl(['BOM item','Item code','Per kg','Batch kg','Required kg','Issued kg','Variance','Lot','Receipt','Invoice','Date','Source'],bomRows)
     :empty('No bill of materials on the product','the registered product D-7712 has no BOM rows, so nothing could be issued against it.')));
+
+  /* 2b. every dye and chemical on this order: the lot it came from, what that lot
+     measured against the limits on the material, the reference those limits come
+     from, and who accepted it. A material with no specification is printed as
+     such, not as a pass. */
+  const dyeRows=[];
+  wos.forEach(w=>{
+    issueRows(w.id).forEach(x=>{
+      const it=byId(DB.items,x.item);
+      if(!it||DYE_TYPES.indexOf(it.type)<0)return;
+      const r=lotById(x.receipt)||null;
+      const c=r?lotCheckOf(r):null;
+      const spec=arrivalRows(it);
+      const readings=c&&(c.rows||[]).length?c.rows.map(function(rr){return (rr.property||'')+' '+(rr.measured||'')+(rr.unit?' '+rr.unit:'')+' against '+arrivalText(rr)+' = '+String(rr.result||'not computed').toUpperCase()}).join('; '):'no reading recorded';
+      const st=r?lotState(r,it).text:'the lot is not on file';
+      dyeRows.push([it.name,it.type,x.num+(x.reversal?' (reversal)':''),fmtD(x.date),qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit),r?r.num:'not linked',r?supplierName(r.supplier):'',r?(r.invoiceNo||''):'',readings,st,c&&c.by?actorCell(c.by,'Items'):'not recorded',c?fmtD(c.at):'—',spec.length?(spec.map(function(s){return s.ref}).filter(Boolean)[0]||'no reference written'):'no specification recorded',c&&c.concession?('concession by '+c.concession.by+': '+c.concession.reason):'']);
+    });
+  });
+  parts.push(sec('2b. Dyes and chemicals: the lot each came from, what it measured, who accepted it',dyeRows.length
+    ?tbl(['Material','Type','Issue','Date','Qty issued','Lot','Supplier','Supplier invoice','What it measured against its limits','Verdict','Checked by','Date','Reference the limits come from','Concession'],dyeRows)
+    :empty('No dye or chemical issued','no dye or chemical from the colour recipe has been issued to the work orders of this order.')));
 
   /* 3. work order to route, planned hours against actual */
   const routeRows=[];
@@ -10228,6 +10346,29 @@ function viewProducts(){
 const DYE_TYPES=['Dye','Chemical'];
 function dyeItems(){return (DB.items||[]).filter(x=>DYE_TYPES.includes(x.type)).sort((a,b)=>a.name.localeCompare(b.name))}
 function productsInColour(shade){return (DB.items||[]).filter(it=>it.type==='Finished product'&&rkey(it.shade)===rkey(shade))}
+
+/* Where every dye and chemical in this recipe comes from: the supplier on the
+   material, whether that supplier is approved, what is in stock, and the last
+   lot received with the result of its arrival check. */
+function recipeSupplyHtml(r){
+  const lines=(r&&r.lines)||[];
+  if(!lines.length)return '';
+  const rows=lines.map(function(l){
+    const c=byId(DB.items,l.id);if(!c)return null;
+    const sp=byId(DB.suppliers||[],c.supplier);
+    const lots=lotsOf(c.id).slice().sort(function(a,b){return String(b.date||b.invoiceDate||'').localeCompare(String(a.date||a.invoiceDate||''))});
+    const last=lots[0]||null;
+    return [c.name||'',c.type||'',sp?sp.name:'none',sp?(supApproved(sp)?'approved':(String(sp.appr||'').trim()||'not approved')):'no supplier',
+      qtyFmt(num(c.open))+' '+ucode(c.unit),String(lots.length),last?(last.num+' \u00b7 '+lotState(last,c).text):'no lot received'];
+  }).filter(Boolean);
+  const noSup=rows.filter(function(x){return x[3]==='no supplier'}).length;
+  return '<div class="h2" style="margin-top:14px">Where each dye and chemical comes from ('+rows.length+')</div>'
+    +'<div class="note">Every line above leads to a supplier: the material it is bought from, whether that supplier is approved, what is in stock now, and the last lot received with the result of its arrival check. A line with no supplier behind it cannot be bought, so it cannot be made.</div>'
+    +'<div class="scroll"><table><thead><tr><th>Dye or chemical</th><th>Type</th><th>Supplier</th><th>Supplier approval</th><th class="num">In stock</th><th class="num">Lots</th><th>Last lot and its arrival check</th></tr></thead><tbody>'
+    +(rows.length?rows.map(function(x){return '<tr>'+x.map(function(v,k){return '<td'+(k===4||k===5?' class="num"':'')+'>'+esc(String(v==null?'':v))+'</td>'}).join('')+'</tr>'}).join(''):'<tr><td colspan="7" style="text-align:center;padding:12px">This recipe has no dye or chemical line yet</td></tr>')
+    +'</tbody></table></div>'
+    +(noSup?('<div class="note" style="margin-top:6px">'+noSup+' line'+(noSup===1?' has':'s have')+' no supplier on the material, so nothing can be bought for it.</div>'):'');
+}
 function colourRecipeHtml(it){
   if(!it||!it.shade)return `<div class="h2">Dye recipe</div><div class="note">Choose the colour: the colour carries its own recipe, so the dyes come with it.</div>`;
   /* The form edits a draft of the recipe; Save puts it into the record. Until
@@ -10239,7 +10380,10 @@ function colourRecipeHtml(it){
   const per=matPerUnit(it),pu=ucode(it.unit);
   const rowHtml=(l,i)=>{const c=byId(DB.items,l.id),cu=l.unit||(c?c.unit:'');
     const q=num(l.qty)*per,conv=c?convQty(q,cu,c.unit,c):null;
+    const sp=c?byId(DB.suppliers||[],c.supplier):null;
+    const supCell=sp?(esc(sp.name)+(supApproved(sp)?' <span class="tag t-OK">approved</span>':' <span class="tag t-SHORT">'+esc(String(sp.appr||'not approved').toLowerCase())+'</span>')):'<span class="tag t-SHORT">no supplier</span>';
     return `<tr><td class="nmcell"><select data-crlid="${i}" style="width:100%">${dyes.map(x=>`<option value="${x.id}"${x.id===l.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
+      <td data-cap="Supplier">${supCell}</td>
       <td class="num"><input style="width:80px" type="number" step="any" value="${l.qty}" data-crlq="${i}"></td>
       <td><select data-crlu="${i}">${(function(){const list=['g','mg'];const cu=ucode(l.unit||'');if(cu&&list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(l.unit||'')?' selected':''}>${esc(u)}</option>`).join('')}</select></td>
       <td class="num">${conv===null?(c?'set the pack size':''):esc(uq(conv,c.unit))}</td>
@@ -10253,8 +10397,8 @@ function colourRecipeHtml(it){
     const idx=(r.lines||[]).map((l,i)=>i).filter(i=>kindOf(r.lines[i])===kind);
     const opts=(DB.items||[]).filter(x=>x.type===kind).sort((a,b)=>a.name.localeCompare(b.name));
     return `<div class="h2" style="margin-top:12px">${many} — ${esc(r.shade)}</div>
-      <div class="scroll"><table class="rectbl"><thead><tr><th class="nmcol">${one}</th><th class="num" title="Quantity per 1 ${esc(r.unit||'kg')}">Qty / 1 ${esc(r.unit||'kg')}</th><th>Unit</th><th class="num" title="What that becomes in the component's stock unit">In stock</th><th class="num" title="Quantity per 1 ${esc(pu)}">Per 1 ${esc(pu)}</th><th></th></tr></thead>
-      <tbody>${idx.map(i=>rowHtml(r.lines[i],i)).join('')||`<tr><td colspan="6" style="text-align:center;padding:12px">No ${many.toLowerCase()} yet</td></tr>`}</tbody></table></div>
+      <div class="scroll"><table class="rectbl"><thead><tr><th class="nmcol">${one}</th><th>Supplier</th><th class="num" title="Quantity per 1 ${esc(r.unit||'kg')}">Qty / 1 ${esc(r.unit||'kg')}</th><th>Unit</th><th class="num" title="What that becomes in the component's stock unit">In stock</th><th class="num" title="Quantity per 1 ${esc(pu)}">Per 1 ${esc(pu)}</th><th></th></tr></thead>
+      <tbody>${idx.map(i=>rowHtml(r.lines[i],i)).join('')||`<tr><td colspan="7" style="text-align:center;padding:12px">No ${many.toLowerCase()} yet</td></tr>`}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><select id="critem-${kind}">${opts.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')||'<option value="">no '+many.toLowerCase()+' in stock</option>'}</select><input id="crqty-${kind}" type="number" value="1" step="any" style="max-width:80px" title="Quantity"><select id="crunit-${kind}">${['g','mg'].map(u=>`<option value="${u}">${esc(u)}</option>`).join('')}</select><button class="btn" data-act="cr-add" data-crkind="${kind}">Add ${one.toLowerCase()}</button></div>`;
   };
   const used=productsInColour(r.shade);
@@ -10267,6 +10411,7 @@ function colourRecipeHtml(it){
       <div class="fld"><label>Quantities are per 1</label><select data-crunit="1">${(function(){const list=['kg'];const cu=ucode(r.unit||'kg');if(list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(r.unit||'kg')?' selected':''}>${esc(u)}</option>`).join('')}</select></div></div>
     ${tbl('Dye','Dye','Dyes')}
     ${tbl('Chemical','Chemical','Chemicals')}
+    ${recipeSupplyHtml(r)}
     ${per!==1?`<div class="note">One ${esc(pu)} of this product takes ${esc(qtyFmt(per))} ${esc(r.unit||'kg')} of yarn, so its dye line is the recipe × ${esc(qtyFmt(per))} (last column).</div>`:''}
     <div class="h2">Products in this colour</div>${used.length?used.map(x=>`<div class="row2"><span>${esc(x.name)}</span><b>${esc(x.code||'')}</b></div>`).join(''):'<div class="note">No product uses this colour yet.</div>'}
     <div class="note" style="margin-top:12px">The colour carries the recipe. Every product dyed <b style="color:var(--acc-t)">${esc(r.shade)}</b> takes these quantities whichever yarn it is made from: change it once here and all ${used.length} product${used.length===1?'':'s'} in this colour follow. Only dyes and chemicals go in a recipe; the yarn, cones and boxes are the product's own components, above.</div>`;
@@ -13987,9 +14132,9 @@ function traceHtml(it){
   const opening=num(it.open)-docBal;
   const lots=lotsOf(it.id);
   const lotsTbl=lots.length?`<div class="h2" style="margin-top:12px">Purchase receipts, one lot each</div>
-    <div class="scroll"><table><thead><tr><th>Lot</th><th>Supplier</th><th>Invoice</th><th>Invoice date</th><th class="num">Received</th><th class="num">Remaining</th><th>Expiry</th><th>Issued to work orders</th><th>Invoice picture</th></tr></thead><tbody>
-    ${lots.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(supplierName(r.supplier))}</td><td>${esc(r.invoiceNo||'')}</td><td>${esc(r.invoiceDate?fmtD(r.invoiceDate):'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||it.unit))}</td><td class="num">${qtyFmt(lotRemaining(r))} ${esc(ucode(r.unit||it.unit))}</td><td>${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td>${(function(){const is=issueRowsOfLot(r.id);return is.length?is.map(x=>esc(x.woNum||'')+' <span class="note">'+esc(qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit))+'</span>'+(isReversed(x.id)?' <span class="tag t-MADE">reversed</span>':'')).join('<br>'):'<span class="note">not issued yet</span>'})()}</td><td>${r.img?`<span class="tag t-OK" title="An invoice picture is attached" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}
-    </tbody></table></div>`:'';
+    <div class="scroll"><table><thead><tr><th>Lot</th><th>Supplier</th><th>Invoice</th><th>Invoice date</th><th class="num">Received</th><th class="num">Remaining</th><th>Expiry</th><th>Arrival check</th><th>Issued to work orders</th><th>Invoice picture</th></tr></thead><tbody>
+    ${lots.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(supplierName(r.supplier))}</td><td>${esc(r.invoiceNo||'')}</td><td>${esc(r.invoiceDate?fmtD(r.invoiceDate):'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||it.unit))}</td><td class="num">${qtyFmt(lotRemaining(r))} ${esc(ucode(r.unit||it.unit))}</td><td>${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td>${lotTag(r,it)} <button class="btn sec" data-act="lot-check" data-lot="${esc(r.id)}">${lotCheckOf(r)?'Open':'Check'}</button></td><td>${(function(){const is=issueRowsOfLot(r.id);return is.length?is.map(x=>esc(x.woNum||'')+' <span class="note">'+esc(qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit))+'</span>'+(isReversed(x.id)?' <span class="tag t-MADE">reversed</span>':'')).join('<br>'):'<span class="note">not issued yet</span>'})()}</td><td>${r.img?`<span class="tag t-OK" title="An invoice picture is attached" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}
+    </tbody></table></div>`+lotCheckBox(it,lots):'';
   const movesTbl=`<div class="h2" style="margin-top:12px">Stock movements</div>
     <div class="scroll"><table><thead><tr><th>Date</th><th>Document</th><th class="num">In</th><th class="num">Out</th><th>Expiry of the delivery</th></tr></thead><tbody>
     ${rows.length?rows.map(r=>`<tr><td>${esc(r.date?fmtD(r.date):'')}</td><td>${esc(r.doc)}</td><td class="num">${r.din?qtyFmt(r.din)+' '+esc(ucode(r.unit||it.unit)):''}</td><td class="num">${r.dout?qtyFmt(r.dout)+' '+esc(ucode(r.unit||it.unit)):''}</td><td>${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):''}</td></tr>`).join('')
@@ -14037,6 +14182,27 @@ function woNeed(o){
 function lotLabel(r,it){
   return r.num+' · '+(r.invoiceNo?('invoice '+r.invoiceNo):'no invoice')+' · '+qtyFmt(lotRemaining(r))+' '+ucode(r.unit||(it?it.unit:''))+' left';
 }
+
+/* The same evidence on the screen: every dye and chemical issued to the order,
+   the lot behind it, what the lot measured and who accepted it. */
+function dyeEvidenceHtml(o){
+  if(!o||!o.id)return '';
+  const rows=[];
+  issueRows(o.id).forEach(function(x){
+    const it=byId(DB.items,x.item);if(!it||DYE_TYPES.indexOf(it.type)<0)return;
+    const r=lotById(x.receipt)||null;const c=r?lotCheckOf(r):null;
+    rows.push({it:it,x:x,r:r,c:c,st:r?lotState(r,it):{text:'the lot is not on file'}});
+  });
+  if(!rows.length)return '';
+  return '<div class="h2" style="margin-top:12px">What each dye and chemical lot measured ('+rows.length+')</div>'
+    +'<div class="note">Every dye and chemical issued to this order, the lot it came from, the supplier invoice behind it, the value the lot measured on arrival against the limit on the material, and who accepted it. A lot with no check, or with a value out of tolerance, cannot be issued.</div>'
+    +'<div class="scroll"><table><thead><tr><th>Dye or chemical</th><th>Lot</th><th>Supplier</th><th>Invoice</th><th>What it measured against its limits</th><th>Verdict</th><th>Checked by</th><th>Date</th><th>Reference</th></tr></thead><tbody>'
+    +rows.map(function(z){
+      const spec=arrivalRows(z.it);
+      const readings=z.c&&(z.c.rows||[]).length?z.c.rows.map(function(rr){return esc(rr.property+' '+(rr.measured||'')+(rr.unit?' '+rr.unit:'')+' against '+arrivalText(rr))+' <b>'+esc(String(rr.result||'not computed').toUpperCase())+'</b>'}).join('<br>'):'<span class="note">no reading recorded</span>';
+      return '<tr><td data-cap="Material">'+esc(z.it.name)+'</td><td data-cap="Lot">'+esc(z.r?z.r.num:'not linked')+'</td><td data-cap="Supplier">'+esc(z.r?supplierName(z.r.supplier):'')+'</td><td data-cap="Invoice">'+esc(z.r?(z.r.invoiceNo||''):'')+'</td><td data-cap="What it measured">'+readings+'</td><td data-cap="Verdict">'+esc(z.st.text)+(z.c&&z.c.concession?('<br><span class="note">concession by '+esc(z.c.concession.by||'')+': '+esc(z.c.concession.reason||'')+'</span>'):'')+'</td><td data-cap="Checked by">'+esc(z.c?(z.c.by||'not recorded'):'not recorded')+'</td><td data-cap="Date">'+esc(z.c?fmtD(z.c.at||''):'—')+'</td><td data-cap="Reference">'+esc(spec.map(function(s){return s.ref}).filter(Boolean)[0]||'no reference written')+'</td></tr>';
+    }).join('')+'</tbody></table></div>';
+}
 function issueCardHtml(o){
   if(!o||o.type!=='Work Order'||!o.id)return '';
   const needs=woNeed(o);
@@ -14066,6 +14232,7 @@ function issueCardHtml(o){
       ${withLots.length?`<tr class="addrow"><td data-cap="Extra material" colspan="4" class="note" style="text-transform:none;letter-spacing:0;font-weight:600">Anything else this order takes, from any lot in stock</td><td data-cap="Take it from this lot"><select id="isslotx"><option value=""></option>${withLots.map(it=>openLots(it).map(r=>`<option value="${esc(r.id)}">${esc(it.name)} · ${esc(lotLabel(r,it))}</option>`).join('')).join('')}</select></td><td data-cap="Qty" class="num"><input id="issqtyx" type="number" step="any" value="" style="width:78px"></td><td data-cap="Action" class="acts"><button class="btn" data-act="iss-issue" title="Issue this material to the order">Issue</button></td></tr>`:''}
     </tbody></table></div>
     ${issuedTbl}
+    ${dyeEvidenceHtml(o)}
   </div></div>`;
 }
 
@@ -18473,7 +18640,7 @@ function onClick(e){
   else if(a==='ps-add'){const p=PR();if(!p||!p.id){toast('Save the product first');return}
     const name=String(($('#psname')||{}).value||'').trim();if(!name){toast('Type the parameter name');return}
     DB.paramSpecs=DB.paramSpecs||[];
-    DB.paramSpecs.push({id:uid('ps'),product:p.id,step:String(($('#psstep')||{}).value||''),machine:String(($('#psmach')||{}).value||''),name:name,unit:String(($('#psunit')||{}).value||'').trim(),nominal:String(($('#psnom')||{}).value||'').trim(),lo:String(($('#pslo')||{}).value||'').trim(),hi:String(($('#pshi')||{}).value||'').trim(),when:String(($('#pswhen')||{}).value||'setup'),suggestion:0});
+    DB.paramSpecs.push({id:uid('ps'),product:p.id,step:String(($('#psstep')||{}).value||''),machine:String(($('#psmach')||{}).value||''),name:name,unit:String(($('#psunit')||{}).value||'').trim(),nominal:String(($('#psnom')||{}).value||'').trim(),lo:String(($('#pslo')||{}).value||'').trim(),hi:String(($('#pshi')||{}).value||'').trim(),ref:String(($('#psref')||{}).value||'').trim(),when:String(($('#pswhen')||{}).value||'setup'),suggestion:0});
     save();render();toast('Parameter added');return}
   else if(a==='ps-del'){DB.paramSpecs=(DB.paramSpecs||[]).filter(function(x){return x.id!==d.id});save();render();return}
   else if(a==='ps-save'){const p=PR();if(!p)return;const rows=DB.paramSpecs||[];
@@ -18751,6 +18918,41 @@ function onClick(e){
       ()=>{DB.auditors=(DB.auditors||[]).filter(x=>x.id!==r.id);ui.sel.auditors=null;ui.draft.auditors=null;save();render();undoBar('Auditor removed',snap)},{cancel:'Keep'})}
   else if(a==='trace-back'){ui.tb=(($('#trback')||{}).value||'').trim();render()}
   else if(a==='trace-fwd'){ui.tf=(($('#trfwd')||{}).value||'').trim();render()}
+  else if(a==='arr-add'){const it=D();if(!it)return;
+    const prop=String(($('#arrprop')||{}).value||'').trim();
+    if(!prop){toast('Write the property first');return}
+    it.arrival=(it.arrival||[]);
+    it.arrival.push({property:prop,unit:String(($('#arrunit')||{}).value||'').trim(),lo:String(($('#arrlo')||{}).value||'').trim(),hi:String(($('#arrhi')||{}).value||'').trim(),ref:String(($('#arrref')||{}).value||'').trim()});
+    commitStock();render();toast('Property added to the arrival specification');return}
+  else if(a==='arr-del'){const it=D();if(!it)return;const i=+d.i;(it.arrival||[]).splice(i,1);commitStock();render();return}
+  else if(a==='arr-save'){const it=D();if(!it)return;
+    document.querySelectorAll('[data-arr]').forEach(function(el){const q=el.getAttribute('data-arr').split('|');const r=(it.arrival||[])[+q[0]];if(r)r[q[1]]=String(el.value||'').trim()});
+    it.arrival=arrivalRows(it);commitStock();render();toast('The arrival specification is saved');return}
+  else if(a==='lot-check'){ui.lotCheck=d.lot||null;render();return}
+  else if(a==='lot-close'){ui.lotCheck=null;render();return}
+  else if(a==='lot-check-save'){if(!permAllows('Items','edit'))return;
+    const U=needUser();if(!U)return;
+    const it=D();const r=lotById(d.lot||ui.lotCheck);if(!r||!it)return;
+    const spec=arrivalRows(it);
+    if(!spec.length){toast('Write the arrival specification on the material first');return}
+    const rows=spec.map(function(s,i){const el=document.querySelector('[data-lc="'+i+'"]');const m=String((el||{}).value||'').trim();
+      return {property:s.property||'',unit:s.unit||'',lo:s.lo,hi:s.hi,ref:s.ref||'',measured:m,result:arrivalResult(s,m)};});
+    const bad=rows.filter(function(x){return x.result==='FAIL'||x.result==='NOT A NUMBER'||x.result==='NOT MEASURED'});
+    r.check={at:todayStr(),by:U,rows:rows,verdict:bad.length?'fail':'pass'};
+    docLogAdd({id:r.id,code:r.num},'Recorded the arrival check of lot '+r.num,rows.map(function(x){return x.property+' '+x.measured+' against '+arrivalText(x)+' = '+String(x.result||'not computed')}).join('; '));
+    save();render();
+    toast(bad.length?('Lot '+r.num+' is out of specification: '+bad.map(function(x){return x.property+' '+x.measured+' against '+arrivalText(x)}).join('; ')):('Lot '+r.num+' is inside the specification'));return}
+  else if(a==='lot-concession'){if(!permAllows('Items','full'))return;
+    const it=D();const r=lotById(d.lot||ui.lotCheck);if(!r||!it)return;
+    const st=lotState(r,it);
+    askReason('Accept lot '+r.num+' under concession',
+      'Lot '+r.num+' of '+(it.name||'this material')+' is '+st.text+'. A concession is recorded with who accepted it and why, and it stays on the lot: every issue, the work order and the order report say this material was accepted under concession.',
+      function(by,why){
+        r.check=r.check||{at:todayStr(),by:by,rows:[],verdict:'none'};
+        r.check.concession={by:by,at:todayStr(),reason:why};
+        docLogAdd({id:r.id,code:r.num},'Accepted lot '+r.num+' under concession',why);
+        save();render();toast('Concession recorded on lot '+r.num+' by '+by);
+      },'Record the concession');return}
   else if(a==='iss-issue'){if(!permAllows('Items','full'))return;const o=ui.draft.orders;
     if(!o||o.type!=='Work Order'||!o.id)return toast('Save the work order first');
     const extra=!d.issi;
@@ -18760,6 +18962,18 @@ function onClick(e){
     if(!r)return toast('Choose the lot this material comes out of');
     const it=byId(DB.items,r.item);
     if(!it)return toast('That lot belongs to a material that is no longer in the list');
+    const lb=lotBlocked(r,it);
+    if(lb){
+      const lbDetail=(lb.bad||[]).map(function(b){return (b.property||'')+' measured '+(b.measured===''?'nothing':b.measured)+(b.unit?' '+b.unit:'')+' against '+arrivalText(b)+(b.ref?' ('+b.ref+')':'')+' = '+String(b.result||'')}).join('; ');
+      popup('Issue refused: lot '+r.num+' cannot be issued',
+        (it.name||'This material')+' lot '+r.num+(r.invoiceNo?' (invoice '+r.invoiceNo+')':'')+': '+lb.text+(lbDetail?(' \u2014 '+lbDetail):'')+'. '+
+        (lb.state==='no-spec'?'Record what the material must meet, with its limits and the reference they come from, on the material record in Stock, then check the lot against it.'
+          :lb.state==='no-limit'?'Write the numeric limits on the material record, then check the lot against them.'
+          :lb.state==='not-checked'?'Record the arrival check of this lot: the measured value of each property, with the person and the date.'
+          :'Record a new check, or accept the lot under concession with who accepted it and why.')+
+        ' Issuing material is a decision, and it has to rest on a measured value against a recorded limit.');
+      return;
+    }
     const q=num((qtyEl||{}).value);
     if(!(q>0))return toast('Write the quantity being issued');
     const rem=lotRemaining(r);
