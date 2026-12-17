@@ -1318,13 +1318,35 @@ function ppapCopyBox(p){
 
     +'<div id="copy-preview"></div>';
 }
+/* The route is edited in one place now: inside the PPAP's "Process flow
+   diagram" element, above its own drawing. The same handlers and the same
+   product record the Process Flow tab used, so nothing about the route moved
+   except where it is edited. */
+function routingBox(p){
+  if(!p)return '';
+  const rt=p.routing||[], tot=rt.reduce(function(a,r){return a+num(r.hours)},0);
+  return '<div class="h2" style="margin-top:4px">Routing</div>'
+    +'<div class="note">Steps and hours per unit, in the order the work runs (per one kg). This is what the work order steps are generated from, and what the drawing below is made from: change a step and both change.</div>'
+    +'<div class="mini"><select id="rtadd">'+(DB.workCenters||[]).map(function(w){return '<option value="'+esc(w.id)+'">'+esc(w.name)+'</option>'}).join('')+'</select>'
+    +'<input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit">'
+    +'<button class="btn" data-act="rt-add">Add</button></div>'
+    +'<div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours per unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>'
+    +(rt.map(function(r,i){const w=byId(DB.workCenters||[],r.wc);
+        return '<tr><td title="'+esc(w?w.name:'')+'">'+esc(r.name||(w?w.name:'?'))+'</td>'
+          +'<td class="num"><input style="width:70px" type="number" step="any" value="'+r.hours+'" data-rth="'+i+'"></td>'
+          +'<td><button class="clr" data-rtup="'+i+'" title="Move this step up"'+(i===0?' disabled':'')+'>\u25b2</button>'
+          +'<button class="clr" data-rtdn="'+i+'" title="Move this step down"'+(i===rt.length-1?' disabled':'')+'>\u25bc</button></td>'
+          +'<td><button class="clr" data-rtdel="'+i+'">\u2715</button></td></tr>'}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>')
+    +'</tbody></table></div>'
+    +'<div class="row2 tot"><span>Total hours per unit</span><b>'+tot.toFixed(2)+'</b></div>';
+}
 function ppapRow(p,i){
   const st=productPpapState(p);
   const e=PPAP_ELEMENTS[i]||['','none'];
   const name=e[0], src=e[1];
   let ok=false,note='',excluded=(src==='excluded');
   if(src==='specs'){ok=st.specs>0;note=ok?st.specs+' specification row'+(st.specs===1?'':'s')+' on this product':'No specification is recorded on this product yet'}
-  else if(src==='route'){ok=st.route>0;note=ok?('The '+st.route+' route step'+(st.route===1?'':'s')+' on this product, in their order, with their hours. The drawing below is made from them and changes when they change.'):'The drawing appears once the route has steps: add them on the Process Flow tab and the chart follows them in their order, with their hours.'}
+  else if(src==='route'){ok=st.route>0;note=ok?('The '+st.route+' route step'+(st.route===1?'':'s')+' on this product, in their order, with their hours. The drawing below is made from them and changes when they change.'):'The drawing appears once the route has steps: add them below and the chart follows them in their order, with their hours.'}
   else if(src==='pfmea'){ok=st.pfmea>0;note=ok?st.pfmea+' PFMEA line'+(st.pfmea===1?'':'s')+' for this product':'No PFMEA line is recorded for this product yet'}
   else if(src==='cp'){ok=st.cp>0;note=ok?st.cp+' control plan'+(st.cp===1?'':'s')+' for this product':'No control plan is recorded for this product yet'}
   else if(src==='msa'){ok=st.msa>0;note=ok?st.msa+' measurement study'+(st.msa===1?'':'s'):'No measurement system study is recorded'}
@@ -1361,7 +1383,7 @@ function productPpapBox(p){
       :('<button class="btn sec" data-act="ppap-att" data-pid="'+pid+'" data-i="'+cur+'">Attach file</button>'))
       +'</div>';
   }
-  const chart=(at.src==='route'&&at.ok)?flowRouteBlock(p):'';
+  const chart=(at.src==='route')?(routingBox(p)+flowRouteBlock(p)):'';
   const attN=ppapAttCount(p), attUsed=ppapAttUsed();
   return '<div class="h2">PPAP</div>'
     +'<div class="note">Every element of the package, read from what the app already holds for this product. A green Present means the record behind it exists for this product; Missing names what is not there. The '+ppapAttSlots()+' elements the app keeps no record for carry the document itself, attached here: a photo or a PDF, up to '+ppapAttLimit()+' a file. Every other element is made on the screen named beside it.</div>'
@@ -8687,13 +8709,15 @@ function yarnsBox(){
   const secBom=inf?cut(MK_BOM,MK_FLOW):'';
   const secFlow=inf?cut(MK_FLOW,null):'';
   const five=isNew?fiveNew:fiveEdit;
+  /* The Process Flow tab is gone: the route is edited inside the PPAP's own
+     "Process flow diagram" element. A tab remembered from before lands on it. */
+  if(ui.pdt==='flow')ui.pdt='ppap';
   const pdt=ui.pdt||'data';
-  const pdtabs=(picked||isNew)?`<div class="tabs">${[['data','Product data'],['bom','BOM'],['flow','Process Flow'],['ppap','PPAP']].map(function(t){return '<button data-act="pdt" data-v="'+t[0]+'" class="'+(pdt===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')}</div>`:'';
+  const pdtabs=(picked||isNew)?`<div class="tabs">${[['data','Product data'],['bom','BOM'],['ppap','PPAP']].map(function(t){return '<button data-act="pdt" data-v="'+t[0]+'" class="'+(pdt===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')}</div>`:'';
   const newNote=function(what){return '<div class="pbody"><div class="note">Save the product first, then '+what+' goes in here.</div></div>'};
   const pdtBody=!(picked||isNew)?'':(pdt==='bom'?(isNew?newNote('its bill of materials'):`<div class="pbody">${secBom}</div>`)
-    :(pdt==='flow'?(isNew?newNote('its process flow'):`<div class="pbody">${secFlow}</div>`)
     :(pdt==='ppap'?(isNew?newNote('the PPAP package read from its records'):`<div class="pbody">${productPpapBox(picked)}${secSpecs}${ppapCopyBox(picked)}</div>`)
-    :(isNew?`<div class="pbody">${five}</div>`:`<div class="pbody">${five}</div><div class="pbody">${secData}</div>`))));
+    :(isNew?`<div class="pbody">${five}</div>`:`<div class="pbody">${five}</div><div class="pbody">${secData}</div>`)));
   const unreg=productsUnregistered();
   return techMoveNote()+(()=>{const held=oldPpapHeld();if(!held.length)return '';
       return '<section class="panel" style="margin-bottom:8px"><div class="phead">Older PPAP records, still held against a yarn</div><div class="pbody"><div style="line-height:1.6">These were recorded before the package belonged to the product. They are kept exactly as they are: '
