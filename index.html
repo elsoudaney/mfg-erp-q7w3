@@ -32,7 +32,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-s
 @media(max-width:820px){.topbar .hact .badge{display:none}}
 .topbar .badge{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:var(--acc);color:#fff;font-size:10px;font-weight:800;letter-spacing:.07em;padding:5px 9px;border-radius:4px;text-transform:uppercase;white-space:nowrap}
 .body{display:flex;flex:1;min-height:0}
-.rail{width:82px;flex:0 0 82px;background:#0b1119;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:1px;padding:6px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain}
+.rail{width:82px;flex:0 0 82px;background:#0b1119;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:1px;padding:6px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain;position:sticky;top:0;height:100vh;align-self:flex-start}
 .rail::-webkit-scrollbar{width:0;height:0;display:none}
 .rail button{appearance:none;border:0;background:transparent;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:9px;font-size:9px;font-weight:700;font-family:inherit}
 .rail button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -364,6 +364,10 @@ body.pv #printdoc{display:block}
 .doc table th,.doc table td{white-space:normal;word-break:break-word;padding-left:6px;padding-right:6px}
 .doc table th.nw,.doc table td.nw{white-space:nowrap}
 table.doclines{background:#fff;color:var(--ink)}
+table.doclines.po{width:100%;table-layout:fixed}
+table.doclines.po th,table.doclines.po td{padding:5px 4px;font-size:11.5px}
+table.doclines.po input{width:100%;min-width:0;box-sizing:border-box}
+table.doclines.po .acts{white-space:nowrap}
 table.doclines th{background:var(--acc);color:#fff}
 table.doclines td{background:#fff;border-bottom:1px solid #e8dcc2}
 table.doclines tbody tr:nth-child(even){background:var(--band)}
@@ -506,7 +510,7 @@ table.floor th.dayc{min-width:104px}
 .topbar .btn[data-act="tab-print"]{grid-column:1 / 3;grid-row:2;width:100%;padding:7px 4px;font-size:12px}
 .topbar .btn[data-act="rec-print"]{grid-column:3;grid-row:2;padding:7px 8px;font-size:12px;white-space:nowrap}
 .body{flex-direction:column}
-.rail{width:100%;flex:0 0 auto;flex-direction:row;flex-wrap:wrap;justify-content:center;overflow-x:visible;border-right:0;border-bottom:1px solid var(--line);padding:5px}
+.rail{width:100%;flex:0 0 auto;flex-direction:row;flex-wrap:wrap;justify-content:center;overflow-x:visible;border-right:0;border-bottom:1px solid var(--line);padding:5px;position:static;height:auto}
 .rail button{flex:0 0 58px}
 main{padding:10px}
 .cols{flex-direction:column}
@@ -8367,7 +8371,7 @@ function orderDetail(o,isNew){
       <td><input id="oldescnew" placeholder="Description"></td>
       <td class="acts"><button class="btn" data-act="line-add" title="Add this line">+</button></td>`
     : `<td><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select></td>
-      <td class="num"><input id="olqty" type="number" value="1" step="any" style="width:64px"> <span id="olunit">${items.length?esc(ucode(items[0].unit||'')):'—'}</span></td>
+      <td class="num"><input id="olqty" type="number" value="1" step="any" style="width:56%"> <span id="olunit">${items.length?esc(ucode(items[0].unit||'')):'—'}</span></td>
       <td class="num" id="olprice">${items.length?esc(fmtMoney(num(items[0].price)||num(items[0].cost)||0)):'—'}</td>
       <td class="num" id="olamount">${items.length?esc(fmtMoney(num(items[0].price)||num(items[0].cost)||0)):'—'}</td>
       <td><input id="oldescnew" placeholder="Note for this line"></td>
@@ -8425,7 +8429,7 @@ function orderDetail(o,isNew){
             </div>`}
         </div>
         ${isPO?poTotalsHtml(o):''}
-        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num nw">Qty</th><th class="num nw">Unit price</th><th class="num nw">Amount</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th></th></tr></thead>
+        <div class="scroll"><table class="doclines${isPO?' po':''}"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num nw">Qty</th><th class="num nw">Unit price</th><th class="num nw">Amount</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
