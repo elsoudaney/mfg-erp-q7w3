@@ -2154,13 +2154,18 @@ function table(id,cols,rows,opts={}){
   const body=r.map(x=>`<tr data-row="${id}|${x.id}" class="${ui.sel[id]===x.id?'sel':''}">${cols.map(c=>{const v=c.get?c.get(x):x[c.k];return `<td class="${c.num?'num':''}">${c.html?c.html(x):esc(c.fmt?c.fmt(v):v)}</td>`}).join('')}</tr>`).join('');
   return `${tb}<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length}" style="text-align:center;padding:16px">${esc(emptyMsg)}</td></tr>`}</tbody></table></div>`;
 }
+/* What an empty list says. A dropdown with nothing in it reads as a broken
+   field; the same dropdown saying "No supplier yet" reads as a fresh install
+   waiting for its first record, which is what it is. */
+const emptyPickText=label=>'No '+String(label||'entry').replace(/\s*\([^)]*\)/g,'').replace(/\s*\*\s*$/,'').trim().toLowerCase()+' yet';
 function fld(label,name,val,o={}){
   let inp;
   if(o.opts){/* A record that holds a value the list no longer offers still shows
       that value, instead of silently falling back to the first option. */
     const opts=o.opts.map(x=>({v:Array.isArray(x)?x[0]:x,l:Array.isArray(x)?x[1]:x}));
     const keep=(val!==undefined&&val!==null&&String(val)!=='')&&!opts.some(x=>String(x.v)===String(val));
-    inp=`<select data-f="${name}">${o.blank?'<option value=""></option>':''}${keep?`<option value="${esc(val)}" selected>${esc(val)}</option>`:''}${opts.map(x=>`<option value="${esc(x.v)}"${String(x.v)===String(val)?' selected':''}>${esc(x.l)}</option>`).join('')}</select>`}
+    const head=opts.length?(o.blank?'<option value=""></option>':''):(keep?'':`<option value="" selected disabled>${esc(emptyPickText(label))}</option>`);
+    inp=`<select data-f="${name}">${head}${keep?`<option value="${esc(val)}" selected>${esc(val)}</option>`:''}${opts.map(x=>`<option value="${esc(x.v)}"${String(x.v)===String(val)?' selected':''}>${esc(x.l)}</option>`).join('')}</select>`}
   else if(o.area)inp=`<textarea data-f="${name}">${esc(val)}</textarea>`;
   else inp=`<input data-f="${name}" type="${o.type||'text'}" ${o.step?'step="'+o.step+'"':''}${o.list?' list="'+esc(o.list)+'"':''} value="${esc(val)}">`;
   const body=o.add?`<div class="withadd">${inp}${o.add}</div>`:inp;
@@ -4781,6 +4786,19 @@ function viewStock(){
     <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
   return dtabs+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
+/* A supplier is a record, not a word in a list, so its + cannot be a one-line
+   pop-up: it opens the supplier form and comes back to the item that asked for
+   it, with the new supplier already picked. */
+const supAddBtn=()=>'<button type="button" class="addbtn" data-addsupplier="1" title="Add a new supplier">+</button>';
+document.addEventListener('click',function(e){
+  const b=(e.target&&e.target.closest)?e.target.closest('[data-addsupplier]'):null;
+  if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  ui.supReturn={tab:ui.tab,dsub:(ui.dsub||{}).Stock||'Items'};
+  ui.tab='Suppliers';ui.stab='Suppliers data';ui.sel.suppliers='new';
+  ui.draft.suppliers={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:(DB.payTerms||[])[0]||'',delivTerms:'',delivDays:'',notes:''};
+  render();toast('Fill the supplier in, then Save. The item is waiting where you left it.');
+},true);
 function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
 /* A finished product is asked for by sales orders and built by work orders. The
    panel shows both: which orders asked for this exact yarn and colour, and which
@@ -4822,7 +4840,7 @@ function itemDetail(it,isNew){
     :`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,add:addListButton('itemTypes','type')})}
       ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}${unitField('Unit','unit',it.unit,it.type)}${fld('Description','desc',it.desc,{full:1})}
       ${fld('Reorder Point ('+ucode(stockUnitLabel(it))+')','reorder',it.reorder,{type:'number'})}<div class="fld"><label>On hand</label><div style="padding:7px 2px;font-weight:700;font-size:13px">${esc(qtyFmt(num(it.open))+' '+ucode(stockUnitLabel(it)))}</div></div>
-      ${isMade(it)?'<div></div><div></div>':`${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}`}
+      ${isMade(it)?'<div></div><div></div>':`${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1,add:supAddBtn()})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}`}
       ${isMade(it)?fld('Material (type and grade)','material',it.material,{opts:DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(x=>[x.id,x.name]),blank:1}):'<div></div>'}
       ${''/* A colour belongs to the product and to its colour record, not to the stock
         item: it is not shown or edited here. The stored value on items already
@@ -7155,7 +7173,7 @@ function empSelect(path,val,ph){
    which handler writes the value back, so the same list works in every screen. */
 function pickList(attr,path,val,ph,names){
   const cur=String(val||'').trim();
-  const opts=['<option value="">'+esc(ph||'\u2014')+'</option>'].concat(names.map(function(n){
+  const opts=[(names.length?'<option value="">'+esc(ph||'\u2014')+'</option>':'<option value=""'+(cur?'':' selected')+' disabled>Nothing to pick yet</option>')].concat(names.map(function(n){
     return '<option value="'+esc(n)+'"'+(n===cur?' selected':'')+'>'+esc(n)+'</option>';
   }));
   if(cur&&names.indexOf(cur)<0)opts.push('<option value="'+esc(cur)+'" selected>'+esc(cur)+' (not in the list)</option>');
@@ -17664,7 +17682,14 @@ function onClick(e){
       p.products=cpCollect();
     }
     if(ui.sel[k]==='new'){p.id=uid('p');DB[k].push(p);ui.sel[k]=p.id}else DB[k][DB[k].findIndex(x=>x.id===p.id)]=p;
-    ui.draft[k]=JSON.parse(JSON.stringify(p));save();render();toast('Saved')}
+    ui.draft[k]=JSON.parse(JSON.stringify(p));save();
+    /* Came here from a + on another screen: go back with the new record picked. */
+    if(ui.supReturn&&k==='suppliers'){
+      const back=ui.supReturn;ui.supReturn=null;
+      if(ui.draft.stock&&!ui.draft.stock.supplier)ui.draft.stock.supplier=p.id;
+      ui.tab=back.tab;docSubSet('Stock',back.dsub||'Items');
+      render();toast('Supplier saved and picked on the item');return}
+    render();toast('Saved')}
   else if(a==='party-del'){const k=ui.tab.toLowerCase(),p=DP();
     const used=DB.orders.filter(o=>k==='customers'?o.customer===p.id:o.supplier===p.id);
     if(used.length){popup('Delete is blocked','Cannot delete '+p.name+'. It is on '+used.length+' order'+(used.length===1?'':'s')+' ('+used.slice(0,2).map(o=>o.num).join(', ')+'). Remove it from those orders first.');return}
