@@ -1175,7 +1175,11 @@ function ppapAttStoreKey(pid,i){return PPAP_ATT_PREFIX+String(pid||'')+'.'+ppapA
 function ppapAttOf(p,i){const m=ppapAttMap()[String((p&&p.id)||'')]||{};return m[ppapAttSlug(i)]||null}
 function ppapAttCount(p){return Object.keys(ppapAttMap()[String((p&&p.id)||'')]||{}).length}
 function ppapAttUsed(){let n=0;const m=ppapAttMap();Object.keys(m).forEach(function(pid){const o=m[pid]||{};Object.keys(o).forEach(function(k){n+=(o[k]&&o[k].size)||0})});return n}
-function ppapAttSizeText(n){n=Number(n)||0;return n>=1048576?((Math.round(n/104857.6)/10)+' MB'):(Math.max(1,Math.round(n/1024))+' KB')}
+function ppapAttSizeText(n){n=Number(n)||0;if(n<=0)return '0 KB';return n>=1048576?((Math.round(n/104857.6)/10)+' MB'):(Math.max(1,Math.round(n/1024))+' KB')}
+/* The size he is told is the size of his own file, not the size of the text
+   the browser keeps it in: base64 makes the stored copy about a third bigger,
+   and quoting that back would be a wrong number on the screen. */
+function ppapAttBytes(dataUrl){const t=String(dataUrl||'');const i=t.indexOf(',');if(i<0)return 0;const b=t.length-i-1;const pad=(t.slice(-2)==='==')?2:((t.slice(-1)==='=')?1:0);return Math.max(0,Math.floor(b*3/4)-pad)}
 function ppapAttLimit(){return ppapAttSizeText(PPAP_ATT_MAX)}
 function ppapAttTotalLimit(){return ppapAttSizeText(PPAP_ATT_TOTAL)}
 function ppapAttWhen(t){try{return new Date(t).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}catch(e){return ''}}
@@ -1209,7 +1213,7 @@ function ppapAttach(pid,i){
     const before=(ppapAttOf(p,i)||{}).size||0;
     const room=PPAP_ATT_TOTAL-(ppapAttUsed()-before);
     const take=function(dataUrl){
-      const size=String(dataUrl||'').length;
+      const size=ppapAttBytes(dataUrl);
       if(!size){toast('That file could not be read. Nothing was changed.');return}
       if(size>PPAP_ATT_MAX){toast('That file is '+ppapAttSizeText(size)+'. The limit is '+ppapAttLimit()+' a file, so nothing was attached.');return}
       if(size>room){toast('This browser has '+ppapAttSizeText(room)+' left for attachments and that file needs '+ppapAttSizeText(size)+'. Nothing was changed.');return}
@@ -1307,7 +1311,7 @@ function productPpapBox(p){
   return '<div class="h2">PPAP \u00b7 '+esc(prodLabel(p))+'</div>'
     +'<div class="note">Every element of the package, read from what the app already holds for this product. A green Present means the record behind it exists for this product; Missing names what is not there. The '+ppapAttSlots()+' elements the app keeps no record for carry the document itself, attached here; every other element is made on the screen named beside it.</div>'
     +'<div class="scroll" style="margin-top:8px"><table class="regtab"><thead><tr><th style="min-width:260px">Element</th><th>State</th><th style="min-width:320px">Where it comes from, or what is missing</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    +'<div class="note" style="margin-top:8px">Attached files on this package: <b>'+attN+'</b> of '+ppapAttSlots()+' elements. A file is kept in this browser, not in the app file, and it does not travel in a backup. Limit: '+ppapAttLimit()+' a file, '+ppapAttTotalLimit()+' in total for the whole app; this browser is holding '+ppapAttSizeText(attUsed)+' of attachments.</div>';
+    +'<div class="note" style="margin-top:8px">Attached files on this package: <b>'+attN+'</b> of '+ppapAttSlots()+' elements. A file is kept in this browser, not in the app file, and it does not travel in a backup. Limit: '+ppapAttLimit()+' a file, '+ppapAttTotalLimit()+' in total for the whole app; '+(attUsed?'this browser is holding '+ppapAttSizeText(attUsed)+' of attachments.':'nothing is attached yet.')+'</div>';
 }
 /* The PPAP pictures and statuses taken before the package moved to the product
    are still held against a yarn. They are listed here so they are seen and not
