@@ -1000,7 +1000,7 @@ function bomTableHtml(it,unitOverride){
       <td class="num"><input style="width:80px" type="number" step="any" value="${b.qty}" data-bomq="${i}"></td>
       <td>${bomUnitSelect(i,cu,c)}</td>
       <td class="num">${convCell}</td>
-      <td><button class="clr" data-bomdel="${i}">✕</button></td></tr>`}).join('');
+      <td><button class="btn del" data-bomdel="${i}" title="Remove ${esc(c?c.name:'this component')}">Remove</button></td></tr>`}).join('');
   return `<div class="scroll"><table><thead><tr><th>Component</th><th class="num">Qty / 1 ${esc(pu)}</th><th>Unit</th><th class="num">In stock unit</th><th></th></tr></thead><tbody>
     ${rows||'<tr><td colspan="5" style="text-align:center;padding:12px">No components yet</td></tr>'}</tbody></table></div>`;
 }
@@ -2177,9 +2177,10 @@ const ui={tab:'Products',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstag
    loses anything typed into a box that is not held anywhere else. A box marked
    data-keep holds its value here from the moment it is typed, and every redraw
    puts it back. One place, so a new box only has to say data-keep="itsName". */
-const keepVal=(id,fb)=>{const v=(ui.keep||{})[id];return (v===undefined||v===null||v==='')?(fb===undefined||fb===null?'':fb):v};
+const keepVal=(id,fb)=>{const v=(ui.keep||{})[id];return (v===undefined||v===null)?(fb===undefined||fb===null?'':fb):v};
 const keepSet=(id,v)=>{ui.keep=ui.keep||{};ui.keep[id]=v};
 const keepClear=ids=>{ui.keep=ui.keep||{};(ids||[]).forEach(k=>{delete ui.keep[k]})};
+const productDraftClear=()=>keepClear(['pre-cust','pre-code','pre-yarn','pre-colour','pre-local','bomadd','bomqty']);
 /* One search box can drive more than one table: the box is drawn once and each
    table reads the same query, so splitting a list in two keeps one search. */
 function tableBar(id,cols){
@@ -8815,7 +8816,7 @@ function yarnsBox(){
       return `<div class="h2" style="margin-top:14px">Bill of materials</div>
       <div class="note">What one kg of this yarn takes: the raw material, cones, boxes, anything that does not follow the colour. The dyes come with the colour, on its own recipe.</div>
       ${bomTableHtml(inf,'kg')}
-      <div class="mini"><select id="bomadd" data-keep="bomadd">${mats.map(m=>`<option value="${esc(m.id)}"${keepVal('bomadd')===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</select><input id="bomqty" type="number" value="1" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>
+      <div class="mini"><select id="bomadd" data-keep="bomadd">${mats.map(m=>`<option value="${esc(m.id)}"${keepVal('bomadd')===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</select><input id="bomqty" data-keep="bomqty" type="number" value="${esc(keepVal('bomqty',1))}" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>
       <div class="h2" style="margin-top:16px">Routing</div>
       <div class="note">Steps and hours per unit, in the order the work runs (per one kg). This is what the work order steps are generated from.</div>
       <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
@@ -8840,18 +8841,18 @@ function yarnsBox(){
      a line per colour with his code for it and our code, and one Save. */
   const fiveNew=`<div class="h2">New product</div>
     <div class="form">
-      <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],ui.pnewCust||'')}).join('')}</select></div>
+      <div class="fld"><label>Customer *</label><select id="pre-cust" data-keep="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],keepVal('pre-cust'))}).join('')}</select></div>
       <div class="fld"><label>Customer Code *</label><input id="pre-code" data-keep="pre-code" value="${esc(keepVal('pre-code'))}" placeholder="his code for this product"></div>
-      <div class="fld"><label>Yarn *</label><select id="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],ui.pnewYarn||'')}).join('')}</select></div>
+      <div class="fld"><label>Yarn *</label><select id="pre-yarn" data-keep="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],keepVal('pre-yarn'))}).join('')}</select></div>
       <div class="fld"><label>Colour</label><select id="pre-colour" data-keep="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),keepVal('pre-colour'))}).join('')}</select></div>
       <div class="fld"><label>Our local code</label><input id="pre-local" data-keep="pre-local" value="${esc(keepVal('pre-local'))}"></div>
     </div>
     <div class="btns"><button class="btn" data-act="prod-save">Save the product</button><button class="btn sec" data-act="prod-cancel">Close</button></div>`;
   const fiveEdit=(!isNew&&picked)?`<div class="h2">Product</div>
     <div class="form">
-      <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],picked.customer)}).join('')}</select></div>
+      <div class="fld"><label>Customer *</label><select id="pre-cust" data-keep="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],keepVal('pre-cust',picked.customer))}).join('')}</select></div>
       <div class="fld"><label>Customer Code *</label><input id="pre-code" data-keep="pre-code" value="${esc(keepVal('pre-code',picked.code))}" placeholder="his code for this product"></div>
-      <div class="fld"><label>Yarn *</label><select id="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],picked.yarn)}).join('')}</select></div>
+      <div class="fld"><label>Yarn *</label><select id="pre-yarn" data-keep="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],keepVal('pre-yarn',picked.yarn))}).join('')}</select></div>
       <div class="fld"><label>Colour</label><select id="pre-colour" data-keep="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),keepVal('pre-colour',picked.colour))}).join('')}</select></div>
       <div class="fld"><label>Our local code</label><input id="pre-local" data-keep="pre-local" value="${esc(keepVal('pre-local',picked.local))}"></div>
     </div>
@@ -16228,7 +16229,7 @@ function onClick(e){
   if(d.act==='ppap-att'){ppapAttach(d.pid,+d.i);return}
   if(d.act==='ppap-open'){ppapAttOpen(d.pid,+d.i);return}
   if(d.act==='ppap-del'){ppapAttRemove(d.pid,+d.i);return}
-  if(d.act==='prod-cancel'){ui.pnew=false;ui.pcolours=null;ui.pnewCust='';ui.pnewYarn='';render();return}
+  if(d.act==='prod-cancel'){productDraftClear();ui.pnew=false;ui.pcolours=null;ui.pnewCust='';ui.pnewYarn='';render();return}
   if(d.tab){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.ynew=false;ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();navPush()});return}
   if(d.ppitem!==undefined){ui.ppapItem=(d.ppitem==='back'?null:+d.ppitem);render();return}
   if(d.ytab){ui.ytab=d.ytab;render();return}
@@ -16238,7 +16239,7 @@ function onClick(e){
   if(d.refstd){ui.refStd=d.refstd;ui.refCl=null;render();return}
   if(d.bkpick){guardThen(()=>restoreFromServer(d.bkpick));return}
   if(d.bkrepo!==undefined){DB.settings.bkRepo=String(d.bkrepo||'');save();return}
-  if(d.row&&/^preg\|/.test(d.row)){ui.sel.preg=d.row.split('|')[1];ui.pnew=false;render();return}
+  if(d.row&&/^preg\|/.test(d.row)){productDraftClear();ui.sel.preg=d.row.split('|')[1];ui.pnew=false;render();return}
   if(d.row&&/^docs\|/.test(d.row)){const rid=d.row.split('|')[1];const rec=docById(rid);if(rec){ui.docDraft=Object.assign({},rec,{__open:true,__img:''});ui.sel.docs=rid;ui.docOpen=null}render();return}
   if(d.row&&/^docreqs\|/.test(d.row))return;
   if(d.ptab){guardThen(()=>{ui.ptab=d.ptab;render()});return}
@@ -16278,7 +16279,8 @@ function onClick(e){
   if(d.row&&/^cps\|/.test(d.row)){const rid=d.row.split('|')[1];guardThen(()=>{const pl=byId(DB.controlPlans||[],rid);if(!pl)return;ui.sel.cp=rid;ui.draft.cp=JSON.parse(JSON.stringify(pl));render()});return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){const it=PR();if(!it)return;const b=it.bom[+d.bomdel];if(!b)return;const snap=snapDB();
-    ask('Remove this material?','The component '+((byId(DB.items,b.id)||{}).name||'')+' comes off the bill of materials of '+it.name+'.','Remove it',()=>{it.bom.splice(+d.bomdel,1);save();render();undoBar('Component removed from '+it.name,snap)},{cancel:'Keep it'});return}
+    const name=it.code||it.name||it.yarn||'this product',material=(byId(DB.items,b.id)||{}).name||'This component';
+    ask('Remove this material?',material+' ('+qtyFmt(b.qty)+' '+ucode(b.unit)+') comes off the bill of materials for '+name+'.','Remove it',()=>{it.bom.splice(+d.bomdel,1);save();render();undoBar('Component removed from '+name,snap)},{cancel:'Keep it'});return}
   if(d.crlinedel!==undefined){const r=CR();if(!r)return;const ln=r.lines[+d.crlinedel];if(!ln)return;
     const snap=snapDB();const nm=(byId(DB.items,ln.id)||{}).name||'this line';
     ask('Remove this from the recipe?',nm+' comes out of the recipe of '+activeColour()+'.','Remove it',()=>{r.lines.splice(+d.crlinedel,1);markDirty();render();},{cancel:'Keep it'});return}
@@ -17037,8 +17039,8 @@ function onClick(e){
       return;
     }
     return}
-  else if(a==='prod-new'){ui.pnew=true;ui.pdupOk=false;ui.ysel=undefined;ui.sel.preg=null;ui.pnewCust='';ui.pnewYarn='';ui.pcolours=[{colour:'',code:'',local:''}];render()}
-  else if(a==='prod-save'){keepClear(['pre-code','pre-local','pre-colour']);
+  else if(a==='prod-new'){productDraftClear();ui.pnew=true;ui.pdupOk=false;ui.ysel=undefined;ui.sel.preg=null;ui.pnewCust='';ui.pnewYarn='';ui.pcolours=[{colour:'',code:'',local:''}];render()}
+  else if(a==='prod-save'){
     const isNew=!!ui.pnew;
     const curRec=isNew?null:(productReg().filter(function(p){return p.id===ui.sel.preg})[0]||null);
     const g=function(id){const e=$('#'+id);return e?String(e.value||'').trim():''};
@@ -17061,7 +17063,7 @@ function onClick(e){
       const last=DB.productReg[DB.productReg.length-1];
       ui.pnew=false;ui.pcolours=null;ui.pnewCust='';ui.pnewYarn='';
       if(added&&last)ui.sel.preg=last.id;
-      save();render();
+      productDraftClear();save();render();
       toast('Saved '+added+' product'+(added===1?'':'s')+(skipped.length?(' \u00b7 already on his list, not added: '+skipped.join(', ')):''));
       return;
     }
@@ -17076,7 +17078,7 @@ function onClick(e){
       const cn=(byId(DB.customers,rec.customer)||{}).name||'this customer';
       popupActs('This yarn and this colour are already on his list',
         'On '+cn+', the yarn '+rec.yarn+' in '+(rec.colour||'no colour')+' is already registered under his code '+(dup.code||'(no code yet)')+'. A second code for the same item would split its stock and its deliveries between the two.',
-        [{label:'Use '+(dup.code||'the row already there')+' and drop this one',go:function(){ui.pnew=false;ui.pdupOk=false;ui.sel.preg=dup.id;render();toast('Using the code already on his list')}},
+        [{label:'Use '+(dup.code||'the row already there')+' and drop this one',go:function(){ui.pnew=false;ui.pdupOk=false;ui.sel.preg=dup.id;productDraftClear();render();toast('Using the code already on his list')}},
          {label:'Keep both, as a second code',go:function(){ui.pdupOk=true;const b=document.querySelector('[data-act=prod-save]');if(b)b.click()}}],
         {noOk:true});
       return;
@@ -17086,7 +17088,7 @@ function onClick(e){
     if(!(DB.productTypes||[]).some(function(n){return rkey(n)===rkey(rec.yarn)}))DB.productTypes.push(rec.yarn);
     const saved=(productReg().filter(function(p){return p.customer===rec.customer&&rkey(p.yarn)===rkey(rec.yarn)&&rkey(p.colour)===rkey(rec.colour)})[0]||{}).id;
     ui.pdupOk=false;ui.pnew=false;ui.sel.preg=saved;
-    save();render();toast('Saved '+rec.code)}
+    productDraftClear();save();render();toast('Saved '+rec.code)}
   else if(a==='spec-confirm'){
     const cur=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
     const ti=cur?yarnInfo(cur.yarn,true):null;
@@ -17291,7 +17293,7 @@ function onClick(e){
       'The stock item is removed for good'+(oh>0?', and '+uqStock(oh,it)+' still on hand goes with it':'')+'.',
       'Delete '+it.name,()=>{DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();undoBar(it.name+' deleted',snap)},
       {cancel:'Keep it'})}
-  else if(a==='bom-add'){const pick=keepVal('bomadd',($('#bomadd')||{}).value);const c=byId(DB.items,pick);if(!c)return;const it=PR();if(!it)return;it.bom=it.bom||[];it.bom.push({id:c.id,qty:num($('#bomqty').value)||1,unit:c.unit});save();render()}
+  else if(a==='bom-add'){const row=t.closest('.mini'),pick=row&&row.querySelector('#bomadd'),qty=row&&row.querySelector('#bomqty'),it=PR();if(!it)return;const c=pick&&byId(DB.items,pick.value);if(!c){toast('Choose a component first');return}const q=qty&&Number(qty.value);if(!(q>0)){toast('Enter a quantity greater than zero');return}it.bom=it.bom||[];it.bom.push({id:c.id,qty:q,unit:c.unit});keepClear(['bomqty']);save();render();toast('Added '+c.name)}
   else if(a==='rt-add'){const it=PR();if(!it)return;it.routing=it.routing||[];it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});save();render()}
   else if(a==='rt-newstage'){const n=prompt('Name of the new stage');if(!n||!n.trim())return;
     const w={id:uid('w'),name:n.trim(),hours:8,start:'08:00',color:'#8a94a3'};DB.workCenters.push(w);
@@ -18116,7 +18118,6 @@ document.addEventListener('input',e=>{
   else if(d.pack!==undefined){const o=D();o.pack=o.pack||{};const v=num(t.value);if(v>0)o.pack[d.pack]=v;else delete o.pack[d.pack]}
   else if(d.rth!==undefined){const p=PR();if(p)p.routing[+d.rth].hours=num(t.value);}
   else if(d.lst){const[k,i]=d.lst.split('|');DB[k][+i]=t.value;save()}
-  else if(d.wcn!==undefined){DB.workCenters[+d.wcn].name=t.value;save()}
   else if(d.wch!==undefined){DB.workCenters[+d.wch].hours=num(t.value);save()}
   else if(d.wcst!==undefined){DB.workCenters[+d.wcst].start=t.value||'08:00';save()}
 });
@@ -18128,29 +18129,21 @@ document.addEventListener('keydown',e=>{
   const b=document.querySelector('[data-addrow] [data-act="line-add"]');
   if(b){e.preventDefault();b.click()}
 });
-/* A typed value on a record form goes into the draft the screen is editing.
-   The rule above does this for the settings fields; this one makes sure it
-   happens for the record forms as well, whatever module the record lives in, so
-   a name typed on a new item is still there when Save is pressed. Writing the
-   same value twice to the same draft is harmless. */
-document.addEventListener('input',function(e){
-  const t=e.target;
-  if(t&&t.dataset&&t.dataset.keep)keepSet(t.dataset.keep,t.value);
-});
-document.addEventListener('change',function(e){
-  const t=e.target;
-  if(t&&t.dataset&&t.dataset.keep)keepSet(t.dataset.keep,t.value);
-  if(!t||!t.dataset||t.dataset.f===undefined)return;
-  if(String(t.dataset.f).startsWith('s:'))return;
-  let o=null;
-  try{o=DP()}catch(err){o=null}
-  if(!o)return;
-  if(t.type==='number')o[t.dataset.f]=num(t.value);else o[t.dataset.f]=t.value;
-  /* The item's type decides which fields the form has: a shelf life belongs to a
-     chemical and to a dye and to nothing else, so choosing the type redraws the
-     form instead of leaving a field that no longer applies on the screen. */
-  if(t.dataset.f==='type')render();
-});
+/* One capture-phase writer, before any view can redraw. Bulk fills and
+   keystrokes use the same path. Updates to an item go to its draft, product
+   controls keep their draft until Save, and a work centre saves in place. */
+function rememberFormInput(e){
+  const t=e.target,d=t&&t.dataset;
+  if(!d||!t.isConnected)return;
+  if(d.keep){keepSet(d.keep,t.value);return}
+  if(d.wcn!==undefined){const w=DB.workCenters[+d.wcn];if(w&&w.name!==t.value){w.name=t.value;save()}return}
+  if((ui.tab==='Warehouse'||ui.tab==='Stock')&&d.f&&!d.f.startsWith('s:')){
+    const o=ui.draft.stock;if(!o)return;
+    o[d.f]=t.type==='number'?num(t.value):t.value;
+    if(e.type==='change'&&d.f==='type')setTimeout(()=>{if(t.isConnected)render()},0);
+  }
+}
+['input','change'].forEach(ev=>document.addEventListener(ev,rememberFormInput,true));
 document.addEventListener('change',e=>{
   if(e.target.id==='procfile'){const f=e.target.files&&e.target.files[0];e.target.value='';importProcessesFromFile(f);return}
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
