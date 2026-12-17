@@ -1655,9 +1655,10 @@ function paramsPrinted(o){
         const lim=paramLimitText(p.lo,p.hi);
         const m=String(p.measured||'').trim(),rn=String(p.runMeasured||'').trim();
         const nl=!paramHasLimit(p.lo,p.hi);
-        if(m===''&&rn===''){g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded',(nl?'':'not measured'),rec.by||'',rec.at||''],n:nl});return}
-        if(m!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,paramResult(m,p.lo,p.hi),rec.by||'',rec.at||''],n:nl});
-        if(rn!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,paramResult(rn,p.lo,p.hi),rec.runBy||rec.by||'',rec.runAt||rec.at||''],n:nl});
+        const res=function(v){return nl?'not assessed':paramResult(v,p.lo,p.hi)};
+        if(m===''&&rn===''){g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded',(nl?'not assessed':'not measured'),rec.by||'',rec.at||''],n:nl});return}
+        if(m!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,res(m),rec.by||'',rec.at||''],n:nl});
+        if(rn!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,res(rn),rec.runBy||rec.by||'',rec.runAt||rec.at||''],n:nl});
       });
     });
   });
@@ -1689,8 +1690,8 @@ function woParamPanels(o){
       +'<div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Limits</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
       +rows.map(function(r){
         return '<tr class="'+(!paramHasLimit(r.lo,r.hi)?'pnolim':'')+'"><td data-cap="Parameter">'+esc(r.name||'')+'</td><td data-cap="Unit">'+esc(r.unit||'')+'</td><td data-cap="Nominal" class="num">'+esc(r.nominal||'\u2014')+'</td><td data-cap="Limits"><span style="text-transform:none;letter-spacing:0">'+esc(paramLimitText(r.lo,r.hi))+'</span></td><td data-cap="Recorded">'+esc(paramWhenText(r.when))+'</td>'
-          +(r.when==='run'?'<td></td><td></td>':'<td data-cap="At set-up"><input data-wp="'+i+'|'+esc(r.id)+'|setup" value="'+esc(r.measured||'')+'" style="max-width:90px"></td><td data-cap="Result at set-up">'+paramTag(r.result)+'</td>')
-          +(r.when==='setup'?'<td></td><td></td>':'<td data-cap="During the run"><input data-wp="'+i+'|'+esc(r.id)+'|run" value="'+esc(r.runMeasured||'')+'" style="max-width:90px"></td><td data-cap="Result during the run">'+paramTag(r.runResult)+'</td>')
+          +(r.when==='run'?'<td></td><td></td>':'<td data-cap="At set-up"><input data-wp="'+i+'|'+esc(r.id)+'|setup" value="'+esc(r.measured||'')+'" style="max-width:90px"></td><td data-cap="Result at set-up">'+paramTag(paramHasLimit(r.lo,r.hi)?r.result:'UNASSESSED')+'</td>')
+          +(r.when==='setup'?'<td></td><td></td>':'<td data-cap="During the run"><input data-wp="'+i+'|'+esc(r.id)+'|run" value="'+esc(r.runMeasured||'')+'" style="max-width:90px"></td><td data-cap="Result during the run">'+paramTag(paramHasLimit(r.lo,r.hi)?r.runResult:'UNASSESSED')+'</td>')
           +'</tr>'}).join('')
       +'</tbody></table></div>';
     const bad=paramFails(o,i);
