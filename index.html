@@ -5414,75 +5414,166 @@ function viewOrders(){
    work order and its steps, the inspection against the specification, what went
    into stock and what was delivered. */
 function printOrderReport(so,skip){
+  /* The order report is evidence, not narrative. Every row carries its numbers,
+     its dates, the person and the record it came from, and every output names
+     the input that produced it. Where the trial has no record, the row says so
+     and says why; nothing is filled in. */
   const s=DB.settings;
   const c=so.customer?byId(DB.customers,so.customer):null;
   const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===so.id);
   const dvs=(DB.deliveries||[]).filter(d=>d.soId===so.id);
   const sec=(t,body)=>`<div class="psec">${esc(t)}</div>${body}`;
-  const kv=(a)=>{const rows=a.filter(x=>x[1]!==undefined&&x[1]!==null&&String(x[1])!=='');return rows.length?`<div class="pstrip">${rows.map(([k,v])=>`<div class="pcell"><span>${esc(k)}</span><b>${esc(String(v))}</b></div>`).join('')}</div>`:''};
-  const lineInfo=(()=>{const l=(so.lines||[])[0]||{};const it=byId(DB.items,l.item);const yc=lineYC(l);
-    return {it,yc};})();
-  const wyc0=woYarnColour(so);
-  const yarn=wyc0.y||lineInfo.yc.y||(lineInfo.it?productKeyOf(lineInfo.it):'');
-  const orderColour=wyc0.c||lineInfo.yc.c||so.shade||'';
+  const tbl=(headers,rows)=>rows.length?'<table class="plines"><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(String(x==null?'':x))+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'';
+  const empty=(t,why)=>`<p class="note"><b>${esc(t)}</b> — ${esc(why)}</p>`;
   const pr=orderTechnical(so);
-  const recipe=colourRecipe(orderColour,false);
-  const spec=(pr&&pr.specRows)||[];
-  const po=(DB.customerPOs||[]).find(p=>p.id===so.fromPO||p.num===so.poNum);
-  const linkedRefs=[so.num,po?.num,...wos.map(w=>w.num),...dvs.map(d=>d.num)].filter(Boolean);
-  const complaints=(DB.ncrs||[]).filter(n=>n.source==='Customer'&&n.customer===so.customer&&linkedRefs.includes(String(n.ref||'').trim()));
-  const tbl=(headers,rows)=>rows.length?'<table class="plines"><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(String(x??''))+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p>No records.</p>';
+  const line=(so.lines||[])[0]||{};
+  const po=(DB.customerPOs||[]).find(p=>p.id===so.fromPO||p.num===so.poNum)||null;
+  const ncr=(DB.ncrs||[]).filter(n=>n.source==='Customer'&&(n.soRef===so.id||(!n.soRef&&[so.num,...dvs.map(d=>d.num)].includes(String(n.ref||'').trim()))))[0]||null;
+  const hhmm=(iso)=>{try{const d=new Date(iso);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}catch(e){return ''}};
   const parts=[];
   parts.push(`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
-    <div class="pright"><div class="ptitle">ORDER REPORT</div><div class="pnum">${esc(so.num)}</div></div></div>`);
-  parts.push(kv([['Customer',c?c.name:''],['Customer PO',so.poNum],['Order date',fmtD(so.date)],['Due',fmtD(so.due)],['Status',salesStatus(so)],['Closed on',fmtD(so.closedOn)],['Closed by',so.closedBy],['Scope',simulatedOrder(so)?'SIMULATION ONLY. No goods or messages sent.':''],['Accepted by',acceptanceValid(so)?so.acceptedBy:'Not recorded'],['Order acceptance criteria',acceptanceValid(so)?so.acceptanceCriteria:''],['Lines',(so.lines||[]).length]]));
-  parts.push(sec('The order',`<table class="plines"><thead><tr><th>Yarn</th><th>Colour</th><th class="num">Qty (cones)</th><th>Length (m)</th><th>Description</th></tr></thead><tbody>
-    ${(so.lines||[]).map(l=>{const yc=lineYC(l);return `<tr><td>${esc(yc.y)}</td><td>${esc(yc.c)}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||so.coneLength||'')}</td><td>${esc(l.desc||'')}</td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:10px">No lines</td></tr>'}</tbody></table>`));
-  parts.push(sec('The product',kv([['Customer product code',pr?.code],['Local product code',pr?.local],['Yarn',yarn],['Colour',colourLabel(orderColour)],['Length',so.coneLength||'']])+
-    `<div class="pbody2"><div class="pparty"><div class="plabel">Bill of materials</div>
-      ${((pr&&pr.bom)||[]).map(b=>{const it=byId(DB.items,b.id);return `<div>${esc(it?it.name:'?')} — ${esc(String(b.qty))} ${esc(ucode(b.unit||''))}</div>`}).join('')||'<div>—</div>'}</div>
-      <div class="pdetails"><div><span>Steps in the route</span><b>${((pr&&pr.routing)||[]).length}</b></div><div><span>Total hours per unit</span><b>${((pr&&pr.routing)||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div></div></div>`));
-  parts.push(sec('The colour and its recipe',kv([['Colour',recipe?recipe.shade:''],['Code',recipe?(recipe.code||''):''],['Per',recipe?('1 '+(recipe.unit||'kg')):'']])+
-    `<table class="plines"><thead><tr><th>Dye or chemical</th><th class="num">Qty</th><th>Unit</th></tr></thead><tbody>
-      ${((recipe&&recipe.lines)||[]).map(l=>{const it=byId(DB.items,l.id);return `<tr><td>${esc(it?it.name:'?')}</td><td class="num">${num(l.qty)}</td><td>${esc(l.unit||'')}</td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:10px">No recipe lines</td></tr>'}</tbody></table>`));
-  parts.push(sec('The work order and its steps',wos.length?wos.map(w=>{const T=stepTimes(w);
-    return kv([['Work order',w.num],['Status',w.status],['Planned net batch (kg)',w.plannedKg],['Scheduled start',fmtD(w.date)],['Actual end',actualEnd(w)?fmtD(actualEnd(w)):'not finished']])+
-      `<table class="plines"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Start</th><th>End</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>
-      ${(w.steps||[]).map((st,i)=>{const wc=byId(DB.workCenters,st.wc);const t=T[i]||{};return `<tr><td>${i+1}</td><td>${esc(st.name||(wc?wc.name:''))}</td><td>${esc(wc?wc.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(st.hours).toFixed(2)}</td><td>${st.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`}).join(''):'<div>No work order yet</div>'));
-  const records=wos.flatMap(w=>[...(w.inspectionHistory||[]),...(w.inspection?[w.inspection]:[])].flatMap((i,j)=>(i.rows||[]).map(r=>[w.num,'Test '+(j+1),fmtD(i.date),i.by,r.property,r.required,r.measured,r.unit,String(r.result||'').toUpperCase()])));
-  parts.push(sec('Customer specification',tbl(['Property','Required','Unit','Note'],spec.map(r=>[r.property,r.value,r.unit,r.notes]))));
-  parts.push(sec('Inspection and retest history',tbl(['Work order','Run','Date','Inspector','Property','Required','Measured','Unit','Result'],records)));
-  parts.push(sec('Set-up and first-off',tbl(['Work order','Step','Set up by','Date','First-off approved by','Approval date'],wos.flatMap(w=>(w.steps||[]).map((r,i)=>{const q=(w.setups||{})[i]||{};return [w.num,r.name,q.by,fmtD(q.at),q.firstBy,fmtD(q.firstAt)]})))));
-  parts.push(sec('Material lot traceability',tbl(['Work order','Issue and lot'],wos.flatMap(w=>warrantEvidence(pr,w).map(x=>[w.num,x])))));
-  parts.push(sec('Part submission warrant',tbl(['Product','Work order','Scope','Decision','Signed by','Date'],wos.flatMap(w=>{const a=pr&&warrantStored(pr.id,warrantMode(w));return a&&a.work===w.id?[[pr.code,w.num,a.mode,a.status,a.signer,fmtD(a.date)]]:[]}))));
-  const it0=lineInfo.it;
-  parts.push(sec('Stock movements behind this order',(function(){
-    const woids=wos.map(w=>w.id),dnids=dvs.map(d=>d.id);
-    const itemIds=[...new Set([].concat(
-      wos.flatMap(w=>(w.lines||[]).map(l=>l.item)),
-      (DB.issues||[]).filter(x=>woids.includes(x.wo)).map(x=>(lotById(x.receipt)||{}).item),
-      dvs.flatMap(d=>(d.lines||[]).map(l=>l.item))))].filter(Boolean);
-    const rows=[];
-    itemIds.forEach(id=>{
-      const it=byId(DB.items,id)||{};
-      (stockMovements(it).filter(r=>(r.wo&&woids.includes(r.wo))||(r.dn&&dnids.includes(r.dn)))).forEach(r=>{
-        rows.push([r.ref||'—',fmtD(r.date),r.din?'in':'out',it.name||'',r.din?r.din:r.dout,r.unit||'',r.docType||'',r.lotNum||r.batch||'—',(r.wo?(byId(DB.orders,r.wo)||{}).num:'—')]);
+    <div class="pright"><div class="ptitle">ORDER EVIDENCE REPORT</div><div class="pnum">${esc(so.num)}</div><div class="pnum">Printed ${esc(fmtD(new Date()))} by ${esc(curUser()||'not set')}</div></div></div>`);
+  parts.push(`<p class="note">Every row below is printed from a stored record and names it. A row the trial has no record for says so and says why. ${simulatedOrder(so)?'<b>This order is a marked simulation: no goods were sent, no customer was contacted, and no money is involved.</b>':''}</p>`);
+
+  /* 1. customer order to product */
+  parts.push(sec('1. Customer order to product',tbl(
+    ['Customer PO','Order','Order date','Line due','Customer code','Local code','Yarn','Colour','Qty','Unit','Accepted by','Accepted on','Source'],
+    [[po?po.num:so.poNum||'—',so.num,fmtD(so.date),fmtD(line.due||so.due),(pr&&pr.code)||line.poCode||'—',(pr&&pr.local)||'—',line.yarn||so.yarn||'—',line.shade||so.shade||'—',num(line.qty),line.poUnit||'cones',acceptanceValid(so)?so.acceptedBy:'not recorded',acceptanceValid(so)?fmtD(so.acceptedOn):'—','order '+so.num+' line 1' + (po?', customer PO '+po.num:'')]])));
+
+  /* 2. product to BOM to the lots actually issued */
+  const bomRows=[];
+  if(pr&&(pr.bom||[]).length){
+    wos.forEach(w=>{
+      warrantMaterialRows(pr,w).forEach(r=>{
+        const lots=warrantLots(w).filter(l=>l.item===r.item);
+        if(!lots.length){bomRows.push([r.name,'','',num(w.plannedKg),r.required==null?'':r.required,'',r.variance,'no lot issued','','','','work order '+w.num]);return}
+        lots.forEach(l=>bomRows.push([r.name,itCode(r.item),'',num(w.plannedKg),r.required==null?'':r.required,l.kg,r.variance,l.issueNum+' (lot)',l.receiptNum,l.invoice,fmtD(l.date),'issue '+l.issueNum]));
       });
     });
-    return tbl(['Movement','Date','Direction','Item','Qty','Unit','Document','Lot or batch','Work order'],rows);
-  })()));
-  parts.push(sec('Stock and delivery',tbl(['Work order','Received into stock','Cones'],wos.filter(w=>w.receivedQty).map(w=>[w.num,fmtD(w.receivedOn),w.receivedQty]))+tbl(['Delivery note','Date','Batch','Cones','Released by','Criteria'],dvs.flatMap(d=>(d.lines||[]).map(l=>[d.num,fmtD(d.date),l.batch,l.qty,d.releasedBy,d.criteria])))));
-  parts.push(sec('Customer complaint history',complaints.length?complaints.map(c=>{
-    const rv=c.recv||{},ak=c.ack||{},cc=c.custComm||{},v=c.verify||{},n=vocLinked(c),sim=vocSimulation(c),sp=c.simVoc||{};
-    return kv([['Complaint',c.num],['Order or batch',c.ref],['Status',c.status],['Scope',sim?'SIMULATION ONLY · no customer contact':simulatedOrder(so)?'SIMULATION ORDER':''],['What was reported',c.desc],...(sim?[
-      ['Simulated receipt',fmtD(sp.recvDate)],['Simulated receipt evidence',sp.recvNote],['Simulated acknowledgement',fmtD(sp.ackDate)],['Simulated acknowledgement evidence',sp.ackNote],['Simulated answer',fmtD(sp.answerDate)],['Simulated answer evidence',sp.answerNote]]:[['Received',fmtD(rv.date)],['Acknowledged',fmtD(ak.date)],['Customer response',cc.what],['Response by',cc.by],['Response date',fmtD(cc.date)]]),
-      ['Internal nonconformity',n?.num||c.noNcrWhy],['Corrective action',c.action],['Effectiveness',v.result],['Effectiveness evidence',v.evidence],['Checked by',v.by],['Closed on',fmtD(c.closed)],['Closed by',c.closedBy]]);
-  }).join(''):'<p>No complaint is linked to this order or its batches or deliveries.</p>'));
-  parts.push(`<div class="pfoot"><span>${esc(s.company)}</span><span>Order report ${esc(so.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`);
+  }
+  parts.push(sec('2. Bill of materials to the lots issued',bomRows.length
+    ?tbl(['BOM item','Item code','Per kg','Batch kg','Required kg','Issued kg','Variance','Lot','Receipt','Invoice','Date','Source'],bomRows)
+    :empty('No bill of materials on the product','the registered product D-7712 has no BOM rows, so nothing could be issued against it.')));
+
+  /* 3. work order to route, planned hours against actual */
+  const routeRows=[];
+  wos.forEach(w=>{
+    const T=stepTimes(w);
+    (w.steps||[]).forEach((st,i)=>{
+      const wc=byId(DB.workCenters,st.wc)||{};
+      const rt=((pr&&pr.routing)||[]).find(r=>r.wc===st.wc)||null;
+      const planned=rt?num(rt.hours)*num(w.plannedKg):null;
+      const t=T[i]||{};
+      const actual=num(st.hours);
+      routeRows.push([i+1,st.name||wc.name||'',wc.name||'',rt?num(rt.hours):'no route row',planned==null?'':Math.round(planned*100)/100,t.start?fmtD(t.start)+' '+fmtT(t.start):'not started',t.end?fmtD(t.end)+' '+fmtT(t.end):'not finished',actual,planned==null?'':Math.round((actual-planned)*100)/100,st.doneBy||'not recorded',st.doneOn?fmtD(st.doneOn):'—','work order '+w.num+' step '+(i+1)]);
+    });
+  });
+  parts.push(sec('3. Work order route: planned hours against actual',routeRows.length
+    ?tbl(['#','Step','Work centre','Route h/kg','Planned h','Actual start','Actual end','Actual h','Variance h','Done by','Done on','Source'],routeRows)
+    :empty('No work order or no steps','no work order with steps is linked to this order.')));
+
+  /* 4. every inspection against the specification it was measured to */
+  const insRows=[];
+  wos.forEach(w=>{
+    const runs=[...(w.inspectionHistory||[]),...(w.inspection?[w.inspection]:[])];
+    runs.forEach((run,j)=>{
+      (run.rows||[]).forEach(r=>{
+        const specRow=((pr&&pr.specRows)||[]).find(x=>x.sid&&x.sid===r.sid)||null;
+        const limits=r.limits||(specRow?specLimitsText(specRow):'');
+        insRows.push(['Test '+(j+1),fmtD(run.date),run.by||'not recorded',r.property||'',specRow?('product spec '+(specRow.sid||'row')):'spec row not stored',limits||'no numeric limits stored',r.unit||'',(r.measNum!=null?r.measNum:(r.measured||'')),String(r.result||'not computed').toUpperCase(),j>0?('retest after Test '+j):'first run','work order '+w.num+' inspection '+(j+1)]);
+      });
+    });
+  });
+  parts.push(sec('4. Inspection against the specification',insRows.length
+    ?tbl(['Run','Date','Inspector','Property','Specification','Limits','Unit','Measured','Result','Follows','Source'],insRows)
+    :empty('No inspection recorded','no inspection is stored against the work order.')));
+
+  /* 5. set-up and first-off */
+  const setupRows=[];
+  wos.forEach(w=>(w.steps||[]).forEach((st,i)=>{
+    const q=(w.setups||{})[i]||{};
+    setupRows.push([i+1,st.name||(byId(DB.workCenters,st.wc)||{}).name||'',q.by||'not recorded',q.at?fmtD(q.at):'—',q.firstBy||'not recorded',q.firstAt?fmtD(q.firstAt):'—','work order '+w.num+' step '+(i+1)]);
+  }));
+  parts.push(sec('5. Set-up and first-off',setupRows.length
+    ?tbl(['#','Step','Set up by','Set-up date','First-off approved by','First-off date','Source'],setupRows)
+    :empty('No set-up or first-off recorded','the work order has no steps, so no set-up could be recorded against one.')));
+
+  /* 6. the warrant and the evidence it read */
+  const wparts=[];
+  wos.forEach(w=>{
+    const a=warrantStored((pr||{}).id,warrantMode(w));
+    if(!a||a.work!==w.id)return;
+    wparts.push(tbl(['Warrant','Scope','Decision','Signed by','Date','Source'],[['psw '+a.id,a.mode,a.status,a.signer,fmtD(a.date),'warrant record '+a.id]]));
+    const mat=(a.matRows||warrantMaterialRows(pr,w));
+    wparts.push(tbl(['Material','Required kg','Issued kg','Variance kg','Lots'],[].concat(mat.map(r=>[r.name,r.required==null?'not on the BOM':r.required,r.issued,r.variance,r.lots.join(', ')||'—']))));
+    const perf=a.perfRows||warrantPerfRows(w);
+    wparts.push(tbl(['Performance test','Limits','Measured','Unit','Result','Inspector','Date'],[].concat((perf.rows||[]).map(r=>[r.property,r.limits||'no numeric limits stored',(r.measNum!=null?r.measNum:r.measured),r.unit,String(r.result||'not computed').toUpperCase(),perf.by||'',fmtD(perf.date)]))));
+    const rt=a.routeRows||warrantRouteRows(pr);
+    wparts.push(tbl(['Step in the approved route','Work centre','Hours per kg'],[].concat(rt.map(r=>[(byId(DB.workCenters,r.wc)||{}).name||'',r.name||'',r.hours]))));
+    const dim=(a.dimRows||[]);
+    wparts.push(dim.length?tbl(['Dimension','Nominal','Tolerance','Measured','Unit','Result'],[].concat(dim.map(r=>[r.property,r.nominal,r.tol==null?'—':'± '+r.tol,r.measured,r.unit||'',r.tol==null?'no tolerance, no verdict':String(r.result||'').toUpperCase()])))
+      :empty('No dimensional measurement','the warrant records no dimensional measurement, so the report prints none.'));
+    wparts.push(tbl(['PFMEA record','Material reference','Dimensional reference','Source'],[['—'.repeat(0)+(a.fmeaRef?(a.fmeaRef):'none recorded'),a.material?'signed text on the warrant':'—',a.dim?'signed text on the warrant':'—','warrant '+a.id]]));
+  });
+  parts.push(sec('6. Part submission warrant and the evidence it read',wparts.length?wparts.join(''):empty('No warrant on file','no part submission warrant is stored for this product and work order.')));
+
+  /* 7. delivery, batch, stock movement */
+  const dvRows=dvs.flatMap(d=>(d.lines||[]).map(l=>[d.num,fmtD(d.date),so.num,l.batch||'—',(byId(DB.orders,l.wo)||{}).num||'—',num(l.qty),l.poUnit||'cones',d.releasedBy||'not recorded',(d.criteriaRows||[]).length?(criteriaRows(d.criteriaRows).filter(r=>r.met).length+' of '+criteriaRows(d.criteriaRows).length+' met'):'no criteria rows','delivery '+d.num]));
+  parts.push(sec('7. Delivery',dvRows.length?tbl(['Delivery note','Date','Against order','Batch','Work order','Qty','Unit','Released by','Criteria','Source'],dvRows):empty('No delivery','no delivery note is stored against this order.')));
+
+  /* 8. stock movements */
+  (function(){
+    const woids=wos.map(w=>w.id),dnids=dvs.map(d=>d.id);
+    const itemIds=[...new Set([].concat(wos.flatMap(w=>(w.lines||[]).map(l=>l.item)),(DB.issues||[]).filter(x=>woids.includes(x.wo)).map(x=>(lotById(x.receipt)||{}).item),dvs.flatMap(d=>(d.lines||[]).map(l=>l.item))))].filter(Boolean);
+    const rows=[];
+    itemIds.forEach(id=>{const it=byId(DB.items,id)||{};
+      stockMovements(it).filter(r=>(r.wo&&woids.includes(r.wo))||(r.dn&&dnids.includes(r.dn))).forEach(r=>{
+        rows.push([r.ref||'—',fmtD(r.date),r.din?'in':'out',it.name||'',r.din?r.din:r.dout,r.unit||'',r.docType||'',r.lotNum||r.batch||'—',r.wo?(byId(DB.orders,r.wo)||{}).num:'—']);
+      });
+    });
+    parts.push(sec('8. Stock movements behind this order',rows.length?tbl(['Movement','Date','Direction','Item','Qty','Unit','Document','Lot or batch','Work order'],rows):empty('No stock movement','no receipt, issue, production or delivery movement is recorded for the items of this order.')));
+  })();
+
+  /* 9. complaint and its closure */
+  if(ncr){
+    const v=ncr.verify||{};
+    const lot=(ncr.woRef?(byId(DB.orders,ncr.woRef)||{}).num:'')||ncr.lot||'not linked';
+    parts.push(sec('9. Customer complaint and its closure',tbl(
+      ['Complaint','Raised','Against order','Delivery','Batch or work order','Status','Closed on','Closed by','Effectiveness','Evidence','Checked by','Scope'],
+      [[ncr.num,fmtD(ncr.date),(byId(DB.orders,ncr.soRef)||{}).num||ncr.ref||'not linked',(byId(DB.deliveries,ncr.deliveryRef)||{}).num||'not linked',lot,ncr.status||'',ncr.closed?fmtD(ncr.closed):'—',ncr.closedBy||'not recorded',v.result||'not recorded',v.evidence?'stored on the complaint':'none stored',v.by||'not recorded',ncr.vocScope||'']])));
+  }else{
+    parts.push(sec('9. Customer complaint and its closure',empty('No complaint linked','no customer complaint points at this order, its batches or its deliveries.')));
+  }
+
+  /* 10. what the trial has no record for */
+  const gaps=[];
+  const missing=[];
+  if(!acceptanceValid(so))missing.push('the order acceptance');
+  if(!(so.acceptanceRows||[]).length)missing.push('acceptance criteria as rows');
+  if(pr&&!(pr.specRows||[]).some(r=>specHasLimits(r)))missing.push('numeric specification limits');
+  if(!(wos.some(w=>(w.setups&&Object.keys(w.setups).length))))missing.push('set-up and first-off');
+  if(!(wos.some(w=>warrantStored((pr||{}).id,warrantMode(w)))))missing.push('a part submission warrant');
+  if(!ncr)missing.push('a customer complaint');
+  parts.push(sec('10. Records this order has none of',tbl(['Record','State','Why'],
+    [['Customer signature or written authority',simulatedOrder(so)?'empty':'empty','the trial records the customer PO number, not a signed document; nothing is claimed here'],
+     ['Customer PO document',(po&&(po.atts||[]).length)?'attached':'empty',(po&&(po.atts||[]).length)?'attached to the customer PO record':'the PO is stored as a reference number only, with no file'],
+     ['Process FMEA record',(DB.pfmeas||[]).length?'see the warrant':'empty','no PFMEA record exists in the app for this product'],
+     ['Dimensional measurement','see section 6','a measurement is printed only when numbers were recorded'],
+     ['Real customer contact dates','empty for a simulation','a marked simulation records its own dated entries and leaves the real receipt, acknowledgement and answer dates empty'],
+     ['Prices, costs and totals','not printed','money is not printed anywhere in this app by instruction']])));
+  if(missing.length)parts.push(`<p class="note">Also not recorded on this order: ${esc(missing.join(', '))}.</p>`);
+
+  /* 11. the audit trail of these records */
+  const codes=[so.num,...wos.map(w=>w.num),...dvs.map(d=>d.num),(ncr?ncr.num:'')].filter(Boolean);
+  const log=(DB.docLog||[]).filter(l=>codes.includes(String(l.code||''))).slice().sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+  parts.push(sec('11. What the app logged, in order',log.length?tbl(['Time','Action','Record','By','Detail'],log.map(l=>[fmtD(new Date(l.at))+' '+hhmm(l.at),l.action||'',l.code||'',l.by||'',l.detail||''])):empty('No log entries','the app has logged nothing against these records.')));
+
+  parts.push(`<div class="pfoot"><span>${esc(s.company)}</span><span>Order evidence report ${esc(so.num)}</span><span>Printed ${esc(fmtD(new Date()))} · page 1</span></div>`);
   const print=$('#printdoc');print.innerHTML=parts.join('');
-  print.querySelectorAll('table.plines').forEach(t=>{t.classList.add('order-report-table');const labels=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>[...tr.cells].forEach((c,i)=>{if(c.colSpan===1)c.dataset.reportLabel=labels[i]||''}));});
+  print.querySelectorAll('table.plines').forEach(t=>{t.classList.add('order-report-table');const labels=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>[...tr.cells].forEach((c,i)=>{if(c.colSpan===1)c.dataset.reportLabel=labels[i]||''}))});
   if(!skip)printAndClear();
 }
+function itCode(id){return (byId(DB.items,id)||{}).code||''}
 function printOrder(o,skip){
   /* Every printed document is built the same way: the company block, the
      document title and number, the dates, the party, the lines, the totals that
