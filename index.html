@@ -467,8 +467,8 @@ table.floor th.dayc{min-width:104px}
 .fldnote{font-size:10.5px;line-height:1.35;color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0;margin-top:3px}
 .potot{display:flex;justify-content:flex-end;gap:22px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg2);margin:8px 0}
 .potot>div{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
-.potot b{color:var(--text);font-size:13px}
-.potot .grand b{font-size:15px}
+.potot b{color:var(--ink);font-size:13px;white-space:nowrap}
+.potot .grand b{font-size:15px;color:var(--ink)}
 .roval{padding:7px 2px;font-weight:800;font-size:13px;color:var(--ink)}
 .popbox .phead{background:#3a1b1a;color:#ffd7d3;border-bottom:1px solid #7d2620}
 .popbox.add .phead{background:var(--acc-d);color:#fff;border-bottom:1px solid var(--line)}
@@ -8343,7 +8343,7 @@ function orderDetail(o,isNew){
       ${pickCells}
       <td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td>
       <td>${conePick(l.cone||o.coneLength||'',`data-olcone="${i}"`)}</td>
-      ${o.type==='Purchase Order'?`<td class="num">${esc(l.price?fmtMoney(l.price):'')}</td><td class="num">${esc(l.price?fmtMoney(num(l.qty)*num(l.price)):'')}</td>`:''}
+      ${o.type==='Purchase Order'?`<td class="num nw">${esc(l.price?fmtMoney(l.price):'')}</td><td class="num nw">${esc(l.price?fmtMoney(num(l.qty)*num(l.price)):'')}</td>`:''}
       <td><input data-oldesc="${i}" value="${esc(l.desc||'')}" placeholder="Description"></td>
       <td class="acts"><button class="ic" data-olok="${i}" title="Save this line">✓</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button></td></tr>`;
     }
@@ -8351,7 +8351,7 @@ function orderDetail(o,isNew){
       ${nameCells}
       <td class="num">${esc(qtyFmt(num(l.qty)))}</td>
       <td>${o.type==='Purchase Order'?esc(ucode(l.unit||(byId(DB.items,l.item)||{}).unit||'')):esc(l.cone||o.coneLength||'')}</td>
-      ${o.type==='Purchase Order'?`<td class="num">${esc(l.price?fmtMoney(l.price):'')}</td><td class="num">${esc(l.price?fmtMoney(num(l.qty)*num(l.price)):'')}</td>`:''}
+      ${o.type==='Purchase Order'?`<td class="num nw">${esc(l.price?fmtMoney(l.price):'')}</td><td class="num nw">${esc(l.price?fmtMoney(num(l.qty)*num(l.price)):'')}</td>`:''}
       <td>${esc(l.desc||'')}</td>
       <td class="acts">${o.type==='Work Order'?'':`<button class="ic" data-oledit="${i}" title="Edit line">✎</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button>`}</td></tr>`;
   }).join('');
