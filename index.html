@@ -13322,7 +13322,7 @@ function traceView(){
     </div></section>
     <section class="panel" style="margin-top:10px"><div class="phead">Forwards: from the supplier's invoice to the customers</div><div class="pbody">
       <div class="note">Type an invoice number or a lot number. You get every work order that drew from it, and every delivery, sales order and customer that received product made with it.</div>
-      <div class="mini" style="margin-top:8px"><input id="trfwd" value="${esc(ui.tf||'')}" placeholder="an invoice number or a lot, for example PR-1000"><button class="btn" data-act="trace-fwd">Trace forwards</button></div>
+      <div class="mini" style="margin-top:8px"><input id="trfwd" value="${esc(ui.tf||'')}" placeholder="Enter an invoice reference or lot number"><button class="btn" data-act="trace-fwd">Trace forwards</button></div>
       <div style="margin-top:10px">${tbl(fwdCols,fwd,(ui.tf||'')?'No lot or invoice matches that':'Type an invoice or lot number above')}</div>
     </div></section>`;
 }
