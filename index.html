@@ -10335,7 +10335,32 @@ const empOpts=()=>((DB.employees||[]).map(e=>e.name).filter(Boolean));
 /* A person, not a role: the clause wants the name. While the employee list is
    still empty the field takes a typed name instead, so a record is never
    blocked from closing for want of a list. */
-function empPick(extra){return empOpts().length?Object.assign({opts:empOpts(),blank:1},extra||{}):Object.assign({},extra||{})}
+/* A name is picked, never typed. The list holds every person in People and every
+   name already stored on a record, so an old record keeps its name and the
+   screen shows which names are not people yet. The plus button goes straight to
+   People to add one. */
+function actorNames(){
+  const set=new Set();
+  (DB.employees||[]).forEach(function(e){const n=String(e.name||'').trim();if(n)set.add(n)});
+  const add=function(v){const s=String(v||'').trim();if(s)set.add(s)};
+  (DB.orders||[]).forEach(function(o){
+    add(o.acceptedBy);add(o.closedBy);add(o.releaseBy);add(o.releaseRecordedBy);
+    (o.steps||[]).forEach(function(st){add(st.doneBy)});
+    Object.keys(o.setups||{}).forEach(function(k){add(o.setups[k].by);add(o.setups[k].firstBy)});
+    if(o.inspection)add(o.inspection.by);
+    (o.inspectionHistory||[]).forEach(function(i){add(i.by)});
+  });
+  (DB.ncrs||[]).forEach(function(n){add(n.by);add(n.closedBy);add((n.verify||{}).by);add((n.corr||{}).owner);add((n.containment||{}).by)});
+  (DB.deliveries||[]).forEach(function(d){add(d.releasedBy)});
+  (DB.productWarrants||[]).forEach(function(w){add(w.signer)});
+  (DB.docLog||[]).forEach(function(l){add(l.by)});
+  return [...set].sort();
+}
+function empPick(extra){
+  const opts=actorNames().map(function(n){return [n,n+(personByName(n)?'':' · not a person yet')]});
+  return Object.assign({opts:opts,blank:1,add:'<button type="button" class="addbtn" data-act="goto-people" title="Add this person in People">+</button>'},extra||{});
+}
+
 function nextNcrNum(){
   const nums=(DB.ncrs||[]).map(n=>/^NCR-(\d+)$/.exec(String(n.num||''))).filter(Boolean).map(m=>+m[1]);
   return 'NCR-'+String((nums.length?Math.max.apply(null,nums):0)+1).padStart(4,'0');
@@ -17591,6 +17616,7 @@ function onClick(e){
   else if(a==='ledger-del'){const e=ui.draft.ledger;if(!e||!e.id)return;const snap=snapDB();
     ask('Delete this entry?','The '+(e.dir||'')+' entry'+(e.amount?' of '+money(num(e.amount)):'')+(e.date?' dated '+fmtD(e.date):'')+' is removed.','Delete it',
       ()=>{DB.ledger=DB.ledger.filter(x=>x.id!==e.id);ui.sel.ledger=null;ui.draft.ledger=null;save();render();undoBar('Entry deleted',snap)},{cancel:'Keep it'})}
+  else if(a==='goto-people'){ui.tab='People';try{docSubSet('People','People')}catch(e){}ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render();return}
   else if(a==='person-new'){ui.tab='People';ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
   else if(a==='person-save'){const p=ui.draft.people;if(!p.name.trim()){toast('Name is required');return}
     const dup=(DB.employees||[]).find(x=>x.id!==p.id&&String(x.name||'').trim().toLowerCase()===p.name.trim().toLowerCase());
