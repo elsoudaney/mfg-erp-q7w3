@@ -874,6 +874,28 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
   .tabpv .a4sheet th,.tabpv .a4sheet td{padding:3px;font-size:9.5px}
 }
 @media print{#docpv .a4sheet,#tabpv .a4sheet{max-width:none}}
+
+/* Small detail panels have room for readable records, not seven squeezed columns. */
+.fit-reg{container:detail/inline-size;overflow-x:visible;width:100%;min-width:0}
+.fit-grid td,.fit-grid th{overflow-wrap:normal!important;word-break:normal!important}
+.fit-grid td[data-cap="Start"],.fit-grid td[data-cap="End"]{white-space:nowrap!important}
+.fit-grid td .tag{white-space:normal;overflow-wrap:normal!important}
+.fit-grid th[data-cap],.fit-grid td[data-cap]{min-width:0}
+@container detail (max-width: 580px){
+ .fit-grid,.fit-grid tbody{display:block;width:100%;min-width:0}
+ .fit-grid thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .fit-grid tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;border-bottom:1px solid #c0d5e8;padding:8px!important;width:100%;min-width:0;box-sizing:border-box}
+ .fit-grid tbody td{display:block;min-width:0;width:auto!important;padding:0!important;border:0!important;white-space:normal!important;text-align:left!important}
+ .fit-grid td[data-cap]:not([data-cap=""])::before{display:block;content:attr(data-cap);font-weight:700;font-size:11px;color:#23496b;margin-bottom:3px;white-space:normal}
+ .fit-grid td[data-cap=""],.fit-steps tr.addrow td:empty{display:none}
+ .fit-grid td[colspan]:not([data-cap]),.fit-receive td:first-child,.fit-setup td[data-cap="State"],.fit-issue td[data-cap="Take it from this lot"],.fit-issue td[data-cap="Extra material"]{grid-column:1/-1}
+ .fit-grid td input,.fit-grid td select{width:100%!important;min-width:0;max-width:100%;box-sizing:border-box;font:inherit;padding:4px 6px}
+ .fit-grid td .tag{display:inline-block}
+ .fit-grid td[data-cap="Actions"] button{margin:0 3px 3px 0}
+ .fit-steps tr.addrow td[data-cap="Work center"]{grid-column:1/-1}
+}
+@container detail (min-width: 355px) and (max-width:580px){.fit-steps tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}.fit-steps tr.addrow td[data-cap="Work center"]{grid-column:auto}}
+
 </style>
 </head>
 <body>
@@ -8364,12 +8386,10 @@ function poFields(o,sup,p){
         <option value="">— choose supplier —</option>
         ${DB.suppliers.map(x=>`<option value="${esc(x.id)}"${x.id===o.supplier?' selected':''}>${esc(x.name)}</option>`).join('')}
       </select>${supAddBtn()}</div>
-      <div class="fldnote">Who this order goes to. Their payment terms and lead time are read from their record; add or change them in Purchasing › Suppliers data.</div></div>
+      <div class="fldnote">Who this order goes to. Their lead time is read from their record; add or change them in Purchasing › Suppliers data.</div></div>
     ${fld('Order No.','num',o.num,{note:'Raised by the app. The same number is never given twice.'})}
     ${fld('Date','date',o.date,{type:'date',note:'Today unless the order was placed on another day.'})}
     ${fld('Expected date','',r.due?fmtD(r.due):'',{ro:1,note:r.lead>0?('Worked out from this supplier\'s lead time of '+r.lead+' working day'+(r.lead===1?'':'s')+'. Nothing to type.'):'This supplier has no lead time yet, so the date cannot be worked out. Fill it in Purchasing › Suppliers data and it appears here.'})}
-    ${fld('Payment terms','terms',r.terms,{opts:(DB.payTerms||[]).slice(),blank:1,note:(DB.payTerms||[]).length?'From the supplier\'s record. A term carrying a number of days sets the payment days below.':(r.terms?'This term is on the supplier\'s own record. The list in Admin › Lists is empty, so add it there to pick it next time.':'No payment terms are registered yet. Add them in Admin › Lists and they appear here.')})}
-    ${fld('Payment days','',r.days?String(r.days):'',{ro:1,note:'Read from the payment terms. Nothing to type.'})}
     ${fld('Buyer','',r.buyer,{ro:1,note:r.buyer?'The current user, from Admin.':'No current user is set. Name yourself on Admin and the buyer appears here.'})}
     ${fld('Delivery place','deliveryPlace',o.deliveryPlace||poPlaces(o,sup)[0]||'',{opts:poPlaces(o,sup),blank:1,note:'Where the material is wanted. Your own address is on Admin › Company settings; the supplier\'s on their record.'})}
     ${miss.length?`<div class="fld full"><div class="fldnote" style="color:var(--amber);font-weight:700">Still missing before this order is complete: ${esc(miss.join(', '))}.</div></div>`:''}
@@ -8497,7 +8517,7 @@ function orderDetail(o,isNew){
           const pr=orderTechnical(o);const sp=(pr&&pr.specRows)||[];
           const insp=o.inspection||{};const got=insp.rows||[];
           const cp=cpFor(yc0.y,yc0.c);
-          const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'<div class="note">No control plan for this yarn and colour yet. Quality &gt; Control plans builds one from the route, the specifications and the recipe.</div>';
+          const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'<div class="note">No control plan is linked to this work order. Check Quality &gt; Control plans for the route, the specifications and the recipe.</div>';
           if(!sp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">No customer specification is attached to this order’s product. Open its product record in Products > PPAP > Design records to add the customer’s requirements.</div>`;
           return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};const res=g.result||specResult(r.value,r.notes,g.measured);return `<tr><td>${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td>${esc(r.value||'')}${r.notes?' <span class="note">'+esc(r.notes)+'</span>':''}</td><td>${esc(r.unit||'')}</td><td><input data-insmeas="${i}" value="${esc(g.measured||'')}" style="width:90px" placeholder="measured"></td><td>${res==='pass'?'<span class="tag t-OK">Pass</span>':res==='fail'?'<span class="tag t-MADE" style="background:#c93a30;color:#fff">Fail</span>':res?'<span class="note">checked</span>':''}</td></tr>`}).join('')}</tbody></table></div>
           <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
@@ -8505,23 +8525,23 @@ function orderDetail(o,isNew){
           const steps=o.steps||[];const T=stepTimes(o);
           const wcOpts=(DB.workCenters||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
           const rows=steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};
-            return `<tr${s.done?' style="opacity:.75"':''}><td>${i+1}</td><td>${esc(s.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td class="nw">${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td class="nw">${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td class="num nw">${isNew?num(s.hours).toFixed(2):`<input data-sth="${i}" type="number" step="any" value="${num(s.hours)}" style="width:52px" title="Hours this step takes">`}</td><td class="nw">${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td><td class="acts nw">${isNew?'':`<button class="clr" data-act="wo-step-up" data-i="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-act="wo-step-down" data-i="${i}" title="Move this step down"${i===steps.length-1?' disabled':''}>▼</button><button class="clr" data-act="wo-step-del" data-i="${i}" title="Remove this step">✕</button>`}</td></tr>`}).join('');
-          const addRow=isNew?'':`<tr class="addrow"><td></td><td colspan="2"><select id="stwc" title="Work center">${wcOpts}</select></td><td></td><td></td><td class="num"><input id="sthrs" type="number" step="any" value="1" style="width:52px" title="Hours this step takes"></td><td></td><td class="acts"><button class="btn" data-act="wo-step-add" title="Add this step">+</button></td></tr>`;
+            return `<tr${s.done?' style="opacity:.75"':''}><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(s.name||(w?w.name:''))}</td><td data-cap="Work center">${esc(w?w.name:'')}</td><td data-cap="Start" class="nw">${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td data-cap="End" class="nw">${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td data-cap="Hours" class="num nw">${isNew?num(s.hours).toFixed(2):`<input data-sth="${i}" type="number" step="any" value="${num(s.hours)}" style="width:52px" title="Hours this step takes">`}</td><td data-cap="Status" class="nw">${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td><td data-cap="Actions" class="acts nw">${isNew?'':`<button class="clr" data-act="wo-step-up" data-i="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-act="wo-step-down" data-i="${i}" title="Move this step down"${i===steps.length-1?' disabled':''}>▼</button><button class="clr" data-act="wo-step-del" data-i="${i}" title="Remove this step">✕</button>`}</td></tr>`}).join('');
+          const addRow=isNew?'':`<tr class="addrow"><td data-cap=""></td><td data-cap="Work center" colspan="2"><select id="stwc" title="Work center">${wcOpts}</select></td><td data-cap=""></td><td data-cap=""></td><td data-cap="Hours" class="num"><input id="sthrs" type="number" step="any" value="1" style="width:52px" title="Hours this step takes"></td><td data-cap=""></td><td data-cap="Add" class="acts"><button class="btn" data-act="wo-step-add" title="Add this step">+</button></td></tr>`;
           const product=orderTechnical(o), yarnRoute=(product&&product.routing)||[];
           const pullBtn=(!steps.length&&yarnRoute.length&&!isNew)?`<button class="btn" data-act="wo-pull-route" title="Copy the route from the product record">Use the product route (${yarnRoute.length} steps)</button>`:'';
-          return `<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'the product already has '+yarnRoute.length+' steps. Enter the planned weight and press Schedule.':'open this product in Products > PPAP > Process flow diagram and enter its route.'}</span>${pullBtn}`}</div><div class="scroll"><table class="stepstbl"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
+          return `<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'the product already has '+yarnRoute.length+' steps. Enter the planned weight and press Schedule.':'open this product in Products > PPAP > Process flow diagram and enter its route.'}</span>${pullBtn}`}</div><div class="scroll fit-reg"><table class="stepstbl fit-grid fit-steps"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const su=o.setups||{};
           const rows=steps.map((st,i)=>{const r=su[i]||{};const wc=byId(DB.workCenters,st.wc);
             const ok=String(r.by||'').trim()&&String(r.at||'').trim()&&String(r.firstBy||'').trim()&&String(r.firstAt||'').trim();
-            return `<tr><td>${i+1}</td><td>${esc(st.name||(wc?wc.name:''))}</td>
-              <td><input data-ws="${i}|by" value="${esc(r.by||'')}" style="width:110px" placeholder="who set it up"></td>
-              <td><input data-ws="${i}|at" type="date" value="${esc(r.at||'')}"></td>
-              <td><input data-ws="${i}|firstBy" value="${esc(r.firstBy||'')}" style="width:110px" placeholder="who approved the first off"></td>
-              <td><input data-ws="${i}|firstAt" type="date" value="${esc(r.firstAt||'')}"></td>
-              <td>${ok?'<span class="tag t-OK">verified</span>':'<span class="tag t-SHORT">not verified</span>'}</td></tr>`}).join('');
+            return `<tr><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(st.name||(wc?wc.name:''))}</td>
+              <td data-cap="Set up by"><input data-ws="${i}|by" value="${esc(r.by||'')}" style="width:110px" placeholder="who set it up"></td>
+              <td data-cap="Set up on"><input data-ws="${i}|at" type="date" value="${esc(r.at||'')}"></td>
+              <td data-cap="First off approved by"><input data-ws="${i}|firstBy" value="${esc(r.firstBy||'')}" style="width:110px" placeholder="who approved the first off"></td>
+              <td data-cap="Approved on"><input data-ws="${i}|firstAt" type="date" value="${esc(r.firstAt||'')}"></td>
+              <td data-cap="State">${ok?'<span class="tag t-OK">verified</span>':'<span class="tag t-SHORT">not verified</span>'}</td></tr>`}).join('');
           return `<div class="h2" style="margin-top:12px">Set-up verification and first-off (${steps.filter((x,i)=>String((su[i]||{}).by||'').trim()).length} of ${steps.length})</div>
-            <div class="scroll"><table class="setuptbl"><thead><tr><th>#</th><th>Step</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>State</th></tr></thead><tbody>
+            <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>State</th></tr></thead><tbody>
             ${rows||'<tr><td colspan="7" style="text-align:center;padding:10px">No steps yet</td></tr>'}</tbody></table></div>
             <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="wo-setup-save">Save the set-up records</button></div>
             <div class="note">IATF 16949 8.5.1.3: the set-up is verified and the first-off is approved before the step runs. A step cannot be marked done until its set-up and its first-off are both recorded here.</div>`})():''}
@@ -8535,12 +8555,12 @@ function orderDetail(o,isNew){
           <div class="note">Each invoice becomes its own lot, so material from two suppliers, or from two invoices, is never mixed. Only what the order still owes is offered here, so the same delivery cannot be taken in twice.</div>
           <div class="form"><div class="fld full"><label>Invoice no.</label><input id="rcinv" value="${esc(o.invoiceNo||'')}" placeholder="The supplier's invoice number"></div><div class="fld"><label>Invoice date</label><input id="rcdate" type="date" value="${esc(o.invoiceDate||o.date||'')}"></div><div class="fld"><label>Supplier</label><input value="${esc((byId(DB.suppliers,o.supplier)||{}).name||'')}" readonly tabindex="-1"></div></div>
           <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="po-invpic">${ui.poImg?'Replace the invoice picture':'Attach the invoice picture'}</button>${ui.poImg?'<span class="tag t-OK">picture attached</span>':'<span class="note">no picture yet</span>'}</div>
-          <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">Received</th><th class="num">Remaining</th><th class="num">Received now</th><th>Unit</th>${rcShelf?'<th>Expiry of this delivery</th>':''}</tr></thead><tbody>
-            ${(o.lines||[]).map((l,i)=>{const it=byId(DB.items,l.item);const got=poReceivedQty(o,l.item);const rem=poRemaining(o,l);return `<tr><td>${esc(it?it.name:'?')}</td><td class="num">${qtyFmt(num(l.qty))}</td><td class="num">${qtyFmt(got)}</td><td class="num">${qtyFmt(rem)}</td><td class="num"><input data-rcqty="${i}" type="number" step="any" value="${rem>1e-9?rem:0}" style="width:80px"${rem>1e-9?'':' disabled'}></td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td>${rcShelf?`<td>${(it&&hasShelf(it.type)&&num(it.shelfLife)>0)?`<input data-rcexp="${i}" type="date" value="${esc(shelfExpiry(todayStr(),it))}" style="width:146px">`:'<span class="note">no shelf life on this item</span>'}</td>`:''}</tr>`}).join('')||'<tr><td colspan="7" style="text-align:center;padding:10px">No lines yet</td></tr>'}
+          <div class="scroll fit-reg" style="margin-top:8px"><table class="fit-grid fit-receive"><thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">Received</th><th class="num">Remaining</th><th class="num">Received now</th><th>Unit</th>${rcShelf?'<th>Expiry of this delivery</th>':''}</tr></thead><tbody>
+            ${(o.lines||[]).map((l,i)=>{const it=byId(DB.items,l.item);const got=poReceivedQty(o,l.item);const rem=poRemaining(o,l);return `<tr><td data-cap="Item">${esc(it?it.name:'?')}</td><td data-cap="Ordered" class="num">${qtyFmt(num(l.qty))}</td><td data-cap="Received" class="num">${qtyFmt(got)}</td><td data-cap="Remaining" class="num">${qtyFmt(rem)}</td><td data-cap="Received now" class="num"><input data-rcqty="${i}" type="number" step="any" value="${rem>1e-9?rem:0}" style="width:80px"${rem>1e-9?'':' disabled'}></td><td data-cap="Unit">${esc(ucode(l.unit||(it?it.unit:'')))}</td>${rcShelf?`<td data-cap="Expiry of this delivery">${(it&&hasShelf(it.type)&&num(it.shelfLife)>0)?`<input data-rcexp="${i}" type="date" value="${esc(shelfExpiry(todayStr(),it))}" style="width:146px">`:'<span class="note">no shelf life on this item</span>'}</td>`:''}</tr>`}).join('')||'<tr><td colspan="7" style="text-align:center;padding:10px">No lines yet</td></tr>'}
           </tbody></table></div>
           ${rcShelf?'<div class="note" style="margin-top:6px">The expiry is worked out from the day the delivery comes in and the item\'s own shelf life, and a date printed by the supplier is typed over it. An item without a shelf life has no expiry here.</div>':''}
           <div class="btns" style="margin-top:8px">${poFullyReceived(o)?'<span class="tag t-OK">Fully received</span><span class="note" style="margin-left:8px">Every line on this order is in stock. Anything beyond it is a new purchase order, so the ordered quantity is never counted twice.</span>':'<button class="btn" data-act="po-receive">Receive into stock</button>'}</div>
-          ${(()=>{const rs=(DB.receipts||[]).filter(r=>r.po===o.id);return rs.length?`<div class="h2" style="margin-top:10px">Lots received on this order</div><div class="scroll"><table><thead><tr><th>Lot</th><th>Invoice</th><th class="num">Qty</th><th>Expiry</th><th>Picture</th></tr></thead><tbody>${rs.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(r.invoiceNo||'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||''))}</td><td>${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td>${r.img?`<span class="tag t-OK" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>`:''})()}
+          ${(()=>{const rs=(DB.receipts||[]).filter(r=>r.po===o.id);return rs.length?`<div class="h2" style="margin-top:10px">Lots received on this order</div><div class="scroll fit-reg"><table class="fit-grid fit-lots"><thead><tr><th>Lot</th><th>Invoice</th><th class="num">Qty</th><th>Expiry</th><th>Picture</th></tr></thead><tbody>${rs.map(r=>`<tr><td data-cap="Lot"><b>${esc(r.num)}</b></td><td data-cap="Invoice">${esc(r.invoiceNo||'')}</td><td data-cap="Qty" class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||''))}</td><td data-cap="Expiry">${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td data-cap="Picture">${r.img?`<span class="tag t-OK" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>`:''})()}
         </div></div>`})():''}
         <div class="panel" style="container-type:normal"><div class="phead">Next step</div><div class="pbody">
           <div class="btns" style="flex-direction:column">
@@ -9717,7 +9737,7 @@ function viewSuppliers(){
     ${kpis}<div class="form">
     ${fld('Name','name',cur.name,{req:1,full:1})}${fld('Contact','contact',cur.contact)}${fld('Phone','phone',cur.phone)}
     ${fld('Email','email',cur.email,{full:1})}${fld('Address','address',cur.address,{full:1})}
-    ${fld('Payment terms','terms',cur.terms)}${fld('Lead days','leadDays',cur.leadDays,{type:'number'})}
+    ${fld('Lead days','leadDays',cur.leadDays,{type:'number'})}
     ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
     <div class="btns"><button class="btn" data-act="party-save">Save</button>
       <button class="btn sec" data-act="sup-po">+ Purchase Order</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>
@@ -13092,23 +13112,23 @@ function issueCardHtml(o){
     ? `<select ${id?`id="${id}"`:`data-isslot="${esc(it.id)}"`}>${openLots(it).map(r=>`<option value="${esc(r.id)}">${esc(lotLabel(r,it))}</option>`).join('')}</select>`
     : `<select ${id?`id="${id}"`:`data-isslot="${esc(it.id)}"`} disabled><option value="">no lot in stock</option></select>`;
   const needRows=needs.map(n=>{const it=n.item,g=got[it.id]||0,left=Math.max(0,n.need-g),can=openLots(it).length>0;
-    return `<tr><td>${esc(it.name)}</td><td class="num">${esc(qtyFmt(n.need)+' '+ucode(stockUnitLabel(it)))}</td><td class="num">${g?esc(qtyFmt(g)+' '+ucode(stockUnitLabel(it))):''}</td>
-      <td class="num">${left>0.0001?esc(qtyFmt(left)+' '+ucode(stockUnitLabel(it))):'<span class="tag t-OK">done</span>'}</td>
-      <td>${lotSel(it)}</td><td class="num"><input data-issqty="${esc(it.id)}" type="number" step="any" value="${left>0.0001?esc(plainQty(left)):''}" style="width:78px"${can?'':' disabled'}></td>
-      <td class="acts"><button class="btn" data-act="iss-issue" data-issi="${esc(it.id)}"${(can&&left>0.0001)?'':' disabled'}>Issue</button></td></tr>`}).join('');
+    return `<tr><td data-cap="Material">${esc(it.name)}</td><td data-cap="Needs" class="num">${esc(qtyFmt(n.need)+' '+ucode(stockUnitLabel(it)))}</td><td data-cap="Issued" class="num">${g?esc(qtyFmt(g)+' '+ucode(stockUnitLabel(it))):''}</td>
+      <td data-cap="Still to issue" class="num">${left>0.0001?esc(qtyFmt(left)+' '+ucode(stockUnitLabel(it))):'<span class="tag t-OK">done</span>'}</td>
+      <td data-cap="Take it from this lot">${lotSel(it)}</td><td data-cap="Qty" class="num"><input data-issqty="${esc(it.id)}" type="number" step="any" value="${left>0.0001?esc(plainQty(left)):''}" style="width:78px"${can?'':' disabled'}></td>
+      <td data-cap="Action" class="acts"><button class="btn" data-act="iss-issue" data-issi="${esc(it.id)}"${(can&&left>0.0001)?'':' disabled'}>Issue</button></td></tr>`}).join('');
   const withLots=(DB.items||[]).filter(it=>openLots(it).length);
   const issuedTbl=issued.length?`<div class="h2" style="margin-top:12px">Issued to this order (${issued.length})</div>
-    <div class="scroll"><table><thead><tr><th>Issue</th><th>Date</th><th>Material</th><th>Lot</th><th>Invoice</th><th class="num">Qty</th><th></th></tr></thead><tbody>
+    <div class="scroll fit-reg"><table class="fit-grid fit-issue"><thead><tr><th>Issue</th><th>Date</th><th>Material</th><th>Lot</th><th>Invoice</th><th class="num">Qty</th><th></th></tr></thead><tbody>
     ${issued.map(x=>{const it=byId(DB.items,x.item),r=lotById(x.receipt);
       const rev=isReversed(x.id);
-      return `<tr${x.reversal?' style="opacity:.8"':''}><td><b>${esc(x.num||'')}</b></td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(it?it.name:'?')}${x.reversal?' <span class="tag t-MADE">reversal</span>':(rev?' <span class="tag t-MADE">reversed</span>':'')}</td><td>${esc(r?r.num:'')}</td><td>${esc(r&&r.invoiceNo?r.invoiceNo:'')}</td><td class="num">${esc((x.reversal?'−':'')+qtyFmt(num(x.qty))+' '+ucode(x.unit||(it?it.unit:'')))}</td><td class="acts">${(x.reversal||rev)?'':`<button class="clr" data-act="iss-del" data-issdel="${esc(x.id)}" title="${batchPosted(o)?'Record a reversal against this issue':'Take this issue back'}">✕</button>`}</td></tr>`}).join('')}
+      return `<tr${x.reversal?' style="opacity:.8"':''}><td data-cap="Issue"><b>${esc(x.num||'')}</b></td><td data-cap="Date">${esc(x.date?fmtD(x.date):'')}</td><td data-cap="Material">${esc(it?it.name:'?')}${x.reversal?' <span class="tag t-MADE">reversal</span>':(rev?' <span class="tag t-MADE">reversed</span>':'')}</td><td data-cap="Lot">${esc(r?r.num:'')}</td><td data-cap="Invoice">${esc(r&&r.invoiceNo?r.invoiceNo:'')}</td><td data-cap="Qty" class="num">${esc((x.reversal?'−':'')+qtyFmt(num(x.qty))+' '+ucode(x.unit||(it?it.unit:'')))}</td><td data-cap="Action" class="acts">${(x.reversal||rev)?'':`<button class="clr" data-act="iss-del" data-issdel="${esc(x.id)}" title="${batchPosted(o)?'Record a reversal against this issue':'Take this issue back'}">✕</button>`}</td></tr>`}).join('')}
     </tbody></table></div>`:'';
   return `<div class="panel" style="container-type:normal;margin-bottom:10px"><div class="phead">Material issued to this order</div><div class="pbody">
     <div class="note">Material leaves stock here and nowhere else, and every issue names the lot it came out of. That is the link that later takes you from a cone at the customer back to the supplier's invoice.</div>
     <div class="h2" style="margin-top:10px">What this order needs</div>
-    <div class="scroll"><table><thead><tr><th>Material</th><th class="num">Needs</th><th class="num">Issued</th><th class="num">Still to issue</th><th>Take it from this lot</th><th class="num">Qty</th><th></th></tr></thead><tbody>
+    <div class="scroll fit-reg"><table class="fit-grid fit-issue"><thead><tr><th>Material</th><th class="num">Needs</th><th class="num">Issued</th><th class="num">Still to issue</th><th>Take it from this lot</th><th class="num">Qty</th><th></th></tr></thead><tbody>
       ${needRows||'<tr><td colspan="7" style="text-align:center;padding:12px">This order has no product line, or its product has no bill of materials and no colour recipe yet</td></tr>'}
-      ${withLots.length?`<tr class="addrow"><td colspan="4" class="note" style="text-transform:none;letter-spacing:0;font-weight:600">Anything else this order takes, from any lot in stock</td><td><select id="isslotx"><option value=""></option>${withLots.map(it=>openLots(it).map(r=>`<option value="${esc(r.id)}">${esc(it.name)} · ${esc(lotLabel(r,it))}</option>`).join('')).join('')}</select></td><td class="num"><input id="issqtyx" type="number" step="any" value="" style="width:78px"></td><td class="acts"><button class="btn" data-act="iss-issue" title="Issue this material to the order">Issue</button></td></tr>`:''}
+      ${withLots.length?`<tr class="addrow"><td data-cap="Extra material" colspan="4" class="note" style="text-transform:none;letter-spacing:0;font-weight:600">Anything else this order takes, from any lot in stock</td><td data-cap="Take it from this lot"><select id="isslotx"><option value=""></option>${withLots.map(it=>openLots(it).map(r=>`<option value="${esc(r.id)}">${esc(it.name)} · ${esc(lotLabel(r,it))}</option>`).join('')).join('')}</select></td><td data-cap="Qty" class="num"><input id="issqtyx" type="number" step="any" value="" style="width:78px"></td><td data-cap="Action" class="acts"><button class="btn" data-act="iss-issue" title="Issue this material to the order">Issue</button></td></tr>`:''}
     </tbody></table></div>
     ${issuedTbl}
   </div></div>`;
@@ -13378,8 +13398,7 @@ function partySummary(kind,p){
   return [['Sales orders',sos.length],['Sales orders accepted',sos.filter(o=>o.status==='Accepted'&&acceptanceValid(o)).length],
           ['Work orders',wos.length],['Work orders open',wos.filter(o=>o.status!=='Done').length],
           ['Delivery terms',p.delivTerms||'not set on the customer'],
-          ['Days allowed for delivery',p.delivDays?(p.delivDays+' days from the PO date'):'the delivery date on his PO lines'],
-          ['Payment terms',p.terms||'not set on the customer']];
+          ['Days allowed for delivery',p.delivDays?(p.delivDays+' days from the PO date'):'the delivery date on his PO lines']];
 }
 /* ---------- Sales: customers, the sales documents and the voice of the customer ---------- */
 function salesPartyOf(o){return o?partyName(o):''}
@@ -14403,14 +14422,12 @@ function viewParty(kind){
     return out;
   };
   const delivOpts=withAdmin('delivTerms',uniqVals(function(x){return x.delivTerms}));
-  const payOpts=withAdmin('payTerms',uniqVals(function(x){return x.terms}));
   const placeOpts=uniqVals(function(x){return x.place});
-  const termNote='<div class="note" style="font-size:11px;margin-top:3px">Payment terms and Delivery terms are kept in Admin, Lists, so a term is written once and picked everywhere.</div>';
   const lead=kind==='suppliers'?fld('Lead Days','leadDays',cur?cur.leadDays||0:0,{type:'number'}):'<div></div>';
   const cb=cur||{};
   const buyBlock='<div class="h2" style="margin-top:14px">'+(kind==='customers'?'How he buys':'How we buy from him')+'</div><div class="form">'
     +(kind==='customers'?fld('Delivery terms','delivTerms',cb.delivTerms,{full:1,opts:delivOpts,blank:1})+fld('Days allowed for delivery','delivDays',cb.delivDays,{type:'number'}):'')
-    +fld('Payment terms','terms',cb.terms,{opts:payOpts,blank:1})+lead+'</div>'+(kind==='customers'?termNote:'');
+    +lead+'</div>';
   const form=cur?`<section class="panel"><div class="phead">${sel==='new'?'New '+one:one+' Details'}</div><div class="pbody"><div class="h2">${kind==='customers'?'The customer':'The supplier'}</div>
   <div class="form">${fld('Name','name',cur.name,{req:1,full:1})}${fld('Our code for him','code',cur.code)}${fld('Contact person','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email)}${fld('Fax','fax',cur.fax)}${fld('Address','address',cur.address,{full:1})}${fld('Place of delivery','place',cur.place,{full:1,opts:placeOpts,blank:1})}</div>
 ${kind==='customers'?'':buyBlock}
@@ -15428,10 +15445,9 @@ function viewAdmin(){
   /* The company block also holds the four values an order reads instead of
      asking for them: the payment days
      a supplier's terms fall back on. */
-  const sfCo=[['Company Name','company'],['Header text','headerText'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],
-    ['Payment days','paidDays','number']];
+  const sfCo=[['Company Name','company'],['Header text','headerText'],['Company Address','address'],['Company Contact','phone'],['Company Email','email']];
   const sfPlan=[['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number']];
-  const set=panel('Company',`<div class="pbody"><div class="form">${sfCo.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse logo</button><button class="btn sec" data-act="logo-del">Remove logo</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. The payment days are what a purchase order reads instead of asking for them. Everything is stored in this browser only (local storage).</div></div>`);
+  const set=panel('Company',`<div class="pbody"><div class="form">${sfCo.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse logo</button><button class="btn sec" data-act="logo-del">Remove logo</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`);
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="btns" style="margin-top:6px"><button class="btn sec" data-act="import-register">Load the system process documents</button></div><div class="note">The system process documents are kept with the app in a register file. Loading them goes through the same preview below: pick a mode, read the counts, then confirm. Nothing is written before that.</div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
   const atab=ui.adtab||'company';
@@ -15439,7 +15455,7 @@ function viewAdmin(){
   if(atab==='company')return dtabs+atabs+curUserPanel()+set;
   if(atab==='planning')return dtabs+atabs+plan+wc;
   if(atab==='backup')return dtabs+atabs+data;
-  return dtabs+atabs+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Payment terms','payTerms','The terms a customer or a supplier is on. A customer record picks from this list, and a term typed on a record that is not here still shows on that record.')}${listBox('Delivery terms','delivTerms','How the goods travel and who pays for them. The customer record picks from this list.')}</div>`;
+  return dtabs+atabs+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Delivery terms','delivTerms','How the goods travel and who pays for them. The customer record picks from this list.')}</div>`;
 }
 /* ---------- shell ---------- */
 /* The mark is 34px tall, so the phone bar gives the title a fixed slice of the
