@@ -8150,6 +8150,14 @@ function yarnReady(nameOrProduct){
    for it, the yarn, the colour and our own local code. The customer's list is
    read from here, so the same registration is never typed in two places. */
 function productReg(){if(!Array.isArray(DB.productReg))DB.productReg=[];return DB.productReg}
+/* The products he has registered, by the codes he knows them by, then the yarn
+   names. One list for every place that asks which product a record is for. */
+function prodPickNames(){
+  const out=[];
+  productReg().forEach(function(p){const l=p.code||p.local||'';if(l)out.push(l)});
+  (DB.productTypes||[]).forEach(function(n){const s2=typeof n==='string'?n:((n&&n.name)||'');if(s2)out.push(s2)});
+  return out.filter(function(v,i,a){return a.indexOf(v)===i});
+}
 function productRegOfCustomer(cid){return productReg().filter(function(p){return p.customer===cid})}
 function migrateProductReg(){
   let changed=false;
@@ -8956,7 +8964,7 @@ function pdBox(){
   const filled=function(r){return Object.keys(r.f||{}).filter(function(k){return String(r.f[k]||'').trim()}).length};
   const body=rows.map(function(r,i){
     return '<tr><td style="min-width:200px"><input data-pdh="'+i+'|name" value="'+esc(r.name||'')+'" placeholder="the process or the product it is for"></td>'
-      +'<td>'+pickList('pdh',i+'|prod',r.prod,'the product',(DB.items||[]).map(function(x){return x.name}).filter(Boolean))+'</td>'
+      +'<td>'+pickList('pdh',i+'|prod',r.prod,'the product',prodPickNames())+'</td>'
       +'<td><input data-pdh="'+i+'|stage" value="'+esc(r.stage||'')+'" placeholder="the stage it is at" style="min-width:120px"></td>'
       +'<td class="nw">'+filled(r)+' of '+all+'</td>'
       +'<td><button class="btn sec" data-act="pd-open" data-i="'+i+'">'+(ui.pdOpen===i?'Editing':'Open')+'</button></td>'
