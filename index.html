@@ -507,12 +507,24 @@ table.floor th.dayc{min-width:104px}
 .topbar .title{grid-column:2;grid-row:1;font-size:13px;letter-spacing:0;
   min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .topbar .badge{position:static;transform:none;grid-column:3;grid-row:1;font-size:8px;padding:4px 6px;justify-self:end}
+.topbar .hact{position:static;transform:none;grid-column:1 / -1;grid-row:3;display:flex;
+  justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
+.topbar .hact .badge{display:inline-flex}
 .topbar .btn[data-act="tab-print"]{grid-column:1 / 3;grid-row:2;width:100%;padding:7px 4px;font-size:12px}
 .topbar .btn[data-act="rec-print"]{grid-column:3;grid-row:2;padding:7px 8px;font-size:12px;white-space:nowrap}
 .body{flex-direction:column}
 .rail{width:100%;flex:0 0 auto;flex-direction:row;flex-wrap:wrap;justify-content:center;overflow-x:visible;border-right:0;border-bottom:1px solid var(--line);padding:5px;position:static;height:auto}
 .rail button{flex:0 0 58px}
 main{padding:10px}
+/* A table on a phone fits the screen. Its cells wrap instead of holding one long
+   line, and any box that still needs more room scrolls without drawing a bar, so
+   the sideways scroll bar never appears anywhere in the app. */
+main table{width:100%;table-layout:auto}
+main table th,main table td{white-space:normal!important;word-break:break-word;padding:4px 3px;font-size:10.5px}
+main table input,main table select,main table textarea{min-width:0;max-width:100%}
+.scroll{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.scroll::-webkit-scrollbar{height:0;width:0;display:none}
+.doclines{width:100%!important;min-width:0!important;table-layout:fixed!important}
 .cols{flex-direction:column}
 .c1,.c2,.c3{flex:1 1 auto;width:100%}
 .cols.orders .c1{flex:1 1 auto}
