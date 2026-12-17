@@ -1370,7 +1370,10 @@ function productPpapBox(p){
     +'<div style="padding:12px 2px 2px">'
     +'<div class="h2">'+esc((cur+1)+'. '+at.name)+'</div>'
     +'<div style="margin-top:6px">'+tag+'</div>'
-    +'<div class="note" style="margin-top:6px">'+esc(at.note)+'</div>'
+    /* The line that says what this element is missing, or where it comes from,
+       stays on the screen: it is the element's own state, not an explanation of
+       the screen, so it is marked live and not folded into the panel note. */
+    +'<div class="note" id="ppapstate" style="margin-top:6px">'+esc(at.note)+'</div>'
     +att+chart
     +'</div>'
     +'<div class="note" style="margin-top:8px">Attached files on this package: <b>'+attN+'</b> of '+ppapAttSlots()+' elements. A file is kept in this browser, not in the app file, and it does not travel in a backup. Limit: '+ppapAttLimit()+' a file, '+ppapAttTotalLimit()+' in total for the whole app; '+(attUsed?'this browser is holding '+ppapAttSizeText(attUsed)+' of attachments.':'nothing is attached yet.')+'</div>';
