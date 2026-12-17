@@ -1523,38 +1523,59 @@ function paramSpecsFor(prod,stepName,machine){
 }
 /* A number against its limits, or nothing at all when there is no numeric
    limit: a verdict without a limit would be invented. */
+function paramRaw(v){return String(v==null?'':v).trim()}
+function paramHasLimit(lo,hi){return paramLimitText(lo,hi)!=='no numeric limit'}
 function paramResult(v,lo,hi){
-  const m=String(v==null?'':v).trim();
-  if(m==='')return '';
+  const m=paramRaw(v);
+  const hasLim=paramHasLimit(lo,hi);
+  if(m==='')return hasLim?'NOT MEASURED':'';
   const x=parseFloat(m);
   if(isNaN(x))return 'NOT A NUMBER';
-  const hasLo=String(lo==null?'':lo).trim()!==''&&!isNaN(parseFloat(lo));
-  const hasHi=String(hi==null?'':hi).trim()!==''&&!isNaN(parseFloat(hi));
-  if(!hasLo&&!hasHi)return '';
+  if(!hasLim)return 'UNASSESSED';
+  const hasLo=paramRaw(lo)!==''&&!isNaN(parseFloat(lo));
+  const hasHi=paramRaw(hi)!==''&&!isNaN(parseFloat(hi));
   if(hasLo&&x<parseFloat(lo))return 'FAIL';
   if(hasHi&&x>parseFloat(hi))return 'FAIL';
   return 'PASS';
+}
+/* What the gate reads: every reading that is out of tolerance, is not a number,
+   or is missing where the parameter carries a limit. A blank against no limit is
+   left alone; a blank against a limit is not measured, and that is a failure. */
+function paramFails(o,i){
+  const rec=((o.setups||{})[i])||{};
+  const out=[];
+  (rec.params||[]).forEach(function(p){
+    const phases=[];
+    if(p.when!=='run')phases.push(['at set-up',paramRaw(p.measured)]);
+    if(p.when==='run'||p.when==='both')phases.push(['during the run',paramRaw(p.runMeasured)]);
+    phases.forEach(function(ph){
+      const when=ph[0],v=ph[1],r=paramResult(v,p.lo,p.hi);
+      if(r==='FAIL')out.push({name:p.name||'a parameter',measured:v,limit:paramLimitText(p.lo,p.hi),when:when,why:'out of tolerance'});
+      else if(r==='NOT A NUMBER')out.push({name:p.name||'a parameter',measured:v,limit:paramLimitText(p.lo,p.hi),when:when,why:'not a number'});
+      else if(r==='NOT MEASURED')out.push({name:p.name||'a parameter',measured:'',limit:paramLimitText(p.lo,p.hi),when:when,why:'not measured'});
+    });
+  });
+  return out;
+}
+/* An override covers exactly the readings it was given. Any change to them and
+   the step is blocked again until a new override names the new readings. */
+function paramSig(list){return (list||[]).map(function(b){return String(b.name)+'|'+String(b.when)+'|'+paramRaw(b.measured)}).sort().join(';')}
+function paramOverrideCovers(bad,ov){
+  if(!ov||!paramRaw(ov.reason))return false;
+  return paramSig(bad)===paramSig(ov.against||[]);
 }
 function paramLimitText(lo,hi){
   const a=String(lo==null?'':lo).trim(),b=String(hi==null?'':hi).trim();
   if(a===''&&b==='')return 'no numeric limit';
   return (a===''?'\u2014':a)+' to '+(b===''?'\u2014':b);
 }
-function paramFails(o,i){
-  const rec=((o.setups||{})[i])||{};
-  const out=[];
-  (rec.params||[]).forEach(function(p){
-    const s=paramResult(p.measured||'',p.lo,p.hi),r=paramResult(p.runMeasured||'',p.lo,p.hi);
-    if(s==='FAIL')out.push({name:p.name||'a parameter',measured:p.measured,limit:paramLimitText(p.lo,p.hi),when:'at set-up'});
-    if(r==='FAIL')out.push({name:p.name||'a parameter',measured:p.runMeasured,limit:paramLimitText(p.lo,p.hi),when:'during the run'});
-  });
-  return out;
-}
 function paramWhenText(w){return w==='run'?'during the run':(w==='both'?'at set-up and during the run':'at set-up')}
 function paramTag(r){
-  if(!r)return '<span class="note">no limit</span>';
+  if(!r)return '<span class="note">no limit, nothing to check</span>';
   if(r==='PASS')return '<span class="tag t-OK">pass</span>';
   if(r==='FAIL')return '<span class="tag t-SHORT">fail</span>';
+  if(r==='UNASSESSED')return '<span class="note">not assessed: no limit set</span>';
+  if(r==='NOT MEASURED')return '<span class="tag t-SHORT">not measured</span>';
   return '<span class="tag t-SHORT">'+esc(r)+'</span>';
 }
 /* The list, on the product record. */
@@ -1608,7 +1629,7 @@ function paramsPrinted(o){
       ps.forEach(function(p){
         const lim=paramLimitText(p.lo,p.hi);
         const m=String(p.measured||'').trim(),rn=String(p.runMeasured||'').trim();
-        if(m===''&&rn===''){g.rows.push([p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded','',rec.by||'',rec.at||'']);return}
+        if(m===''&&rn===''){g.rows.push([p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded',(paramHasLimit(p.lo,p.hi)?'not measured':''),rec.by||'',rec.at||'']);return}
         if(m!=='')g.rows.push([p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,paramResult(m,p.lo,p.hi),rec.by||'',rec.at||'']);
         if(rn!=='')g.rows.push([p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,paramResult(rn,p.lo,p.hi),rec.runBy||rec.by||'',rec.runAt||rec.at||'']);
       });
@@ -1648,10 +1669,10 @@ function woParamPanels(o){
       +'</tbody></table></div>';
     const bad=paramFails(o,i);
     if(bad.length){
-      const ov=rec.override&&String(rec.override.reason||'').trim();
-      out+='<div class="mini" style="margin-top:4px"><b>Out of tolerance:</b> '+bad.map(function(b){return esc(b.name+' measured '+b.measured+' against '+b.limit+' ('+b.when+')')}).join('; ')
+      const ov=rec.override&&paramOverrideCovers(bad,rec.override);
+      out+='<div class="mini" style="margin-top:4px"><b>Cannot be marked done:</b> '+bad.map(function(b){return esc(b.name+' '+b.why+(b.measured!==''?' (measured '+b.measured+')':'')+' against '+b.limit+' ('+b.when+')')}).join('; ')
         +(ov?(' <span class="tag t-MADE">overridden</span> <span class="note">'+esc(rec.override.by||'')+(rec.override.at?' '+esc(fmtD(rec.override.at)):'')+' \u00b7 '+esc(rec.override.reason)+'</span>')
-          :(' <input id="ovr'+i+'" placeholder="reason for the override" style="min-width:190px"> <button class="btn sec" data-act="wo-param-override" data-i="'+i+'" title="Overriding an out-of-tolerance parameter is a full action on Orders">Override it with a reason</button>'))+'</div>';
+          :(' <input id="ovr'+i+'" placeholder="reason for the override" style="min-width:190px"> <button class="btn sec" data-act="wo-param-override" data-i="'+i+'" title="Overriding these readings is a full action on Orders">Override these readings with a reason</button>'))+'</div>';
     }
   });
   return out;
@@ -17846,7 +17867,9 @@ function onClick(e){
     }
     for(const el of document.querySelectorAll('[data-wsm]')){const i=el.dataset.wsm;(next[i]||(next[i]={})).machine=String(el.value||'').trim()}
     const meas={};
-    for(const el of document.querySelectorAll('[data-wp]')){const [i,sid,ph]=el.dataset.wp.split('|');const v=String(el.value||'').trim();((meas[i]||(meas[i]={}))[sid]||(meas[i][sid]={}))[ph]=v}
+    for(const el of document.querySelectorAll('[data-wp]')){const [i,sid,ph]=el.dataset.wp.split('|');const v=String(el.value||'').trim();
+      if(v!==''&&isNaN(parseFloat(v))){const sp=(DB.paramSpecs||[]).filter(function(x){return x.id===sid})[0]||{};toast('Step '+(+i+1)+': '+(sp.name||'that parameter')+' must be a number. "'+v+'" is not one.');return}
+      ((meas[i]||(meas[i]={}))[sid]||(meas[i][sid]={}))[ph]=v}
     for(const i of Object.keys(next)){const old=(o.setups||{})[i]||{};Object.keys(old).forEach(function(k){if(!(k in next[i]))next[i][k]=old[k]})}
     const prodP=orderTechnical(o);
     (o.steps||[]).forEach(function(st,i){
@@ -17877,9 +17900,9 @@ function onClick(e){
       const i=(o.steps||[]).findIndex(s=>!s.done);
       const r=(o.setups||{})[i]||{};
       const badP=i>=0?paramFails(o,i):[];
-      const ovP=r.override&&String(r.override.reason||'').trim();
-      if(badP.length&&!ovP){
-        popup('Not yet','Step '+(i+1)+' has a parameter out of tolerance: '+badP.map(function(b){return b.name+' measured '+b.measured+' against '+b.limit+' ('+b.when+')'}).join('; ')+'. Bring it back inside the tolerance and save the set-up records, or override it with a reason, then mark the step done.');return}
+      const ovP=r.override;
+      if(badP.length&&!paramOverrideCovers(badP,ovP)){
+        popup('Not yet','Step '+(i+1)+' cannot be marked done: '+badP.map(function(b){return b.name+' '+b.why+(b.measured!==''?' (measured '+b.measured+')':'')+' against '+b.limit+' ('+b.when+')'}).join('; ')+'. '+(ovP&&paramRaw(ovP.reason)?'The override on file covers different readings, so it no longer applies. ':'')+'Correct the readings and save the set-up records, or override exactly these readings with a reason, then mark the step done.');return}
       if(i>=0&&!setupVerified(r)){
         popup('Not yet','8.5.1.3: this step cannot be marked done before its set-up is verified and its first-off approved. Fill Set up by, Set up on, First off approved by and Approved on for step '+(i+1)+', save the set-up records, then mark the step done.');return}}
     if(a==='wo-schedule'&&registeredWork(o)){
