@@ -2076,8 +2076,20 @@ const byId=(arr,id)=>arr.find(x=>x.id===id);
 function isMade(it){return it.type==='Finished product'||productBom(it).length>0}
 function status(it){
   if(num(it.open)<num(it.reorder))return 'SHORT';
-  if(it.expiry){const a=new Date(Date.now()),d=(new Date(it.expiry)-a)/864e5;if(d<=30)return 'EXPIRING'}
+  if(expirySoon(it))return 'EXPIRING';
   return isMade(it)?'MADE':'OK';
+}
+/* A lot that is out of date, or about to be, is the warning that matters. An
+   expiry typed on the item itself by an older build still counts, so nothing
+   already saved stops warning when the field left the form. */
+function expirySoon(it){
+  const soon=d=>{
+    if(!String(d||'').trim())return false;
+    const t=(new Date(String(d)+'T00:00:00')-new Date())/864e5;
+    return !isNaN(t)&&t<=30;
+  };
+  if(soon(it.expiry))return true;
+  return lotsOf(it.id).some(r=>lotRemaining(r)>1e-9&&soon(r.expiry));
 }
 /* Why a product cannot be deleted. Returns one plain sentence per reason, or
    an empty list when nothing blocks it. Every reference is checked with a
@@ -4786,6 +4798,38 @@ function viewStock(){
     <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
   return dtabs+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
+/* Shelf life is the one property of a chemical or a dye that decides whether a
+   delivery of it is still usable. It belongs to those two types, so a raw yarn,
+   a packaging or a finished product has no such field at all rather than an
+   empty one. */
+const SHELF_TYPES=['Chemical','Dye'];
+const hasShelf=type=>SHELF_TYPES.indexOf(String(type||''))>=0;
+function shelfFields(it){
+  const unit=String(it.shelfUnit||'months');
+  const v=(it.shelfLife===undefined||it.shelfLife===null||it.shelfLife==='')?'':it.shelfLife;
+  return `<div class="fld"><label>Shelf life</label><div style="display:flex;gap:6px">
+    <input data-f="shelfLife" type="number" min="0" step="any" value="${esc(v)}" placeholder="how long it keeps" style="flex:1 1 auto;min-width:0">
+    <select data-f="shelfUnit" style="flex:0 0 106px"><option value="months"${unit==='months'?' selected':''}>months</option><option value="days"${unit==='days'?' selected':''}>days</option></select></div></div>`;
+}
+/* The expiry of a delivery is worked out from the day it came in and the item's
+   own shelf life, so it is never typed twice. Where the supplier printed a date
+   of its own, that date is typed over the top of it. */
+function shelfExpiry(dateStr,it){
+  const n=num(it&&it.shelfLife);if(!n)return '';
+  const d=new Date(String(dateStr||todayStr())+'T00:00:00');
+  if(isNaN(d.getTime()))return '';
+  if(String((it&&it.shelfUnit)||'months')==='days')d.setDate(d.getDate()+n);
+  else d.setMonth(d.getMonth()+n);
+  return ymd(d);
+}
+function expTag(d){
+  if(!String(d||'').trim())return '';
+  const t=(new Date(String(d)+'T00:00:00')-new Date())/864e5;
+  if(isNaN(t))return '';
+  if(t<0)return '<span class="tag t-SHORT">expired</span>';
+  if(t<=30)return '<span class="tag t-SHORT">expiring</span>';
+  return '<span class="tag t-OK">in date</span>';
+}
 /* A supplier is a record, not a word in a list, so its + cannot be a one-line
    pop-up: it opens the supplier form and comes back to the item that asked for
    it, with the new supplier already picked. */
@@ -4799,7 +4843,7 @@ document.addEventListener('click',function(e){
   ui.draft.suppliers={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:(DB.payTerms||[])[0]||'',delivTerms:'',delivDays:'',notes:''};
   render();toast('Fill the supplier in, then Save. The item is waiting where you left it.');
 },true);
-function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
+function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',shelfLife:'',shelfUnit:'months',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
 /* A finished product is asked for by sales orders and built by work orders. The
    panel shows both: which orders asked for this exact yarn and colour, and which
    work orders were completed and received into stock for it. */
@@ -4808,7 +4852,7 @@ function linesForProduct(o,it){
   return (o.lines||[]).filter(l=>l.item===it.id||(!l.item&&k1&&k2&&rkey(l.yarn)===k1&&rkey(l.shade)===k2));
 }
 function finishedBody(it){
-  const form=`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${unitField('Unit','unit',it.unit,it.type)}${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
+  const form=`<div class="form">${fld('Item Name','name',it.name,{req:1})}${fld('Item Code','code',it.code)}${unitField('Unit','unit',it.unit,it.type)}${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
   const asked=(DB.orders||[]).filter(o=>o.type==='Sales Order').map(o=>({o,ls:linesForProduct(o,it)})).filter(x=>x.ls.length);
   const unitLbl=ucode(stockUnitLabel(it));
   const askedRows=asked.map(({o,ls})=>{const c=byId(DB.customers,o.customer);
@@ -4837,10 +4881,10 @@ function itemDetail(it,isNew){
   let body;
   if(t==='Details'){
     body=it.type==='Finished product'?finishedBody(it)
-    :`<div class="form">${fld('Item Name','name',it.name,{req:1,full:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,add:addListButton('itemTypes','type')})}
-      ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}${unitField('Unit','unit',it.unit,it.type)}${fld('Description','desc',it.desc,{full:1})}
+    :`<div class="form">${fld('Item Name','name',it.name,{req:1})}${fld('Item Code','code',it.code)}${fld('Item Type','type',it.type,{opts:DB.itemTypes,req:1,add:addListButton('itemTypes','type')})}
+      ${fld('Category','cat',it.cat,{opts:DB.categories,blank:1,add:addListButton('categories','cat')})}${unitField('Unit','unit',it.unit,it.type)}
       ${fld('Reorder Point ('+ucode(stockUnitLabel(it))+')','reorder',it.reorder,{type:'number'})}<div class="fld"><label>On hand</label><div style="padding:7px 2px;font-weight:700;font-size:13px">${esc(qtyFmt(num(it.open))+' '+ucode(stockUnitLabel(it)))}</div></div>
-      ${isMade(it)?'<div></div><div></div>':`${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1,add:supAddBtn()})}${fld('Expiry Date','expiry',it.expiry,{type:'date'})}`}
+      ${isMade(it)?'<div></div><div></div>':`${fld('Supplier','supplier',it.supplier,{opts:DB.suppliers.map(s=>[s.id,s.name]),blank:1,add:supAddBtn()})}${hasShelf(it.type)?shelfFields(it):'<div></div>'}`}
       ${isMade(it)?fld('Material (type and grade)','material',it.material,{opts:DB.items.filter(x=>x.id!==it.id&&x.type!=='Finished product').map(x=>[x.id,x.name]),blank:1}):'<div></div>'}
       ${''/* A colour belongs to the product and to its colour record, not to the stock
         item: it is not shown or edited here. The stored value on items already
@@ -8334,16 +8378,17 @@ function orderDetail(o,isNew){
         </div>
       </div>
       <div class="docrail">
-        ${o.type==='Purchase Order'&&!isNew?`<div class="panel" style="container-type:normal;margin-bottom:10px"><div class="phead">Receive with the supplier invoice</div><div class="pbody">
+        ${o.type==='Purchase Order'&&!isNew?(()=>{const rcShelf=(o.lines||[]).some(l=>{const it=byId(DB.items,l.item);return it&&hasShelf(it.type)&&num(it.shelfLife)>0});return `<div class="panel" style="container-type:normal;margin-bottom:10px"><div class="phead">Receive with the supplier invoice</div><div class="pbody">
           <div class="note">Each invoice becomes its own lot, so material from two suppliers, or from two invoices, is never mixed. Only what the order still owes is offered here, so the same delivery cannot be taken in twice.</div>
           <div class="form"><div class="fld full"><label>Invoice no.</label><input id="rcinv" value="${esc(o.invoiceNo||'')}" placeholder="The supplier's invoice number"></div><div class="fld"><label>Invoice date</label><input id="rcdate" type="date" value="${esc(o.invoiceDate||o.date||'')}"></div><div class="fld"><label>Supplier</label><input value="${esc((byId(DB.suppliers,o.supplier)||{}).name||'')}" readonly tabindex="-1"></div></div>
           <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="po-invpic">${ui.poImg?'Replace the invoice picture':'Attach the invoice picture'}</button>${ui.poImg?'<span class="tag t-OK">picture attached</span>':'<span class="note">no picture yet</span>'}</div>
-          <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">Received</th><th class="num">Remaining</th><th class="num">Received now</th><th>Unit</th></tr></thead><tbody>
-            ${(o.lines||[]).map((l,i)=>{const it=byId(DB.items,l.item);const got=poReceivedQty(o,l.item);const rem=poRemaining(o,l);return `<tr><td>${esc(it?it.name:'?')}</td><td class="num">${qtyFmt(num(l.qty))}</td><td class="num">${qtyFmt(got)}</td><td class="num">${qtyFmt(rem)}</td><td class="num"><input data-rcqty="${i}" type="number" step="any" value="${rem>1e-9?rem:0}" style="width:80px"${rem>1e-9?'':' disabled'}></td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td></tr>`}).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No lines yet</td></tr>'}
+          <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">Received</th><th class="num">Remaining</th><th class="num">Received now</th><th>Unit</th>${rcShelf?'<th>Expiry of this delivery</th>':''}</tr></thead><tbody>
+            ${(o.lines||[]).map((l,i)=>{const it=byId(DB.items,l.item);const got=poReceivedQty(o,l.item);const rem=poRemaining(o,l);return `<tr><td>${esc(it?it.name:'?')}</td><td class="num">${qtyFmt(num(l.qty))}</td><td class="num">${qtyFmt(got)}</td><td class="num">${qtyFmt(rem)}</td><td class="num"><input data-rcqty="${i}" type="number" step="any" value="${rem>1e-9?rem:0}" style="width:80px"${rem>1e-9?'':' disabled'}></td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td>${rcShelf?`<td>${(it&&hasShelf(it.type)&&num(it.shelfLife)>0)?`<input data-rcexp="${i}" type="date" value="${esc(shelfExpiry(todayStr(),it))}" style="width:146px">`:'<span class="note">no shelf life on this item</span>'}</td>`:''}</tr>`}).join('')||'<tr><td colspan="7" style="text-align:center;padding:10px">No lines yet</td></tr>'}
           </tbody></table></div>
+          ${rcShelf?'<div class="note" style="margin-top:6px">The expiry is worked out from the day the delivery comes in and the item\'s own shelf life, and a date printed by the supplier is typed over it. An item without a shelf life has no expiry here.</div>':''}
           <div class="btns" style="margin-top:8px">${poFullyReceived(o)?'<span class="tag t-OK">Fully received</span><span class="note" style="margin-left:8px">Every line on this order is in stock. Anything beyond it is a new purchase order, so the ordered quantity is never counted twice.</span>':'<button class="btn" data-act="po-receive">Receive into stock</button>'}</div>
-          ${(()=>{const rs=(DB.receipts||[]).filter(r=>r.po===o.id);return rs.length?`<div class="h2" style="margin-top:10px">Lots received on this order</div><div class="scroll"><table><thead><tr><th>Lot</th><th>Invoice</th><th class="num">Qty</th><th>Picture</th></tr></thead><tbody>${rs.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(r.invoiceNo||'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||''))}</td><td>${r.img?`<span class="tag t-OK" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>`:''})()}
-        </div></div>`:''}
+          ${(()=>{const rs=(DB.receipts||[]).filter(r=>r.po===o.id);return rs.length?`<div class="h2" style="margin-top:10px">Lots received on this order</div><div class="scroll"><table><thead><tr><th>Lot</th><th>Invoice</th><th class="num">Qty</th><th>Expiry</th><th>Picture</th></tr></thead><tbody>${rs.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(r.invoiceNo||'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||''))}</td><td>${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td>${r.img?`<span class="tag t-OK" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>`:''})()}
+        </div></div>`})():''}
         <div class="panel" style="container-type:normal"><div class="phead">Next step</div><div class="pbody">
           <div class="btns" style="flex-direction:column">
             ${isNew?'':'<button class="btn sec" data-act="order-email">Email</button>'}
@@ -12812,7 +12857,7 @@ const DEFAULT_CRITERIA='Every batch delivered carries an inspection inside the c
 /* Every movement of one item, in date order, each with the document behind it. */
 function stockMovements(it){
   const rows=[];
-  lotsOf(it.id).forEach(r=>rows.push({date:r.date||r.invoiceDate||'',doc:'Purchase receipt '+r.num+(r.invoiceNo?' · invoice '+r.invoiceNo:''),din:num(r.qty),dout:0,unit:r.unit||it.unit,lot:r.id}));
+  lotsOf(it.id).forEach(r=>rows.push({date:r.date||r.invoiceDate||'',doc:'Purchase receipt '+r.num+(r.invoiceNo?' · invoice '+r.invoiceNo:''),din:num(r.qty),dout:0,unit:r.unit||it.unit,lot:r.id,expiry:r.expiry||''}));
   (DB.issues||[]).forEach(x=>{const r=lotById(x.receipt);if(!r||r.item!==it.id)return;
     rows.push({date:x.date||'',doc:(x.reversal?'Reversal of issue ':'Issued to work order ')+(x.woNum||''),din:x.reversal?num(x.qty):0,dout:x.reversal?0:num(x.qty),unit:r.unit||it.unit,lot:r.id})});
   (DB.orders||[]).filter(o=>o.type==='Work Order'&&num(o.receivedQty)&&(o.lines||[]).some(l=>l.item===it.id))
@@ -12833,17 +12878,21 @@ function traceHtml(it){
   const opening=num(it.open)-docBal;
   const lots=lotsOf(it.id);
   const lotsTbl=lots.length?`<div class="h2" style="margin-top:12px">Purchase receipts, one lot each</div>
-    <div class="scroll"><table><thead><tr><th>Lot</th><th>Supplier</th><th>Invoice</th><th>Invoice date</th><th class="num">Received</th><th class="num">Remaining</th><th>Issued to work orders</th><th>Invoice picture</th></tr></thead><tbody>
-    ${lots.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(supplierName(r.supplier))}</td><td>${esc(r.invoiceNo||'')}</td><td>${esc(r.invoiceDate?fmtD(r.invoiceDate):'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||it.unit))}</td><td class="num">${qtyFmt(lotRemaining(r))} ${esc(ucode(r.unit||it.unit))}</td><td>${(function(){const is=issueRowsOfLot(r.id);return is.length?is.map(x=>esc(x.woNum||'')+' <span class="note">'+esc(qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit))+'</span>'+(isReversed(x.id)?' <span class="tag t-MADE">reversed</span>':'')).join('<br>'):'<span class="note">not issued yet</span>'})()}</td><td>${r.img?`<span class="tag t-OK" title="An invoice picture is attached" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}
+    <div class="scroll"><table><thead><tr><th>Lot</th><th>Supplier</th><th>Invoice</th><th>Invoice date</th><th class="num">Received</th><th class="num">Remaining</th><th>Expiry</th><th>Issued to work orders</th><th>Invoice picture</th></tr></thead><tbody>
+    ${lots.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(supplierName(r.supplier))}</td><td>${esc(r.invoiceNo||'')}</td><td>${esc(r.invoiceDate?fmtD(r.invoiceDate):'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||it.unit))}</td><td class="num">${qtyFmt(lotRemaining(r))} ${esc(ucode(r.unit||it.unit))}</td><td>${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td>${(function(){const is=issueRowsOfLot(r.id);return is.length?is.map(x=>esc(x.woNum||'')+' <span class="note">'+esc(qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit))+'</span>'+(isReversed(x.id)?' <span class="tag t-MADE">reversed</span>':'')).join('<br>'):'<span class="note">not issued yet</span>'})()}</td><td>${r.img?`<span class="tag t-OK" title="An invoice picture is attached" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}
     </tbody></table></div>`:'';
   const movesTbl=`<div class="h2" style="margin-top:12px">Stock movements</div>
-    <div class="scroll"><table><thead><tr><th>Date</th><th>Document</th><th class="num">In</th><th class="num">Out</th></tr></thead><tbody>
-    ${rows.length?rows.map(r=>`<tr><td>${esc(r.date?fmtD(r.date):'')}</td><td>${esc(r.doc)}</td><td class="num">${r.din?qtyFmt(r.din)+' '+esc(ucode(r.unit||it.unit)):''}</td><td class="num">${r.dout?qtyFmt(r.dout)+' '+esc(ucode(r.unit||it.unit)):''}</td></tr>`).join('')
-      :`<tr><td colspan="4" style="text-align:center;padding:12px">No document has moved this item yet</td></tr>`}
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Document</th><th class="num">In</th><th class="num">Out</th><th>Expiry of the delivery</th></tr></thead><tbody>
+    ${rows.length?rows.map(r=>`<tr><td>${esc(r.date?fmtD(r.date):'')}</td><td>${esc(r.doc)}</td><td class="num">${r.din?qtyFmt(r.din)+' '+esc(ucode(r.unit||it.unit)):''}</td><td class="num">${r.dout?qtyFmt(r.dout)+' '+esc(ucode(r.unit||it.unit)):''}</td><td>${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):''}</td></tr>`).join('')
+      :`<tr><td colspan="5" style="text-align:center;padding:12px">No document has moved this item yet</td></tr>`}
     </tbody></table></div>`;
   const openNote=(Math.abs(opening)>0.0001)?`<div class="note" style="margin-top:8px">On hand now: <b>${esc(qtyFmt(num(it.open))+' '+unit)}</b>. Of that, <b>${esc(qtyFmt(opening)+' '+unit)}</b> was on hand before receipts were recorded, so it has no invoice behind it; the rest is what the documents add up to.</div>`
     :`<div class="note" style="margin-top:8px">On hand now: <b>${esc(qtyFmt(num(it.open))+' '+unit)}</b>, all of it accounted for by the documents below.</div>`;
-  return openNote+batchTableHtml(it)+lotsTbl+movesTbl;
+  /* An expiry typed on the item itself before each delivery carried its own is
+     still on the record. It is named here rather than dropped, and the status
+     keeps reading it, so nothing that was saved goes quiet. */
+  const legacyExp=String(it.expiry||'').trim()?`<div class="note" style="margin-top:8px">This item still carries an expiry of <b>${esc(fmtD(it.expiry))}</b> that was typed on the item before each delivery carried its own. It is kept, it still counts in the status, and it is no longer on the form.</div>`:'';
+  return openNote+legacyExp+batchTableHtml(it)+lotsTbl+movesTbl;
 }
 
 /* ---------- Issuing material to a work order ----------
@@ -17227,6 +17276,7 @@ function onClick(e){
        and a line cannot be received beyond what was ordered. */
     if(poFullyReceived(o)){popup('Nothing left to receive','Every line on '+o.num+' is already in stock. A further delivery is a new purchase order, so the ordered quantity is never counted twice.');return}
     const inputs=[...document.querySelectorAll('[data-rcqty]')];
+    const exps={};[...document.querySelectorAll('[data-rcexp]')].forEach(el=>{exps[el.getAttribute('data-rcexp')]=(el.value||'').trim()});
     const lines=(o.lines||[]);const made=[];
     const want=lines.map((l,i)=>({l,q:inputs[i]?num(inputs[i].value):0}));
     const over=want.find(w=>w.q>poRemaining(o,w.l)+1e-9);
@@ -17235,10 +17285,10 @@ function onClick(e){
       return}
     if(!want.some(w=>w.q>0)){toast('Nothing to receive: the quantities are zero');return}
     DB.receipts=DB.receipts||[];
-    want.forEach(w=>{
+    want.forEach((w,wi)=>{
       if(!(w.q>0))return;
       const it=byId(DB.items,w.l.item);if(!it)return;
-      const r={id:uid('r'),num:nextReceiptNum(),item:w.l.item,supplier:o.supplier||'',invoiceNo:inv,invoiceDate:invd||o.date,date:todayStr(),qty:w.q,unit:w.l.unit||it.unit,img:ui.poImg||'',po:o.id,poNum:o.num,notes:''};
+      const r={id:uid('r'),num:nextReceiptNum(),item:w.l.item,supplier:o.supplier||'',invoiceNo:inv,invoiceDate:invd||o.date,date:todayStr(),qty:w.q,unit:w.l.unit||it.unit,expiry:exps[String(wi)]||'',img:ui.poImg||'',po:o.id,poNum:o.num,notes:''};
       DB.receipts.push(r);
       /* The balance moves here and only here for bought material. */
       it.open=num(it.open)+w.q;
