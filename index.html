@@ -1705,6 +1705,46 @@ function insCell(r,g){
   if(!String((g&&(g.measNum!=null?g.measNum:g.measured))||'').trim())return '';
   return '<span class="tag t-SHORT" title="'+esc(v.why||'')+'">'+esc(v.why||'no result')+'</span>';
 }
+/* A complaint used to point at its order and its batch by typing their numbers
+   into a box. Those become real links here, but only where the number resolves
+   to exactly one record of the right kind. Where it does not, the typed text is
+   kept and the record is marked unresolved, so nothing is guessed and nothing
+   the user typed is lost. */
+function migrateChainLinks(){
+  if(!DB||!DB.settings)return false;
+  if(DB.settings.chainLinkRev>=1)return false;
+  const byNum=(list,t)=>list.find(x=>String(x.num||'').trim()===String(t||'').trim())||null;
+  const sos=(DB.orders||[]).filter(o=>o.type==='Sales Order');
+  const wos=(DB.orders||[]).filter(o=>o.type==='Work Order');
+  (DB.ncrs||[]).forEach(function(n){
+    if(n.soRef===undefined){
+      const c=n.customer?function(o){return o.customer===n.customer}:function(){return true};
+      const so=byNum(sos.filter(c),n.ref)||null;
+      n.soRef=so?so.id:'';
+      if(!so&&String(n.ref||'').trim())n.soRefUnresolved=1;
+    }
+    if(n.woRef===undefined){
+      const wo=byNum(wos,n.lot)||null;
+      n.woRef=wo?wo.id:'';
+      if(!wo&&String(n.lot||'').trim())n.woRefUnresolved=1;
+    }
+    if(n.deliveryRef===undefined){
+      let dv=null;
+      if(n.soRef){const cands=(DB.deliveries||[]).filter(d=>d.soId===n.soRef);dv=cands.length===1?cands[0]:null}
+      n.deliveryRef=dv?dv.id:'';
+    }
+  });
+  (DB.deliveries||[]).forEach(function(d){
+    (d.lines||[]).forEach(function(l){
+      if(l.wo&&l.batch){
+        const wo=byId(DB.orders,l.wo);
+        if(wo&&String(wo.num)!==String(l.batch))l.batchMismatch=1;
+      }
+    });
+  });
+  DB.settings.chainLinkRev=1;
+  return true;
+}
 function migrateSpecNumeric(){
   if(!DB||!DB.settings)return false;
   if(DB.settings.specNumRev>=1)return false;
@@ -1850,7 +1890,7 @@ function load(){
   if(sp){
     storeMeta=sp.meta;DB=sp.db;
     ensureCoreLists();migrateSpecNumeric();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];
-    migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();
+    migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();migrateChainLinks();
     save();return;
   }
   if(storeReadMeta()&&!loadNotice)loadNotice={kind:'fellback',detail:''};
@@ -1860,7 +1900,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;ensureCoreLists();migrateSpecNumeric();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();
+      DB=d;ensureCoreLists();migrateSpecNumeric();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();migrateChainLinks();
       const m=storeSplit(raw);      /* prove the split, then use it */
       if(m)storeMeta=m;
       save();return;
@@ -1869,10 +1909,10 @@ function load(){
          still opens - and say so on screen. */
       const bk=backupRaw(raw);
       loadNotice={kind:'unreadable',key:bk,detail:(e&&e.message)||'could not be read'};
-      DB=seed();ensureCoreLists();migrateSpecNumeric();save();return;
+      DB=seed();ensureCoreLists();migrateSpecNumeric();migrateChainLinks();save();return;
     }
   }
-  DB=seed();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateSpecNumeric();save();
+  DB=seed();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateSpecNumeric();migrateChainLinks();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -9992,6 +10032,19 @@ function blankNCR(){
 }
 /* The draft the open non-conformity form edits: the QMS record, or the same
    record seen from VOC where a complaint is entered. */
+/* What the complaint points at, as a pick from what exists. The typed reference
+   above stays exactly as it was; these are the links the report can follow. */
+function ncrLinkBox(n){
+  if(!n||!n.id)return '<div class="fld full"><div class="note">Save the complaint first, then link the order, the work order and the delivery it belongs to.</div></div>';
+  const so=(DB.orders||[]).filter(o=>o.type==='Sales Order').map(o=>[o.id,o.num+(o.customer&&byId(DB.customers,o.customer)?' · '+(byId(DB.customers,o.customer)||{}).name:'')]);
+  const wo=(DB.orders||[]).filter(o=>o.type==='Work Order').map(o=>[o.id,o.num]);
+  const dn=(DB.deliveries||[]).map(d=>[d.id,d.num]);
+  const pick=(key,label,list,val,flag)=>{const known=list.some(x=>x[0]===val);
+    return `<div class="fld"><label>${esc(label)}</label><select data-ncrlink="${esc(key)}"><option value="">— not linked —</option>${list.map(x=>`<option value="${esc(x[0])}"${x[0]===val?' selected':''}>${esc(x[1])}</option>`).join('')}</select>${flag&&!known?'<div class="fldnote">The typed text does not match any record, so this stays unlinked.</div>':''}</div>`};
+  return pick('soRef','Order it belongs to',so,n.soRef||'',n.soRefUnresolved)
+    +pick('woRef','Work order or batch',wo,n.woRef||'',n.woRefUnresolved)
+    +pick('deliveryRef','Delivery',dn,n.deliveryRef||'','');
+}
 function ncrDraft(){return ui.tab==='Customers'?ui.draft.voc:ui.draft.ncrs}
 function ncrGaps(r){
   const g=[];if(!r)return g;
@@ -11463,6 +11516,7 @@ function viewQMS(){
       <div class="form">
       ${fld('Number','num',cur.num,{})}${fld('Date','date',cur.date,{type:'date'})}
       ${fld('Found at','source',cur.source,{opts:NC_SOURCES})}${fld('Reference','ref',cur.ref)}
+      ${ncrLinkBox(cur)}
       ${fld('Severity','severity',cur.severity,{opts:NC_SEVERITY})}${fld('Status','status',cur.status,{opts:NC_STATUS})}
       ${fld('Owner','owner',cur.owner,empPick())}${fld('Action due','due',cur.due,{type:'date'})}
       ${fld('Raised by','by',cur.by,{opts:DB.roles,blank:1})}
@@ -18633,6 +18687,17 @@ document.addEventListener('change',e=>{
   if(d.docstat!==undefined){ui.docStat=e.target.value;render();return}
   if(d.docreqsel!==undefined){if(ui.docDraft)ui.docDraft.__req=e.target.value;return}
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
+  if(d.ncrlink!==undefined){
+    const n=ncrDraft();if(!n)return;
+    n[d.ncrlink]=e.target.value;
+    if(d.ncrlink==='soRef'){delete n.soRefUnresolved;
+      const so=byId(DB.orders,n.soRef);
+      if(so&&!String(n.ref||'').trim())n.ref=so.num;
+      const cands=(DB.deliveries||[]).filter(x=>x.soId===n.soRef);
+      n.deliveryRef=cands.length===1?cands[0].id:(n.deliveryRef||'');
+    }
+    if(d.ncrlink==='woRef'){delete n.woRefUnresolved;const wo=byId(DB.orders,n.woRef);if(wo&&!String(n.lot||'').trim())n.lot=wo.num}
+    save();render();return}
   if(d.specp!==undefined||d.specv!==undefined||d.specu!==undefined||d.specn!==undefined){
     const p=PR();if(!p)return;
     const k=d.specp!==undefined?'property':d.specv!==undefined?'value':d.specu!==undefined?'unit':'notes';
