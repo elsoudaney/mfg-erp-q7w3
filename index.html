@@ -13596,6 +13596,85 @@ function salesBoardDash(){
   }
   return dashWrap(cards);
 }
+/* Purchasing: what was ordered, what is still open and what is past its due
+   date. The three figures the tab used to carry are here with the trend. */
+function purchDash(){
+  const pos=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'});
+  if(!pos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Purchasing</div><div class="dashnote">No purchase order is recorded yet. Record one and its months, the open orders and the late ones appear here.</div></div>']);
+  const m={};pos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
+  const open=pos.filter(function(o){return o.status!=='Received'});
+  const late=open.filter(function(o){return o.due&&String(o.due)<today()});
+  return dashWrap([
+    dashMonths('Purchase orders by month','dash-pur-month',m,'Press a month to see its purchase orders'),
+    dashNumber('Open purchase orders',open.length,open.length?(late.length+' past their due date'):'every purchase order received','dash-pur-open','')
+  ]);
+}
+/* Production: the work orders by month, the ones still open, and which machine
+   they sit on. */
+function prodDash(){
+  const wos=(DB.orders||[]).filter(function(o){return o.type==='Work Order'});
+  if(!wos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Production</div><div class="dashnote">No work order is recorded yet. Record one and its months, the open ones and the machines appear here.</div></div>']);
+  const m={};wos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
+  const open=wos.filter(function(o){return o.status!=='Done'});
+  const byMach={};wos.forEach(function(o){const n=o.machine?String(o.machine):'no machine';byMach[n]=(byMach[n]||0)+1});
+  const bars=Object.keys(byMach).sort(function(a,b){return byMach[b]-byMach[a]}).slice(0,6).map(function(n){return {key:n,label:n,value:byMach[n]}});
+  return dashWrap([
+    dashMonths('Work orders by month','dash-wo-month',m,'Press a month to see its work orders'),
+    dashNumber('Open work orders',open.length,'not done yet','dash-wo-open',''),
+    bars.length?dashChart('Work orders by machine','dash-wo-machine',bars,'Press a machine to see its work orders'):null
+  ]);
+}
+/* Warehouse: what sits at or under the reorder point set on the item, and how
+   many items hold stock at all. */
+function whDash(){
+  const items=(DB.items||[]);
+  if(!items.length)return dashWrap(['<div class="dashcard"><div class="dasht">Warehouse</div><div class="dashnote">No item is on the list yet. Add the first item and the ones below the reorder point and the items holding stock appear here.</div></div>']);
+  const short=items.filter(function(i){return num(i.open)<num(i.reorder)});
+  const held=items.filter(function(i){return num(i.open)>0});
+  return dashWrap([
+    dashNumber('Below the reorder point',short.length,short.length?'items at or under the level set on the item':'every item is above its reorder point','dash-st-short',''),
+    dashNumber('Items holding stock',held.length,'of '+items.length+' on the item list','dash-st-held','')
+  ]);
+}
+/* Quality: the non-conformities by month and the ones still open. */
+function ncrDash(){
+  const ncrs=(DB.ncrs||[]);
+  if(!ncrs.length)return dashWrap(['<div class="dashcard"><div class="dasht">Non-conformities</div><div class="dashnote">No non-conformity is recorded yet. Record one and its months and the open ones appear here.</div></div>']);
+  const m={};ncrs.forEach(function(n){const k=monthOf(n.date);if(k)m[k]=(m[k]||0)+1});
+  const open=ncrs.filter(function(n){return n.status!=='Closed'});
+  return dashWrap([
+    dashMonths('Non-conformities by month','dash-ncr-month',m,'Press a month to see its non-conformities'),
+    dashNumber('Open non-conformities',open.length,open.length?'not closed yet':'every one closed','dash-ncr-open','')
+  ]);
+}
+/* Maintenance: the breakdowns and repairs by month. The counts of open jobs and
+   overdue planned jobs are already on the overview, so this adds the trend, not
+   the same figures again. */
+function maintDash(){
+  const rows=brkRows().filter(function(b){return String(b.date||'').trim()});
+  if(!rows.length)return dashWrap(['<div class="dashcard"><div class="dasht">Breakdowns and repairs</div><div class="dashnote">No breakdown or repair is recorded with a date yet. Record one on the Breakdowns tab and its months appear here.</div></div>']);
+  const m={};rows.forEach(function(b){const k=monthOf(b.date);if(k)m[k]=(m[k]||0)+1});
+  return dashWrap([dashMonths('Breakdowns and repairs by month','dash-brk-month',m,'Press a month to see what stopped and what was done')]);
+}
+/* People: the training actions by month, from the training plan. */
+function trainDash(){
+  const list=(DB.training||[]).filter(function(t){return String(t.date||'').trim()});
+  if(!list.length)return dashWrap(['<div class="dashcard"><div class="dasht">Training actions</div><div class="dashnote">No training action is in the plan yet. Add one on the Training plan tab and its months appear here.</div></div>']);
+  const m={};list.forEach(function(t){const k=monthOf(t.date);if(k)m[k]=(m[k]||0)+1});
+  return dashWrap([dashMonths('Training actions by month','dash-tr-month',m,'Press a month to see the actions planned in it')]);
+}
+/* Documents: what is past its review date and what falls due in the next thirty
+   days, counted from the review date each document already carries. */
+function docDash(){
+  const docs=(DB.docs||[]);
+  if(!docs.length)return dashWrap(['<div class="dashcard"><div class="dasht">Documents</div><div class="dashnote">No document is on the register yet. File one and the ones past their review date and the reviews falling due appear here.</div></div>']);
+  const over=docs.filter(function(d){return docReviewState(d)==='overdue'});
+  const soon=docs.filter(function(d){return docReviewState(d)==='due'});
+  return dashWrap([
+    dashNumber('Past their review date',over.length,over.length?'documents whose review date has gone by':'every document is inside its review period','dash-doc-overdue',''),
+    dashNumber('Reviews due in 30 days',soon.length,soon.length?'documents coming up for review':'nothing falls due in the next thirty days','dash-doc-due','')
+  ]);
+}
 function viewSales(){
   const tab=ui.sstab||'Board';
   const tabs=`<div class="tabs">${['Board','Customers','Customer POs','Sales Orders','Shipments','Order review','Order chain','Customer requirements','Service','VOC','Documents'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
