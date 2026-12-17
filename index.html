@@ -1599,6 +1599,75 @@ function nextDeliveryNum(){
    it, a single value passes at it, and "min" or "max" in the note turns it into
    a one-sided limit. Anything that is not a number is only checked, never
    failed. */
+/* A specification limit is a number, not a sentence. Each row keeps the value
+   that was written, and beside it the two numbers the inspection is compared
+   against. A written value that cannot be read as numbers is marked, never
+   guessed: the row then has no limits and no inspection can pass against it. */
+function specParseLimits(r){
+  const s=String((r&&r.value)||'').trim();
+  if(!s)return {lo:null,hi:null,unparsed:false};
+  const rng=s.match(/(-?\d+(?:[.,]\d+)?)\s*(?:-|\u2013|\u2014|to|\.\.)\s*(-?\d+(?:[.,]\d+)?)/i);
+  if(rng){const a=parseFloat(rng[1].replace(',','.')),b=parseFloat(rng[2].replace(',','.'));return {lo:Math.min(a,b),hi:Math.max(a,b),unparsed:false}}
+  const one=s.match(/^[+-]?\d+(?:[.,]\d+)?$/);
+  if(one){const a=parseFloat(s.replace(',','.'));const n=String((r&&r.notes)||'');
+    if(/\bmin\b/i.test(n))return {lo:a,hi:null,unparsed:false};
+    if(/\bmax\b/i.test(n))return {lo:null,hi:a,unparsed:false};
+    return {lo:a,hi:a,unparsed:false}}
+  return {lo:null,hi:null,unparsed:true};
+}
+function specLimitsText(r){
+  if(!r)return '';
+  if(r.lo==null&&r.hi==null)return '';
+  if(r.lo!=null&&r.hi!=null&&r.lo===r.hi)return String(r.lo);
+  if(r.lo!=null&&r.hi!=null)return r.lo+' to '+r.hi;
+  if(r.lo!=null)return 'min '+r.lo;
+  return 'max '+r.hi;
+}
+function specHasLimits(r){return !!(r&&(r.lo!=null||r.hi!=null))}
+/* The verdict is computed from the stored numbers. Nothing is typed in. */
+function specRowVerdict(r,m){
+  const raw=String(m==null?'':m).trim();
+  if(!raw)return {result:'',why:'no value'};
+  const v=/^[+-]?\d+(?:[.,]\d+)?$/.test(raw)?Number(raw.replace(',','.')):NaN;
+  if(specHasLimits(r)){
+    if(isNaN(v))return {result:'',why:'not a number'};
+    if(r.lo!=null&&v<r.lo)return {result:'fail',why:''};
+    if(r.hi!=null&&v>r.hi)return {result:'fail',why:''};
+    return {result:'pass',why:''};
+  }
+  const legacy=specResult(r?r.value:'',r?r.notes:'',raw);
+  if(legacy)return {result:legacy,why:''};
+  return {result:'',why:'no numeric limits'};
+}
+function insRowOf(g){return {measured:(g&&g.measured)||'',measNum:(g&&g.measNum!=null?g.measNum:(g&&g.measured!=null?g.measured:''))}}
+function insVerdict(r,g){
+  if(g&&g.result==='pass'||g&&g.result==='fail'){
+    if(specHasLimits(r)){const again=specRowVerdict(r,(g.measNum!=null?g.measNum:g.measured));if(again.result)return again}
+    return {result:g.result,why:''};
+  }
+  return specRowVerdict(r,(g&&g.measNum!=null?g.measNum:(g&&g.measured)));
+}
+function insCell(r,g){
+  const v=insVerdict(r,g);
+  if(v.result==='pass')return '<span class="tag t-OK">Pass</span>';
+  if(v.result==='fail')return '<span class="tag t-MADE" style="background:#c93a30;color:#fff">Fail</span>';
+  if(v.result==='checked')return '<span class="note">checked</span>';
+  if(!String((g&&(g.measNum!=null?g.measNum:g.measured))||'').trim())return '';
+  return '<span class="tag t-SHORT" title="'+esc(v.why||'')+'">'+esc(v.why||'no result')+'</span>';
+}
+function migrateSpecNumeric(){
+  if(!DB||!DB.settings)return false;
+  if(DB.settings.specNumRev>=1)return false;
+  const recs=[].concat(DB.productReg||[],DB.yarnInfo||[]);
+  recs.forEach(function(rec){
+    (rec.specRows||[]).forEach(function(r,i){
+      if(!r.sid)r.sid='sp'+(i+1);
+      if(r.lo===undefined||r.hi===undefined){const p=specParseLimits(r);r.lo=p.lo;r.hi=p.hi;if(p.unparsed)r.vunparsed=1;else delete r.vunparsed}
+    });
+  });
+  DB.settings.specNumRev=1;
+  return true;
+}
 function specResult(required,notes,measured){
   const m=String(measured==null?'':measured).trim();
   if(!m)return '';
@@ -1730,16 +1799,16 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;ensureCoreLists();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();return;
+      DB=d;ensureCoreLists();migrateSpecNumeric();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();save();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
       const bk=backupRaw(raw);
       loadNotice={kind:'unreadable',key:bk,detail:(e&&e.message)||'could not be read'};
-      DB=seed();ensureCoreLists();save();return;
+      DB=seed();ensureCoreLists();migrateSpecNumeric();save();return;
     }
   }
-  DB=seed();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();save();
+  DB=seed();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateSpecNumeric();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -8516,7 +8585,7 @@ function orderDetail(o,isNew){
           const cp=cpFor(yc0.y,yc0.c);
           const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'<p class="field-hint" style="margin:4px 0 8px;color:#395f82">No control plan is linked to this work order. Check Quality &gt; Control plans.</p>';
           if(!sp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">No customer specification is attached to this order’s product. Open its product record in Products > PPAP > Design records to add the customer’s requirements.</div>`;
-          return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};const res=g.result||specResult(r.value,r.notes,g.measured);return `<tr><td>${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td>${esc(r.value||'')}${r.notes?' <span class="note">'+esc(r.notes)+'</span>':''}</td><td>${esc(r.unit||'')}</td><td><input data-insmeas="${i}" value="${esc(g.measured||'')}" style="width:90px" placeholder="measured"></td><td>${res==='pass'?'<span class="tag t-OK">Pass</span>':res==='fail'?'<span class="tag t-MADE" style="background:#c93a30;color:#fff">Fail</span>':res?'<span class="note">checked</span>':''}</td></tr>`}).join('')}</tbody></table></div>
+          return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td>${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td>${esc(r.value||'')}${specHasLimits(r)?' <span class="note">'+esc(specLimitsText(r))+'</span>':' <span class="tag t-SHORT">no numeric limits</span>'}${r.notes?' <span class="note">'+esc(r.notes)+'</span>':''}</td><td>${esc(r.unit||'')}</td><td><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td>${insCell(r,g)}</td></tr>`}).join('')}</tbody></table></div>
           <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const T=stepTimes(o);
@@ -8893,7 +8962,7 @@ function yarnsBox(){
       ${prodTech?'':`<div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
       <div class="fld"><label>Count or size</label>${gradeField(inf.grade,recName)}</div>`}
       ${(inf.specSource&&inf.specSource.provisional)?`<div class="note" style="padding:7px 9px;border:1px solid #c9a227;border-radius:6px">Specifications copied from <b>${esc(inf.specSource.from)}</b> on ${esc(fmtD(inf.specSource.at))}. They are starting values for this customer until someone here checks them and presses Save on this record.<button class="btn sec" style="margin-left:8px" data-act="spec-confirm">I have checked them</button></div>`:''}
-      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
+      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"><div class="mini" style="margin-top:3px;gap:4px"><input data-speclo="${i}" type="number" step="any" inputmode="decimal" value="${r.lo==null?'':r.lo}" placeholder="low" style="width:56px" title="Lower limit the inspection is compared against"><input data-spechi="${i}" type="number" step="any" inputmode="decimal" value="${r.hi==null?'':r.hi}" placeholder="high" style="width:56px" title="Upper limit the inspection is compared against">${r.vunparsed?'<span class="tag t-SHORT" title="The written value could not be read as numbers. Set the low and high limits so an inspection can be compared.">not numeric</span>':''}</div></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px"><input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>`})()}</div>
     </div>
     ${isNew?'':(()=>{
@@ -17159,7 +17228,9 @@ function onClick(e){
     const pri=orderTechnical(o);const sp=(pri&&pri.specRows)||[];
     if(!sp.length){toast('Add the customer specification to the product in Products > PPAP > Design records first');return}
     const rows=sp.map((r,i)=>{const el=document.querySelector('[data-insmeas="'+i+'"]');const m=el?el.value.trim():'';
-      return {property:r.property||'',required:r.value||'',unit:r.unit||'',notes:r.notes||'',sc:r.sc||'',measured:m,result:specResult(r.value,r.notes,m)}});
+      const n=(m!==''&&/^[+-]?\d+(?:[.,]\d+)?$/.test(m))?Number(m.replace(',','.')):null;
+      const v=specRowVerdict(r,m);
+      return {property:r.property||'',required:r.value||'',unit:r.unit||'',notes:r.notes||'',sc:r.sc||'',sid:r.sid||'',measured:m,measNum:n,result:v.result,limits:specLimitsText(r),unresolved:(v.why||'')}});
     const bad=rows.filter(r=>r.result==='fail').length;
     if(o.inspection){o.inspectionHistory=o.inspectionHistory||[];o.inspectionHistory.push(o.inspection)}
     o.inspection={date:ymd(new Date()),by:who,rows};
@@ -17512,7 +17583,7 @@ function onClick(e){
     const prop=(($('#specp')||{}).value||'').trim();
     if(!prop){toast('Type the property first');return}
     p.specRows=p.specRows||[];
-    p.specRows.push({property:prop,value:(($('#specv')||{}).value||'').trim(),unit:(($('#specu')||{}).value||'').trim(),notes:(($('#specn')||{}).value||'').trim(),sc:''});
+    const row={property:prop,value:(($('#specv')||{}).value||'').trim(),unit:(($('#specu')||{}).value||'').trim(),notes:(($('#specn')||{}).value||'').trim(),sc:''};const lim=specParseLimits(row);row.sid='sp'+(p.specRows.length+1);row.lo=lim.lo;row.hi=lim.hi;if(lim.unparsed)row.vunparsed=1;p.specRows.push(row);
     save();render();toast('Specification added')}
   else if(d.specdel!==undefined){const p=PR();if(!p||!p.specRows||!p.specRows[+d.specdel])return;
     p.specRows.splice(+d.specdel,1);save();render()}
@@ -18480,7 +18551,18 @@ document.addEventListener('change',e=>{
     const k=d.specp!==undefined?'property':d.specv!==undefined?'value':d.specu!==undefined?'unit':'notes';
     const i=+(d.specp!==undefined?d.specp:d.specv!==undefined?d.specv:d.specu!==undefined?d.specu:d.specn);
     if(!p.specRows||!p.specRows[i])return;
-    p.specRows[i][k]=e.target.value;save();return}
+    p.specRows[i][k]=e.target.value;
+    if(k==='value'){const lim=specParseLimits(p.specRows[i]);p.specRows[i].lo=lim.lo;p.specRows[i].hi=lim.hi;if(lim.unparsed)p.specRows[i].vunparsed=1;else delete p.specRows[i].vunparsed}
+    save();return}
+  if(d.speclo!==undefined||d.spechi!==undefined){
+    const p=PR();if(!p)return;
+    const i=+(d.speclo!==undefined?d.speclo:d.spechi);
+    if(!p.specRows||!p.specRows[i])return;
+    const raw=String(e.target.value||'').trim();
+    const v=(raw!==''&&/^[+-]?\d+(?:[.,]\d+)?$/.test(raw))?Number(raw.replace(',','.')):null;
+    p.specRows[i][d.speclo!==undefined?'lo':'hi']=v;
+    if(p.specRows[i].lo!=null||p.specRows[i].hi!=null)delete p.specRows[i].vunparsed;
+    save();render();return}
   if(d.rtwc!==undefined){const p=PR();if(p)p.routing[+d.rtwc].wc=e.target.value;render();return}
   if(d.bomu!==undefined){const p=PR();if(p)p.bom[+d.bomu].unit=e.target.value;render();return}
   if(d.crunit!==undefined){const r=CR();if(r){r.unit=e.target.value;markDirty();render()}return}
