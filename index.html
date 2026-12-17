@@ -13752,12 +13752,34 @@ function poCustomer(po){
 function poMapKey(code){
   return String(code||'').trim().toLowerCase();
 }
-function poMapped(code){
-  const m=(DB.poMap||{})[poMapKey(code)];
+function poScopedMapKey(code,customer){return JSON.stringify([customer||'',poMapKey(code)])}
+function poExactProducts(code,customer){
+  const key=poMapKey(code);
+  return key&&customer?productReg().filter(p=>p.customer===customer&&poMapKey(p.code)===key):[];
+}
+function poMapped(code,customer){
+  const key=poMapKey(code);if(!key||!customer)return null;
+  const exact=poExactProducts(code,customer);
+  if(exact.length===1)return {kind:'product',product:exact[0]};
+  if(exact.length>1)return null;
+  const map=DB.poMap||{};
+  let m=map[poScopedMapKey(code,customer)];
+  /* Preserve old mappings, but never apply one to a code already shared by
+     different customers. New mappings always belong to one customer. */
+  if(!m&&Object.hasOwn(map,key)&&(DB.customerPOs||[]).every(p=>p.customer===customer||!(p.lines||[]).some(l=>poMapKey(l.code)===key)))m=map[key];
   if(!m)return null;
   if(m.kind==='item'){const it=byId(DB.items,m.key);return it?{kind:'item',item:it}:null}
-  const y=(DB.productTypes||[]).find(function(x){return x===m.key});
-  return y?{kind:'yarn',yarn:y}:null;
+  if(m.kind==='product'){const p=byId(productReg(),m.key);return p&&p.customer===customer?{kind:'product',product:p}:null}
+  if(m.kind!=='yarn')return null;
+  const y=(DB.productTypes||[]).find(x=>x===m.key);
+  if(!y)return null;
+  const matches=productReg().filter(p=>p.customer===customer&&rkey(p.yarn)===rkey(y));
+  return matches.length===1?{kind:'product',product:matches[0]}:null;
+}
+function poMappedLabel(m){
+  if(!m)return '';
+  if(m.kind==='product'){const p=m.product;return [p.local||p.code,p.yarn,p.colour].filter(Boolean).join(' · ')}
+  return 'item '+(m.item.code||m.item.name||'');
 }
 function poSalesOrder(po){
   return (DB.orders||[]).find(function(o){return o.fromPO===po.id})||null;
@@ -13785,7 +13807,7 @@ function posBox(){
     ui.poOpen=null;
   }
   const unmap={};
-  list.forEach(function(po){(po.lines||[]).forEach(function(l){if(l.code&&!poMapped(l.code))unmap[poMapKey(l.code)]=l.code})});
+  list.forEach(function(po){(po.lines||[]).forEach(function(l){if(l.code&&!poMapped(l.code,po.customer))unmap[poScopedMapKey(l.code,po.customer)]={code:l.code,customer:po.customer}})});
   const unmapped=Object.keys(unmap).length;
   const overdue=list.filter(function(po){const d=poDeadline(po);return d&&d<today()&&!poDelivered(po)}).length;
   const rows=list.map(function(po){
@@ -13801,7 +13823,7 @@ function posBox(){
     const first=(po.lines||[])[0]||{};
     return '<tr data-row="cpos|'+esc(po.id)+'"><td><b>'+esc(po.num)+'</b><div class="subdate">'+esc(fmtD(po.date))+'</div></td>'
       +'<td>'+esc(c?c.name:po.customerName||'')+'</td>'
-      +'<td>'+esc(first.code||'')+(first.code&&!poMapped(first.code)?' <span class="tag t-SHORT" style="font-size:9px">not mapped</span>':'')+'</td>'
+      +'<td>'+esc(first.code||'')+(first.code&&!poMapped(first.code,po.customer)?' <span class="tag t-SHORT" style="font-size:9px">not mapped</span>':'')+'</td>'
       +'<td class="num" style="text-align:right">'+esc(qtyFmt(num(first.qty)))+' '+esc(first.unit||'')+'</td>'
       +'<td>'+esc(fmtD(first.delivDate||''))+'</td>'
       +'<td'+(late?' style="color:#d93a3a;font-weight:800"':'')+'>'+esc(fmtD(dl))+esc(dnote)+'</td>'
@@ -13821,17 +13843,15 @@ function posBox(){
     </div>`);
 }
 function poMapBox(codes){
-  const opts=function(){
-    let h='<option value="">choose a yarn or a stock item</option>';
-    yarnChoices().forEach(function(y){h+='<option value="yarn|'+esc(y)+'">yarn · '+esc(y)+'</option>'});
-    (DB.items||[]).forEach(function(it){h+='<option value="item|'+esc(it.id)+'">item · '+esc(it.code)+' '+esc(it.name||'')+'</option>'});
-    return h;
-  }();
-  const rows=codes.map(function(code){
-    return '<div class="mini" style="gap:10px"><b style="flex:0 0 190px">'+esc(code)+'</b><select data-pomap="'+esc(code)+'" style="flex:1">'+opts+'</select></div>';
+  const rows=codes.map(function(row){
+    const c=byId(DB.customers,row.customer);
+    let opts='<option value="">choose a registered product or finished stock item</option>';
+    productReg().filter(p=>p.customer===row.customer).forEach(p=>{opts+='<option value="product|'+esc(p.id)+'">'+esc(poMappedLabel({kind:'product',product:p}))+'</option>'});
+    (DB.items||[]).filter(it=>it.type==='Finished product').forEach(it=>{opts+='<option value="item|'+esc(it.id)+'">item · '+esc(it.code)+' '+esc(it.name||'')+'</option>'});
+    return '<div class="mini" style="gap:10px"><b style="flex:0 0 190px">'+esc((c?c.name+' · ':'')+row.code)+'</b><select data-pomap="'+esc(row.code)+'" data-pocust="'+esc(row.customer)+'" style="flex:1">'+opts+'</select></div>';
   }).join('');
   return '<div class="panel" style="margin-top:10px"><div class="phead">Item codes not mapped yet</div><div class="pbody">'
-    +'<div class="note" id="pomapnote">Each customer item code is mapped once. From then on every PO carrying that code fills its own line with that yarn or item, and he only checks it.</div>'
+    +'<div class="note" id="pomapnote">An exact customer product code is matched automatically. For any different code, choose the exact product for that customer here.</div>'
     +rows
     +'<div class="btns" style="margin-top:8px"><button class="btn" data-act="po-mapall">Save the mappings</button></div></div></div>';
 }
@@ -13840,9 +13860,11 @@ function poMapBox(codes){
    line is picked from that register, by its code or by its name, and the
    description and the unit come from the record itself. Only the quantity and
    the delivery date are his to type. */
-function poPickItem(v){
+function poPickItem(v,customer){
   const t=String(v||'').trim();if(!t)return null;
-  const low=t.toLowerCase();
+  const low=t.toLowerCase(), exact=poExactProducts(t,customer);
+  if(exact.length>1)return null;
+  if(exact.length===1){const p=exact[0];return {kind:'product',product:p,code:p.code,name:[p.yarn,p.colour].filter(Boolean).join(' · '),unit:''}}
   const byCode=(DB.items||[]).find(function(i){return String(i.code||'').toLowerCase()===low});
   if(byCode)return {kind:'item',item:byCode,code:byCode.code,name:byCode.name||'',unit:byCode.unit||''};
   const byName=(DB.items||[]).find(function(i){return String(i.name||'').toLowerCase()===low});
@@ -13851,8 +13873,8 @@ function poPickItem(v){
   if(y)return {kind:'yarn',yarn:y,code:String(y),name:String(y),unit:''};
   return null;
 }
-function poPickList(){
-  const opts=[];
+function poPickList(customer){
+  const opts=productReg().filter(p=>p.customer===customer&&p.code).map(p=>'<option value="'+esc(p.code)+'">'+esc([p.yarn,p.colour].filter(Boolean).join(' · '))+'</option>');
   (DB.items||[]).forEach(function(it){
     const unit=it.unit?(' \u00b7 '+it.unit):'';
     if(it.code)opts.push('<option value="'+esc(it.code)+'">'+esc(it.name||'')+unit+'</option>');
@@ -13867,15 +13889,15 @@ function poForm(po){
      for none of it again. */
   const cf=c?poCustFields(c):{code:'',addr:'',contact:'',place:''};
   const lines=(po.lines||[]).map(function(l,i){
-    const m=poMapped(l.code);
-    const picked=poPickItem(l.code);
-    const ro=picked?' readonly title="From the item record"':'';
+    const m=poMapped(l.code,po.customer);
+    const picked=poPickItem(l.code,po.customer);
+    const ro=picked&&picked.kind==='item'?' readonly title="From the item record"':'';
     return '<tr><td><input data-pof="code|'+i+'" list="po-items" value="'+esc(l.code||'')+'" style="width:150px" onchange="poFillLine('+i+')"></td>'
       +'<td><input data-pof="desc|'+i+'" value="'+esc(l.desc||'')+'" style="width:100%"'+ro+'></td>'
       +'<td><input data-pof="qty|'+i+'" value="'+esc(l.qty||'')+'" style="width:90px;text-align:right"></td>'
       +'<td><input data-pof="unit|'+i+'" value="'+esc(l.unit||'')+'" style="width:56px"'+ro+'></td>'
       +'<td><input data-pof="delivDate|'+i+'" type="date" value="'+esc(l.delivDate||'')+'" style="width:140px"></td>'
-      +'<td>'+(m?'<span class="tag t-OK">'+(m.kind==='yarn'?'yarn '+esc(m.yarn):'item '+esc(m.item.code))+'</span>':'<span class="tag t-SHORT">not mapped</span>')+'</td></tr>';
+      +'<td>'+(m?'<span class="tag t-OK">'+esc(poMappedLabel(m))+'</span>':'<span class="tag t-SHORT">not mapped</span>')+'</td></tr>';
   }).join('');
   const atts=(po.atts||[]).map(function(a,i){
     return '<div class="mini"><span style="flex:1">'+esc(a.name)+'</span><button class="btn sec" data-act="po-att-del" data-i="'+i+'" style="padding:1px 7px">Remove</button></div>';
@@ -13898,9 +13920,9 @@ function poForm(po){
       <div class="fld full"><label>Address</label><input id="ponc-addr"></div>
       <div class="fld full"><label>Place of delivery</label><input id="ponc-place"></div>
     </div><div class="btns"><button class="btn" data-act="po-cust-add">Add and use this customer</button><button class="btn sec" data-act="po-cust-cancel">Cancel</button></div>`:''}
-    ${poPickList()}
+    ${poPickList(po.customer)}
     <div class="phead" style="margin-top:10px">Lines</div>
-    <div class="note" style="margin-bottom:6px">Pick the line from what is already registered: type a code or a name and the list offers it. The description and the unit come from the item's own record, and only the quantity and the delivery date are typed.</div>
+    <div class="note" style="margin-bottom:6px">Pick the line from what is already registered: type a code or a name and the list offers it. Registered customer products match by their exact code. Keep the quantity, unit and delivery date from the customer’s PO.</div>
     <div class="scroll"><table class="reftbl"><thead><tr><th style="width:160px">Customer item code</th><th>Description</th><th style="width:90px">Qty</th><th style="width:56px">Unit</th><th style="width:140px">Delivery date</th><th style="width:150px">Mapped to</th></tr></thead>
       <tbody>${lines||'<tr><td colspan="6" style="text-align:center;padding:8px">No line yet. Press + Add line.</td></tr>'}</tbody></table></div>
     <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="po-addline">+ Add line</button></div>
@@ -13944,21 +13966,21 @@ function poFillCustomer(){
 /* The last time this customer item code appeared on one of his POs: that is where
    the description, the unit and the price come from, and its date is shown so he
    can see how old the price is before he sends it on. */
-function poLastUse(code){
+function poLastUse(code,customer){
   const key=poMapKey(code);if(!key)return null;
   let best=null;
   (DB.customerPOs||[]).forEach(function(p){
-    if(p.id===ui.poOpen)return;/* the PO being written is not its own history */
+    if(p.id===ui.poOpen||p.customer!==customer)return;
     (p.lines||[]).forEach(function(l){
       if(poMapKey(l.code)!==key)return;
       const d=String(p.date||'');
-      if(!best||d>=String(best.date||''))best={date:d,desc:l.desc||'',unit:l.unit||'',price:l.price,num:p.num||'',id:p.id};
+      if(!best||d>=String(best.date||''))best={date:d,desc:l.desc||'',unit:l.unit||'',num:p.num||'',id:p.id};
     });
   });
   return best;
 }
-function poLastNote(code){
-  const u=poLastUse(code);
+function poLastNote(code,customer){
+  const u=poLastUse(code,customer);
   if(!u)return '';
   const when=u.date?' · '+fmtD(u.date):'';
   return 'last on '+(u.num?('PO '+u.num):'an earlier PO, no number yet')+when;
@@ -13967,19 +13989,20 @@ function poFillLine(i){
   const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;
   const codeEl=document.querySelector('[data-pof="code|'+i+'"]');if(!codeEl)return;
   const put=function(k,v){const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');if(e&&v!==undefined&&v!==null&&String(v)!=='')e.value=v};
-  const picked=poPickItem(codeEl.value);
+  const picked=poPickItem(codeEl.value,po.customer);
+  const row=codeEl.closest('tr');
+  const desc=row&&row.querySelector('[data-pof^="desc|"]');
+  const unit=row&&row.querySelector('[data-pof^="unit|"]');
   if(picked){
-    /* A registered item or yarn: its code, its name and its unit come from the
-       record, and the customer's code is mapped to it in the same move. */
-    if(picked.kind==='item')codeEl.value=picked.code;
-    put('desc',picked.name);put('unit',picked.unit);
-    ['desc','unit'].forEach(function(k){const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');if(e)e.readOnly=true});
-    DB.poMap=DB.poMap||{};
-    DB.poMap[poMapKey(picked.code)]=picked.kind==='item'?{kind:'item',key:picked.item.id}:{kind:'yarn',key:picked.yarn};
+    if(desc&&!desc.value.trim())put('desc',picked.name);
+    if(unit&&!unit.value.trim())put('unit',picked.unit);
+    if(po.customer&&picked.kind!=='product'){
+      DB.poMap=DB.poMap||{};
+      DB.poMap[poScopedMapKey(codeEl.value,po.customer)]=picked.kind==='item'?{kind:'item',key:picked.item.id}:{kind:'yarn',key:picked.yarn};
+    }
   }else{
-    const u=poLastUse(codeEl.value.trim());
-    if(u){put('desc',u.desc);put('unit',u.unit)}
-    ['desc','unit'].forEach(function(k){const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');if(e)e.readOnly=false});
+    const u=poLastUse(codeEl.value.trim(),po.customer);
+    if(u){if(desc&&!desc.value.trim())put('desc',u.desc);if(unit&&!unit.value.trim())put('unit',u.unit)}
   }
   poReadForm(po);save();render();
 }
@@ -13991,8 +14014,8 @@ function printCPO(po){
   const s=DB.settings,c=poCustomer(po),cf=poCustFields(c);
   const dl=poDeadline(po),late=dl&&dl<today();
   const rows=(po.lines||[]).map(function(l){
-    const m=poMapped(l.code);
-    const mapped=m?(m.kind==='yarn'?('yarn '+m.yarn):('item '+m.item.code)):'';
+    const m=poMapped(l.code,po.customer);
+    const mapped=poMappedLabel(m);
     return '<tr><td>'+esc(l.code||'')+'</td><td>'+esc(l.desc||'')+'</td><td class="num">'+esc(qtyFmt(num(l.qty)))+'</td><td>'+esc(l.unit||'')+'</td><td>'+esc(fmtD(l.delivDate||''))+'</td><td>'+esc(mapped)+'</td></tr>';
   }).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No lines</td></tr>';
   $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
@@ -14002,7 +14025,6 @@ function printCPO(po){
       <div class="pcell"><span>Delivery deadline</span><b>${esc(dl?fmtD(dl):'not stated')}${late?' · overdue':''}</b></div>
       <div class="pcell"><span>Customer</span><b>${esc(c?c.name:'')}</b></div>
       <div class="pcell"><span>Delivery terms</span><b>${esc(c&&c.delivTerms?c.delivTerms:'not set on the customer')}</b></div>
-      <div class="pcell"><span>Payment terms</span><b>${esc(c&&c.terms?c.terms:'not set on the customer')}</b></div>
       <div class="pcell"><span>Deadline from</span><b>${esc(poDeadlineDays(po)?(poDeadlineDays(po)+' days from the PO date'):'the delivery date on the lines')}</b></div>
     </div>
     <div class="pbody2"><div class="pparty"><div class="plabel">CUSTOMER</div><b>${esc(c?c.name:'')}</b>
@@ -14021,50 +14043,45 @@ function poReadForm(po){
   /* A field he took off the form does not stay in the record behind it. The
      customer's address and contact live on the customer and are read from there
      when the PO is printed, never copied onto the order. */
-  ['customerCode','customerAddr','customerContact','quote','sentVia','forwarder','place','terms','notes','words'].forEach(function(k){delete po[k]});
+  ['customerCode','customerAddr','customerContact','quote','sentVia','forwarder','place','notes'].forEach(function(k){delete po[k]});
   (po.lines||[]).forEach(function(l,i){
     ['code','desc','qty','unit','delivDate'].forEach(function(k){
       const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');
       if(e)l[k]=e.value;
     });
-    delete l.price;
+    /* Retain historical money values in storage; this screen never displays or copies them. */
   });
   return po;
 }
 function poCreateSO(po){
-  const lines=[];
-  const missing=[];
-  (po.lines||[]).forEach(function(l){
-    const m=poMapped(l.code);
-    if(!m){missing.push(l.code);return}
-    /* No price comes across: the app carries no prices anywhere. */
-    if(m.kind==='item')lines.push({item:m.item.id,qty:num(l.qty)});
-    else lines.push({yarn:m.yarn,shade:'',qty:num(l.qty)});
-  });
-  if(missing.length){toast('Map these item codes first: '+missing.join(', '));return}
-  if(!lines.length){toast('The PO has no line to carry into a sales order');return}
-  let cust=(DB.customers||[]).find(function(c){return c.id===po.customer});
-  if(!cust){
-    const nm=String(po.customerName||'').trim();
-    cust=(DB.customers||[]).find(function(c){return nm&&String(c.name||'').toLowerCase()===nm.toLowerCase()});
-    if(!cust&&nm){
-      cust={id:uid('c'),code:po.customerCode||'',name:nm,address:po.customerAddr||'',contact:po.customerContact||''};
-      DB.customers.push(cust);
-    }
-  }
+  if(!needUser())return;
+  const cust=poCustomer(po);
   if(!cust){toast('Pick the customer on the PO first');return}
+  if(!String(po.num||'').trim()){toast('Save the customer PO number before making a sales order');return}
+  const lines=[],missing=[];
+  const source=(po.lines||[]).filter(l=>l.code||l.desc||l.qty||l.delivDate);
+  for(const [i,l] of source.entries()){
+    const code=String(l.code||'').trim();
+    if(!code){toast('Enter the customer item code on PO line '+(i+1));return}
+    const qty=Number(l.qty),unit=poMapKey(l.unit);
+    if(!(qty>0&&Number.isFinite(qty))){toast('Enter a positive quantity for '+code);return}
+    const m=poMapped(code,po.customer);
+    if(!m){missing.push(code);continue}
+    const yc=m.kind==='item'?lineYC({item:m.item.id}):null;
+    if(m.kind==='item'&&m.item.type!=='Finished product'){toast(code+' maps to a stock material, not a finished product. Register the customer product first.');return}
+    if(!['cone','cones'].includes(unit)||!Number.isInteger(qty)){toast(code+' must be stated in whole cones before making a sales order. The PO quantity and unit are unchanged.');return}
+    const fields={qty,unit:'',poUnit:l.unit,poCode:code,due:l.delivDate||'',desc:l.desc||''};
+    lines.push(Object.assign(fields,m.kind==='product'?{product:m.product.id,yarn:m.product.yarn,shade:m.product.colour||''}:{item:m.item.id,yarn:yc.y,shade:yc.c}));
+  }
+  if(missing.length){toast('Register or map these item codes for '+cust.name+' first: '+missing.join(', '));return}
+  if(!lines.length){toast('The PO has no line to carry into a sales order');return}
   const o=blankOrder('Sales Order');
-  o.customer=cust.id;
-  o.lines=lines;
-  o.date=po.date||today();
-  o.due=(po.lines&&po.lines[0]&&po.lines[0].delivDate)||poDeadline(po)||o.due;
-  o.notes='Customer PO '+po.num;
-  o.poNum=po.num;o.fromPO=po.id;
-  o.status='Draft';
-  DB.orders.push(o);
-  po.so=o.id;
-  save();render();
-  toast('Sales order '+o.num+' created from PO '+po.num);
+  o.id=uid('o');o.customer=cust.id;o.lines=lines;o.date=po.date||today();
+  o.due=poDeadline(po)||o.due;o.notes='Customer PO '+po.num;
+  o.poNum=po.num;o.fromPO=po.id;o.status='Draft';
+  DB.orders.push(o);po.so=o.id;
+  docLogAdd({id:o.id,code:o.num,title:o.num},'Created sales order','From customer PO '+po.num);
+  save();render();toast('Sales order '+o.num+' created from PO '+po.num);
 }
 /* ===== Dashboards =====
    Every figure on these cards is counted from records the app already holds, at
@@ -16698,7 +16715,7 @@ function onClick(e){
   if(a==='ref-import'){const f=$('#refpackfile');if(f)f.click();return}
   if(a==='wb-import'){const f=$('#clausewbfile');if(f)f.click();return}
   if(a==='wb-template'){downloadClauseTemplate();return}
-  if(a==='cpo-new'){const po={id:uid('po'),num:'',date:today(),customer:(DB.customers||[])[0]?DB.customers[0].id:'',lines:[{code:'',desc:'',qty:'',unit:'M',delivDate:''}],atts:[]};(DB.customerPOs=DB.customerPOs||[]).push(po);ui.poOpen=po.id;render();return}
+  if(a==='cpo-new'){const po={id:uid('po'),num:'',date:today(),customer:(DB.customers||[])[0]?DB.customers[0].id:'',lines:[{code:'',desc:'',qty:'',unit:'',delivDate:''}],atts:[]};(DB.customerPOs=DB.customerPOs||[]).push(po);ui.poOpen=po.id;render();return}
   if(a==='po-cust-new'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);save()}ui.poNewCust=true;render();return}
   if(a==='po-cust-cancel'){ui.poNewCust=false;render();return}
   if(a==='po-cust-add'){
@@ -16728,7 +16745,7 @@ function onClick(e){
     save();render();toast('Follow-up saved for '+dv.num);return}
   if(a==='po-print'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);save();printCPO(po);return}
   if(a==='po-back'){ui.poOpen=null;render();return}
-  if(a==='po-addline'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.lines.push({code:'',desc:'',qty:'',unit:'M',delivDate:''});save();render()}return}
+  if(a==='po-addline'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.lines.push({code:'',desc:'',qty:'',unit:'',delivDate:''});save();render()}return}
   if(a==='proc-import'){const f=document.getElementById('procfile');if(f)f.click();return}
   if(a==='po-att'){const f=document.getElementById('po-file');if(f)f.click();return}
   if(a==='po-att-del'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.atts.splice(Number(d.i||0),1);save();render()}return}
@@ -16737,12 +16754,12 @@ function onClick(e){
     save();render();toast('PO '+po.num+' saved');return}
   if(a==='po-mapall'){DB.poMap=DB.poMap||{};let n=0;
     document.querySelectorAll('[data-pomap]').forEach(function(sel){
-      if(!sel.value)return;const p=sel.value.split('|');
-      DB.poMap[poMapKey(sel.dataset.pomap)]={kind:p[0],key:p[1]};n++;
+      if(!sel.value||!sel.dataset.pocust)return;const p=sel.value.split('|');
+      DB.poMap[poScopedMapKey(sel.dataset.pomap,sel.dataset.pocust)]={kind:p[0],key:p[1]};n++;
     });
     save();render();toast(n?('Mapped '+n+' item code'+(n===1?'':'s')):'Nothing chosen');return}
   if(a==='po-so'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);save();
-    const existing=(DB.orders||[]).filter(function(o){return o.poNum&&String(o.poNum).toLowerCase()===String(po.num).toLowerCase()});
+    const existing=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'&&o.customer===po.customer&&o.poNum&&poMapKey(o.poNum)===poMapKey(po.num)});
     if(existing.length){
       ask('This PO already has a sales order','Sales order '+existing.map(function(o){return o.num}).join(', ')+' was made from PO '+po.num+'. A second one is only made when the customer has revised the PO. Make another?','Make a revision',function(){poCreateSO(po);},{cancel:'Do not'});
       return;
