@@ -2185,6 +2185,7 @@ function fld(label,name,val,o={}){
     const head=opts.length?(o.blank?'<option value=""></option>':''):(keep?'':`<option value="" selected disabled>${esc(emptyPickText(label))}</option>`);
     inp=`<select data-f="${name}">${head}${keep?`<option value="${esc(val)}" selected>${esc(val)}</option>`:''}${opts.map(x=>`<option value="${esc(x.v)}"${String(x.v)===String(val)?' selected':''}>${esc(x.l)}</option>`).join('')}</select>`}
   else if(o.area)inp=`<textarea data-f="${name}">${esc(val)}</textarea>`;
+  else if(o.ro)inp=`<input value="${esc(val===undefined||val===null?'':val)}" readonly tabindex="-1">`;
   else inp=`<input data-f="${name}" type="${o.type||'text'}" ${o.step?'step="'+o.step+'"':''}${o.list?' list="'+esc(o.list)+'"':''} value="${esc(val)}">`;
   const body=o.add?`<div class="withadd">${inp}${o.add}</div>`:inp;
   /* A field can carry one short line under it saying what to pick and why, in
@@ -8290,13 +8291,13 @@ function poFields(o,sup,p){
       <div class="fldnote">Who this order goes to. Their payment terms, currency and lead time are read from their record; add or change them in Purchasing › Suppliers data.</div></div>
     ${fld('Order No.','num',o.num,{note:'Raised by the app. The same number is never given twice.'})}
     ${fld('Date','date',o.date,{type:'date',note:'Today unless the order was placed on another day.'})}
-    <div class="fld"><label>Expected date</label><input value="${esc(r.due?fmtD(r.due):'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"><div class="fldnote">${r.lead>0?('Worked out from this supplier\'s lead time of '+r.lead+' working day'+(r.lead===1?'':'s')+'. Nothing to type.'):'This supplier has no lead time yet, so the date cannot be worked out. Fill it in Purchasing › Suppliers data and it appears here.'}</div></div>
+    ${fld('Expected date','',r.due?fmtD(r.due):'',{ro:1,note:r.lead>0?('Worked out from this supplier\'s lead time of '+r.lead+' working day'+(r.lead===1?'':'s')+'. Nothing to type.'):'This supplier has no lead time yet, so the date cannot be worked out. Fill it in Purchasing › Suppliers data and it appears here.'})}
     ${fld('Currency','currency',r.cur,{opts:poCurrencies(o),note:'From Admin › Company settings. Pick another only when this order is in a different currency.'})}
     ${fld('Payment terms','terms',r.terms,{opts:(DB.payTerms||[]).slice(),blank:1,note:(DB.payTerms||[]).length?'From the supplier\'s record. A term carrying a number of days sets the payment days below.':'No payment terms are registered yet. Add them in Admin › Lists and they appear here.'})}
-    <div class="fld"><label>Payment days</label><input value="${r.days?r.days:''}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"><div class="fldnote">Read from the payment terms. Nothing to type.</div></div>
-    <div class="fld"><label>Buyer</label><input value="${esc(r.buyer)}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"><div class="fldnote">${r.buyer?'The current user, from Admin.':'No current user is set. Name yourself on Admin and the buyer appears here.'}</div></div>
+    ${fld('Payment days','',r.days?String(r.days):'',{ro:1,note:'Read from the payment terms. Nothing to type.'})}
+    ${fld('Buyer','',r.buyer,{ro:1,note:r.buyer?'The current user, from Admin.':'No current user is set. Name yourself on Admin and the buyer appears here.'})}
     ${fld('Delivery place','deliveryPlace',o.deliveryPlace||poPlaces(o,sup)[0]||'',{opts:poPlaces(o,sup),blank:1,note:'Where the material is wanted. Your own address is on Admin › Company settings; the supplier\'s on their record.'})}
-    <div class="fld"><label>${esc(r.vatName)} rate</label><input value="${r.vat?r.vat+'%':''}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"><div class="fldnote">${r.vat?('From Admin › Company settings. Applied to the lines below.'):'No '+r.vatName+' rate is set. Fill it on Admin › Company settings and it is applied here.'}</div></div>
+    ${fld(r.vatName+' rate','',r.vat?r.vat+'%':'',{ro:1,note:r.vat?'From Admin › Company settings. Applied to the lines below.':('No '+r.vatName+' rate is set. Fill it on Admin › Company settings and it is applied here.')})}
     ${miss.length?`<div class="fld full"><div class="fldnote" style="color:var(--amber);font-weight:700">Still missing before this order is complete: ${esc(miss.join(', '))}.</div></div>`:''}
   </div>`;
 }
@@ -8392,9 +8393,10 @@ function orderDetail(o,isNew){
             <div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span>${isPO?'Supplier':'Bill to'}</span>${o.type==='Work Order'?`<span class="rodoc" title="The day this work order was created${o.fromSales?' from its sales order':''}">Receive date<b>${esc(fmtD(o.received||o.date)||'')}</b></span>`:''}</div>
             ${o.type==='Work Order'
               ? `<div class="docparty" title="The customer is changed on the sales order">${esc(p?p.name:'—')}</div>`
-              : `<select class="docparty docpick" data-f="${isPO?'supplier':'customer'}" title="${isPO?'Supplier':'Customer'}">
+              : isPO?`<div class="docparty">${esc(p?p.name:'—')}</div>`
+              : `<select class="docparty docpick" data-f="customer" title="Customer">
               <option value="">— choose ${isPO?'supplier':'customer'} —</option>
-              ${(isPO?DB.suppliers:DB.customers).map(x=>`<option value="${esc(x.id)}"${x.id===(isPO?o.supplier:o.customer)?' selected':''}>${esc(x.name)}</option>`).join('')}
+              ${DB.customers.map(x=>`<option value="${esc(x.id)}"${x.id===o.customer?' selected':''}>${esc(x.name)}</option>`).join('')}
             </select>`}
             <div class="docsmall">${esc(p&&p.address?p.address:'')}</div>
             <div class="docsmall">${esc(p&&p.contact?p.contact:'')} ${esc(p&&p.phone?p.phone:'')}</div>
