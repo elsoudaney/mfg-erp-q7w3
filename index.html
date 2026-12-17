@@ -4736,7 +4736,7 @@ function docAct(a,d){
     if(typeof markDirty==='function')markDirty();
     return}
   if(a==='doc-save'){docSave();return}
-  if(a==='doc-approve'){
+  if(a==='doc-approve'){if(!permAllows('Documents','full'))return;
     if(!draft)return;const r=docDraftRev(draft);
     if(!r)return toast('There is no open revision to approve');
     if(!String(r.title||'').trim())return toast('Write the title first');
@@ -4781,7 +4781,7 @@ function docAct(a,d){
     if(docDraftRev(rec))return toast('A revision is already open');
     ui.docReviseForm={reason:'',kind:'Change'};ui.docPane='Revision history';render();return}
   if(a==='doc-newrev-no'){ui.docReviseForm=null;render();return}
-  if(a==='doc-newrev-go'){
+  if(a==='doc-newrev-go'){if(!permAllows('Documents','full'))return;
     const rec=ui.docDraft;if(!rec)return;
     const f=ui.docReviseForm||{};
     const why=String(f.reason||'').trim();
@@ -17169,7 +17169,7 @@ function onClick(e){
   if(a==='alt-save'){save();toast('Saved');render();return}
   if(a==='rel-add'){if(!needUser())return;relRows().push({id:uid('rl'),date:today(),ok:'Met'});save();render();return}
   if(a==='rel-del'){if(!needUser())return;relRows().splice(+d.i,1);save();render();return}
-  if(a==='rel-save'){save();toast('Saved');render();return}
+  if(a==='rel-save'){if(!permAllows('Release','full'))return;save();toast('Saved');render();return}
   if(a==='lay-add'){if(!needUser())return;layRows().push({id:uid('ly')});save();render();return}
   if(a==='lay-del'){if(!needUser())return;layRows().splice(+d.i,1);save();render();return}
   if(a==='lay-save'){save();toast('Saved');render();return}
@@ -17178,7 +17178,7 @@ function onClick(e){
   if(a==='ext-save'){save();toast('Saved');render();return}
   if(a==='dsp-add'){if(!needUser())return;dspRows().push({id:uid('ds'),type:'Concession',date:today()});save();render();return}
   if(a==='dsp-del'){if(!needUser())return;dspRows().splice(+d.i,1);save();render();return}
-  if(a==='dsp-save'){save();toast('Saved');render();return}
+  if(a==='dsp-save'){if(!permAllows('Disposition','full'))return;save();toast('Saved');render();return}
   if(a==='cap-add'){if(!needUser())return;capRows().push({id:uid('cp'),when:'New process',stable:'Stable',date:today()});save();render();return}
   if(a==='cap-del'){if(!needUser())return;capRows().splice(+d.i,1);save();render();return}
   if(a==='cap-save'){save();toast('Saved');render();return}
@@ -17584,7 +17584,7 @@ function onClick(e){
     else{const j=a==='wo-step-up'?i-1:i+1;if(j<0||j>=arr.length)return;const tmp=arr[i];arr[i]=arr[j];arr[j]=tmp}
     o.steps=arr;o.stepsEdited=true;relayoutSteps(o);persistOrder(o);
     toast(a==='wo-step-del'?'Step removed':'Step order changed')}
-  else if(a==='wo-setup-save'){const o=ui.draft.orders;if(!o||!o.id){toast('Save the work order first');return}
+  else if(a==='wo-setup-save'){if(!permAllows('Orders','edit'))return;const o=ui.draft.orders;if(!o||!o.id){toast('Save the work order first');return}
     if(!needUser())return;
     const next={};
     for(const el of document.querySelectorAll('[data-ws]')){
@@ -17603,9 +17603,9 @@ function onClick(e){
     docLogAdd({id:o.id,code:o.num},'Recorded set-up and first-off',ready+' of '+(o.steps||[]).length+' steps verified');
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=JSON.parse(JSON.stringify(o));
     ui.draft.orders=JSON.parse(JSON.stringify(o));clearDirty();save();render();toast('Set-up records saved: '+ready+' of '+(o.steps||[]).length+' verified')}
-  else if(a==='wo-schedule'||a==='wo-release'||a==='wo-start'||a==='wo-stepdone'){const o=ui.draft.orders;
+  else if(a==='wo-schedule'||a==='wo-release'||a==='wo-start'||a==='wo-stepdone'){if(!permAllows('Orders','edit'))return;const o=ui.draft.orders;
     if(!o.id||ui.sel.orders==='new'){toast('Save the work order first');return}
-    if(a==='wo-stepdone'){
+    if(a==='wo-stepdone'){if(!permAllows('Orders','edit'))return;
       const i=(o.steps||[]).findIndex(s=>!s.done);
       const r=(o.setups||{})[i]||{};
       if(i>=0&&!setupVerified(r)){
@@ -17630,7 +17630,7 @@ function onClick(e){
     if(a==='wo-stepdone'&&registeredWork(o)&&o.status!=='In progress'){toast('Start the work order before marking a step done');return}
     if(a==='wo-schedule'){let sc;try{sc=scheduleOrder(o)}catch(e){toast(e.message);return}o.steps=sc.steps;o.due=sc.finish;if(registeredWork(o))docLogAdd({id:o.id,code:o.num},'Scheduled work order',qtyFmt(o.plannedKg)+' kg planned, '+o.steps.length+' steps from the product route') }
     else if(a==='wo-release'){if(!permAllows('Orders','full'))return;const who=needUser();if(!who)return;o.status='Released';o.releaseRecordedBy=who;docLogAdd({id:o.id,code:o.num},'Released work order','Production authorised');}
-    else if(a==='wo-start'){if(!needUser())return;o.status='In progress';docLogAdd({id:o.id,code:o.num},'Started work order','Production started');}
+    else if(a==='wo-start'){if(!permAllows('Orders','edit'))return;if(!needUser())return;o.status='In progress';docLogAdd({id:o.id,code:o.num},'Started work order','Production started');}
     else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}if(!needUser())return;st.done=true;st.doneBy=curUser();st.doneOn=todayStr();docLogAdd({id:o.id,code:o.num},'Finished production step',st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step');if((o.steps||[]).every(s=>s.done))o.status='Done'}
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
     toast(a==='wo-schedule'?'Rescheduled from '+fmtD(o.date):a==='wo-stepdone'?'Step done':'Status set to '+o.status)}
@@ -17649,7 +17649,7 @@ function onClick(e){
     if(!dv||so.status!=='Delivered'){toast('Record the delivery before closing this order');return}
     ask('Close '+so.num+'?',(simulatedOrder(so)?'SIMULATION ONLY. ':'')+'Delivery '+dv.num+' is on file. Close this order after checking that the delivery is complete.','Close order',()=>{so.status='Closed';so.closedOn=todayStr();so.closedBy=who;docLogAdd({id:so.id,code:so.num},'Closed sales order',dv.num);persistOrder(so);toast('Closed '+so.num)},{cancel:'Keep open'});
   }
-  else if(a==='so-deliver'){const so=ui.draft.orders;
+  else if(a==='so-deliver'){if(!permAllows('Sales Orders','full'))return;const so=ui.draft.orders;
     if(!so.id||ui.sel.orders==='new'){toast('Save the sales order first');return}
     const stored=DB.orders.find(x=>x.id===so.id)||so;
     /* One delivery note per sales order. The note is the record of what left the
@@ -18339,7 +18339,7 @@ function onClick(e){
     au.findings.push({id:uid('f'),clause:g('clause'),type:g('type')||FINDING_TYPES[0],text,action:g('action'),owner:g('owner'),due:g('due'),closed:'',ncr:''});
     if(au.id){DB.audits[DB.audits.findIndex(x=>x.id===au.id)]=JSON.parse(JSON.stringify(au));save()}
     render();toast('Finding added')}
-  else if(a==='audit-finding-close'){const au=ui.draft.audits;const f=au&&(au.findings||[])[+d.fi];if(!f)return;
+  else if(a==='audit-finding-close'){if(!permAllows('Internal audit','full'))return;const au=ui.draft.audits;const f=au&&(au.findings||[])[+d.fi];if(!f)return;
     ui.fCloseDraft={fi:+d.fi,date:today(),by:'',evidence:f.evidence||''};render()}
   else if(a==='audit-finding-cancel'){ui.fCloseDraft=null;render()}
   else if(a==='audit-finding-closed'){const au=ui.draft.audits,x=ui.fCloseDraft;if(!au||!x)return;
@@ -18377,7 +18377,7 @@ function onClick(e){
       ()=>{DB.auditors=(DB.auditors||[]).filter(x=>x.id!==r.id);ui.sel.auditors=null;ui.draft.auditors=null;save();render();undoBar('Auditor removed',snap)},{cancel:'Keep'})}
   else if(a==='trace-back'){ui.tb=(($('#trback')||{}).value||'').trim();render()}
   else if(a==='trace-fwd'){ui.tf=(($('#trfwd')||{}).value||'').trim();render()}
-  else if(a==='iss-issue'){const o=ui.draft.orders;
+  else if(a==='iss-issue'){if(!permAllows('Items','full'))return;const o=ui.draft.orders;
     if(!o||o.type!=='Work Order'||!o.id)return toast('Save the work order first');
     const extra=!d.issi;
     const lotEl=extra?$('#isslotx'):document.querySelector('[data-isslot="'+d.issi+'"]');
@@ -18414,7 +18414,7 @@ function onClick(e){
     }
     ask('Take this issue back?','The '+qtyFmt(num(x.qty))+' '+ucode(x.unit||'')+' of '+(it?it.name:'')+' returns to lot '+(r?r.num:'')+' and goes back into stock.','Take it back',
       ()=>{DB.issues=DB.issues.filter(y=>y.id!==x.id);if(it)it.open=num(it.open)+num(x.qty);save();if(o&&o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));render();undoBar('Issue taken back',snap)},{cancel:'Keep it'})}
-  else if(a==='wo-receive'){const o=ui.draft.orders;
+  else if(a==='wo-receive'){if(!permAllows('Orders','full'))return;const o=ui.draft.orders;
     if(!o)return;
     if(o.receivedQty)return toast('Already received into stock');
     if(o.status!=='Done')return toast('Finish the work order first');
@@ -18429,7 +18429,7 @@ function onClick(e){
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
     ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
     toast(short.length?('Received '+num(n)+' into stock, but this batch is not traceable: '+short.map(x=>x.item).join(', ')+' was never issued'):('Received '+num(n)+' into stock'))}
-  else if(a==='wo-complete'){const o=ui.draft.orders;if(registeredWork(o)&&(!(o.steps||[]).length||(o.steps||[]).some(s=>!s.done))){toast('Mark each production step done after its set-up and first-off approval');return}(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
+  else if(a==='wo-complete'){if(!permAllows('Orders','full'))return;const o=ui.draft.orders;if(registeredWork(o)&&(!(o.steps||[]).length||(o.steps||[]).some(s=>!s.done))){toast('Mark each production step done after its set-up and first-off approval');return}(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
   else if(a==='voc-new'){ui.sel.voc='new';
     ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',rating:'',desc:'',action:'',closed:'',by:''};render()}
   else if(a==='voc-save'){const v=ui.draft.voc;if(!v)return;
@@ -18453,7 +18453,7 @@ function onClick(e){
         lot:'',sampleSize:'',instrument:'',method:'',operator:'',measurements:[]}
       :blankNCR();
     render()}
-  else if(a==='qms-save'){const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
+  else if(a==='qms-save'){if(!permAllows('Tests','edit'))return;const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
     if(!r.date){toast('A date is required');return}
     if(k==='qmsTests'){
       if((r.measurements||[]).length)r.result=testResultOf(r);
@@ -18596,7 +18596,7 @@ function onClick(e){
   else if(a==='cal-new'){const i=ui.draft.inst;if(!i||!i.id)return;
     ui.calDraft={id:'',inst:i.id,date:today(),nextDue:'',result:CAL_RESULTS[0],certificate:'',lab:'',accredited:'yes',by:'',notes:''};render()}
   else if(a==='cal-cancel'){ui.calDraft=null;render()}
-  else if(a==='cal-save'){const c=ui.calDraft;if(!c)return;
+  else if(a==='cal-save'){if(!permAllows('Calibration','full'))return;const c=ui.calDraft;if(!c)return;
     if(!String(c.date||'').trim()){toast('Give the date of the calibration');return}
     DB.calibrations=DB.calibrations||[];
     if(!c.nextDue){const i=instById(c.inst);const m=num(i&&i.intervalMonths);
@@ -18655,7 +18655,7 @@ function onClick(e){
       ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));
       ui.sel.qmsTests=null;ui.draft.qmsTests=null;render();
       toast('Non-conformity '+n.num+' raised from the failed test')})}
-  else if(a==='ncr-open'){const n=byId(DB.ncrs||[],d.nid);if(!n)return;
+  else if(a==='ncr-open'){if(!permAllows('Non-conformities','full'))return;const n=byId(DB.ncrs||[],d.nid);if(!n)return;
     guardThen(()=>{ui.tab='QMS';ui.qtab='Non-conformities';ui.sel.ncrs=n.id;
       ui.draft.ncrs=JSON.parse(JSON.stringify(n));ui.sel.qmsTests=null;ui.draft.qmsTests=null;render()})}
   else if(a==='voc-sim-mark'){
@@ -18663,7 +18663,7 @@ function onClick(e){
     if([r.recv?.date,r.ack?.date,r.custComm?.date].some(Boolean)){toast('Customer contact is already recorded; do not convert it to a simulation');return}
     ask('Mark complaint as simulation?','Use a separate contact record for the trial. The actual customer was not contacted.','Mark as simulation',()=>{r.vocScope='Simulation';r.simVoc=r.simVoc||{};markDirty();render()},{cancel:'Keep editing'});
   }
-  else if(a==='ncr-verify'){const r=ncrDraft();if(!r)return;
+  else if(a==='ncr-verify'){if(!permAllows('Non-conformities','full'))return;const r=ncrDraft();if(!r)return;
     const gaps=ncrGaps(r);
     if(gaps.length){popup('Not yet','A non-conformity closes only when it holds: '+gaps.join('; ')+'.');return}
     const signer=vocSimulation(r)?needUser():null;if(vocSimulation(r)&&!signer)return;
