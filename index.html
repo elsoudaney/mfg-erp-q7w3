@@ -466,7 +466,7 @@ table.floor th.dayc{min-width:104px}
 .popbox .pbody{max-height:72vh;overflow:auto}
 .fldnote{font-size:10.5px;line-height:1.35;color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0;margin-top:3px}
 .potot{display:flex;justify-content:flex-end;gap:22px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg2);margin:8px 0}
-.potot>div{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--muted);font-weight:700}
+.potot>div{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
 .potot b{color:var(--text);font-size:13px}
 .potot .grand b{font-size:15px}
 .roval{padding:7px 2px;font-weight:800;font-size:13px;color:var(--ink)}
@@ -8425,7 +8425,7 @@ function orderDetail(o,isNew){
             </div>`}
         </div>
         ${isPO?poTotalsHtml(o):''}
-        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num">Qty</th><th>Unit</th><th class="num">Unit price</th><th class="num">Amount</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th></th></tr></thead>
+        <div class="scroll"><table class="doclines" style="min-width:640px"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num nw">Qty</th><th class="nw">Unit</th><th class="num nw">Unit price</th><th class="num nw">Amount</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
