@@ -17916,6 +17916,20 @@ document.addEventListener('keydown',e=>{
   const b=document.querySelector('[data-addrow] [data-act="line-add"]');
   if(b){e.preventDefault();b.click()}
 });
+/* A typed value on a record form goes into the draft the screen is editing.
+   The rule above does this for the settings fields; this one makes sure it
+   happens for the record forms as well, whatever module the record lives in, so
+   a name typed on a new item is still there when Save is pressed. Writing the
+   same value twice to the same draft is harmless. */
+document.addEventListener('change',function(e){
+  const t=e.target;
+  if(!t||!t.dataset||t.dataset.f===undefined)return;
+  if(String(t.dataset.f).startsWith('s:'))return;
+  let o=null;
+  try{o=DP()}catch(err){o=null}
+  if(!o)return;
+  if(t.type==='number')o[t.dataset.f]=num(t.value);else o[t.dataset.f]=t.value;
+});
 document.addEventListener('change',e=>{
   if(e.target.id==='procfile'){const f=e.target.files&&e.target.files[0];e.target.value='';importProcessesFromFile(f);return}
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
