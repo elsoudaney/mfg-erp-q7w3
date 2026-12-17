@@ -5831,7 +5831,7 @@ function printOrderReport(so,skip){
   const parts=[];
   parts.push(`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
     <div class="pright"><div class="ptitle">ORDER EVIDENCE REPORT</div><div class="pnum">${esc(so.num)}</div><div class="pnum">Printed ${esc(fmtD(new Date()))} by ${esc(curUser()||'not set')}</div></div></div>`);
-  parts.push(`<p class="note">Actor cells print the person and their level on the screen the action belongs to: none, view, edit or full. A name with no person record prints "not linked". Every row below is printed from a stored record and names it. A row the trial has no record for says so and says why. ${simulatedOrder(so)?'<b>This order is a marked simulation: no goods were sent, no customer was contacted, and no money is involved.</b>':''}</p>`);
+  parts.push(`<p class="note">Actor cells print the name of the person the record names. The link between that name and a person record, and the level the person holds on the screen the action belongs to, are shown on the screen, not repeated on the printed page. Every row below is printed from a stored record and names it. A row the trial has no record for says so and says why. ${simulatedOrder(so)?'<b>This order is a marked simulation: no goods were sent, no customer was contacted, and no money is involved.</b>':''}</p>`);
 
   /* 1. customer order to product */
   parts.push(sec('1. Customer order to product',tbl(
