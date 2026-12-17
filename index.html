@@ -1116,7 +1116,7 @@ function techMoveNote(){
   const n=ids.length;
   const lines=ids.map(function(id){const m=moved[id];
     return '<li><b>'+esc(m.product||'a product')+'</b> took '+m.bom+' bill line'+(m.bom===1?'':'s')+', '+m.routing+' route step'+(m.routing===1?'':'s')+', '+m.specs+' specification'+(m.specs===1?'':'s')+' from '+esc(m.yarn||'its yarn')+'</li>'}).join('');
-  return '<div class="note" style="padding:8px 10px;border:1px solid #2b4a68;border-radius:6px;margin:0 0 8px">The bill of materials, the route and the specifications now belong to the product. '+n+' product'+(n===1?'':'s')+' took their own copy from the yarn they use, and nothing was taken off the yarn:<ul style="margin:6px 0 0 16px;line-height:1.5">'+lines+'</ul></div>';
+  return '<section class="panel" style="margin-bottom:8px"><div class="phead">What moved when the technical record changed hands</div><div class="pbody"><div style="line-height:1.6">The bill of materials, the route and the specifications now belong to the product. '+n+' product'+(n===1?'':'s')+' took their own copy from the yarn they use, and nothing was taken off the yarn:<ul style="margin:6px 0 0 16px;line-height:1.5">'+lines+'</ul></div></div></section>';
 }
 /* PPAP: the evidence package for one product, read from the records the app
    already holds. Nothing is invented here: an element the app keeps no record
@@ -8503,13 +8503,11 @@ function yarnsBox(){
     :(pdt==='ppap'?(isNew?newNote('the PPAP package read from its records'):`<div class="pbody">${productPpapBox(picked)}${secSpecs}</div>`)
     :(isNew?`<div class="pbody">${five}</div>`:`<div class="pbody">${five}</div><div class="pbody">${secData}</div>`))));
   const unreg=productsUnregistered();
-  return panel('Products',`<div class="pbody tight">
-    <div class="note">One table for the products: the yarn he makes, the colour, the customer who needs it and the customer's own code on one row, with what actually went out this year beside them. The material type is the raw yarn line of the yarn's bill of materials and the yarn count is the grade on the yarn record, so neither is typed here. Click a row to open the yarn behind it: its customer specification, its bill of materials and its route.</div>
-    ${techMoveNote()}
-    ${(()=>{const held=oldPpapHeld();if(!held.length)return '';
-      return '<div class="note" style="padding:8px 10px;border:1px solid #c9a227;border-radius:6px;margin:0 0 8px">Older PPAP records are still held against a yarn, from before the package belonged to the product. They are kept as they are: '
+  return techMoveNote()+(()=>{const held=oldPpapHeld();if(!held.length)return '';
+      return '<section class="panel" style="margin-bottom:8px"><div class="phead">Older PPAP records, still held against a yarn</div><div class="pbody"><div style="line-height:1.6">These were recorded before the package belonged to the product. They are kept exactly as they are: '
         +held.map(function(h){return '<b>'+esc(yarnLabel(h.yarn)||h.yarn)+'</b> ('+h.pics+' picture'+(h.pics===1?'':'s')+', '+h.states+' element'+(h.states===1?'':'s')+' with a status)'}).join('; ')
-        +'. Nothing has been deleted and nothing has been moved.</div>'})()}
+        +'. Nothing has been deleted and nothing has been moved.</div></div></section>'})()+panel('Products',`<div class="pbody tight">
+    <div class="note">One table for the products: the yarn he makes, the colour, the customer who needs it and the customer's own code on one row, with what actually went out this year beside them. The material type is the raw yarn line of the yarn's bill of materials and the yarn count is the grade on the yarn record, so neither is typed here. Click a row to open the yarn behind it: its customer specification, its bill of materials and its route.</div>
     ${table('preg',cols,rows,{empty:'No product registered yet. Press + New Product to register the first one.'})}
     <div class="note">This is the product master every other screen reads: a sales order takes the yarn and the colour from it, production runs it, and quality inspects against the specification held on the product. Its process is Process Design and Improvement, PD-P-01: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
     <div class="toolbar"><button class="btn" data-act="prod-new">+ New Product</button><span class="note">${rows.length} product${rows.length===1?'':'s'} · click a row to edit</span></div>
