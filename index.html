@@ -1891,7 +1891,7 @@ function load(){
   if(sp){
     storeMeta=sp.meta;DB=sp.db;
     ensureCoreLists();migrateSpecNumeric();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];
-    migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();migrateChainLinks();
+    migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();migrateChainLinks();migrateCurrentPerson();
     save();return;
   }
   if(storeReadMeta()&&!loadNotice)loadNotice={kind:'fellback',detail:''};
@@ -1901,7 +1901,7 @@ function load(){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;ensureCoreLists();migrateSpecNumeric();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();migrateChainLinks();
+      DB=d;ensureCoreLists();migrateSpecNumeric();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();migrateChainLinks();migrateCurrentPerson();
       const m=storeSplit(raw);      /* prove the split, then use it */
       if(m)storeMeta=m;
       save();return;
@@ -1910,10 +1910,10 @@ function load(){
          still opens - and say so on screen. */
       const bk=backupRaw(raw);
       loadNotice={kind:'unreadable',key:bk,detail:(e&&e.message)||'could not be read'};
-      DB=seed();ensureCoreLists();migrateSpecNumeric();migrateChainLinks();save();return;
+      DB=seed();ensureCoreLists();migrateSpecNumeric();migrateChainLinks();migrateCurrentPerson();save();return;
     }
   }
-  DB=seed();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateSpecNumeric();migrateChainLinks();save();
+  DB=seed();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateVOC();migrateSalesDocs();migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateSpecNumeric();migrateChainLinks();migrateCurrentPerson();save();
   }finally{booting=false}
 }
 /* Saved data from before recipes keeps its numbers: each product's dye lines
@@ -4438,13 +4438,45 @@ function docSave(){
    alters the process goes to IATF 8.5.6.1; the NOTE says production part approval may
    need updating. Working days here are the factory's Saturday to Thursday week. */
 const CSP_EFFECT=['No change needed','Product design change (ISO 9001 8.3.6)','Process change (IATF 8.5.6.1)','Production part approval may need updating'];
-function curUser(){return String(DB.settings.currentUser||DB.settings.printedBy||'').trim()}
+function curUser(){
+  const s=DB.settings||{};
+  const p=s.currentUserId?byId(DB.employees,s.currentUserId):null;
+  return String((p&&p.name)||s.currentUser||s.printedBy||'').trim();
+}
+/* The signed-in person, as a record. A typed name is kept for old data, but a
+   link is what the permission checks read, and the screen says plainly when the
+   name on the device is not yet a person. */
+function signedInPerson(){
+  const s=DB.settings||{};
+  if(s.currentUserId){const p=byId(DB.employees,s.currentUserId);if(p)return p}
+  return personByName(s.currentUser);
+}
+function migrateCurrentPerson(){
+  if(!DB||!DB.settings)return false;
+  if(DB.settings.currentPersonRev>=1)return false;
+  const name=String(DB.settings.currentUser||'').trim();
+  if(name&&!DB.settings.currentUserId){
+    const p=personByName(name);
+    if(p)DB.settings.currentUserId=p.id;
+  }
+  DB.settings.currentPersonRev=1;
+  return true;
+}
 function needUser(){const u=curUser();if(!u)toast('Write the current user first, in the box at the top of the page');return u}
 function curUserBar(){return ''}
 function curUserPanel(){
   return `<section class="panel"><div class="phead">Current user</div><div class="pbody">
     <div class="note">Every action in the app is recorded under this name, and it is the name that prints on a sheet as the person who printed it. There is one value for the whole app: it is set here, once, and every screen reads it.</div>
-    <div class="form"><div class="fld"><label>Current user</label><input id="curuser" value="${esc(curUser())}" placeholder="your name" autocomplete="off"></div></div>
+    ${(()=>{
+      const people=DB.employees||[],p=signedInPerson(),name=String((DB.settings||{}).currentUser||'').trim();
+      const opts=people.map(e=>`<option value="${esc(e.id)}"${p&&p.id===e.id?' selected':''}>${esc(e.name||'')}</option>`).join('');
+      if(!people.length)return `<div class="noticebar"><div><b>Nobody is in People yet.</b> The name below is still recorded on everything, but a person record is what carries permissions. Add ${name?esc(name):'yourself'} to People to start setting them.</div><button class="btn" data-act="curuser-adopt">Add ${name?esc(name):'me'} to People</button></div>`;
+      const linked=p?`<div class="note">Signed in as <b>${esc(p.name||'')}</b>${personPermCount(p)?(' · '+personPermCount(p)+' of '+PERM_SCREENS.length+' screens set'):' · no screen levels set yet'}.</div>`
+        :`<div class="noticebar"><div><b>${name?esc(name):'The name on this device'} is not a person record.</b> Pick the person below, or add this name to People, so permissions can be checked against them. Until then nothing is refused.</div></div>`;
+      return `<div class="form"><div class="fld"><label>Signed-in person</label><select data-curpick="1"><option value="">— not chosen —</option>${opts}</select></div>
+        <div class="fld"><label>Or type a name</label><input id="curuser" value="${esc(curUser())}" placeholder="your name" autocomplete="off"></div></div>${linked}
+        ${!p&&name?`<div class="btns"><button class="btn" data-act="curuser-adopt">Add ${esc(name)} to People</button></div>`:''}`;
+    })()}
     <div class="note">${curUser()?('Recorded as '+esc(curUser())+' right now.'):'Nobody is named yet. A screen that has to record an action asks for this name before it will write.'}</div>
   </div></section>`;
 }
@@ -6268,7 +6300,7 @@ function personByName(n){
   const hits=(DB.employees||[]).filter(function(p){return String(p.name||'').trim()===t});
   return hits.length===1?hits[0]:null;
 }
-function currentPerson(){return personByName((DB.settings||{}).currentUser)}
+function currentPerson(){return signedInPerson()}
 function screenLevelFor(p,screen){return p?permLevelOf(p,screen):null}
 /* The gate every screen uses. level is 'view', 'edit' or 'full'. */
 function permAllows(screen,level){
@@ -18197,6 +18229,12 @@ function onClick(e){
     p.perms=p.perms&&typeof p.perms==='object'?p.perms:{};
     PERM_SCREENS.forEach(function(x){if(lvl==='none')delete p.perms[x[1]];else p.perms[x[1]]=lvl});
     save();render();return}
+  else if(a==='curuser-adopt'){
+    const name=String((DB.settings||{}).currentUser||'').trim();
+    if(!name){toast('Type the name first, then add it to People');return}
+    let p=personByName(name);
+    if(!p){p={id:uid('emp'),name:name,role:'',wc:'',start:'',phone:'',notes:'Added from the current user name'};DB.employees=DB.employees||[];DB.employees.push(p)}
+    DB.settings.currentUserId=p.id;save();toast(name+' is now a person record and is signed in');render();return}
   else if(a==='perm-notice-hide'){DB.settings.permsNoticed=1;save();render();return}
   else if(d.crrowdel!==undefined){const o=ui.draft.orders;if(!o)return;const f=String(d.crrowdel).split('|');
     if(Array.isArray(o[f[0]]))o[f[0]].splice(+f[1],1);markDirty();render();return}
@@ -19049,6 +19087,11 @@ document.addEventListener('change',e=>{
   if(d.docstat!==undefined){ui.docStat=e.target.value;render();return}
   if(d.docreqsel!==undefined){if(ui.docDraft)ui.docDraft.__req=e.target.value;return}
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
+  if(d.curpick!==undefined){
+    const p=byId(DB.employees,e.target.value);
+    if(p){DB.settings.currentUserId=p.id;DB.settings.currentUser=String(p.name||'').trim();save();toast('Signed in as '+p.name);render()}
+    else{DB.settings.currentUserId='';save();render()}
+    return}
   if(d.perm!==undefined){
     const p=ui.draft.people;if(!p)return;
     p.perms=p.perms&&typeof p.perms==='object'?p.perms:{};
