@@ -1118,6 +1118,74 @@ function techMoveNote(){
     return '<li><b>'+esc(m.product||'a product')+'</b> took '+m.bom+' bill line'+(m.bom===1?'':'s')+', '+m.routing+' route step'+(m.routing===1?'':'s')+', '+m.specs+' specification'+(m.specs===1?'':'s')+' from '+esc(m.yarn||'its yarn')+'</li>'}).join('');
   return '<div class="note" style="padding:8px 10px;border:1px solid #2b4a68;border-radius:6px;margin:0 0 8px">The bill of materials, the route and the specifications now belong to the product. '+n+' product'+(n===1?'':'s')+' took their own copy from the yarn they use, and nothing was taken off the yarn:<ul style="margin:6px 0 0 16px;line-height:1.5">'+lines+'</ul></div>';
 }
+/* PPAP: the evidence package for one product, read from the records the app
+   already holds. Nothing is invented here: an element the app keeps no record
+   for is listed as missing, and an element his scope excludes says so. */
+const PPAP_ELEMENTS=[
+  ['Design records of the product','specs'],
+  ['Engineering change documents','none'],
+  ['Customer engineering approval','none'],
+  ['Design FMEA','excluded'],
+  ['Process flow diagram','route'],
+  ['Process FMEA','pfmea'],
+  ['Control plan','cp'],
+  ['Measurement system studies','msa'],
+  ['Dimensional results','tests'],
+  ['Material and performance test results','tests'],
+  ['Initial process studies','capability'],
+  ['Qualified laboratory documentation','lab'],
+  ['Appearance approval report','none'],
+  ['Sample production parts','none'],
+  ['Master sample','none'],
+  ['Checking aids','none'],
+  ['Customer-specific requirements','csr'],
+  ['Part submission warrant','none']
+];
+function ppapState(p){
+  const yarn=String((p&&p.yarn)||'');
+  const key=rkey(yarn);
+  const n=function(a){return Array.isArray(a)?a.length:0};
+  const specs=n(p&&p.specRows), route=n(p&&p.routing);
+  const pf=(DB.pfmeas||[]).filter(function(x){return rkey(x.yarn)===key});
+  const cp=(DB.controlPlans||[]).filter(function(x){return rkey(x.yarn)===key});
+  const msa=(DB.msa||[]).filter(function(x){return !x.yarn||rkey(x.yarn)===key});
+  const tests=(DB.qmsTests||[]).filter(function(t){return rkey(t.ptype)===key||rkey(t.ref)===key});
+  const cap=pf.filter(function(x){return String(x.cpk||x.ppk||'').trim()});
+  const inst=(DB.instruments||[]).filter(function(i){return (DB.calibrations||[]).some(function(c){return c.inst===i.id})});
+  const csr=(typeof csrRows==='function'?csrRows():[]).filter(function(r){return r.customer&&p&&rkey(r.customer)===rkey((byId(DB.customers,p.customer)||{}).name||'')});
+  return {specs:specs,route:route,pfmea:pf.length,cp:cp.length,msa:msa.length,tests:tests.length,capability:cap.length,lab:inst.length,csr:csr.length};
+}
+function ppapBox(p){
+  if(!p)return '';
+  const st=ppapState(p);
+  const rows=PPAP_ELEMENTS.map(function(e){
+    const name=e[0],src=e[1];
+    let ok=false,note='',excluded=(src==='excluded');
+    if(src==='specs'){ok=st.specs>0;note=ok?st.specs+' specification row'+(st.specs===1?'':'s')+' on this product':'No specification is recorded on this product yet'}
+    else if(src==='route'){ok=st.route>0;note=ok?st.route+' route step'+(st.route===1?'':'s')+' on this product':'No route is recorded on this product yet'}
+    else if(src==='pfmea'){ok=st.pfmea>0;note=ok?st.pfmea+' PFMEA line'+(st.pfmea===1?'':'s')+' against this yarn':'No PFMEA line is recorded against this yarn'}
+    else if(src==='cp'){ok=st.cp>0;note=ok?st.cp+' control plan'+(st.cp===1?'':'s')+' against this yarn':'No control plan is recorded against this yarn'}
+    else if(src==='msa'){ok=st.msa>0;note=ok?st.msa+' measurement study'+(st.msa===1?'':'s'):'No measurement system study is recorded'}
+    else if(src==='tests'){ok=st.tests>0;note=ok?st.tests+' test record'+(st.tests===1?'':'s')+' on this yarn':'No test is recorded on this yarn'}
+    else if(src==='capability'){ok=st.capability>0;note=ok?st.capability+' study with a capability figure':'No capability figure is recorded'}
+    else if(src==='lab'){ok=st.lab>0;note=ok?st.lab+' calibrated instrument'+(st.lab===1?'':'s'):'No calibrated instrument is recorded'}
+    else if(src==='csr'){ok=st.csr>0;note=ok?st.csr+' customer requirement'+(st.csr===1?'':'s')+' on this customer':'No customer-specific requirement is recorded on this customer'}
+    else note='The app keeps no record for this element yet';
+    if(excluded)note='Excluded: product design is out of his scope by his own decision';
+    const tag=excluded?'<span class="tag t-MADE">Excluded</span>':(ok?'<span class="tag t-OK">Present</span>':'<span class="tag t-SHORT">Missing</span>');
+    return '<tr><td>'+esc(name)+'</td><td style="white-space:nowrap">'+tag+'</td><td>'+esc(note)+'</td></tr>';
+  }).join('');
+  const present=PPAP_ELEMENTS.filter(function(e,i){
+    const src=e[1];
+    if(src==='excluded')return false;
+    if(src==='none')return false;
+    return true;
+  }).length;
+  const counted=PPAP_ELEMENTS.length-1;
+  return '<div class="h2">PPAP \u00b7 '+esc(prodLabel(p))+'</div>'
+    +'<div class="note">Every element of the package, read from what the app already holds for this product. A green Present means the record behind it exists for this product; Missing names what is not there. Nothing is entered on this tab: the records are made on the screen named beside them.</div>'
+    +'<div class="scroll" style="margin-top:8px"><table class="regtab"><thead><tr><th style="min-width:260px">Element</th><th>State</th><th style="min-width:320px">Where it comes from, or what is missing</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
 function prodLabel(p){
   if(!p)return '';
   const c=byId(DB.customers,p.customer)||{};
@@ -8372,24 +8440,15 @@ function yarnsBox(){
   /* A customer takes one or two yarns but ten or twenty colours, so a new
      product is registered the way he works: the customer and the yarn once, then
      a line per colour with his code for it and our code, and one Save. */
-  const pcLines=(ui.pcolours&&ui.pcolours.length)?ui.pcolours:[{colour:'',code:'',local:''}];
   const fiveNew=`<div class="h2">New product</div>
     <div class="form">
       <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],ui.pnewCust||'')}).join('')}</select></div>
+      <div class="fld"><label>Customer Code *</label><input id="pre-code" value="" placeholder="his code for this product"></div>
       <div class="fld"><label>Yarn *</label><select id="pre-yarn"><option value=""></option>${yarnOpts.map(function(o){return opt(o[0],o[1],ui.pnewYarn||'')}).join('')}</select></div>
+      <div class="fld"><label>Colour</label><select id="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),'')}).join('')}</select></div>
+      <div class="fld"><label>Our local code</label><input id="pre-local" value=""></div>
     </div>
-    <div class="h2" style="margin-top:12px">The colours he takes of this yarn</div>
-    <div class="note">One line per colour: the colour from the saved colours, then his code for that colour and our local code. Save once and one product row is made for each line.</div>
-    <div class="scroll"><table id="pcTable"><thead><tr><th style="min-width:150px">Colour</th><th style="min-width:170px">Customer Code</th><th style="min-width:150px">Our local code</th><th style="width:30px"></th></tr></thead><tbody>
-      ${pcLines.map(function(l,i){
-        return '<tr><td><select data-pcf="colour|'+i+'" style="width:100%"><option value=""></option>'+colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),l.colour)}).join('')+'</select></td>'
-        +'<td><input data-pcf="code|'+i+'" value="'+esc(l.code||'')+'" style="width:100%" placeholder="his code for this colour"></td>'
-        +'<td><input data-pcf="local|'+i+'" value="'+esc(l.local||'')+'" style="width:100%" placeholder="our code"></td>'
-        +'<td><button class="clr" onclick="pcDelLine('+i+')" title="Remove this colour">\u2715</button></td></tr>';
-      }).join('')}
-    </tbody></table></div>
-    <div class="mini" style="margin-top:6px"><button class="btn sec" onclick="pcAddLine()">+ Add a colour</button></div>
-    <div class="btns"><button class="btn" data-act="prod-save">Save the products</button></div>`;
+    <div class="btns"><button class="btn" data-act="prod-save">Save the product</button><button class="btn sec" data-act="prod-cancel">Close</button></div>`;
   const fiveEdit=(!isNew&&picked)?`<div class="h2">Product ${esc(picked.code||picked.yarn||'')}</div>
     <div class="form">
       <div class="fld"><label>Customer *</label><select id="pre-cust"><option value=""></option>${custOpts.map(function(o){return opt(o[0],o[1],picked.customer)}).join('')}</select></div>
@@ -8411,7 +8470,24 @@ function yarnsBox(){
     })()}</select>
     <button class="btn sec" data-act="prod-copy-preview">Show what will be copied</button></div>
     <div id="copy-preview"></div>`:'';
+  /* The product opens in four tabs. The one long page is split where its own
+     sections begin, so nothing is written twice. */
+  const MK_SPEC='<div class="fld full"><label>Quality specifications the customer asks for</label>';
+  const MK_BOM='<div class="h2" style="margin-top:14px">Bill of materials';
+  const MK_FLOW='<div class="h2" style="margin-top:16px">Routing';
+  const cut=function(a,b){const i=form.indexOf(a);if(i<0)return '';const j=b?form.indexOf(b,i):form.length;return form.slice(i,j<0?form.length:j)};
+  const secData=inf?form.slice(0,(form.indexOf(MK_SPEC)<0?form.length:form.indexOf(MK_SPEC))):'';
+  const secSpecs=inf?cut(MK_SPEC,MK_BOM):'';
+  const secBom=inf?cut(MK_BOM,MK_FLOW):'';
+  const secFlow=inf?cut(MK_FLOW,null):'';
   const five=isNew?fiveNew:fiveEdit;
+  const pdt=ui.pdt||'data';
+  const pdtabs=(picked||isNew)?`<div class="tabs">${[['data','Product data'],['bom','BOM'],['flow','Process Flow'],['ppap','PPAP']].map(function(t){return '<button data-act="pdt" data-v="'+t[0]+'" class="'+(pdt===t[0]?'on':'')+'">'+t[1]+'</button>'}).join('')}</div>`:'';
+  const newNote=function(what){return '<div class="pbody"><div class="note">Save the product first, then '+what+' goes in here.</div></div>'};
+  const pdtBody=!(picked||isNew)?'':(pdt==='bom'?(isNew?newNote('its bill of materials'):`<div class="pbody">${secBom}</div>`)
+    :(pdt==='flow'?(isNew?newNote('its process flow'):`<div class="pbody">${secFlow}</div>`)
+    :(pdt==='ppap'?(isNew?newNote('the PPAP package read from its records'):`<div class="pbody">${ppapBox(picked)}${secSpecs}</div>`)
+    :(isNew?`<div class="pbody">${five}</div>`:`<div class="pbody">${five}</div><div class="pbody">${secData}</div>`))));
   const unreg=productsUnregistered();
   return panel('Products',`<div class="pbody tight">
     <div class="note">One table for the products: the yarn he makes, the colour, the customer who needs it and the customer's own code on one row, with what actually went out this year beside them. The material type is the raw yarn line of the yarn's bill of materials and the yarn count is the grade on the yarn record, so neither is typed here. Click a row to open the yarn behind it: its customer specification, its bill of materials and its route.</div>
@@ -8421,8 +8497,7 @@ function yarnsBox(){
     <div class="toolbar"><button class="btn" data-act="prod-new">+ New Product</button><span class="note">${rows.length} product${rows.length===1?'':'s'} · click a row to edit</span></div>
     ${unreg.length?`<div class="note">Customers with shipments this year but no product registered on them: ${esc(unreg.join(', '))}. Register their products on this tab, so each one carries the customer and his code.</div>`:''}
     ${(DB.yarnMapReport&&DB.yarnMapReport.length)?`<div class="note" style="color:#ffd7d7">These products still point at a yarn that is not a raw yarn in the Warehouse: ${esc(DB.yarnMapReport.join(', '))}. Open each one and pick its raw yarn.</div>`:''}</div>
-    ${five?`<div class="pbody">${five}</div>`:''}
-    ${inf?`<div class="pbody">${form}</div>`:''}`);
+    ${(picked||isNew)?pdtabs+pdtBody:(inf?`<div class="pbody">${form}</div>`:'')}`);
 }
 /* ================= PPAP =================
    The eighteen elements are the AIAG PPAP 4th edition list, 2.2.1 to 2.2.18,
@@ -15703,6 +15778,8 @@ function viewProduction(){
 function onClick(e){
   const t=e.target.closest('[data-ppitem],[data-ytab],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash]');
   if(!t)return;const d=t.dataset;
+  if(d.act==='pdt'){ui.pdt=d.v||'data';render();return}
+  if(d.act==='prod-cancel'){ui.pnew=false;ui.pcolours=null;ui.pnewCust='';ui.pnewYarn='';render();return}
   if(d.tab){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.ynew=false;ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();navPush()});return}
   if(d.ppitem!==undefined){ui.ppapItem=(d.ppitem==='back'?null:+d.ppitem);render();return}
   if(d.ytab){ui.ytab=d.ytab;render();return}
@@ -16511,9 +16588,10 @@ function onClick(e){
       const cust=g('pre-cust'),yarn=g('pre-yarn');
       if(!cust){toast('Pick the customer first');return}
       if(!yarn){toast('Pick the yarn next');return}
-      const lines=pcReadLines().filter(function(l){return l.colour});
+      const single=!document.getElementById('pcTable');
+      const lines=single?[{colour:g('pre-colour'),code:g('pre-code'),local:g('pre-local')}]:pcReadLines().filter(function(l){return l.colour});
       if(!lines.length){toast('Add at least one colour line');return}
-      if(lines.some(function(l){return !l.code})){toast('Each colour line needs his code');return}
+      if(lines.some(function(l){return !l.code})){toast(single?'Type his code for this product':'Each colour line needs his code');return}
       let added=0;const skipped=[];
       lines.forEach(function(l){
         const dup=productReg().filter(function(p){return p.customer===cust&&rkey(p.yarn)===rkey(yarn)&&rkey(p.colour)===rkey(l.colour)})[0];
