@@ -13547,7 +13547,7 @@ function vocTrialOrder(r){
   return (DB.orders||[]).find(o=>o.type==='Sales Order'&&o.customer===r.customer&&simulatedOrder(o)&&dns.some(d=>d.soId===o.id&&(o.num===ref||d.num===ref||(d.lines||[]).some(l=>l.batch===ref))))||null;
 }
 function vocSimulation(r){return !!(r?.vocScope==='Simulation'&&vocTrialOrder(r))}
-function validVocDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')&&s<=today()}
+function validVocDate(s){return !!s&&parseDayFirst(s)===s&&s<=today()}
 function simEvidence(s){return /^SIMULATION ONLY(?:\s*[/:·-]|\s*$)/i.test(String(s||'').trim())}
 function vocLinked(r){
   const id=String((r&&r.internalNcr)||'').trim();
@@ -15672,6 +15672,8 @@ function dateFirstDay(){
     const sync=function(){
       const v=parseDayFirst(txt.value);
       held=v;
+      // Keep the complaint draft in step with what the operator types into the visible date.
+      if(hid.dataset.ncf){const rec=ncrDraft(),keys=hid.dataset.ncf.split('.');if(rec){const dst=keys.length>1?(rec[keys[0]]||(rec[keys[0]]={})):rec;const key=keys[keys.length-1];if(String(dst[key]||'')!==v){dst[key]=v;markDirty()}}}
       txt.style.borderColor=(v||!String(txt.value||'').trim())?'':'#d93a3a';
     };
     txt.addEventListener('input',sync);
