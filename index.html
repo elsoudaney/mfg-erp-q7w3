@@ -5797,14 +5797,21 @@ function viewOrders(){
    into stock and what was delivered. */
 /* The person and the level that authorised the step. A name with no person
    record prints as "not linked" rather than pretending to a level. */
+/* A printed cell carries the person's name. The screen also shows how the person
+   record is linked and the level they hold on that screen; a document handed to a
+   customer repeats the name only, because the link state is a fact about this
+   browser's data, not about the work. */
+var PRINTING=false;
 function actorCell(name,screen){
   const n=String(name||'').trim();
   if(!n)return 'not recorded';
+  if(PRINTING)return n;
   const p=personByName(n);
   if(!p)return n+' · not linked';
   return n+' · '+permLevelOf(p,screen);
 }
 function printOrderReport(so,skip){
+  PRINTING=true;
   /* The order report is evidence, not narrative. Every row carries its numbers,
      its dates, the person and the record it came from, and every output names
      the input that produced it. Where the trial has no record, the row says so
@@ -5985,7 +5992,7 @@ function printOrderReport(so,skip){
   parts.push(sec('11. What the app logged, in order',log.length?tbl(['Time','Action','Record','By','Detail'],log.map(l=>[fmtD(new Date(l.at))+' '+hhmm(l.at),l.action||'',l.code||'',l.by||'',l.detail||''])):empty('No log entries','the app has logged nothing against these records.')));
 
   parts.push(`<div class="pfoot"><span>${esc(s.company)}</span><span>Order evidence report ${esc(so.num)}</span><span>Printed ${esc(fmtD(new Date()))} · page 1</span></div>`);
-  const print=$('#printdoc');print.innerHTML=parts.join('');
+  const print=$('#printdoc');print.innerHTML=parts.join('');PRINTING=false;
   print.querySelectorAll('table.plines').forEach(t=>{t.classList.add('order-report-table');const labels=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>[...tr.cells].forEach((c,i)=>{if(c.colSpan===1)c.dataset.reportLabel=labels[i]||''}))});
   if(!skip)printAndClear();
 }
