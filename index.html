@@ -1484,6 +1484,147 @@ function ppapCopyBox(p){
    diagram" element, above its own drawing. The same handlers and the same
    product record the Process Flow tab used, so nothing about the route moved
    except where it is edited. */
+/* ---------------- process parameters ----------------
+   What the machine was set to, per product and step. A parameter carries the
+   name, the unit, the nominal and the tolerance, and he fills every value: the
+   two lists offered below are suggestions he can edit or delete, never his
+   standards. A parameter with no numeric limit gets no pass or fail. */
+const PARAM_SUGGEST={
+  spin:[['Yarn linear density','denier','both'],['Winding speed','m/min','setup'],['Draw ratio','x','setup'],['Twist','turns/m','setup'],['Yarn tension','cN','both'],['Traveller size','number','setup'],['Top roller pressure','bar','setup'],['Package density','g/L','run'],['Package weight','kg','run'],['Splice strength','cN','run'],['Yarn oil or emulsion pickup','%','run'],['Ambient temperature','\u00b0C','both'],['Relative humidity','%','both']],
+  dye:[['Batch weight','kg','setup'],['Liquor ratio','L/kg','setup'],['Dye concentration','% owf','setup'],['Bath pH','pH','both'],['Levelling agent','g/L','setup'],['Salt (Glauber)','g/L','setup'],['Alkali (soda ash)','g/L','setup'],['Heating rate','\u00b0C/min','run'],['Hold temperature','\u00b0C','run'],['Hold time','min','run'],['Cooling rate','\u00b0C/min','run'],['Machine pressure','bar','both'],['Flow rate','m\u00b3/h','both'],['Reversal interval','min','run'],['Shade difference to standard','\u0394E','run']]
+};
+function paramRows(pid){return (DB.paramSpecs||[]).filter(function(s){return s.product===pid})}
+function paramSpecsFor(prod,stepName){
+  if(!prod)return [];
+  return paramRows(prod.id).filter(function(s){return !s.step||s.step===stepName});
+}
+/* A number against its limits, or nothing at all when there is no numeric
+   limit: a verdict without a limit would be invented. */
+function paramResult(v,lo,hi){
+  const m=String(v==null?'':v).trim();
+  if(m==='')return '';
+  const x=parseFloat(m);
+  if(isNaN(x))return 'NOT A NUMBER';
+  const hasLo=String(lo==null?'':lo).trim()!==''&&!isNaN(parseFloat(lo));
+  const hasHi=String(hi==null?'':hi).trim()!==''&&!isNaN(parseFloat(hi));
+  if(!hasLo&&!hasHi)return '';
+  if(hasLo&&x<parseFloat(lo))return 'FAIL';
+  if(hasHi&&x>parseFloat(hi))return 'FAIL';
+  return 'PASS';
+}
+function paramLimitText(lo,hi){
+  const a=String(lo==null?'':lo).trim(),b=String(hi==null?'':hi).trim();
+  if(a===''&&b==='')return 'no numeric limit';
+  return (a===''?'\u2014':a)+' to '+(b===''?'\u2014':b);
+}
+function paramFails(o,i){
+  const rec=((o.setups||{})[i])||{};
+  const out=[];
+  (rec.params||[]).forEach(function(p){
+    const s=paramResult(p.measured||'',p.lo,p.hi),r=paramResult(p.runMeasured||'',p.lo,p.hi);
+    if(s==='FAIL')out.push({name:p.name||'a parameter',measured:p.measured,limit:paramLimitText(p.lo,p.hi),when:'at set-up'});
+    if(r==='FAIL')out.push({name:p.name||'a parameter',measured:p.runMeasured,limit:paramLimitText(p.lo,p.hi),when:'during the run'});
+  });
+  return out;
+}
+function paramWhenText(w){return w==='run'?'during the run':(w==='both'?'at set-up and during the run':'at set-up')}
+function paramTag(r){
+  if(!r)return '<span class="note">no limit</span>';
+  if(r==='PASS')return '<span class="tag t-OK">pass</span>';
+  if(r==='FAIL')return '<span class="tag t-SHORT">fail</span>';
+  return '<span class="tag t-SHORT">'+esc(r)+'</span>';
+}
+/* The list, on the product record. */
+function paramBox(p){
+  if(!p||!p.id)return '';
+  const rows=paramRows(p.id);
+  const steps=(p.routing||[]).map(function(r){const w=byId(DB.workCenters||[],r.wc);return r.name||(w?w.name:'')}).filter(Boolean);
+  const stepOpts=steps.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('');
+  const whenOpts=function(cur){return ['setup','run','both'].map(function(k){return '<option value="'+k+'"'+(cur===k?' selected':'')+'>'+paramWhenText(k)+'</option>'}).join('')};
+  const body=rows.length?rows.map(function(s){
+    return '<tr><td>'+esc(s.step||'every step')+'</td>'
+      +'<td><input data-ps="'+esc(s.id)+'|name" value="'+esc(s.name||'')+'" style="min-width:150px"></td>'
+      +'<td><input data-ps="'+esc(s.id)+'|unit" value="'+esc(s.unit||'')+'" style="max-width:80px"></td>'
+      +'<td><input data-ps="'+esc(s.id)+'|nominal" value="'+esc(s.nominal||'')+'" style="max-width:70px"></td>'
+      +'<td><input data-ps="'+esc(s.id)+'|lo" value="'+esc(s.lo||'')+'" style="max-width:70px"></td>'
+      +'<td><input data-ps="'+esc(s.id)+'|hi" value="'+esc(s.hi||'')+'" style="max-width:70px"></td>'
+      +'<td><select data-ps="'+esc(s.id)+'|when">'+whenOpts(s.when||'setup')+'</select>'+(s.suggestion?' <span class="tag t-MADE">suggestion</span>':'')+'</td>'
+      +'<td><button class="clr" data-act="ps-del" data-id="'+esc(s.id)+'" title="Delete this parameter">\u2715</button></td></tr>'}).join('')
+    :'<tr><td colspan="8" style="text-align:center;padding:12px">No parameters yet: add them one at a time, or start from a suggested list below.</td></tr>';
+  return '<div class="h2" style="margin-top:16px">Process parameters per step ('+rows.length+')</div>'
+    +'<div class="note">What the machine is set to, per product and step. The name, the unit, the nominal and the tolerance are his: nothing here carries a value until he types one, and a parameter with no numeric limit gets no pass or fail. The two lists below are suggestions drawn from what the process controls, not his standards: every row can be edited or deleted.</div>'
+    +'<div class="scroll"><table style="min-width:760px"><thead><tr><th>Step</th><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Low</th><th>High</th><th>Recorded</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    +'<div class="mini" style="margin-top:6px"><select id="psstep">'+(stepOpts||'<option value="">No route step yet</option>')+'</select>'
+    +'<input id="psname" placeholder="Parameter" style="min-width:150px"><input id="psunit" placeholder="Unit" style="max-width:80px">'
+    +'<input id="psnom" placeholder="Nominal" style="max-width:70px"><input id="pslo" placeholder="Low" style="max-width:70px"><input id="pshi" placeholder="High" style="max-width:70px">'
+    +'<select id="pswhen">'+whenOpts('setup')+'</select><button class="btn" data-act="ps-add">Add</button></div>'
+    +'<div class="btns" style="margin-top:6px"><button class="btn sec" data-act="ps-sugg" data-kind="spin">Add the suggested Spinning list</button>'
+    +'<button class="btn sec" data-act="ps-sugg" data-kind="dye">Add the suggested Dyeing list</button>'
+    +'<button class="btn sec" data-act="ps-save">Save the parameter list</button></div>';
+}
+/* The recording, on the work order, under the set-up table. */
+/* The same rows, printed: one line per reading, with the person, the date and
+   the machine it was taken on, and nothing invented where nothing was recorded. */
+function paramsPrinted(o){
+  const rows=[],overs=[];
+  const orders=(o.steps||[]).length?[o]:(DB.orders||[]).filter(function(x){return x.type==='Work Order'&&x.fromSales===o.id});
+  const many=orders.length>1;
+  orders.forEach(function(wo){
+    (wo.steps||[]).forEach(function(st,i){
+      const w=byId(DB.workCenters,st.wc),sname=(many?wo.num+' \u00b7 ':'')+(st.name||(w?w.name:''));
+      const rec=((wo.setups||{})[i])||{};
+      const ps=rec.params||[];
+      if(rec.override&&String(rec.override.reason||'').trim())overs.push([sname,rec.override]);
+      if(!ps.length)return;
+      ps.forEach(function(p){
+        const lim=paramLimitText(p.lo,p.hi);
+        const m=String(p.measured||'').trim(),rn=String(p.runMeasured||'').trim();
+        if(m===''&&rn===''){rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded','',rec.by||'',rec.at||'',rec.machine||'']);return}
+        if(m!=='')rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,paramResult(m,p.lo,p.hi),rec.by||'',rec.at||'',rec.machine||'']);
+        if(rn!=='')rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,paramResult(rn,p.lo,p.hi),rec.runBy||rec.by||'',rec.runAt||rec.at||'',rec.machine||'']);
+      });
+    });
+  });
+  const ovHtml=overs.length?('<div class="pnote"><b>Overrides.</b> '+overs.map(function(x){return esc(x[0])+': '+esc(x[1].by||'')+' on '+esc(fmtD(x[1].at||''))+' \u2014 '+esc(x[1].reason)}).join(' \u00b7 ')+'</div>'):'';
+  if(!rows.length)return '<div class="psec">Machine set-up and process parameters</div><div class="pnote">No parameter is recorded for this order: none is set on its product, or none was entered at set-up.</div>'+ovHtml;
+  return '<div class="psec">Machine set-up and process parameters</div><table><thead><tr><th>Step</th><th>Parameter</th><th>Unit</th><th class="num">Nominal</th><th>Limits</th><th>When</th><th class="num">Measured</th><th>Result</th><th>Recorded by</th><th>Date</th><th>Machine</th></tr></thead><tbody>'
+    +rows.map(function(r){return '<tr>'+r.map(function(c,k){return '<td'+(k===3||k===6?' class="num"':'')+'>'+esc(String(c==null?'':c))+'</td>'}).join('')+'</tr>'}).join('')
+    +'</tbody></table>'+ovHtml;
+}
+
+function woParamPanels(o){
+  const prod=orderTechnical(o);
+  let out='';
+  (o.steps||[]).forEach(function(st,i){
+    const w=byId(DB.workCenters,st.wc),sname=st.name||(w?w.name:'');
+    const specs=paramSpecsFor(prod,sname);
+    const rec=((o.setups||{})[i])||{};
+    const stored=rec.params||[];
+    if(!specs.length&&!stored.length)return;
+    const rows=specs.length?specs.map(function(sp){
+      const p=stored.filter(function(x){return x.specId===sp.id})[0]||{};
+      return {id:sp.id,name:sp.name,unit:sp.unit,nominal:sp.nominal,lo:sp.lo,hi:sp.hi,when:sp.when,measured:p.measured||'',runMeasured:p.runMeasured||'',result:paramResult(p.measured||'',sp.lo,sp.hi),runResult:paramResult(p.runMeasured||'',sp.lo,sp.hi)};
+    }):stored.map(function(p){
+      return Object.assign({},p,{result:paramResult(p.measured||'',p.lo,p.hi),runResult:paramResult(p.runMeasured||'',p.lo,p.hi)});
+    });
+    out+='<div class="h2" style="margin-top:12px">Step '+(i+1)+' \u00b7 '+esc(sname)+' \u00b7 process parameters'+(rec.machine?' \u00b7 '+esc(rec.machine):'')+'</div>'
+      +'<div class="scroll"><table><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Limits</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
+      +rows.map(function(r){
+        return '<tr><td>'+esc(r.name||'')+'</td><td>'+esc(r.unit||'')+'</td><td class="num">'+esc(r.nominal||'\u2014')+'</td><td>'+esc(paramLimitText(r.lo,r.hi))+'</td><td>'+esc(paramWhenText(r.when))+'</td>'
+          +(r.when==='run'?'<td></td><td></td>':'<td><input data-wp="'+i+'|'+esc(r.id)+'|setup" value="'+esc(r.measured||'')+'" style="max-width:90px"></td><td>'+paramTag(r.result)+'</td>')
+          +(r.when==='setup'?'<td></td><td></td>':'<td><input data-wp="'+i+'|'+esc(r.id)+'|run" value="'+esc(r.runMeasured||'')+'" style="max-width:90px"></td><td>'+paramTag(r.runResult)+'</td>')
+          +'</tr>'}).join('')
+      +'</tbody></table></div>';
+    const bad=paramFails(o,i);
+    if(bad.length){
+      const ov=rec.override&&String(rec.override.reason||'').trim();
+      out+='<div class="mini" style="margin-top:4px"><b>Out of tolerance:</b> '+bad.map(function(b){return esc(b.name+' measured '+b.measured+' against '+b.limit+' ('+b.when+')')}).join('; ')
+        +(ov?(' <span class="tag t-MADE">overridden</span> <span class="note">'+esc(rec.override.by||'')+(rec.override.at?' '+esc(fmtD(rec.override.at)):'')+' \u00b7 '+esc(rec.override.reason)+'</span>')
+          :(' <input id="ovr'+i+'" placeholder="reason for the override" style="min-width:190px"> <button class="btn sec" data-act="wo-param-override" data-i="'+i+'" title="Overriding an out-of-tolerance parameter is a full action on Orders">Override it with a reason</button>'))+'</div>';
+    }
+  });
+  return out;
+}
 function routingBox(p){
   if(!p)return '';
   const rt=p.routing||[], tot=rt.reduce(function(a,r){return a+num(r.hours)},0);
@@ -5540,6 +5681,10 @@ function printOrderReport(so,skip){
     ?tbl(['#','Step','Set up by','Set-up date','First-off approved by','First-off date','Source'],setupRows)
     :empty('No set-up or first-off recorded','the work order has no steps, so no set-up could be recorded against one.')));
 
+  /* 5b. what the machine was set to, read from the set-up record itself: one
+     line per reading, with its nominal, its limits, its verdict and who took it */
+  parts.push(paramsPrinted(so));
+
   /* 6. the warrant and the evidence it read */
   const wparts=[];
   wos.forEach(w=>{
@@ -5683,6 +5828,7 @@ function printOrder(o,skip){
     <table class="plines"><thead><tr>${heads.map((h,i)=>`<th${i>=2?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody>
       <tfoot><tr><td colspan="${heads.length-1}" class="ptotl">${esc(totalLabel)}</td><td class="num ptotv">${num(total)}</td></tr></tfoot></table>
     ${steps}
+    ${paramsPrinted(o)}
     ${o.notes?`<div class="pnotes"><b>Notes</b><div>${esc(o.notes)}</div></div>`:''}
     <div class="pfoot"><span>${esc(s.company)}</span><span>${esc(title)} ${esc(o.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`;
   if(!skip)printAndClear();
@@ -9046,14 +9192,16 @@ function orderDetail(o,isNew){
           const rows=steps.map((st,i)=>{const r=su[i]||{};const wc=byId(DB.workCenters,st.wc);
             const ok=setupVerified(r);
             return `<tr><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(st.name||(wc?wc.name:''))}</td>
+              <td data-cap="Machine"><select data-wsm="${i}"><option value="">—</option>${(DB.machines||[]).map(m=>`<option${String(m)===String(r.machine||'')?' selected':''}>${esc(String(m))}</option>`).join('')}</select></td>
               <td data-cap="Set up by"><input data-ws="${i}|by" value="${esc(r.by||'')}" style="width:110px" placeholder="who set it up"></td>
               <td data-cap="Set up on"><input data-ws="${i}|at" type="date" value="${esc(r.at||'')}"></td>
               <td data-cap="First off approved by"><input data-ws="${i}|firstBy" value="${esc(r.firstBy||'')}" style="width:110px" placeholder="who approved the first off"></td>
               <td data-cap="Approved on"><input data-ws="${i}|firstAt" type="date" value="${esc(r.firstAt||'')}"></td>
               <td data-cap="State">${ok?'<span class="tag t-OK">verified</span>':'<span class="tag t-SHORT">not verified</span>'}</td></tr>`}).join('');
           return `<div class="h2" style="margin-top:12px">Set-up verification and first-off (${steps.filter((x,i)=>setupVerified(su[i])).length} of ${steps.length})</div>
-            <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>State</th></tr></thead><tbody>
-            ${rows||'<tr><td colspan="7" style="text-align:center;padding:10px">No steps yet</td></tr>'}</tbody></table></div>
+            <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Machine</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>State</th></tr></thead><tbody>
+            ${rows||'<tr><td colspan="8" style="text-align:center;padding:10px">No steps yet</td></tr>'}</tbody></table></div>
+            ${woParamPanels(o)}
             <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="wo-setup-save">Save the set-up records</button></div>
             <div class="note">IATF 16949 8.5.1.3: the set-up is verified and the first-off is approved before the step runs. A step cannot be marked done until its set-up and its first-off are both recorded here.</div>`})():''}
         ${issueCardHtml(o)}
@@ -9421,7 +9569,7 @@ function yarnsBox(){
       <div class="note">Steps and hours per unit, in the order the work runs (per one kg). This is what the work order steps are generated from.</div>
       <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
       <div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours per unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${rt.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}">${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===rt.length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
-      <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`})()}
+      <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>${paramBox(inf)}`})()}
     <div class="form" style="margin-top:14px"><div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div></div>
     <div class="btns"><button class="btn sec" data-act="yarn-save">${prodTech?'Save the product record':'Save the yarn record'}</button>${(isNew||prodTech)?'':'<button class="btn del" data-act="yarn-del">Delete the yarn record</button>'}</div>`
     :'<div class="note">Press + New Product to add the first one.</div>';
@@ -14286,7 +14434,7 @@ function vocBox(){
       ${fld('Status','status',cur.status,{opts:['Open','Under review','Closed']})}
       ${fld('Rating','rating',cur.rating,{opts:['1','2','3','4','5'],blank:1})}
       ${fld('What the customer said','desc',cur.desc,{area:1,full:1})}
-      ${fld('Handled by','by',cur.by,{opts:DB.roles,blank:1})}
+      ${fld('Role of the person who raised it','by',cur.by,{opts:DB.roles,blank:1})}
       ${fld('Owner','owner',cur.owner,empPick())}
       ${fld('Action due','due',cur.due,{type:'date'})}</div>
       ${ncrBlocks(cur)}
@@ -17652,7 +17800,7 @@ function onClick(e){
     o.steps=arr;o.stepsEdited=true;relayoutSteps(o);persistOrder(o);
     toast(a==='wo-step-del'?'Step removed':'Step order changed')}
   else if(a==='wo-setup-save'){if(!permAllows('Orders','edit'))return;const o=ui.draft.orders;if(!o||!o.id){toast('Save the work order first');return}
-    if(!needUser())return;
+    const U=needUser();if(!U)return;
     const next={};
     for(const el of document.querySelectorAll('[data-ws]')){
       const [i,k]=el.dataset.ws.split('|');const value=String(el.value||'').trim();
@@ -17665,6 +17813,28 @@ function onClick(e){
       if(o.steps?.[i]?.done&&['by','at','firstBy','firstAt'].some(k=>(old[k]||'')!==(r[k]||''))){toast('Step '+(+i+1)+' is done. Its verified set-up record cannot be changed here');return}
       if(r.at&&r.firstAt&&r.firstAt<r.at){toast('Step '+(+i+1)+': first-off approval cannot be before set-up');return}
     }
+    for(const el of document.querySelectorAll('[data-wsm]')){const i=el.dataset.wsm;(next[i]||(next[i]={})).machine=String(el.value||'').trim()}
+    const meas={};
+    for(const el of document.querySelectorAll('[data-wp]')){const [i,sid,ph]=el.dataset.wp.split('|');const v=String(el.value||'').trim();((meas[i]||(meas[i]={}))[sid]||(meas[i][sid]={}))[ph]=v}
+    for(const i of Object.keys(next)){const old=(o.setups||{})[i]||{};Object.keys(old).forEach(function(k){if(!(k in next[i]))next[i][k]=old[k]})}
+    const prodP=orderTechnical(o);
+    (o.steps||[]).forEach(function(st,i){
+      const w=byId(DB.workCenters,st.wc),sname=st.name||(w?w.name:'');
+      const specs=paramSpecsFor(prodP,sname);
+      const cur=meas[i]||{},prev=(((o.setups||{})[i])||{}).params||[];
+      if(!specs.length&&!prev.length)return;
+      const rows=specs.map(function(sp){
+        const c=cur[sp.id]||{},p=prev.filter(function(x){return x.specId===sp.id})[0]||{};
+        const measured=c.setup!==undefined?c.setup:(p.measured||'');
+        const runMeasured=c.run!==undefined?c.run:(p.runMeasured||'');
+        return {specId:sp.id,name:sp.name,unit:sp.unit,nominal:sp.nominal,lo:sp.lo,hi:sp.hi,when:sp.when,measured:measured,runMeasured:runMeasured,result:paramResult(measured,sp.lo,sp.hi),runResult:paramResult(runMeasured,sp.lo,sp.hi)};
+      });
+      prev.forEach(function(p){if(!rows.some(function(x){return x.specId===p.specId}))rows.push(p)});
+      const r=(next[i]||(next[i]={}));
+      const runChanged=rows.some(function(x){const p=prev.filter(function(y){return y.specId===x.specId})[0]||{};return String(x.runMeasured||'')!==String(p.runMeasured||'')});
+      if(runChanged&&rows.some(function(x){return String(x.runMeasured||'')!==''})){r.runBy=U;r.runAt=today()}
+      r.params=rows;
+    });
     o.setups=next;
     const ready=(o.steps||[]).filter((x,i)=>setupVerified(next[i])).length;
     docLogAdd({id:o.id,code:o.num},'Recorded set-up and first-off',ready+' of '+(o.steps||[]).length+' steps verified');
@@ -17675,6 +17845,10 @@ function onClick(e){
     if(a==='wo-stepdone'){if(!permAllows('Orders','edit'))return;
       const i=(o.steps||[]).findIndex(s=>!s.done);
       const r=(o.setups||{})[i]||{};
+      const badP=i>=0?paramFails(o,i):[];
+      const ovP=r.override&&String(r.override.reason||'').trim();
+      if(badP.length&&!ovP){
+        popup('Not yet','Step '+(i+1)+' has a parameter out of tolerance: '+badP.map(function(b){return b.name+' measured '+b.measured+' against '+b.limit+' ('+b.when+')'}).join('; ')+'. Bring it back inside the tolerance and save the set-up records, or override it with a reason, then mark the step done.');return}
       if(i>=0&&!setupVerified(r)){
         popup('Not yet','8.5.1.3: this step cannot be marked done before its set-up is verified and its first-off approved. Fill Set up by, Set up on, First off approved by and Approved on for step '+(i+1)+', save the set-up records, then mark the step done.');return}}
     if(a==='wo-schedule'&&registeredWork(o)){
@@ -18190,6 +18364,40 @@ function onClick(e){
       'Delete '+it.name,()=>{DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();undoBar(it.name+' deleted',snap)},
       {cancel:'Keep it'})}
   else if(a==='bom-add'){const row=t.closest('.mini'),pick=row&&row.querySelector('#bomadd'),qty=row&&row.querySelector('#bomqty'),it=PR();if(!it)return;const c=pick&&byId(DB.items,pick.value);if(!c){toast('Choose a component first');return}const q=qty&&Number(qty.value);if(!(q>0)){toast('Enter a quantity greater than zero');return}it.bom=it.bom||[];it.bom.push({id:c.id,qty:q,unit:c.unit});keepClear(['bomqty']);save();render();toast('Added '+c.name)}
+  else if(a==='wo-param-override'){if(!permAllows('Orders','full'))return;
+    const i=+d.i;const reason=String(($('#ovr'+i)||{}).value||'').trim();
+    if(!reason){toast('Type the reason for the override');return}
+    const U=needUser();if(!U)return;
+    const o=DB.orders.filter(function(x){return x.id===((ui.draft.orders||{}).id)}).length?DB.orders.filter(function(x){return x.id===((ui.draft.orders||{}).id)})[0]:ui.draft.orders;
+    if(!o||!o.id){toast('Save the work order first');return}
+    o.setups=o.setups||{};const r=o.setups[i]||(o.setups[i]={});
+    const bad=paramFails(o,i);
+    r.override={by:U,at:today(),reason:reason,against:bad};
+    const k=DB.orders.findIndex(function(x){return x.id===o.id});
+    if(k>=0)DB.orders[k]=JSON.parse(JSON.stringify(o));
+    docLogAdd({id:o.id,code:o.num},'Overrode an out-of-tolerance parameter','Step '+(i+1)+': '+reason);
+    if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));
+    save();render();toast('Override recorded with its reason');return}
+  else if(a==='ps-add'){const p=PR();if(!p||!p.id){toast('Save the product first');return}
+    const name=String(($('#psname')||{}).value||'').trim();if(!name){toast('Type the parameter name');return}
+    DB.paramSpecs=DB.paramSpecs||[];
+    DB.paramSpecs.push({id:uid('ps'),product:p.id,step:String(($('#psstep')||{}).value||''),name:name,unit:String(($('#psunit')||{}).value||'').trim(),nominal:String(($('#psnom')||{}).value||'').trim(),lo:String(($('#pslo')||{}).value||'').trim(),hi:String(($('#pshi')||{}).value||'').trim(),when:String(($('#pswhen')||{}).value||'setup'),suggestion:0});
+    save();render();toast('Parameter added');return}
+  else if(a==='ps-del'){DB.paramSpecs=(DB.paramSpecs||[]).filter(function(x){return x.id!==d.id});save();render();return}
+  else if(a==='ps-save'){const p=PR();if(!p)return;const rows=DB.paramSpecs||[];
+    document.querySelectorAll('[data-ps]').forEach(function(el){const q=el.dataset.ps.split('|');const r=rows.filter(function(x){return x.id===q[0]})[0];if(r){r[q[1]]=String(el.value||'').trim();r.suggestion=0}});
+    save();render();toast('Parameter list saved');return}
+  else if(a==='ps-sugg'){const p=PR();if(!p||!p.id){toast('Save the product first');return}
+    const kind=d.kind==='dye'?'dye':'spin',list=PARAM_SUGGEST[kind]||[];
+    const steps=(p.routing||[]).map(function(r){const w=byId(DB.workCenters||[],r.wc);return r.name||(w?w.name:'')}).filter(Boolean);
+    const step=steps.filter(function(n){return kind==='dye'?/dye/i.test(n):/spin|wind|rewind|textur/i.test(n)})[0]||steps[0]||'';
+    DB.paramSpecs=DB.paramSpecs||[];
+    let added=0;
+    list.forEach(function(row){
+      if(DB.paramSpecs.some(function(s){return s.product===p.id&&s.step===step&&String(s.name).toLowerCase()===String(row[0]).toLowerCase()}))return;
+      DB.paramSpecs.push({id:uid('ps'),product:p.id,step:step,name:row[0],unit:row[1],when:row[2],nominal:'',lo:'',hi:'',suggestion:1});added++;
+    });
+    save();render();toast(added?('Added '+added+' suggested parameters for '+(step||'the product')+'. They are suggestions, not his standards: edit or delete any row'):'Those suggestions are already there');return}
   else if(a==='rt-add'){const it=PR();if(!it)return;it.routing=it.routing||[];it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});save();render()}
   else if(a==='rt-newstage'){const n=prompt('Name of the new stage');if(!n||!n.trim())return;
     const w={id:uid('w'),name:n.trim(),hours:8,start:'08:00',color:'#8a94a3'};DB.workCenters.push(w);
