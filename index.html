@@ -1175,7 +1175,7 @@ function ppapAttStoreKey(pid,i){return PPAP_ATT_PREFIX+String(pid||'')+'.'+ppapA
 function ppapAttOf(p,i){const m=ppapAttMap()[String((p&&p.id)||'')]||{};return m[ppapAttSlug(i)]||null}
 function ppapAttCount(p){return Object.keys(ppapAttMap()[String((p&&p.id)||'')]||{}).length}
 function ppapAttUsed(){let n=0;const m=ppapAttMap();Object.keys(m).forEach(function(pid){const o=m[pid]||{};Object.keys(o).forEach(function(k){n+=(o[k]&&o[k].size)||0})});return n}
-function ppapAttSizeText(n){n=Number(n)||0;if(n<=0)return '0 KB';return n>=1048576?((Math.round(n/104857.6)/10)+' MB'):(Math.max(1,Math.round(n/1024))+' KB')}
+function ppapAttSizeText(n){n=Number(n)||0;if(n<=0)return '0 KB';if(n<1024)return Math.round(n)+' B';return n>=1048576?((Math.round(n/104857.6)/10)+' MB'):(Math.max(1,Math.round(n/1024))+' KB')}
 /* The size he is told is the size of his own file, not the size of the text
    the browser keeps it in: base64 makes the stored copy about a third bigger,
    and quoting that back would be a wrong number on the screen. */
@@ -1286,7 +1286,7 @@ function productPpapBox(p){
     else if(src==='csr'){ok=st.csr>0;note=ok?st.csr+' customer requirement'+(st.csr===1?'':'s')+' on this customer':'No customer-specific requirement is recorded on this customer'}
     else {const at=ppapAttOf(p,i);
       if(at){ok=true;note=at.name+' \u00b7 attached '+ppapAttWhen(at.at)}
-      else note='The app keeps no record for this element. Attach the document itself: a photo or a PDF, up to '+ppapAttLimit()+' a file.'}
+      else note='The app keeps no record for this element: attach the document itself.'}
     if(excluded)note='Excluded: product design is out of his scope by his own decision';
     const tag=excluded?'<span class="tag t-MADE">Excluded</span>':(ok?'<span class="tag t-OK">Present</span>':'<span class="tag t-SHORT">Missing</span>');
     let att='';
@@ -1309,7 +1309,7 @@ function productPpapBox(p){
   const counted=PPAP_ELEMENTS.length-1;
   const attN=ppapAttCount(p), attUsed=ppapAttUsed();
   return '<div class="h2">PPAP \u00b7 '+esc(prodLabel(p))+'</div>'
-    +'<div class="note">Every element of the package, read from what the app already holds for this product. A green Present means the record behind it exists for this product; Missing names what is not there. The '+ppapAttSlots()+' elements the app keeps no record for carry the document itself, attached here; every other element is made on the screen named beside it.</div>'
+    +'<div class="note">Every element of the package, read from what the app already holds for this product. A green Present means the record behind it exists for this product; Missing names what is not there. The '+ppapAttSlots()+' elements the app keeps no record for carry the document itself, attached here: a photo or a PDF, up to '+ppapAttLimit()+' a file. Every other element is made on the screen named beside it.</div>'
     +'<div class="scroll" style="margin-top:8px"><table class="regtab"><thead><tr><th style="min-width:260px">Element</th><th>State</th><th style="min-width:320px">Where it comes from, or what is missing</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     +'<div class="note" style="margin-top:8px">Attached files on this package: <b>'+attN+'</b> of '+ppapAttSlots()+' elements. A file is kept in this browser, not in the app file, and it does not travel in a backup. Limit: '+ppapAttLimit()+' a file, '+ppapAttTotalLimit()+' in total for the whole app; '+(attUsed?'this browser is holding '+ppapAttSizeText(attUsed)+' of attachments.':'nothing is attached yet.')+'</div>';
 }
