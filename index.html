@@ -520,7 +520,11 @@ main{padding:10px}
    line, and any box that still needs more room scrolls without drawing a bar, so
    the sideways scroll bar never appears anywhere in the app. */
 main table{width:100%;table-layout:auto}
-main table th,main table td{white-space:normal!important;word-break:break-word;padding:4px 3px;font-size:10.5px}
+/* A header wraps between its words, never inside one: "Customer" is a word, not
+   "Custom er". A word too long for its column spills instead of breaking. */
+main table th,main table td{white-space:normal!important;word-break:normal!important;
+  overflow-wrap:normal!important;hyphens:none;padding:4px 3px;font-size:10.5px}
+main table th{font-size:9.5px;letter-spacing:0}
 main table input,main table select,main table textarea{min-width:0;max-width:100%}
 .scroll{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
 .scroll::-webkit-scrollbar{height:0;width:0;display:none}
