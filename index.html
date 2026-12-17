@@ -1200,7 +1200,11 @@ function ppapAttach(pid,i){
   const p=ppapAttProduct(pid);if(!p)return;
   const el=PPAP_ELEMENTS[i];if(!el||el[1]!=='none')return;
   const f=document.createElement('input');f.type='file';f.accept='image/*,application/pdf';
-  f.onchange=function(){
+  /* The picker input sits in the page while it is open and is taken away after:
+     a hidden input that is not in the page is refused by some phone browsers. */
+  f.style.display='none';document.body.appendChild(f);
+  const drop=function(){try{f.remove()}catch(e){}};
+  f.onchange=function(){drop();
     const file=f.files&&f.files[0];if(!file)return;
     const before=(ppapAttOf(p,i)||{}).size||0;
     const room=PPAP_ATT_TOTAL-(ppapAttUsed()-before);
