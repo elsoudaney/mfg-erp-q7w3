@@ -1072,7 +1072,7 @@ function yarnInfo(name,create){
 /* The colour whose recipe is open: the one picked on the Products screen, or
    the product's own colour when the recipe is shown inside Stock. */
 function activeColour(){
-  if(ui.tab==='Stock'&&ui.draft&&ui.draft.stock)return ui.draft.stock.shade||'';
+  if((ui.tab==='Warehouse'||ui.tab==='Stock')&&ui.draft&&ui.draft.stock)return ui.draft.stock.shade||'';
   return ((DB.colours||[])[ui.csel||0]||'');
 }
 function recipeFor(it){return it?colourRecipe(it.shade,false):null}
@@ -15937,7 +15937,7 @@ document.addEventListener('change',function(e){
   cpCheckDup(Number(parts[1]));
 });
 function DP(){
-  if(['Stock','Products'].includes(ui.tab))return ui.draft.stock;
+  if(['Stock','Warehouse','Products'].includes(ui.tab))return ui.draft.stock;
   if(ui.tab==='Customers'){const st=ui.sstab||'Customers';
     return st==='Sales Orders'?ui.draft.orders:(st==='VOC'?ui.draft.voc:ui.draft[ui.tab.toLowerCase()])}
   if(ui.tab==='QMS')return (ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs;
@@ -17890,7 +17890,7 @@ document.addEventListener('input',e=>{
   if(d.copq!==undefined){const r=ui.draft.review;if(r){r.copq=r.copq||{};r.copq[d.copq]=t.value}markDirty();return}
   if(d.ncf!==undefined){const r=ncrDraft();if(r){const f=String(d.ncf).split('.');if(f[1]){r[f[0]]=r[f[0]]||{};r[f[0]][f[1]]=t.value}else r[f[0]]=t.value}markDirty();return}
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
-  if(d.f){const o=d.f.startsWith('s:')?null:(ui.tab==='Stock'?D():DP());
+  if(d.f){const o=d.f.startsWith('s:')?null:((ui.tab==='Warehouse'||ui.tab==='Stock')?D():DP());
     if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
     o[d.f]=t.value}
   else if(d.rmonth!==undefined){ui.rmonth=t.value;render();return}
