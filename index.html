@@ -5850,7 +5850,7 @@ function printOrderReport(so,skip){
     });
   });
   parts.push(sec('2b. Dyes and chemicals: the lot each came from, what it measured, who accepted it',dyeRows.length?('<div class="dye2b">'+
-    +tbl(['Dye or chemical and the lot it came from','Supplier and invoice','Issued','What it measured against its limits','Verdict','Checked by and date','Reference the limits come from'],dyeRows)+'</div>')
+    tbl(['Dye or chemical and the lot it came from','Supplier and invoice','Issued','What it measured against its limits','Verdict','Checked by and date','Reference the limits come from'],dyeRows)+'</div>')
     :empty('No dye or chemical issued','no dye or chemical from the colour recipe has been issued to the work orders of this order.')));
 
   /* 3. work order to route, planned hours against actual */
