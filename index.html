@@ -5581,8 +5581,8 @@ function printOrderReport(so,skip){
     const v=ncr.verify||{};
     const lot=(ncr.woRef?(byId(DB.orders,ncr.woRef)||{}).num:'')||ncr.lot||'not linked';
     parts.push(sec('9. Customer complaint and its closure',tbl(
-      ['Complaint','Raised','Against order','Delivery','Batch or work order','Status','Closed on','Closed by','Effectiveness','Evidence','Checked by','Scope'],
-      [[ncr.num,fmtD(ncr.date),(byId(DB.orders,ncr.soRef)||{}).num||ncr.ref||'not linked',(byId(DB.deliveries,ncr.deliveryRef)||{}).num||'not linked',lot,ncr.status||'',ncr.closed?fmtD(ncr.closed):'—',ncr.closedBy?actorCell(ncr.closedBy,'Non-conformities'):'not recorded',v.result||'not recorded',v.evidence?'stored on the complaint':'none stored',v.by?actorCell(v.by,'Non-conformities'):'not recorded',ncr.vocScope||'']])));
+      ['Complaint','Raised','Raised by (person · level, role)','Against order','Delivery','Batch or work order','Status','Closed on','Closed by','Effectiveness','Evidence','Checked by','Scope'],
+      [[ncr.num,fmtD(ncr.date),(ncr.raisedBy?actorCell(ncr.raisedBy,'Non-conformities'):(ncr.by?'no person · role '+(ncr.by||''):'not recorded')),(byId(DB.orders,ncr.soRef)||{}).num||ncr.ref||'not linked',(byId(DB.deliveries,ncr.deliveryRef)||{}).num||'not linked',lot,ncr.status||'',ncr.closed?fmtD(ncr.closed):'—',ncr.closedBy?actorCell(ncr.closedBy,'Non-conformities'):'not recorded',v.result||'not recorded',v.evidence?'stored on the complaint':'none stored',v.by?actorCell(v.by,'Non-conformities'):'not recorded',ncr.vocScope||'']])));
   }else{
     parts.push(sec('9. Customer complaint and its closure',empty('No complaint linked','no customer complaint points at this order, its batches or its deliveries.')));
   }
@@ -11862,7 +11862,7 @@ function viewQMS(){
       ${ncrLinkBox(cur)}
       ${fld('Severity','severity',cur.severity,{opts:NC_SEVERITY})}${fld('Status','status',cur.status,{opts:NC_STATUS})}
       ${fld('Owner','owner',cur.owner,empPick())}${fld('Action due','due',cur.due,{type:'date'})}
-      ${fld('Raised by','by',cur.by,{opts:DB.roles,blank:1})}
+      ${fld('Raised by','raisedBy',cur.raisedBy,empPick())}${fld('Role of the person who raised it','by',cur.by,{opts:DB.roles,blank:1})}
       ${fld('What went wrong','desc',cur.desc,{area:1,full:1})}</div>
       ${ncrRaisedFrom(cur)}
       ${ncrBlocks(cur)}
