@@ -1613,12 +1613,12 @@ function backupRaw(raw){
    put back on every load, so this cannot happen on any device. */
 const CORE_ITEM_TYPES=['Finished product','Raw yarn','Dye','Chemical','Packaging'];
 const POLICY_EN='GLOBE for Spinning and Dyeing makes sewing threads for automotive textiles. We meet the requirements of our customers and of ISO 9001 and IATF 16949, we improve our processes every year, and we do not ship a lot we cannot prove. Every person here is responsible for the quality of their own work, and has the authority to stop work that is not right.';
-const POLICY_AR='تصنع شركة جلوب للغزل والصباغة خيوط الخياطة المخصصة للنسيجيات في قطاع السيارات. نلتزم بمتطلبات عملائنا وبمواصفات أيزو 9001 و IATF 16949، ونحسن عملياتنا كل عام، ولا نشحن أي دفعة لا نستطيع إثبات جودتها. كل فرد في الشركة مسؤول عن جودة عمله، وله صلاحية إيقاف العمل غير المطابق.';
+const POLICY_AR='ينتج هذا المصنع الخيوط والغزل لعملائه. نلتزم بمتطلبات عملائنا وبمواصفات أيزو 9001 و IATF 16949، ونحسن عملياتنا كل عام، ولا نشحن ما لا نستطيع إثباته. كل فرد هنا مسؤول عن جودة عمله، وله صلاحية إيقاف العمل غير المطابق.';
 function ensurePolicyDoc(){
   DB.docs=Array.isArray(DB.docs)?DB.docs:[];
   if(DB.docs.some(function(d){return String(d.code||'').toUpperCase()==='LS-PL-01'}))return;
   DB.docs.push({id:uid('d'),code:'LS-PL-01',title:'Quality policy',titleAr:'سياسة الجودة',dept:'Top management',type:'Policy',category:'Internal',
-    status:'Issued',revs:[{n:'00',date:today(),status:'Issued',preparedBy:'',reviewedBy:'',approvedBy:'ماهر سليمان',approvalDate:today(),effective:today(),
+    status:'Issued',revs:[{n:'00',date:today(),status:'Issued',preparedBy:'',reviewedBy:'',approvedBy:'',approvalDate:today(),effective:today(),
       title:'Quality policy',titleAr:'سياسة الجودة',body:{policyEn:POLICY_EN,policyAr:POLICY_AR},
       notes:'Issued on his answer "assume all". The wording and the signer are an assumption until he changes them: the text is editable here, in the document, and the assumption is listed under Top Management, Assumptions.'}],
     assumed:true});
@@ -7492,7 +7492,7 @@ const ASSUMED=[
   def:'Protection rests on two things: each person signs in with their own account and nobody shares one, and a copy of the data is kept on a machine that is not the one the app runs on, taken at least once a week and tested by opening it.',
   governs:'Maintenance, Plant plan'},
  {k:'policy',label:'5.2 The quality policy, LS-PL-01 Revision 0',
-  def:'The policy is issued as a controlled document in the register, English first with the Arabic directly below it, signed by Maher Soliman, ماهر سليمان. Its wording is an assumption until he changes it: the document is in the register and every word of it can be edited there.',
+  def:'The policy is issued as a controlled document in the register, English first with the Arabic directly below it, signed for the company. Its wording is an assumption until he changes it: the document is in the register and every word of it can be edited there.',
   governs:'Documents, LS-PL-01'},
  {k:'manual',label:'7.5.1.1 The quality manual list',
   def:'The quality manual is the register itself: the list below is drawn from the register, one line per controlled document with the clause area it serves and what it covers, and it is rebuilt as the register changes. Nothing is typed twice: the code, the title and the type come from the document, and the covering note is written once, here.',
