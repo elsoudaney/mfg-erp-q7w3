@@ -906,6 +906,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
  #docpv .order-report-table td[data-report-label]:before{content:attr(data-report-label);display:block;color:#214767;font-size:9px;font-weight:700;margin-bottom:2px}
  #docpv .order-report-table td[data-report-label]:empty{display:none}
 }
+.tabpv .a4sheet table.order-report-table td{word-break:normal!important;overflow-wrap:break-word!important;hyphens:none}
 </style>
 </head>
 <body>
@@ -5437,8 +5438,8 @@ function printOrderReport(so,skip){
 
   /* 1. customer order to product */
   parts.push(sec('1. Customer order to product',tbl(
-    ['Customer PO','Order','Order date','Line due','Customer code','Local code','Yarn','Colour','Qty','Unit','Accepted by','Accepted on','Source'],
-    [[po?po.num:so.poNum||'—',so.num,fmtD(so.date),fmtD(line.due||so.due),(pr&&pr.code)||line.poCode||'—',(pr&&pr.local)||'—',line.yarn||so.yarn||'—',line.shade||so.shade||'—',num(line.qty),line.poUnit||'cones',acceptanceValid(so)?so.acceptedBy:'not recorded',acceptanceValid(so)?fmtD(so.acceptedOn):'—','order '+so.num+' line 1' + (po?', customer PO '+po.num:'')]])));
+    ['Customer PO','Order','Order date','Line due','Customer code','Local code','Yarn / colour','Qty','Accepted (by · on)','Source'],
+    [[po?po.num:so.poNum||'—',so.num,fmtD(so.date),fmtD(line.due||so.due),(pr&&pr.code)||line.poCode||'—',(pr&&pr.local)||'—',(line.yarn||so.yarn||'—')+' / '+(line.shade||so.shade||'—'),num(line.qty)+' '+(line.poUnit||'cones'),acceptanceValid(so)?(so.acceptedBy+' · '+fmtD(so.acceptedOn)):'not recorded','order '+so.num+' line 1'+(po?', customer PO '+po.num:'')]])));
 
   /* 2. product to BOM to the lots actually issued */
   const bomRows=[];
@@ -5465,11 +5466,11 @@ function printOrderReport(so,skip){
       const planned=rt?num(rt.hours)*num(w.plannedKg):null;
       const t=T[i]||{};
       const actual=num(st.hours);
-      routeRows.push([i+1,st.name||wc.name||'',wc.name||'',rt?num(rt.hours):'no route row',planned==null?'':Math.round(planned*100)/100,t.start?fmtD(t.start)+' '+fmtT(t.start):'not started',t.end?fmtD(t.end)+' '+fmtT(t.end):'not finished',actual,planned==null?'':Math.round((actual-planned)*100)/100,st.doneBy||'not recorded',st.doneOn?fmtD(st.doneOn):'—','work order '+w.num+' step '+(i+1)]);
+      routeRows.push([i+1,st.name||wc.name||'',wc.name||'',rt?num(rt.hours):'no route row',planned==null?'':Math.round(planned*100)/100,(t.start?fmtD(t.start)+' '+fmtT(t.start):'not started')+' → '+(t.end?fmtD(t.end)+' '+fmtT(t.end):'not finished'),actual,planned==null?'':Math.round((actual-planned)*100)/100,(st.doneBy||'not recorded')+' · '+(st.doneOn?fmtD(st.doneOn):'—'),'work order '+w.num+' step '+(i+1)]);
     });
   });
   parts.push(sec('3. Work order route: planned hours against actual',routeRows.length
-    ?tbl(['#','Step','Work centre','Route h/kg','Planned h','Actual start','Actual end','Actual h','Variance h','Done by','Done on','Source'],routeRows)
+    ?tbl(['#','Step','Work centre','Route h/kg','Planned h','Actual start → end','Actual h','Variance h','Done (by · on)','Source'],routeRows)
     :empty('No work order or no steps','no work order with steps is linked to this order.')));
 
   /* 4. every inspection against the specification it was measured to */
@@ -5480,12 +5481,12 @@ function printOrderReport(so,skip){
       (run.rows||[]).forEach(r=>{
         const specRow=((pr&&pr.specRows)||[]).find(x=>x.sid&&x.sid===r.sid)||null;
         const limits=r.limits||(specRow?specLimitsText(specRow):'')||(String(r.required||'').trim()?String(r.required).trim()+' (written, not numeric)':'');
-        insRows.push(['Test '+(j+1),fmtD(run.date),run.by||'not recorded',r.property||'',specRow?('product spec '+(specRow.sid||'row')):'spec row not stored',limits||'no numeric limits stored',r.unit||'',(r.measNum!=null?r.measNum:(r.measured||'')),String(r.result||'not computed').toUpperCase(),j>0?('retest after Test '+j):'first run','work order '+w.num+' inspection '+(j+1)]);
+        insRows.push(['Test '+(j+1),fmtD(run.date)+' · '+(run.by||'not recorded'),r.property||'',(specRow?('product spec '+(specRow.sid||'row')):'spec row not stored')+' · '+(limits||'no numeric limits stored'),r.unit||'',(r.measNum!=null?r.measNum:(r.measured||'')),String(r.result||'not computed').toUpperCase(),j>0?('retest after Test '+j):'first run','work order '+w.num+' inspection '+(j+1)]);
       });
     });
   });
   parts.push(sec('4. Inspection against the specification',insRows.length
-    ?tbl(['Run','Date','Inspector','Property','Specification','Limits','Unit','Measured','Result','Follows','Source'],insRows)
+    ?tbl(['Run','Date · inspector','Property','Specification and limits','Unit','Measured','Result','Follows','Source'],insRows)
     :empty('No inspection recorded','no inspection is stored against the work order.')));
 
   /* 5. set-up and first-off */
