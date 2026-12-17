@@ -13224,6 +13224,35 @@ function warrantMode(w){
 }
 function warrantRoute(p){return JSON.stringify((p.routing||[]).map(r=>[r.wc,r.name||'',r.hours]))}
 function warrantStored(pid,mode){return (DB.productWarrants||[]).filter(w=>w.product===pid&&w.mode===mode).slice(-1)[0]||null}
+/* What the warrant actually read, as numbers and links. Everything here is
+   taken from the work order, its issues and the product route at the moment the
+   decision is recorded, so the warrant can print what it read rather than a
+   sentence about it. */
+function warrantLots(w){
+  return issuesOf(w.id).filter(x=>!x.reversal&&!isReversed(x.id)).map(function(x){
+    const r=lotById(x.receipt)||{},it=byId(DB.items,x.item)||{};
+    return {issue:x.id,issueNum:x.num,item:x.item,itemName:it.name||'',receipt:r.id||'',receiptNum:r.num||'',invoice:r.invoiceNo||'',kg:num(x.qty),unit:x.unit||'',date:x.date||''};
+  });
+}
+function warrantMaterialRows(p,w){
+  const need={},got={},lots=warrantLots(w);
+  (p.bom||[]).forEach(function(b){need[b.id]=(need[b.id]||0)+num(b.qty)*num(w.plannedKg)});
+  lots.forEach(function(l){got[l.item]=(got[l.item]||0)+num(l.kg)});
+  const ids=Object.keys(need).concat(Object.keys(got).filter(function(k){return !(k in need)}));
+  return [...new Set(ids)].map(function(id){
+    const it=byId(DB.items,id)||{};
+    return {item:id,name:it.name||'',required:need[id]==null?null:Math.round(need[id]*1000)/1000,issued:Math.round((got[id]||0)*1000)/1000,
+      variance:Math.round(((got[id]||0)-(need[id]||0))*1000)/1000,
+      lots:lots.filter(function(l){return l.item===id}).map(function(l){return l.issueNum})};
+  });
+}
+function warrantPerfRows(w){
+  const i=(w&&w.inspection)||{};
+  return {work:w.id,date:i.date||'',by:i.by||'',rows:(i.rows||[]).map(function(r){
+    return {property:r.property||'',sid:r.sid||'',limits:r.limits||specLimitsText(r),measured:r.measured||'',measNum:(r.measNum!=null?r.measNum:null),unit:r.unit||'',result:r.result||''};
+  })};
+}
+function warrantRouteRows(p){return (p.routing||[]).map(function(r){return {wc:r.wc,name:r.name||'',hours:num(r.hours)}})}
 function warrantEvidence(p,w){
   if(!p||!w)return [];
   const lots=issuesOf(w.id).filter(x=>!x.reversal&&!isReversed(x.id));
@@ -13258,11 +13287,47 @@ function qualityWarrants(){
     <div class="form"><div class="fld full"><label for="ppw-material">Material result and evidence reference</label><textarea id="ppw-material">${esc(past?.material||'')}</textarea></div>
     <div class="fld full"><label for="ppw-dim">Dimensional result and evidence reference</label><textarea id="ppw-dim">${esc(past?.dim||'')}</textarea></div>
     <div class="fld full"><label for="ppw-fmea">Process FMEA reference</label><input id="ppw-fmea" value="${esc(past?.fmea||'')}"></div>
+    <div class="fld full"><label for="ppw-fmea-ref">Process FMEA record</label>${(()=>{const list=(DB.pfmeas||[]).map(x=>[x.id,(x.num||x.id)+(x.product?' · '+((byId(DB.productReg,x.product)||{}).code||''):'')]);
+      return `<select id="ppw-fmea-ref"><option value="">— none recorded —</option>${list.map(x=>`<option value="${esc(x[0])}"${past?.fmeaRef===x[0]?' selected':''}>${esc(x[1])}</option>`).join('')}</select><div class="fldnote">${list.length?'Pick the PFMEA this warrant rests on.':'No PFMEA exists in the app yet, so this stays empty and the report says so.'}</div>`})()}</div>
+    <div class="fld full"><label>Dimensional measurement</label>
+      <div class="mini" style="display:flex;gap:4px;flex-wrap:wrap">
+        <input id="ppw-dim-prop" placeholder="property" value="${esc((past&&past.dimRows&&past.dimRows[0]&&past.dimRows[0].property)||'Cone outside diameter')}" style="flex:2;min-width:140px">
+        <input id="ppw-dim-nom" type="number" step="any" placeholder="nominal" value="${past&&past.dimRows&&past.dimRows[0]?past.dimRows[0].nominal:''}" style="width:90px">
+        <input id="ppw-dim-tol" type="number" step="any" placeholder="± tol" value="${past&&past.dimRows&&past.dimRows[0]?past.dimRows[0].tol:''}" style="width:80px">
+        <input id="ppw-dim-meas" type="number" step="any" placeholder="measured" value="${past&&past.dimRows&&past.dimRows[0]?past.dimRows[0].measured:''}" style="width:90px">
+        <input id="ppw-dim-unit" placeholder="unit" value="${esc((past&&past.dimRows&&past.dimRows[0]&&past.dimRows[0].unit)||'mm')}" style="width:60px">
+        <span id="ppw-dim-res" class="note">${past&&past.dimRows&&past.dimRows[0]?esc(dimResultText(past.dimRows[0])):'no measurement recorded'}</span>
+      </div>
+      <div class="fldnote">Nominal, tolerance and the measured value are numbers. The result is computed from them, never typed.</div></div>
+    <div class="h2">Evidence the warrant will store</div>
+    <div class="scroll"><table><thead><tr><th>Material</th><th class="num">Required kg</th><th class="num">Issued kg</th><th class="num">Variance</th><th>Lots</th></tr></thead><tbody>
+      ${warrantMaterialRows(p,w).map(r=>`<tr><td>${esc(r.name)}</td><td class="num">${r.required==null?'':r.required}</td><td class="num">${r.issued}</td><td class="num">${r.variance}</td><td>${esc(r.lots.join(', ')||'—')}</td></tr>`).join('')||'<tr><td colspan="5">No material issue is recorded against this work order</td></tr>'}
+    </tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Step</th><th>Work centre</th><th class="num">Hours per kg</th></tr></thead><tbody>
+      ${warrantRouteRows(p).map(r=>`<tr><td>${esc((byId(DB.workCenters,r.wc)||{}).name||'')}</td><td>${esc(r.name||'')}</td><td class="num">${r.hours}</td></tr>`).join('')||'<tr><td colspan="3">The product has no route</td></tr>'}
+    </tbody></table></div>
     <div class="fld"><label for="ppw-date">Decision date</label><input type="date" id="ppw-date" value="${esc(past?.date||todayStr())}"></div>
     <div class="fld"><label>Named signer (current user)</label><div>${esc(curUser()||'Set a current user in Admin')}</div></div>
     <div class="fld"><label for="ppw-result">Decision</label><select id="ppw-result"><option value="">Choose a decision</option><option>Approved</option><option>Rejected</option></select></div></div>
     <div class="btns"><button class="btn" data-act="ppw-save">Record warrant decision</button></div>`}
     </div></section>`;
+}
+function dimRowsFromForm(){
+  const g=function(id){return (document.getElementById(id)||{}).value};
+  const prop=String(g('ppw-dim-prop')||'').trim();
+  const numOrNull=function(v){const s=String(v==null?'':v).trim();return (s!==''&&/^[+-]?\d+(?:[.,]\d+)?$/.test(s))?Number(s.replace(',','.')):null};
+  const nominal=numOrNull(g('ppw-dim-nom')),tol=numOrNull(g('ppw-dim-tol')),measured=numOrNull(g('ppw-dim-meas'));
+  const unit=String(g('ppw-dim-unit')||'').trim();
+  if(!prop||nominal==null||measured==null)return [];
+  const row={property:prop,nominal:nominal,tol:tol,measured:measured,unit:unit};
+  row.lo=tol!=null?nominal-tol:null;row.hi=tol!=null?nominal+tol:null;
+  row.result=(tol==null)?'':((measured>=row.lo&&measured<=row.hi)?'pass':'fail');
+  return [row];
+}
+function dimResultText(r){
+  if(!r)return 'no measurement recorded';
+  if(r.tol==null)return 'measured '+r.measured+' '+(r.unit||'')+' · no tolerance, no verdict';
+  return r.measured+' '+(r.unit||'')+' against '+r.nominal+' ± '+r.tol+' · '+String(r.result||'').toUpperCase();
 }
 function saveProductWarrant(){
  const p=byId(productReg(),ui.ppwProduct);
@@ -13283,6 +13348,8 @@ function saveProductWarrant(){
  }
  const mode=warrantMode(w);if(!['Simulation','Production'].includes(mode)){toast('Verify the work order source before recording its warrant');return}
  const a={id:uid('psw'),product:p.id,work:w.id,mode,status,date,signer,material,dim,fmea,route:warrantRoute(p),performance:JSON.stringify(w.inspection||null),lots:warrantEvidence(p,w)};
+ a.lotsRef=warrantLots(w);a.matRows=warrantMaterialRows(p,w);a.perfRows=warrantPerfRows(w);a.routeRows=warrantRouteRows(p);
+ a.dimRows=dimRowsFromForm();a.fmeaRef=String(($('#ppw-fmea-ref')||{}).value||'').trim();
  (DB.productWarrants||(DB.productWarrants=[])).push(a);docLogAdd({id:w.id,code:w.num},mode+' warrant '+status,p.code+' · '+a.id);save();render();toast(mode+' warrant '+status.toLowerCase()+' by '+signer);
 }
 function ppapGate(lines,scope){
