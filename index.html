@@ -8406,7 +8406,7 @@ function orderDetail(o,isNew){
           ${(o.type==='Sales Order'||o.type==='Work Order')?'':`          <div class="docmeta">
             ${meta(o.type==='Purchase Order'?'Order No.':o.type+' No.',o.num)}
             ${meta('Date',fmtD(o.date))}
-            ${meta('Due date',fmtD(o.due))}
+            ${meta('Expected date',fmtD(isPO?(poRead(o,byId(DB.suppliers,o.supplier)).due||o.due):o.due))}
             ${meta('Status',o.status)}
             </div>`}
         </div>
@@ -17309,6 +17309,10 @@ function onClick(e){
     toast('Choose the yarn and the colour of the line');return}
   else if(a==='order-save'){const o=ui.draft.orders;
     const isPOs=o.type==='Purchase Order';
+    /* The expected date is worked out from the supplier's lead time, so the
+       stored date follows it: the list, the printed order and the form then all
+       read one date instead of three. */
+    if(isPOs){const r=poRead(o,byId(DB.suppliers,o.supplier));if(r.due)o.due=r.due}
     if(!(isPOs?o.supplier:o.customer)){toast(isPOs?'Choose the supplier before saving':'Choose the customer before saving');return}
     if(!(o.lines||[]).length){toast('Add at least one line before saving');return}
     if(!o.date||(o.type!=='Sales Order'&&!o.due)){toast(o.type==='Sales Order'?'Fill in the date':'Fill in the date and the due date');return}
