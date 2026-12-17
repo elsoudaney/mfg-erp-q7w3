@@ -829,6 +829,51 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 .infopop.on{display:block}
 .infopop .note{margin:0 0 8px}
 @media print{.infopop,.infoi{display:none!important}}
+
+/* Document lines fit the paper panel, even when the register is beside it. */
+.doc,.sheet-fit{min-width:0;max-width:100%;box-sizing:border-box}
+.doc .scroll>table,.sheet-fit .scroll>table,.tabpv .a4sheet table{table-layout:fixed;width:100%;min-width:0}
+.doc .scroll :is(th,td),.sheet-fit .scroll :is(th,td),.tabpv .a4sheet :is(th,td){white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;min-width:0;vertical-align:top}
+.doc .scroll :is(input,select,textarea),.sheet-fit .scroll :is(input,select,textarea){min-width:0!important;max-width:100%!important;box-sizing:border-box}
+.doc table.doclines :is(input,select,textarea){width:100%!important;max-width:100%;min-width:0;font-size:inherit}
+.doc table.doclines.po #olqty{width:55%!important}
+.doc table.doclines th:last-child{width:56px}
+.doc table.doclines td.acts{white-space:normal;text-align:center}
+.doc table.doclines td.acts button{padding:3px 5px;margin:1px;line-height:1.2;min-width:20px}
+.doc table.doclines .ic{margin-right:1px}
+.doc table.doclines:not(.po) th:nth-child(3){width:15%}
+.doc table.doclines:not(.po) th:nth-child(4){width:14%}
+.doc table.doclines.wo th:last-child{width:auto}
+.doc .scroll .tag,.sheet-fit .scroll .tag{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+#docpv .a4sheet,#tabpv .a4sheet{max-width:100%}
+@media screen and (max-width:550px){
+  main .doc .doclines,main .doc .doclines tbody{display:block;width:100%}
+  main .doc .doclines thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  main .doc .doclines tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:5px;margin:0 0 6px;border:1px solid #c5d4e5;border-radius:5px;background:#fff}
+  main .doc .doclines tr td{display:block;width:auto!important;max-width:none!important;padding:4px!important;text-align:left;border:0!important;background:transparent!important}
+  main .doc .doclines td[data-sheet-label]::before{content:attr(data-sheet-label);display:block;margin-bottom:2px;font-size:9px;font-weight:750;color:#395672}
+  main .doc .doclines td.acts{text-align:left}
+  main .doc .doclines td[data-sheet-label="Description"]{grid-column:1 / -1}
+  main .doc .doclines .addrow td[data-sheet-label="Description"]{grid-column:auto}
+  main .complaint-fit table,main .complaint-fit tbody{display:block;width:100%}
+  main .complaint-fit thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  main .complaint-fit tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:6px;border-bottom:1px solid var(--line)}
+  main .complaint-fit td{display:block;padding:4px!important;border:0!important;text-align:left}
+  main .complaint-fit td[data-sheet-label]:before{content:attr(data-sheet-label);display:block;font-size:9px;font-weight:750;margin-bottom:3px}
+  main .complaint-fit td:last-child{grid-column:1/-1}
+  .doc .note{color:#46607a}
+  main .doc .doclines td.acts:empty{display:none}
+  .tabpv .pvbar .lbl{overflow-wrap:anywhere}
+  #docpv .a4sheet,#tabpv .a4sheet{padding:10px;min-height:0;overflow-wrap:anywhere}
+  .tabpv .a4sheet .ppf,.docpg .pbody2{flex-wrap:wrap;gap:5px}
+  .tabpv .a4sheet .phead2{gap:8px}
+  .tabpv .a4sheet :is(.pleft,.pright){min-width:0}
+  .tabpv .a4sheet .pname{white-space:normal!important;font-size:14px;overflow-wrap:normal}
+  .tabpv .a4sheet .ptitle{font-size:13px;white-space:normal;overflow-wrap:normal}
+  .tabpv .a4sheet .pdetails div{min-width:0}
+  .tabpv .a4sheet th,.tabpv .a4sheet td{padding:3px;font-size:9.5px}
+}
+@media print{#docpv .a4sheet,#tabpv .a4sheet{max-width:none}}
 </style>
 </head>
 <body>
@@ -4808,7 +4853,7 @@ function shipmentsBox(){
       <div class="fld full"><label>Acceptance criteria</label><input id="ship-criteria" value="${esc(open.criteria||'')}" placeholder="what the product was released against"></div>
       <div class="fld full"><label>Follow-up note</label><input id="ship-note" value="${esc(open.shipNote||'')}"></div>
     </div><div class="btns"><button class="btn" data-act="ship-save">Save the follow-up</button><button class="btn sec" data-act="ship-print">Print the delivery note</button><button class="btn sec" data-act="ship-back">Close</button></div></div></section>`:'';
-  return `<section class="panel"><div class="phead">Shipments</div><div class="pbody tight">
+  return `<section class="panel"><div class="phead">Shipments</div><div class="pbody tight sheet-fit">
     <div class="note">Every delivery note in the book, as the record of what actually left the warehouse, with its follow-up: the way it was shipped, who carried it, its tracking number, and when it was expected and when it arrived. The Products table at the top of the Products tab counts its quantities from these same shipments, so there is one set of numbers and no second copy. Open a shipment to follow it up.</div>
     ${table('shipments',cols,list,{})}
     ${form}
@@ -8418,7 +8463,7 @@ function orderDetail(o,isNew){
             ${meta('Status',o.status)}
             </div>`}
         </div>
-        <div class="scroll"><table class="doclines${isPO?' po':''}"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num nw">Qty</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th></th></tr></thead>
+        <div class="scroll"><table class="doclines${isPO?' po':(o.type==='Work Order'?' wo':'')}"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num nw">Qty</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th title="Line actions"></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
@@ -13433,7 +13478,7 @@ function vocBox(){
     {k:'customer',label:'Customer'},{k:'ref',label:'Reference'},
     {k:'mark',label:'Severity'},{k:'status',label:'Status'},{k:'life',label:'Lifecycle',html:r=>r.life,nosearch:1},{k:'rating',label:'Rating',num:1},{k:'desc',label:'What the customer said'}];
   const cur=ui.draft.voc,sel=ui.sel.voc;
-  const left=panel('Voice of the Customer',`<div class="pbody tight">${table('voc',cols,rows)}
+  const left=panel('Voice of the Customer',`<div class="pbody tight sheet-fit complaint-fit">${table('voc',cols,rows)}
     <div class="toolbar"><button class="btn" data-act="voc-new">+ New Complaint</button>
       <span class="note">${rows.length} complaints · ${rows.filter(r=>r.status!=='Closed').length} open · click a row to open it</span></div></div>`);
   let body;
@@ -15411,6 +15456,10 @@ function render(){
   const __due=(function(){try{return dueList()}catch(e){return []}})();const __docDue=(function(){try{return docReviewDueList().length}catch(e){return 0}})();
   $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co">${LOGO?'<img class="brand" src="'+LOGO+'" alt="">':''}<span>${esc(DB.settings.company)}</span></div><div class="title">${esc(DB.settings.headerText===undefined||DB.settings.headerText===null?'Manufacturing ERP':DB.settings.headerText)}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif?notifBox():''}${v}</main></div>`;
   fitTitle();
+  document.querySelectorAll('main .doclines,main .complaint-fit table').forEach(t=>{
+    const heads=[...t.querySelectorAll('thead th')].map(h=>h.textContent.replace(/[▲▼]/g,'').trim());
+    t.querySelectorAll('tbody tr').forEach(tr=>[...tr.cells].forEach((td,i)=>{if(heads[i])td.dataset.sheetLabel=heads[i]}));
+  });
   try{foldPanelNotes()}catch(e){}
   try{foldTitleRefs()}catch(e){}
   try{fitKpiRows()}catch(e){}
