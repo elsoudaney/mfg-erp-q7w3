@@ -5285,6 +5285,30 @@ function orderTechnical(o){return lineTechnical(o,((o&&o.lines)||[])[0])}
 function setupVerified(r){return !!(r&&String(r.by||'').trim()&&String(r.at||'').trim()&&String(r.firstBy||'').trim()&&String(r.firstAt||'').trim())}
 function registeredWork(o){return o&&o.type==='Work Order'&&(o.lines||[]).some(l=>l.product)}
 function acceptanceKey(o){return JSON.stringify([o.customer,o.date,o.due,(o.lines||[]).map(l=>[l.product||'',lineYC(l),Number(l.qty),l.cone||'',l.desc||'',l.poCode||'',l.due||''])])}
+/* Acceptance and release criteria as rows: each one says what it is, whether it
+   was met, and the record that shows it. A row that is not met blocks the step
+   it belongs to, and the app can say which row it was. The sentence box beside
+   them is unchanged. */
+function criteriaRows(list){
+  return (list||[]).map(function(r,i){
+    return {text:String((r&&r.text)||''),met:!!(r&&r.met),evidence:String((r&&r.evidence)||''),i:i};
+  });
+}
+function criteriaOpen(list){return criteriaRows(list).filter(function(r){return r.text&&!r.met})}
+function criteriaBox(o,key,label){
+  if(!o||!o.id)return '<div class="fld full"><div class="note">Save the order first, then add its criteria as rows.</div></div>';
+  const rows=criteriaRows(o[key]);
+  return `<div class="fld full"><label>${esc(label)}</label>
+    <div class="scroll"><table style="min-width:520px"><thead><tr><th>Criterion</th><th>Met</th><th>Evidence record</th><th></th></tr></thead><tbody>
+    ${rows.map(function(r){return `<tr><td><input data-crrow="${esc(key)}|${r.i}|text" value="${esc(r.text)}" style="width:100%"></td>
+      <td><input type="checkbox" data-crrow="${esc(key)}|${r.i}|met"${r.met?' checked':''}></td>
+      <td><input data-crrow="${esc(key)}|${r.i}|evidence" value="${esc(r.evidence)}" placeholder="record number" style="width:100%"></td>
+      <td><button class="clr" data-crrowdel="${esc(key)}|${r.i}" title="Remove this row">✕</button></td></tr>`}).join('')
+      ||'<tr><td colspan="4" style="text-align:center;padding:8px">No criteria yet</td></tr>'}
+    </tbody></table></div>
+    <div class="mini" style="margin-top:4px"><input id="crnew-${esc(key)}" placeholder="Add a criterion" style="flex:2"><button class="btn" data-crrowadd="${esc(key)}">Add</button>
+      <span class="note">${rows.length?(rows.filter(function(r){return r.met}).length+' of '+rows.length+' met'):'No rows: the sentence above stands on its own'}</span></div></div>`;
+}
 function acceptanceValid(o){return !!(o&&o.acceptedBy&&o.acceptedOn&&o.acceptanceCriteria&&o.acceptedCriteria===o.acceptanceCriteria&&o.acceptanceKey===acceptanceKey(o))}
 function salesStatus(o){return o.status==='Accepted'&&!acceptanceValid(o)?'Acceptance not recorded':o.status}
 function scheduleOrder(o){
@@ -8688,7 +8712,8 @@ function orderDetail(o,isNew){
             ${o.type==='Sales Order'?`${fld('Accepted by','acceptedBy',acceptanceValid(o)?o.acceptedBy:'Not recorded',{ro:1})}
               ${fld('Accepted on','acceptedOn',acceptanceValid(o)?fmtD(o.acceptedOn):'',{ro:1})}
               ${fld('Order acceptance criteria','acceptanceCriteria',o.acceptanceCriteria,{area:1,full:1})}
-              ${fld('Released by (delivery)','releaseBy',o.releaseBy,empPick())}${fld('Release criteria (delivery)','releaseCriteria',o.releaseCriteria)}`:''}
+              ${criteriaBox(o,'acceptanceRows','Acceptance criteria as rows')}
+              ${fld('Released by (delivery)','releaseBy',o.releaseBy,empPick())}${fld('Release criteria (delivery)','releaseCriteria',o.releaseCriteria)}${criteriaBox(o,'releaseRows','Release criteria as rows')}`:''}
             ${registeredWork(o)?`<div class="fld full"><label>Planned net batch weight (kg)</label><input id="wo-planned-kg" type="number" min="0" step="any" value="${esc(o.plannedKg||'')}"${['In progress','Done'].includes(o.status)?' readonly':''}><div class="fldnote">Used for the product's hours and materials per kg. The order quantity remains in cones. ${orderTechnical(o)?`Product: ${esc(orderTechnical(o).code||orderTechnical(o).name||'')}.`:''} Press Schedule to apply.</div></div>`:''}
             </div>`}
           </div>
@@ -17912,6 +17937,11 @@ function onClick(e){
       +(kids.length?' The '+kids.length+' work order'+(kids.length===1?'':'s')+' made from it stay on the floor ('+kids.join(', ')+').':''),
       'Delete '+o.num,()=>{DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render();undoBar(o.num+' deleted',snap)},
       {cancel:'Keep '+o.num})}
+  else if(d.crrowdel!==undefined){const o=ui.draft.orders;if(!o)return;const f=String(d.crrowdel).split('|');
+    if(Array.isArray(o[f[0]]))o[f[0]].splice(+f[1],1);markDirty();render();return}
+  else if(d.crrowadd!==undefined){const o=ui.draft.orders;if(!o)return;const key=d.crrowadd;
+    const inp=document.getElementById('crnew-'+key);const t=String((inp||{}).value||'').trim();if(!t){toast('Type the criterion first');return}
+    o[key]=Array.isArray(o[key])?o[key]:[];o[key].push({text:t,met:false,evidence:''});if(inp)inp.value='';markDirty();render();return}
   else if(a==='so-accept'){
     const o=ui.draft.orders,who=needUser();if(!who)return;
     if(!o||o.type!=='Sales Order'||!o.id||o.status==='Delivered')return;
@@ -17919,6 +17949,10 @@ function onClick(e){
     const c=String((document.querySelector('[data-f=acceptanceCriteria]')||{}).value||'').trim();if(!c){toast('Enter the order acceptance criteria before accepting');return}
     const recorded=byId(DB.orders,o.id);
     if(!recorded||acceptanceKey(o)!==acceptanceKey(recorded)){toast('Save the order changes first, then record acceptance');return}
+    const rows=criteriaRows(o.acceptanceRows);
+    const openRows=criteriaOpen(rows);
+    if(openRows.length){toast('Cannot accept: '+openRows.length+' criterion not met ('+openRows.map(function(r){return r.text}).join('; ')+')');return}
+    o.acceptanceRows=rows.filter(function(r){return r.text}).map(function(r){return {text:r.text,met:!!r.met,evidence:r.evidence}});
     o.acceptanceCriteria=c;o.acceptedCriteria=c;o.acceptedBy=who;o.acceptedOn=today();o.acceptanceKey=acceptanceKey(o);o.status='Accepted';
     docLogAdd({id:o.id,code:o.num},'Accepted sales order',c);persistOrder(o);toast(o.num+' accepted by '+who);
   }
@@ -18754,6 +18788,13 @@ document.addEventListener('change',e=>{
   if(d.docstat!==undefined){ui.docStat=e.target.value;render();return}
   if(d.docreqsel!==undefined){if(ui.docDraft)ui.docDraft.__req=e.target.value;return}
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
+  if(d.crrow!==undefined){
+    const o=ui.draft.orders;if(!o)return;
+    const f=String(d.crrow).split('|'),key=f[0],i=+f[1],field=f[2];
+    o[key]=Array.isArray(o[key])?o[key]:[];
+    o[key][i]=o[key][i]||{text:'',met:false,evidence:''};
+    o[key][i][field]=(field==='met')?!!e.target.checked:e.target.value;
+    markDirty();return}
   if(d.ncrlink!==undefined){
     const n=ncrDraft();if(!n)return;
     n[d.ncrlink]=e.target.value;
