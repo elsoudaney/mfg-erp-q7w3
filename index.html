@@ -469,6 +469,7 @@ table.floor th.dayc{min-width:104px}
 .potot>div{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--muted);font-weight:700}
 .potot b{color:var(--text);font-size:13px}
 .potot .grand b{font-size:15px}
+.roval{padding:7px 2px;font-weight:800;font-size:13px;color:var(--ink)}
 .popbox .phead{background:#3a1b1a;color:#ffd7d3;border-bottom:1px solid #7d2620}
 .popbox.add .phead{background:var(--acc-d);color:#fff;border-bottom:1px solid var(--line)}
 .popmsg{font-size:12.5px;line-height:1.5;padding:2px 0 10px}
@@ -2185,7 +2186,10 @@ function fld(label,name,val,o={}){
     const head=opts.length?(o.blank?'<option value=""></option>':''):(keep?'':`<option value="" selected disabled>${esc(emptyPickText(label))}</option>`);
     inp=`<select data-f="${name}">${head}${keep?`<option value="${esc(val)}" selected>${esc(val)}</option>`:''}${opts.map(x=>`<option value="${esc(x.v)}"${String(x.v)===String(val)?' selected':''}>${esc(x.l)}</option>`).join('')}</select>`}
   else if(o.area)inp=`<textarea data-f="${name}">${esc(val)}</textarea>`;
-  else if(o.ro)inp=`<input value="${esc(val===undefined||val===null?'':val)}" readonly tabindex="-1">`;
+  /* A value the app works out is shown as a fact on the sheet, not as a box: the
+     read-only input style is transparent on a light document and its light text
+     disappears into the paper. */
+  else if(o.ro)inp=`<div class="roval">${esc(val===undefined||val===null?'':val)}</div>`;
   else inp=`<input data-f="${name}" type="${o.type||'text'}" ${o.step?'step="'+o.step+'"':''}${o.list?' list="'+esc(o.list)+'"':''} value="${esc(val)}">`;
   const body=o.add?`<div class="withadd">${inp}${o.add}</div>`:inp;
   /* A field can carry one short line under it saying what to pick and why, in
