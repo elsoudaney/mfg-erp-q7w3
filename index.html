@@ -911,14 +911,18 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 </head>
 <body>
 <div id="app"></div>
-<style>#printdoc .paramtbl th{white-space:nowrap;letter-spacing:0}#printdoc .paramtbl td{overflow-wrap:normal;word-break:normal}
+<style>#printdoc .paramtbl th{white-space:nowrap;letter-spacing:0}#printdoc .paramtbl td{overflow-wrap:normal;word-break:normal;hyphens:none}
+#printdoc .paramtbl th,#printdoc .paramtbl td{white-space:nowrap}
+#printdoc .paramtbl td:nth-child(2){white-space:normal}
+#printdoc .paramtbl td:first-child{min-width:30mm;white-space:normal}
 @media screen and (max-width:560px){
  table.paramtbl{display:block;width:100%;min-width:0!important;max-width:100%}
  table.paramtbl thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  table.paramtbl tbody{display:block}
  table.paramtbl tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;padding:8px 9px;border-bottom:1px solid #ccd7e3}
  table.paramtbl td{display:block;min-width:0;max-width:100%;white-space:normal!important;text-align:left!important;border:0;padding:0;overflow-wrap:anywhere}
- table.paramtbl td:before{content:attr(data-cap);display:block;color:#214767;font-size:9px;font-weight:700;margin-bottom:1px;letter-spacing:0}
+ table.paramtbl td:before{content:attr(data-cap);display:block;color:#214767;font-size:9px;font-weight:700;margin-bottom:1px;letter-spacing:0;text-transform:uppercase}
+ table.paramtbl td span{text-transform:none}
  table.paramtbl td:empty{display:none}
  table.paramtbl input{width:100%!important;max-width:100%!important;box-sizing:border-box}
 }</style>
@@ -1587,31 +1591,36 @@ function paramBox(p){
 /* The same rows, printed: one line per reading, with the person, the date and
    the machine it was taken on, and nothing invented where nothing was recorded. */
 function paramsPrinted(o){
-  const rows=[],overs=[];
+  const groups=[],overs=[];
   const orders=(o.steps||[]).length?[o]:(DB.orders||[]).filter(function(x){return x.type==='Work Order'&&x.fromSales===o.id});
   const many=orders.length>1;
   orders.forEach(function(wo){
     (wo.steps||[]).forEach(function(st,i){
       const w=byId(DB.workCenters,st.wc);
-      const sname=(many?wo.num+' \u00b7 ':'')+(prodLabel(orderTechnical(wo))||'no product')+' \u00b7 '+(st.name||(w?w.name:''));
+      const key=(many?wo.num+' \u00b7 ':'')+(prodLabel(orderTechnical(wo))||'no product')+' \u00b7 '+(st.name||(w?w.name:''))+' \u00b7 '+(((wo.setups||{})[i]||{}).machine||'no machine');
       const rec=((wo.setups||{})[i])||{};
       const ps=rec.params||[];
-      if(rec.override&&String(rec.override.reason||'').trim())overs.push([sname,rec.override]);
+      if(rec.override&&String(rec.override.reason||'').trim())overs.push([key,rec.override]);
       if(!ps.length)return;
+      let g=null;
+      for(let k=0;k<groups.length;k++)if(groups[k].key===key)g=groups[k];
+      if(!g){g={key:key,rows:[]};groups.push(g)}
       ps.forEach(function(p){
         const lim=paramLimitText(p.lo,p.hi);
         const m=String(p.measured||'').trim(),rn=String(p.runMeasured||'').trim();
-        if(m===''&&rn===''){rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded','',rec.by||'',rec.at||'',rec.machine||'no machine']);return}
-        if(m!=='')rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,paramResult(m,p.lo,p.hi),rec.by||'',rec.at||'',rec.machine||'no machine']);
-        if(rn!=='')rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,paramResult(rn,p.lo,p.hi),rec.runBy||rec.by||'',rec.runAt||rec.at||'',rec.machine||'no machine']);
+        if(m===''&&rn===''){g.rows.push([p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded','',rec.by||'',rec.at||'']);return}
+        if(m!=='')g.rows.push([p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,paramResult(m,p.lo,p.hi),rec.by||'',rec.at||'']);
+        if(rn!=='')g.rows.push([p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,paramResult(rn,p.lo,p.hi),rec.runBy||rec.by||'',rec.runAt||rec.at||'']);
       });
     });
   });
   const ovHtml=overs.length?('<div class="pnote"><b>Overrides.</b> '+overs.map(function(x){return esc(x[0])+': '+esc(x[1].by||'')+' on '+esc(fmtD(x[1].at||''))+' \u2014 '+esc(x[1].reason)}).join(' \u00b7 ')+'</div>'):'';
-  if(!rows.length)return '<div class="psec">Machine set-up and process parameters</div><div class="pnote">No parameter is recorded for this order: none is set on its product, or none was entered at set-up.</div>'+ovHtml;
-  return '<div class="psec">Machine set-up and process parameters</div><table class="paramtbl"><thead><tr><th>Step</th><th>Parameter</th><th>Unit</th><th class="num">Nominal</th><th>Limits</th><th>When</th><th class="num">Measured</th><th>Result</th><th>By</th><th>Date</th><th>Machine</th></tr></thead><tbody>'
-    +rows.map(function(r){return '<tr>'+r.map(function(c,k){return '<td'+(k===3||k===6?' class="num"':'')+'>'+esc(String(c==null?'':c))+'</td>'}).join('')+'</tr>'}).join('')
-    +'</tbody></table>'+ovHtml;
+  if(!groups.length)return '<div class="psec">Machine set-up and process parameters</div><div class="pnote">No parameter is recorded for this order: none is set on its product, or none was entered at set-up.</div>'+ovHtml;
+  return groups.map(function(g){
+    return '<div class="psec">Machine set-up and process parameters \u00b7 '+esc(g.key)+'</div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th class="num">Nominal</th><th>Limits</th><th>When</th><th class="num">Measured</th><th>Result</th><th>By</th><th>Date</th></tr></thead><tbody>'
+      +g.rows.map(function(r){return '<tr>'+r.map(function(c,k){return '<td'+(k===2||k===5?' class="num"':'')+'>'+esc(String(c==null?'':c))+'</td>'}).join('')+'</tr>'}).join('')
+      +'</tbody></table>';
+  }).join('')+ovHtml;
 }
 
 function woParamPanels(o){
@@ -1632,7 +1641,7 @@ function woParamPanels(o){
     out+='<div class="h2" style="margin-top:12px">Step '+(i+1)+' \u00b7 '+esc(sname)+(rec.machine?' \u00b7 '+esc(rec.machine):' \u00b7 no machine yet')+' \u00b7 '+esc(prodLabel(prod)||'no product')+'</div>'
       +'<div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Limits</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
       +rows.map(function(r){
-        return '<tr><td data-cap="Parameter">'+esc(r.name||'')+'</td><td data-cap="Unit">'+esc(r.unit||'')+'</td><td data-cap="Nominal" class="num">'+esc(r.nominal||'\u2014')+'</td><td data-cap="Limits">'+esc(paramLimitText(r.lo,r.hi))+'</td><td data-cap="Recorded">'+esc(paramWhenText(r.when))+'</td>'
+        return '<tr><td data-cap="Parameter">'+esc(r.name||'')+'</td><td data-cap="Unit">'+esc(r.unit||'')+'</td><td data-cap="Nominal" class="num">'+esc(r.nominal||'\u2014')+'</td><td data-cap="Limits"><span style="text-transform:none;letter-spacing:0">'+esc(paramLimitText(r.lo,r.hi))+'</span></td><td data-cap="Recorded">'+esc(paramWhenText(r.when))+'</td>'
           +(r.when==='run'?'<td></td><td></td>':'<td data-cap="At set-up"><input data-wp="'+i+'|'+esc(r.id)+'|setup" value="'+esc(r.measured||'')+'" style="max-width:90px"></td><td data-cap="Result at set-up">'+paramTag(r.result)+'</td>')
           +(r.when==='setup'?'<td></td><td></td>':'<td data-cap="During the run"><input data-wp="'+i+'|'+esc(r.id)+'|run" value="'+esc(r.runMeasured||'')+'" style="max-width:90px"></td><td data-cap="Result during the run">'+paramTag(r.runResult)+'</td>')
           +'</tr>'}).join('')
