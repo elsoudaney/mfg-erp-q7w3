@@ -8880,7 +8880,7 @@ function confBox(){
   const none=rows.filter(function(r){return !r.how}).length;
   const body=rows.map(function(r,i){
     return '<tr>'
-      +'<td><input data-conf="'+i+'|product" list="confprod" value="'+esc(r.product||'')+'" placeholder="product"></td>'
+      +'<td>'+regSel('data-conf',i,'product',r.product,yns.indexOf(r.product)<0&&r.product?yns.concat([r.product]):yns)+'</td>'
       +'<td>'+regSel('data-conf',i,'kind',r.kind,CONF_KIND)+'</td>'
       +'<td><input data-conf="'+i+'|requirement" value="'+esc(r.requirement||'')+'" placeholder="the requirement" style="min-width:230px"></td>'
       +'<td><input data-conf="'+i+'|source" value="'+esc(r.source||'')+'" placeholder="the law, standard or customer document"></td>'
