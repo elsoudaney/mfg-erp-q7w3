@@ -12464,6 +12464,34 @@ function procList(){
   if(DB.processes&&DB.processes.length)return DB.processes;
   return AUDIT_PROCESSES.map((p,i)=>Object.assign({id:'sp'+i},p));
 }
+/* A register file carries processes only. Importing it adds the ones that are
+   not here yet and leaves every other record alone: nothing is replaced, nothing
+   is removed, and a process already on the programme is not touched. */
+function importProcessesFromFile(f){
+  if(!f)return;
+  const fr=new FileReader();
+  fr.onload=function(){
+    let j=null;
+    try{j=JSON.parse(String(fr.result||''))}catch(e){toast('That file is not a process register');return}
+    const list=Array.isArray(j)?j:(j&&Array.isArray(j.processes)?j.processes:null);
+    if(!list||!list.length){toast('That file holds no processes');return}
+    ensureProcesses();
+    const have={};
+    (DB.processes||[]).forEach(function(p){have[rkey(p.code)]=1});
+    let added=0,skipped=0;
+    list.forEach(function(p){
+      const code=String((p&&p.code)||'').trim();
+      if(!code)return;
+      if(have[rkey(code)]){skipped++;return}
+      DB.processes.push({id:uid('sp'),code:code,name:String(p.name||'').trim(),owner:String(p.owner||'').trim(),alias:String(p.alias||'').trim()});
+      have[rkey(code)]=1;added++;
+    });
+    save();render();
+    toast(added?('Added '+added+' process'+(added===1?'':'s')+(skipped?', '+skipped+' already here':'')+'. Nothing else was changed.'):'Every process in that file is already here. Nothing was changed.');
+  };
+  fr.onerror=function(){toast('Could not read that file')};
+  fr.readAsText(f);
+}
 function ensureProcesses(){
   if(!DB.processes||!DB.processes.length)DB.processes=procList().map(p=>Object.assign({},p));
   return DB.processes;
@@ -12569,6 +12597,8 @@ function viewProgramme(){
     ${auditKpis()}
     <div class="toolbar"><span class="lbl">Cycle</span><button class="btn sec" data-act="audit-cycle" data-cyc="-1">◀</button><b>${ys[0]} – ${ys[2]}</b><button class="btn sec" data-act="audit-cycle" data-cyc="1">▶</button>
       <button class="btn sec" data-act="audit-justify-save">Save the justifications</button>
+      <input type="file" id="procfile" accept="application/json,.json" style="display:none">
+      <button class="btn sec" data-act="proc-import" title="Load a register file: the processes in it that are not here yet are added, and nothing else is touched">Load the process register</button>
       <span class="note">Every process here is audited at least once in the three years, and each row carries its own reason for that frequency (IATF 9.2, SI 14).</span></div>
     <div class="scroll"><table><thead><tr><th>Process</th><th>Code</th><th>Owner</th><th>Type</th><th>Last audited</th><th>Next due</th>
       ${ys.map(y=>`<th class="num">${y}</th>`).join('')}<th>Why this frequency</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -16510,6 +16540,7 @@ function onClick(e){
   if(a==='po-print'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);save();printCPO(po);return}
   if(a==='po-back'){ui.poOpen=null;render();return}
   if(a==='po-addline'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.lines.push({code:'',desc:'',qty:'',unit:'M',delivDate:''});save();render()}return}
+  if(a==='proc-import'){const f=document.getElementById('procfile');if(f)f.click();return}
   if(a==='po-att'){const f=document.getElementById('po-file');if(f)f.click();return}
   if(a==='po-att-del'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.atts.splice(Number(d.i||0),1);save();render()}return}
   if(a==='po-save'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);
@@ -17877,6 +17908,7 @@ document.addEventListener('keydown',e=>{
   if(b){e.preventDefault();b.click()}
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='procfile'){const f=e.target.files&&e.target.files[0];e.target.value='';importProcessesFromFile(f);return}
   if(e.target.id==='restorefile'){const f=e.target.files&&e.target.files[0];e.target.value='';restoreFromFile(f);return}
   if(e.target.id==='refpackfile'){const f=e.target.files&&e.target.files[0];e.target.value='';refPackLoad(f);return}
   if(e.target.id==='clausewbfile'){const f=e.target.files&&e.target.files[0];e.target.value='';clauseWbLoad(f);return}
