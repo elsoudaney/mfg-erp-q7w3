@@ -8405,11 +8405,14 @@ function yarnsBox(){
               {k:'colour',label:'Colour',html:r=>r.colour?esc(colourLabel(r.colour)):'\u2014'},
               {k:'code',label:'Customer Code',html:r=>dash(r.code)},
               {k:'local',label:'Our local code',html:r=>dash(r.local)},
-              {k:'qty',label:'Supplied this year',num:1,html:r=>r.registered?esc(qtyFmt(r.qty)):'\u2014'},
-              {k:'dn',label:'Deliveries',num:1,html:r=>r.registered?String(r.dn):'\u2014'},
-              {k:'ready',label:'Ready to run',html:r=>r.ready.map(function(x){
-                 return '<span class="tag '+(x.ok?'t-OK':'t-SHORT')+'" title="'+esc(x.what)+'">'+esc(x.short)+'</span>'}).join(' ')+
-                 (r.missing?' <span class="note" style="font-size:10px">'+r.missing+' missing</span>':'')}];
+              {k:'qty',label:'Supplied this year',num:1,html:r=>r.registered?(esc(qtyFmt(r.qty))+' <span style="opacity:.75">\u00b7 '+r.dn+' note'+(r.dn===1?'':'s')+'</span>'):'\u2014'},
+              /* One figure instead of four chips: pressing it opens this product's
+                 PPAP tab, which is the one place that states which elements are
+                 there. The list says how many are not. */
+              {k:'ready',label:'Ready to run',html:r=>{
+                 const miss=r.ready.filter(function(x){return !x.ok});
+                 const tip=miss.length?('Missing: '+miss.map(function(x){return x.what}).join(', ')+'. Press to open the PPAP package'):'Every part of the package is present. Press to open the PPAP package';
+                 return '<span class="tag '+(miss.length?'t-SHORT':'t-OK')+'" data-pmiss="'+esc(r.id)+'" title="'+esc(tip)+'" style="cursor:pointer">'+(miss.length?miss.length+' missing':'Complete')+'</span>'}}];
   if(!isNew&&cur>=0)ui.sel.yarns=String(cur);
   /* The record below belongs to the product that is open, so its yarn is read
      from that product, not from whatever yarn was open before. */
@@ -8419,7 +8422,7 @@ function yarnsBox(){
   const techLabel=prodTech?prodLabel(picked):(yarnLabel(recName)||recName||'');
   const form=inf?`<div class="h2">${prodTech?'Technical record \u00b7 '+esc(techLabel):'Yarn record \u00b7 '+esc(techLabel)}</div>
     <div class="form">
-      ${prodTech?`<div class="fld full"><label>Count or size</label><input value="${esc((yarnInfo(recName,false)&&yarnInfo(recName,false).grade)||countFromName(recName)||'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="Read from the yarn and its warehouse item; it is not typed here"></div>`:`<div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
+      ${prodTech?'':`<div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
       <div class="fld"><label>Count or size</label>${gradeField(inf.grade,recName)}</div>`}
       ${(inf.specSource&&inf.specSource.provisional)?`<div class="note" style="padding:7px 9px;border:1px solid #c9a227;border-radius:6px">Specifications copied from <b>${esc(inf.specSource.from)}</b> on ${esc(fmtD(inf.specSource.at))}. They are starting values for this customer until someone here checks them and presses Save on this record.<button class="btn sec" style="margin-left:8px" data-act="spec-confirm">I have checked them</button></div>`:''}
       <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
@@ -8507,7 +8510,7 @@ function yarnsBox(){
       return '<section class="panel" style="margin-bottom:8px"><div class="phead">Older PPAP records, still held against a yarn</div><div class="pbody"><div style="line-height:1.6">These were recorded before the package belonged to the product. They are kept exactly as they are: '
         +held.map(function(h){return '<b>'+esc(yarnLabel(h.yarn)||h.yarn)+'</b> ('+h.pics+' picture'+(h.pics===1?'':'s')+', '+h.states+' element'+(h.states===1?'':'s')+' with a status)'}).join('; ')
         +'. Nothing has been deleted and nothing has been moved.</div></div></section>'})()+panel('Products',`<div class="pbody tight">
-    <div class="note">One table for the products: the yarn he makes, the colour, the customer who needs it and the customer's own code on one row, with what actually went out this year beside them. The material type is the raw yarn line of the yarn's bill of materials and the yarn count is the grade on the yarn record, so neither is typed here. Click a row to open the yarn behind it: its customer specification, its bill of materials and its route.</div>
+
     ${table('preg',cols,rows,{empty:'No product registered yet. Press + New Product to register the first one.'})}
     <div class="note">This is the product master every other screen reads: a sales order takes the yarn and the colour from it, production runs it, and quality inspects against the specification held on the product. Its process is Process Design and Improvement, PD-P-01: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
     <div class="toolbar"><button class="btn" data-act="prod-new">+ New Product</button><span class="note">${rows.length} product${rows.length===1?'':'s'} · click a row to edit</span></div>
@@ -8860,7 +8863,10 @@ const CONF_HOW=['control plan','inspection or test record','certificate of analy
 function confRows(){DB.conf=Array.isArray(DB.conf)?DB.conf:[];return DB.conf}
 function confBox(){
   const rows=confRows();
-  const yns=[].concat(((DB.productTypes)||[]).map(function(p){return p.name}),((DB.products)||[]).map(function(p){return p.name})).filter(Boolean);
+  /* The list was built from records that do not exist (the product types are
+     names), so it came out empty every time. It reads the products he has
+     registered now, with the yarn names after them. */
+  const yns=[].concat(productReg().map(function(p){return p.code||p.local||''}),((DB.productTypes)||[]).map(function(n){return typeof n==='string'?n:(n&&n.name)||''})).filter(Boolean);
   const svc=rows.filter(function(r){return r.service==='yes'}).length;
   const out=rows.filter(function(r){return r.outsourced==='yes'}).length;
   const none=rows.filter(function(r){return !r.how}).length;
@@ -15793,9 +15799,10 @@ function viewProduction(){
   return tabs+viewFloor();
 }
 function onClick(e){
-  const t=e.target.closest('[data-ppitem],[data-ytab],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash]');
+  const t=e.target.closest('[data-ppitem],[data-ytab],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash],[data-pmiss]');
   if(!t)return;const d=t.dataset;
   if(d.act==='pdt'){ui.pdt=d.v||'data';render();return}
+  if(d.pmiss){ui.pnew=false;ui.sel.preg=d.pmiss;ui.pdt='ppap';render();return}
   if(d.act==='prod-cancel'){ui.pnew=false;ui.pcolours=null;ui.pnewCust='';ui.pnewYarn='';render();return}
   if(d.tab){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.ynew=false;ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();navPush()});return}
   if(d.ppitem!==undefined){ui.ppapItem=(d.ppitem==='back'?null:+d.ppitem);render();return}
