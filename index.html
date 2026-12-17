@@ -464,6 +464,11 @@ table.floor th.dayc{min-width:104px}
 .popwrap{position:fixed;inset:0;background:rgba(4,8,14,.62);z-index:9000;display:flex;align-items:center;justify-content:center;padding:18px}
 .popbox{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden}
 .popbox .pbody{max-height:72vh;overflow:auto}
+.fldnote{font-size:10.5px;line-height:1.35;color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0;margin-top:3px}
+.potot{display:flex;justify-content:flex-end;gap:22px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg2);margin:8px 0}
+.potot>div{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--muted);font-weight:700}
+.potot b{color:var(--text);font-size:13px}
+.potot .grand b{font-size:15px}
 .popbox .phead{background:#3a1b1a;color:#ffd7d3;border-bottom:1px solid #7d2620}
 .popbox.add .phead{background:var(--acc-d);color:#fff;border-bottom:1px solid var(--line)}
 .popmsg{font-size:12.5px;line-height:1.5;padding:2px 0 10px}
@@ -2182,7 +2187,11 @@ function fld(label,name,val,o={}){
   else if(o.area)inp=`<textarea data-f="${name}">${esc(val)}</textarea>`;
   else inp=`<input data-f="${name}" type="${o.type||'text'}" ${o.step?'step="'+o.step+'"':''}${o.list?' list="'+esc(o.list)+'"':''} value="${esc(val)}">`;
   const body=o.add?`<div class="withadd">${inp}${o.add}</div>`:inp;
-  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${body}</div>`;
+  /* A field can carry one short line under it saying what to pick and why, in
+     the plain words the rest of the app uses, and naming the screen to go to
+     when the record behind it is missing. */
+  const note=o.note?`<div class="fldnote">${esc(o.note)}</div>`:'';
+  return `<div class="fld ${o.full?'full':''}"><label>${esc(label)}${o.req?' *':''}</label>${body}${note}</div>`;
 }
 const panel=(t,b,cls='')=>`<section class="panel ${cls}"><div class="phead">${esc(t)}</div>${b}</section>`;
 /* A field inside a block of a record (containment, disposition, root cause and
@@ -5168,10 +5177,10 @@ function printOrder(o,skip){
       return `<tr><td>${esc(itemNameOnly(it?it.name:'',yc.c||l.shade))}</td><td>${esc(colourLabel(yc.c||l.shade||''))}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('');
     totalLabel='Total cones';(o.lines||[]).forEach(l=>{total+=num(l.qty)});
   }else{
-    heads=['Item','Qty','Unit','Description'];
+    heads=['Item','Qty','Unit','Unit price','Amount','Note'];
     rows=(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);
-      return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td><td>${esc(l.desc||'')}</td></tr>`}).join('');
-    totalLabel='Lines';total=(o.lines||[]).length;
+      return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td><td class="num">${esc(fmtMoney(num(l.price)))}</td><td class="num">${esc(fmtMoney(num(l.qty)*num(l.price)))}</td><td>${esc(l.desc||'')}</td></tr>`}).join('');
+    totalLabel='Order value';total=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);
   }
   const rowsHtml=rows||`<tr><td colspan="${heads.length}" style="text-align:center;padding:14px">No lines yet</td></tr>`;
   const steps=(isWO&&(o.steps||[]).length)?(()=>{const T=stepTimes(o);
@@ -5192,6 +5201,7 @@ function printOrder(o,skip){
     <table class="plines"><thead><tr>${heads.map((h,i)=>`<th${i>=2?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody>
       <tfoot><tr><td colspan="${heads.length-1}" class="ptotl">${esc(totalLabel)}</td><td class="num ptotv">${num(total)}</td></tr></tfoot></table>
     ${steps}
+    ${isPO?(()=>{const t=poTotals(o);return `<div class="pnotes"><b>${esc(t.name)} ${t.pct?t.pct+'%':''}</b><div>${esc(fmtMoney(t.vat))}</div></div><div class="pnotes"><b>Total</b><div>${esc(fmtMoney(t.total))}</div></div>`})():''}
     ${o.notes?`<div class="pnotes"><b>Notes</b><div>${esc(o.notes)}</div></div>`:''}
     <div class="pfoot"><span>${esc(s.company)}</span><span>${esc(title)} ${esc(o.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`;
   if(!skip)printAndClear();
@@ -8226,6 +8236,77 @@ function lineYC(l){
   if(!y&&full)y=full;
   return {y,c};
 }
+/* A purchase order, filled from what the app already holds. Every value that can
+   be read from a record or worked out is read or worked out; the only things
+   left to type are the quantity of a line and a note. */
+function poRead(o,sup){
+  const s=DB.settings||{};
+  const lead=num(sup&&sup.leadDays);
+  const base=String(o.date||todayStr());
+  const d=new Date(base+'T00:00:00');
+  let due=String(o.due||'');
+  if(lead>0&&!isNaN(d.getTime()))due=ymd(addWorkDays(d,lead));
+  const terms=String(o.terms||(sup&&sup.terms)||(DB.payTerms||[])[0]||'');
+  const m=terms.match(/\d+/);
+  const days=m?num(m[0]):num(s.paidDays);
+  const cur=String(o.currency||s.currency||'EGP');
+  return {lead,due,terms,days,cur,buyer:String(o.buyer||s.currentUser||''),vat:num(s.taxPct),vatName:String(s.taxName||'VAT')};
+}
+function poCurrencies(o){
+  const out=[];
+  const add=c=>{const v=String(c||'').trim();if(v&&out.indexOf(v)<0)out.push(v)};
+  add((DB.settings||{}).currency);add(o&&o.currency);
+  (DB.orders||[]).forEach(x=>{if(x.type==='Purchase Order')add(x.currency)});
+  if(!out.length)out.push('EGP');
+  return out;
+}
+function poPlaces(o,sup){
+  const out=[];
+  const add=v=>{const x=String(v||'').trim();if(x&&out.indexOf(x)<0)out.push(x)};
+  const s=DB.settings||{};
+  add([s.company,s.address].filter(Boolean).join(', '));
+  add(sup?[sup.name,sup.address].filter(Boolean).join(', '):'');
+  add(o&&o.deliveryPlace);
+  return out;
+}
+function poTotals(o){
+  const r=poRead(o,byId(DB.suppliers,o.supplier));
+  const sub=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);
+  const vat=sub*r.vat/100;
+  return {sub:sub,vat:vat,total:sub+vat,pct:r.vat,name:r.vatName};
+}
+function poFields(o,sup,p){
+  const r=poRead(o,sup);
+  const miss=[];
+  if(!sup)miss.push('the supplier');
+  else if(!(num(sup.leadDays)>0))miss.push('the supplier\'s lead time');
+  if(!r.buyer)miss.push('the current user');
+  return `<div class="form" style="margin-top:10px">
+    <div class="fld full"><label>Supplier</label><div class="withadd">
+      <select class="docparty docpick" data-f="supplier" title="Supplier">
+        <option value="">— choose supplier —</option>
+        ${DB.suppliers.map(x=>`<option value="${esc(x.id)}"${x.id===o.supplier?' selected':''}>${esc(x.name)}</option>`).join('')}
+      </select>${supAddBtn()}</div>
+      <div class="fldnote">Who this order goes to. Their payment terms, currency and lead time are read from their record; add or change them in Purchasing › Suppliers data.</div></div>
+    ${fld('Order No.','num',o.num,{note:'Raised by the app. The same number is never given twice.'})}
+    ${fld('Date','date',o.date,{type:'date',note:'Today unless the order was placed on another day.'})}
+    <div class="fld"><label>Expected date</label><input value="${esc(r.due?fmtD(r.due):'')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"><div class="fldnote">${r.lead>0?('Worked out from this supplier\'s lead time of '+r.lead+' working day'+(r.lead===1?'':'s')+'. Nothing to type.'):'This supplier has no lead time yet, so the date cannot be worked out. Fill it in Purchasing › Suppliers data and it appears here.'}</div></div>
+    ${fld('Currency','currency',r.cur,{opts:poCurrencies(o),note:'From Admin › Company settings. Pick another only when this order is in a different currency.'})}
+    ${fld('Payment terms','terms',r.terms,{opts:(DB.payTerms||[]).slice(),blank:1,note:(DB.payTerms||[]).length?'From the supplier\'s record. A term carrying a number of days sets the payment days below.':'No payment terms are registered yet. Add them in Admin › Lists and they appear here.'})}
+    <div class="fld"><label>Payment days</label><input value="${r.days?r.days:''}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"><div class="fldnote">Read from the payment terms. Nothing to type.</div></div>
+    <div class="fld"><label>Buyer</label><input value="${esc(r.buyer)}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"><div class="fldnote">${r.buyer?'The current user, from Admin.':'No current user is set. Name yourself on Admin and the buyer appears here.'}</div></div>
+    ${fld('Delivery place','deliveryPlace',o.deliveryPlace||poPlaces(o,sup)[0]||'',{opts:poPlaces(o,sup),blank:1,note:'Where the material is wanted. Your own address is on Admin › Company settings; the supplier\'s on their record.'})}
+    <div class="fld"><label>${esc(r.vatName)} rate</label><input value="${r.vat?r.vat+'%':''}" readonly tabindex="-1" style="background:var(--bg2);cursor:default"><div class="fldnote">${r.vat?('From Admin › Company settings. Applied to the lines below.'):'No '+r.vatName+' rate is set. Fill it on Admin › Company settings and it is applied here.'}</div></div>
+    ${miss.length?`<div class="fld full"><div class="fldnote" style="color:var(--amber);font-weight:700">Still missing before this order is complete: ${esc(miss.join(', '))}.</div></div>`:''}
+  </div>`;
+}
+function poTotalsHtml(o){
+  const t=poTotals(o);
+  return `<div class="potot"><div><span>Order value</span><b>${esc(t.sub?fmtMoney(t.sub):'')}</b></div>
+    <div><span>${esc(t.name)} ${t.pct?t.pct+'%':''}</span><b>${esc(t.vat?fmtMoney(t.vat):'')}</b></div>
+    <div class="grand"><span>Total</span><b>${esc(t.total?fmtMoney(t.total):'')}</b></div></div>`;
+}
+const fmtMoney=v=>{const n=num(v);return (Math.round(n*100)/100).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})};
 function orderDetail(o,isNew){
   const isPO=o.type==='Purchase Order';
   /* A work order's customer is the sales order's customer: the sales order is
@@ -8257,6 +8338,7 @@ function orderDetail(o,isNew){
       ${pickCells}
       <td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td>
       <td>${conePick(l.cone||o.coneLength||'',`data-olcone="${i}"`)}</td>
+      ${o.type==='Purchase Order'?`<td class="num">${esc(l.price?fmtMoney(l.price):'')}</td><td class="num">${esc(l.price?fmtMoney(num(l.qty)*num(l.price)):'')}</td>`:''}
       <td><input data-oldesc="${i}" value="${esc(l.desc||'')}" placeholder="Description"></td>
       <td class="acts"><button class="ic" data-olok="${i}" title="Save this line">✓</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button></td></tr>`;
     }
@@ -8264,6 +8346,7 @@ function orderDetail(o,isNew){
       ${nameCells}
       <td class="num">${esc(qtyFmt(num(l.qty)))}</td>
       <td>${o.type==='Purchase Order'?esc(ucode(l.unit||(byId(DB.items,l.item)||{}).unit||'')):esc(l.cone||o.coneLength||'')}</td>
+      ${o.type==='Purchase Order'?`<td class="num">${esc(l.price?fmtMoney(l.price):'')}</td><td class="num">${esc(l.price?fmtMoney(num(l.qty)*num(l.price)):'')}</td>`:''}
       <td>${esc(l.desc||'')}</td>
       <td class="acts">${o.type==='Work Order'?'':`<button class="ic" data-oledit="${i}" title="Edit line">✎</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button>`}</td></tr>`;
   }).join('');
@@ -8279,8 +8362,10 @@ function orderDetail(o,isNew){
       <td class="acts"><button class="btn" data-act="line-add" title="Add this line">+</button></td>`
     : `<td><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select></td>
       <td class="num"><input id="olqty" type="number" value="1" step="any" style="width:70px"></td>
-      <td>—</td>
-      <td><input id="oldescnew" placeholder="Description"></td>
+      <td id="olunit">${items.length?esc(ucode(items[0].unit||'')):'—'}</td>
+      <td class="num" id="olprice">${items.length?esc(fmtMoney(num(items[0].price)||num(items[0].cost)||0)):'—'}</td>
+      <td class="num" id="olamount">${items.length?esc(fmtMoney(num(items[0].price)||num(items[0].cost)||0)):'—'}</td>
+      <td><input id="oldescnew" placeholder="Note for this line"></td>
       <td class="acts"><button class="btn" data-act="line-add" title="Add this line">+</button></td>`;
   /* A work order carries the lines it was made from and nothing else. */
   const addRow=o.type==='Work Order'?'':`<tr class="addrow" data-addrow="1">${addCells}</tr>`;
@@ -8313,7 +8398,7 @@ function orderDetail(o,isNew){
             </select>`}
             <div class="docsmall">${esc(p&&p.address?p.address:'')}</div>
             <div class="docsmall">${esc(p&&p.contact?p.contact:'')} ${esc(p&&p.phone?p.phone:'')}</div>
-            <div class="form" style="margin-top:10px">
+            ${isPO?poFields(o,poSup,p):`<div class="form" style="margin-top:10px">
               ${fld('Order No.','num',o.num)}${fld('Status','status',o.status,{opts:statuses})}
               ${o.type==='Work Order'
                 ? `${fld('Scheduled production start date','date',o.date,{type:'date'})}
@@ -8324,7 +8409,7 @@ function orderDetail(o,isNew){
               <div class="fld"><label>Sales order</label><input value="${soSrc?esc(soSrc.num)+(o.lineGone?' \u00b7 line removed':(o.fromLine?' \u00b7 line '+o.fromLine:'')):'—'}" readonly tabindex="-1" ${soSrc?`data-openso="${esc(o.fromSales)}" title="Open the sales order"`:'title="This work order is not linked to a sales order"'} style="background:var(--bg2);${soSrc?'cursor:pointer;color:var(--acc-t);font-weight:800':'cursor:default'}"></div>`}
 `}
             ${o.type==='Sales Order'?`${fld('Released by','releaseBy',o.releaseBy,empPick())}${fld('Acceptance criteria','releaseCriteria',o.releaseCriteria)}`:''}
-            </div>
+            </div>`}
           </div>
           ${(o.type==='Sales Order'||o.type==='Work Order')?'':`          <div class="docmeta">
             ${meta(o.type==='Purchase Order'?'Order No.':o.type+' No.',o.num)}
@@ -8333,7 +8418,8 @@ function orderDetail(o,isNew){
             ${meta('Status',o.status)}
             </div>`}
         </div>
-        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num">Qty</th><th>Unit</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th></th></tr></thead>
+        ${isPO?poTotalsHtml(o):''}
+        <div class="scroll"><table class="doclines"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num">Qty</th><th>Unit</th><th class="num">Unit price</th><th class="num">Amount</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
@@ -17736,13 +17822,14 @@ function onClick(e){
     ask('Delete this record?','This removes '+what+' for good.','Delete it',()=>{DB[k]=(DB[k]||[]).filter(x=>x.id!==r.id);ui.sel[k]=null;ui.draft[k]=null;save();render();undoBar('Record deleted',snap)},{cancel:'Keep it'})}
   else if(a==='sup-po'){const s=ui.draft.suppliers;if(!s||!s.id){toast('Save the supplier first');return}
     const o=blankOrder('Purchase Order');o.supplier=s.id;o.status='On order';
-    o.due=ymd(addWorkDays(new Date(today()+'T00:00:00'),num(s.leadDays)||7));
+    const r=poRead({date:todayStr(),supplier:s.id},s);
+    o.due=r.due;o.currency=r.cur;o.terms=r.terms;o.buyer=r.buyer;o.deliveryPlace=poPlaces(o,s)[0]||'';
     o.notes='Raised from the supplier record';
     ui.sel.orders='new';ui.draft.orders=o;ui.tab='Suppliers';ui.stab='Purchase orders';
     render();toast('Fill the order, then Save')}
   else if(a==='po-new'){const o=blankOrder('Purchase Order');o.status='On order';
-    o.due=ymd(addWorkDays(new Date(today()+'T00:00:00'),7));
-    ui.sel.orders='new';ui.draft.orders=o;ui.stab='Purchase orders';render();toast('Fill the order, then Save')}
+    const r=poRead(o,null);o.due=r.due;o.currency=r.cur;o.terms=r.terms;o.buyer=r.buyer;
+    ui.sel.orders='new';ui.draft.orders=o;ui.stab='Purchase orders';render();toast('Pick the supplier, add the lines, then Save')}
   else if(a==='sup-item-add'){const s=ui.draft.suppliers;if(!s||!s.id){toast('Save the supplier first');return}
     const it=byId(DB.items,($('#supitem')||{}).value);
     if(!it){toast('Every material is already linked to this supplier');return}
@@ -17824,6 +17911,32 @@ document.addEventListener('drop',e=>{
   const c=e.target.closest('[data-drop]');if(!c||!ui.dragging)return;e.preventDefault();c.classList.remove('over');
   const[wc,day]=c.dataset.drop.split('|');const[oid,sid]=ui.dragging.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);
   if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));ui.dragging=null;save();toast('Rescheduled');render()}});
+/* On a purchase order the unit and the price are the item's own, so they follow
+   the picker instead of being typed: picking another material rewrites the three
+   cells beside the quantity before the line is added. */
+document.addEventListener('change',function(e){
+  const t=e.target;
+  if(!t||t.id!=='oline')return;
+  const o=ui.draft&&ui.draft.orders;
+  if(!o||o.type!=='Purchase Order')return;
+  const it=byId(DB.items,t.value);
+  const u=$('#olunit'),pr=$('#olprice'),am=$('#olamount'),q=$('#olqty');
+  const price=it?(num(it.price)||num(it.cost)||0):0;
+  const qty=num(q&&q.value)||0;
+  if(u)u.textContent=it?ucode(it.unit||''):'—';
+  if(pr)pr.textContent=it?fmtMoney(price):'—';
+  if(am)am.textContent=it?fmtMoney(qty*price):'—';
+});
+document.addEventListener('input',function(e){
+  const t=e.target;
+  if(!t||t.id!=='olqty')return;
+  const o=ui.draft&&ui.draft.orders;
+  if(!o||o.type!=='Purchase Order')return;
+  const sel=$('#oline'),it=sel?byId(DB.items,sel.value):null;
+  if(!it)return;
+  const am=$('#olamount');
+  if(am)am.textContent=fmtMoney(num(t.value)*(num(it.price)||num(it.cost)||0));
+});
 /* A step's hours change the schedule at once, so the times under it stay true. */
 document.addEventListener('change',e=>{
   if(e.target&&e.target.dataset&&e.target.dataset.rdf){if(e.target.dataset.rdf==='state')ui.rdFilter=e.target.value;else ui.rdWho=e.target.value;render();return}
@@ -18094,7 +18207,16 @@ document.addEventListener('change',e=>{
   if(d.cpr!==undefined){const c=ui.draft.cp;if(c){const f=String(d.cpr).split('|');if(c.rows&&c.rows[+f[0]]){c.rows[+f[0]][f[1]]=e.target.value;markDirty();render()}}return}
   if(d.crlid!==undefined){const r=CR();if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;markDirty();render()}return}
   if(d.crlu!==undefined){const r=CR();if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;markDirty();render()}return}
-  if(d.f==='supplier'&&ui.tab==='Suppliers'&&ui.stab==='Purchase orders'){render();return}
+  if(d.f==='supplier'&&ui.tab==='Suppliers'&&ui.stab==='Purchase orders'){
+    const o=ui.draft.orders;
+    if(o&&o.type==='Purchase Order'){
+      const sup=byId(DB.suppliers,o.supplier);
+      const r=poRead(o,sup);
+      o.terms=r.terms;o.due=r.due;o.currency=r.cur;o.buyer=r.buyer;
+      if(!o.deliveryPlace)o.deliveryPlace=poPlaces(o,sup)[0]||'';
+      markDirty();
+    }
+    render();return}
   if((d.f==='customer'||d.f==='supplier')&&ui.draft.orders){ui.draft.orders[d.f]=e.target.value;render();return}
   if(d.f==='shade'&&ui.tab==='Production'&&(ui.ptab||'Floor')==='Orders'){const r=colourRecipe(e.target.value,false);if(ui.draft.orders)ui.draft.orders.recipe=r?(r.code||''):'';render();return}
   if(d.pack!==undefined){render();return}
