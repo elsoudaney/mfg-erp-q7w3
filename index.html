@@ -6159,7 +6159,9 @@ function tabContentClone(root){
     const hasContent=body&&(body.querySelector('table,.kpi,.doccell,img')||(body.textContent||'').trim());
     if(!hasContent)pn.remove();
   });
-  c.querySelectorAll('svg').forEach(el=>el.remove());
+  /* Icons are screen furniture and do not print. The route chart is a document
+     he hands over, so it is the one drawing that stays on paper. */
+  c.querySelectorAll('svg').forEach(el=>{if(!(el.closest&&el.closest('.flowchart')))el.remove()});
   c.querySelectorAll('[class*="scroll"]').forEach(el=>{el.style.overflow='visible';el.style.maxHeight='none'});
   return c;
 }
@@ -8960,7 +8962,7 @@ function flowRouteBlock(yarnRec){
     return `<div class="note">The drawing appears once the route has steps: add them above and the chart follows them in their order, with their hours.</div>`;
   const f=flowRouteSvg(yarnRec);
   return `<div class="note">Drawn from the ${f.count} steps of the routing, in their order, with the dye recipe and the records the route leaves behind. Change a step and the chart changes with it: nothing on this chart is typed separately.</div>
-    <div style="background:#fff;border:1px solid var(--cream-line);border-radius:6px;padding:8px;margin-top:6px;overflow:auto;text-align:center">${f.svg.replace('<svg ','<svg style="max-width:100%;height:auto" ')}</div>
+    <div class="flowchart" style="background:#fff;border:1px solid var(--cream-line);border-radius:6px;padding:8px;margin-top:6px;overflow:auto;text-align:center">${f.svg.replace('<svg ','<svg style="max-width:100%;height:auto" ')}</div>
     ${flowLegendHtml(f.used)}`;
 }
 /* The colours and their recipes are one section: the list, and under the
