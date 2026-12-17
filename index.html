@@ -916,6 +916,56 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 <script>/* Storage key. Keep this string stable: saved records live under it, and an app
    upgrade must never touch them. load() only seeds when nothing is stored. */
 const KEY='mfgerp.v3';
+/* One key per collection. The whole blob stays where it was and is kept as the
+   fallback: it is read when the split store cannot be read, and it is refreshed
+   once a day so the fallback is never far behind. Nothing is deleted here. */
+const KEYV4='mfgerp.v4.';
+const KEYMETA='mfgerp.v4.meta';
+let storeMeta=null;   /* {v:4,keys:[...],day:...} once the split is proved */
+let storeLast={};     /* collection -> the exact text last written for it */
+function storeSplitOn(){return !!(storeMeta&&storeMeta.v===4&&Array.isArray(storeMeta.keys))}
+function storeReadMeta(){try{const m=JSON.parse(localStorage.getItem(KEYMETA)||'null');return (m&&m.v===4&&Array.isArray(m.keys)&&m.keys.length)?m:null}catch(e){return null}}
+function storeWriteMeta(m){try{localStorage.setItem(KEYMETA,JSON.stringify(m))}catch(e){}}
+/* Any collection missing or unreadable returns null, so the caller opens the
+   whole blob instead of starting empty. */
+function storeLoadSplit(){
+  const m=storeReadMeta();if(!m)return null;
+  const d={};
+  try{
+    for(let i=0;i<m.keys.length;i++){
+      const k=m.keys[i],raw=localStorage.getItem(KEYV4+k);
+      if(raw===null)throw new Error('missing '+k);
+      d[k]=JSON.parse(raw);
+    }
+  }catch(e){return null}
+  if(!d.settings||!Array.isArray(d.items))return null;
+  return {db:d,meta:m};
+}
+/* Split the whole blob, prove every collection reads back identical, and only
+   then write the marker. A failure rolls back every key it wrote and leaves the
+   blob in use and untouched. */
+function storeSplit(raw){
+  let d;try{d=JSON.parse(raw)}catch(e){return null}
+  if(!d||typeof d!=='object'||Array.isArray(d))return null;
+  const names=Object.keys(d),written=[];
+  try{
+    names.forEach(function(k){
+      const json=JSON.stringify(d[k]);
+      localStorage.setItem(KEYV4+k,json);written.push([k,json]);
+    });
+    for(let i=0;i<written.length;i++){
+      if(localStorage.getItem(KEYV4+written[i][0])!==written[i][1])throw new Error('readback '+written[i][0]);
+    }
+    const m={v:4,keys:names,at:new Date().toISOString(),day:(typeof ymd==='function'?ymd(new Date()):new Date().toISOString().slice(0,10)),from:KEY};
+    localStorage.setItem(KEYMETA,JSON.stringify(m));
+    storeLast={};written.forEach(function(w){storeLast[w[0]]=w[1]});
+    return m;
+  }catch(e){
+    try{written.forEach(function(w){localStorage.removeItem(KEYV4+w[0])});localStorage.removeItem(KEYMETA)}catch(x){}
+    storeLast={};
+    return null;
+  }
+}
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* The the company mark, transparent with a 1px white outer edge so it reads on the
@@ -1793,13 +1843,27 @@ function ensureCoreLists(){
 function load(){
   booting=true;
   try{
+  /* The split store is used when it is proved and readable. If the marker says
+     it should be there and it is not readable, the whole blob is opened and the
+     screen says so, rather than starting empty. */
+  const sp=storeLoadSplit();
+  if(sp){
+    storeMeta=sp.meta;DB=sp.db;
+    ensureCoreLists();migrateSpecNumeric();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];
+    migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();
+    save();return;
+  }
+  if(storeReadMeta()&&!loadNotice)loadNotice={kind:'fellback',detail:''};
   let raw=null;
   try{raw=localStorage.getItem(KEY)}catch(e){raw=null}
   if(raw){
     try{
       const d=JSON.parse(raw);
       if(!d||typeof d!=='object'||!Array.isArray(d.items)||!d.settings)throw new Error('saved data is missing its items or settings');
-      DB=d;ensureCoreLists();migrateSpecNumeric();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();save();return;
+      DB=d;ensureCoreLists();migrateSpecNumeric();if(!DB.deliveries)DB.deliveries=[];if(!Array.isArray(DB.docs))DB.docs=[];if(!Array.isArray(DB.docReqs))DB.docReqs=[];migrateDocsISO();migrateDocNameEn();migrateDropDocPictures();migrateEnglishTitles();migrateDropRetentionRule();migrateDocDepartments();migrateMN02();migratePDToProducts();docRenumberToScheme();migrateRecipes();migrateRecipeTypes();migrateColourRecipes();migrateQMS();migrateNCR();migrateCP();migrateCompetence();migratePOs();migrateYarnInfo();migrateProductRoutes();migrateSpecRows();migrateTechToProducts();migrateVOC();migrateSalesDocs();migrateSpecNumeric();
+      const m=storeSplit(raw);      /* prove the split, then use it */
+      if(m)storeMeta=m;
+      save();return;
     }catch(e){
       /* Copy the unreadable text first, then start from the sample so the app
          still opens - and say so on screen. */
@@ -2038,8 +2102,28 @@ function migrateYarnInfo(){
   return true;
 }
 function save(){
-  const json=JSON.stringify(DB);
   try{
+    if(storeSplitOn()){
+      /* Only the collections whose text differs from what was last written are
+         written. The rest of the store is not touched. */
+      const names=Object.keys(DB),kept=[];
+      names.forEach(function(k){
+        let json;
+        try{json=JSON.stringify(DB[k])}catch(e){return}
+        if(json===undefined)return;
+        kept.push(k);
+        if(storeLast[k]===json)return;
+        localStorage.setItem(KEYV4+k,json);
+        storeLast[k]=json;
+      });
+      let changed=false;
+      (storeMeta.keys||[]).slice().forEach(function(k){
+        if(kept.indexOf(k)<0){storeMeta.keys.splice(storeMeta.keys.indexOf(k),1);changed=true;try{localStorage.removeItem(KEYV4+k)}catch(e){}}});
+      kept.forEach(function(k){if(storeMeta.keys.indexOf(k)<0){storeMeta.keys.push(k);changed=true}});
+      if(changed)storeWriteMeta(storeMeta);
+      return true;
+    }
+    const json=JSON.stringify(DB);
     localStorage.setItem(KEY,json);
     return true;
   }catch(e){
@@ -2059,6 +2143,9 @@ function noticeHtml(){
   const n=loadNotice;if(!n)return '';
   if(n.kind==='unreadable'){
     return `<div class="noticebar"><div><b>The saved data could not be read.</b> A copy of it was kept in this browser under <code>${esc(n.key||BACKUP_PREFIX+'…')}</code>, and the app has started again empty. Nothing was thrown away - send us that copy and we can bring it back.</div><button class="btn sec" data-act="notice-hide">Dismiss</button></div>`;
+  }
+  if(n.kind==='fellback'){
+    return `<div class="noticebar"><div><b>The newer store could not be read.</b> The app opened the last whole copy instead, and nothing was deleted. If anything looks out of date, export a backup from Admin before entering more.</div><button class="btn sec" data-act="notice-hide">Dismiss</button></div>`;
   }
   if(n.kind==='unsaved'){
     return `<div class="noticebar"><div><b>Your last change is NOT saved.</b> This browser refused to store it (${esc(n.detail)}). The copy from before that change is still there. Export a backup from Admin, or free some space, then save again.</div><button class="btn sec" data-act="notice-hide">Dismiss</button></div>`;
@@ -8585,7 +8672,7 @@ function orderDetail(o,isNew){
           const cp=cpFor(yc0.y,yc0.c);
           const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'<p class="field-hint" style="margin:4px 0 8px;color:#395f82">No control plan is linked to this work order. Check Quality &gt; Control plans.</p>';
           if(!sp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">No customer specification is attached to this order’s product. Open its product record in Products > PPAP > Design records to add the customer’s requirements.</div>`;
-          return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td>${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td>${esc(r.value||'')}${specHasLimits(r)?' <span class="note">'+esc(specLimitsText(r))+'</span>':' <span class="tag t-SHORT">no numeric limits</span>'}${r.notes?' <span class="note">'+esc(r.notes)+'</span>':''}</td><td>${esc(r.unit||'')}</td><td><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td>${insCell(r,g)}</td></tr>`}).join('')}</tbody></table></div>
+          return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td>${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td style="word-break:normal;overflow-wrap:break-word;min-width:92px">${esc(r.value||'')}${specHasLimits(r)?'<div class="note">'+esc(specLimitsText(r))+'</div>':'<div><span class="tag t-SHORT">no numeric limits</span></div>'}${r.notes?'<div class="note">'+esc(r.notes)+'</div>':''}</td><td>${esc(r.unit||'')}</td><td><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td>${insCell(r,g)}</td></tr>`}).join('')}</tbody></table></div>
           <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const T=stepTimes(o);
@@ -8962,7 +9049,7 @@ function yarnsBox(){
       ${prodTech?'':`<div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
       <div class="fld"><label>Count or size</label>${gradeField(inf.grade,recName)}</div>`}
       ${(inf.specSource&&inf.specSource.provisional)?`<div class="note" style="padding:7px 9px;border:1px solid #c9a227;border-radius:6px">Specifications copied from <b>${esc(inf.specSource.from)}</b> on ${esc(fmtD(inf.specSource.at))}. They are starting values for this customer until someone here checks them and presses Save on this record.<button class="btn sec" style="margin-left:8px" data-act="spec-confirm">I have checked them</button></div>`:''}
-      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"><div class="mini" style="margin-top:3px;gap:4px"><input data-speclo="${i}" type="number" step="any" inputmode="decimal" value="${r.lo==null?'':r.lo}" placeholder="low" style="width:56px" title="Lower limit the inspection is compared against"><input data-spechi="${i}" type="number" step="any" inputmode="decimal" value="${r.hi==null?'':r.hi}" placeholder="high" style="width:56px" title="Upper limit the inspection is compared against">${r.vunparsed?'<span class="tag t-SHORT" title="The written value could not be read as numbers. Set the low and high limits so an inspection can be compared.">not numeric</span>':''}</div></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
+      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table style="min-width:560px"><thead><tr><th>Property</th><th>Required value</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"><div class="mini" style="margin-top:3px;gap:4px;display:flex;align-items:center"><input data-speclo="${i}" type="number" step="any" inputmode="decimal" value="${r.lo==null?'':r.lo}" placeholder="low" style="width:56px" title="Lower limit the inspection is compared against"><input data-spechi="${i}" type="number" step="any" inputmode="decimal" value="${r.hi==null?'':r.hi}" placeholder="high" style="width:56px" title="Upper limit the inspection is compared against">${r.vunparsed?'<span class="tag t-SHORT" title="The written value could not be read as numbers. Set the low and high limits so an inspection can be compared.">not numeric</span>':''}</div></td><td><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px"><input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>`})()}</div>
     </div>
     ${isNew?'':(()=>{
