@@ -2626,9 +2626,9 @@ function procRiskHtml(d){
    sub-tabs now: one on screen at a time, in this order, and the register list with the
    open document under the first one. Nothing is dropped - each tab holds exactly what
    its section held before. */
-const DOC_SUBTABS=[['Documents','Controlled documents','Documents'],['Manual','Manual list','Manual'],['Register','Register and retention','Register'],['CustSpecs','Customer specifications','Cust. specs'],['Readers','Read and acknowledge','Read'],['Requests','Document requests','Requests'],['Matrix','Clause matrix','Matrix']];
+const DOC_SUBTABS=[['Board','Board','Board'],['Documents','Controlled documents','Documents'],['Manual','Manual list','Manual'],['Register','Register and retention','Register'],['CustSpecs','Customer specifications','Cust. specs'],['Readers','Read and acknowledge','Read'],['Requests','Document requests','Requests'],['Matrix','Clause matrix','Matrix']];
 function docSubTabs(){
-  const t=ui.docTab||'Documents';
+  const t=ui.docTab||'Board';
   return `<div class="tabs doctabs">${DOC_SUBTABS.map(x=>`<button data-act="doc-tab" data-dt="${x[0]}" class="${t===x[0]?'on':''}"><span class="dlong">${esc(x[1])}</span><span class="dshort">${esc(x[2])}</span></button>`).join('')}</div>`;
 }
 /* ---------- the clause matrix: every clause of the standard against every process ----------
@@ -3291,12 +3291,13 @@ function recCheckBoxAll(){
     +'</div></section>'+recGenBox();
 }
 function viewDocuments(){
-  const t=ui.docTab||'Documents';
-  if(DOC_SUBTABS.every(x=>x[0]!==t))ui.docTab='Documents';
-  const dtb=ui.docTab||'Documents';
+  const t=ui.docTab||'Board';
+  if(DOC_SUBTABS.every(x=>x[0]!==t))ui.docTab='Board';
+  const dtb=ui.docTab||'Board';
+  if(dtb==='Board')return docSubTabs()+docDash();
   if(dtb==='Matrix')return docSubTabs()+`<div style="margin-top:10px">${viewMatrix()}</div>`;
   const body=dtb==='Manual'?(manualListBox()+instrBox()):(dtb==='Register'?docRegisterBox():(dtb==='Requests'?docRequestsBox():(dtb==='CustSpecs'?custSpecBox():(dtb==='Readers'?readersBox():docManagerBox()))));
-  return docSubTabs()+recCheckBoxAll()+(dtb==='Documents'?docDash():'')+`<div style="margin-top:10px">${body}</div>`;
+  return docSubTabs()+recCheckBoxAll()+`<div style="margin-top:10px">${body}</div>`;
 }
 /* The register as it was loaded, with the defects the list itself carries shown
    instead of hidden: a code on two documents, a document whose retention is not
@@ -4401,8 +4402,9 @@ function shipmentsBox(){
   </div></section>`;
 }
 function viewStock(){
-  const dsub=docSub('Stock')||'Items';
-  const dtabs=`<div class="tabs">${['Items','Traceability','Preservation','Customer property','Documents'].map(x=>`<button data-dsub="Stock|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dsub=docSub('Stock')||'Board';
+  const dtabs=`<div class="tabs">${['Board','Items','Traceability','Preservation','Customer property','Documents'].map(x=>`<button data-dsub="Stock|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  if(dsub==='Board')return dtabs+whDash();
   if(dsub==='Documents')return dtabs+deptDocs('Stock');
   if(dsub==='Customer property')return dtabs+custPropBox();
   if(dsub==='Preservation')return dtabs+preservationBox();
@@ -4421,7 +4423,7 @@ function viewStock(){
     <div class="h2">Material</div>${table('stock',cols,mat,{nobar:true})}
     <div class="h2" style="margin-top:14px">Finished products</div>${table('stock',cols,fin,{nobar:true})}
     <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
-  return dtabs+whDash()+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
+  return dtabs+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
 function blankItem(){return {id:'',name:'',code:'',desc:'',type:DB.itemTypes[0],cat:'',unit:(TYPE_UNITS[DB.itemTypes[0]]||['pc'])[0],cost:0,price:0,open:0,reorder:0,supplier:'',expiry:'',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
 /* A finished product is asked for by sales orders and built by work orders. The
@@ -4653,7 +4655,7 @@ function viewOrders(){
   const newMenu=`<div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Work Order">+ Work Order</button>${ui.pstage?`<button class="btn sec" data-pstage-clear="1">Clear the stage filter</button>`:''}<span class="note">${rows.length} shown${ui.pstage?' · stage: '+esc(ui.pstage):' · click a row to open it'}</span></div>`;
   /* A purchase order opened on the Purchasing tab must not follow him here. */
   const curOrd=(cur&&cur.type==='Work Order')?cur:null;
-  const left=`<section class="panel"><div class="phead">Pipeline</div><div class="pbody">${pipeStrip()}</div></section><section class="panel"><div class="phead">Work Orders</div><div class="pbody tight">${table('orders',cols,rows)}${newMenu}
+  const left=`<section class="panel"><div class="phead">Work Orders</div><div class="pbody tight">${table('orders',cols,rows)}${newMenu}
     <div class="note">The production side of every order. Sales orders are on the Sales tab; a sales order becomes a work order with "Make Work Order" on it.</div></div></section>`;
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${curOrd?orderDetail(curOrd,sel==='new'):panel('Order Details','<div class="empty">Select a work order, or press + Work Order</div>')}</div></div>`;
 }
@@ -5295,11 +5297,12 @@ function manningBox(){
     +'</div></section>';
 }
 function viewPeople(){
-  const dsub=docSub('People')||'People';
-  const dtabs=`<div class="tabs">${['People','Competence','Manning','Resources','Training plan','Knowledge','Motivation','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dsub=docSub('People')||'Board';
+  const dtabs=`<div class="tabs">${['Board','People','Competence','Manning','Resources','Training plan','Knowledge','Motivation','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  if(dsub==='Board')return dtabs+trainDash();
   if(dsub==='Knowledge')return dtabs+knowBox();
   if(dsub==='Documents')return dtabs+deptDocs('People');
-  if(dsub==='Training plan')return dtabs+trainDash()+trainBox();
+  if(dsub==='Training plan')return dtabs+trainBox();
   if(dsub==='Motivation')return dtabs+motBox();
   if(dsub==='Competence')return dtabs+compBox()+awBox();
   if(dsub==='Manning')return dtabs+manBox();
@@ -7401,8 +7404,8 @@ function pmBox(){
     +'<div class="toolbar"><button class="btn" data-act="pm-add">+ Add a planned job</button><button class="btn sec" data-act="pm-save">Save</button><span class="note">'+rows.length+' jobs</span></div>'
     +'</div></section>';
 }
-function maintTabs(){const mt=ui.mtab||'Overview';return `<div class="tabs">${['Overview','Machines','Breakdowns','Spares','Planned jobs','Conditions','Documents'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x}</button>`).join('')}</div>`}
-function viewMaintenance(){const mt=ui.mtab||'Overview';if(mt==='Conditions')return maintTabs()+condBox()+premBox()+premisesBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintDash()+maintOverview();}
+function maintTabs(){const mt=ui.mtab||'Board';return `<div class="tabs">${['Board','Machines','Breakdowns','Spares','Planned jobs','Conditions','Documents'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x}</button>`).join('')}</div>`}
+function viewMaintenance(){const mt=ui.mtab||'Board';if(mt==='Conditions')return maintTabs()+condBox()+premBox()+premisesBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintDash()+maintOverview();}
 /* The machines live here now, not in Admin: one master list, read by the work
    order's machine picker, by the essential-to-output rows and by the breakdown
    and repair history. Work centres stay in Admin. */
@@ -10643,11 +10646,12 @@ function audCovBox(){
     +'</div></section>';
 }
 function viewQMS(){
-  const tab=ui.qtab||'Tests';
+  const tab=ui.qtab||'Board';
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Tests','Non-conformities','Release','Disposition','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Disposition','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  if(tab==='Board')return tabs+qmsBoard();
   if(tab==='Documents')return tabs+deptDocs('QMS');
   if(tab==='Release')return tabs+releaseBox()+layoutBox()+externalBox();
   if(tab==='Disposition')return tabs+dispBox();
@@ -10705,7 +10709,7 @@ function viewQMS(){
       ${ncrButtons(cur,sel,'qms-del')}${changeLogBox(cur)}</div></section>`
       :panel('Non-conformity','<div class="empty">Select a record or press New</div>');
   }
-  return `<section class="panel"><div class="phead">Quality</div><div class="pbody">${qmsKpis()}${tab==='Non-conformities'?ncrDash():''}<div class="note">Every lot that leaves the dyehouse is tested, and a failed test raises a non-conformity with one press, with the link kept on both records. A non-conformity cannot be closed on a status alone: it holds what was done with the product, what was contained, the root cause and how it was found, the corrective action with its owner and date, and the effectiveness check that proves the action worked. Certificates and customer complaints land here too.</div></div></section>${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
+  return `${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 /* ================= Document generator =================
    One shell for every document the company writes: the same A4 page, the same
@@ -13576,7 +13580,6 @@ function salesBoardDash(){
   if(sos.length){
     const m={};sos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
     cards.push(dashMonths('Orders by month','dash-so-month',m,'Press a month to see its orders'));
-    cards.push(dashNumber('Open orders',sos.filter(function(o){return o.status!=='Delivered'}).length,'not delivered yet','dash-so-open',''));
   }
   if(pos.length){
     const m2={};pos.forEach(function(p){const k=monthOf(p.date);if(k)m2[k]=(m2[k]||0)+1});
@@ -13592,7 +13595,6 @@ function salesBoardDash(){
     cards.push(dashNumber('Shipments this year',thisYear.length,'delivery notes dated '+y,'dash-dn-year',''));
     cards.push(dashNumber('Cones supplied this year',qtyFmt(thisYear.reduce(function(a,d){return a+qty(d)},0)),'counted from the lines of those notes','dash-dn-year',''));
     cards.push(dashNumber('Still on the way',dns.filter(function(d){return shipState(d)!=='Delivered'&&shipState(d)!=='Returned'}).length,'not delivered yet','dash-dn-open',''));
-    cards.push(dashNumber('Past the expected date',dns.filter(shipLate).length,'later than the expected date on the note','dash-dn-late',''));
   }
   return dashWrap(cards);
 }
@@ -13602,12 +13604,7 @@ function purchDash(){
   const pos=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'});
   if(!pos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Purchasing</div><div class="dashnote">No purchase order is recorded yet. Record one and its months, the open orders and the late ones appear here.</div></div>']);
   const m={};pos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
-  const open=pos.filter(function(o){return o.status!=='Received'});
-  const late=open.filter(function(o){return o.due&&String(o.due)<today()});
-  return dashWrap([
-    dashMonths('Purchase orders by month','dash-pur-month',m,'Press a month to see its purchase orders'),
-    dashNumber('Open purchase orders',open.length,open.length?(late.length+' past their due date'):'every purchase order received','dash-pur-open','')
-  ]);
+  return dashWrap([dashMonths('Purchase orders by month','dash-pur-month',m,'Press a month to see its purchase orders')]);
 }
 /* Production: the work orders by month, the ones still open, and which machine
    they sit on. */
@@ -13635,6 +13632,12 @@ function whDash(){
     dashNumber('Below the reorder point',short.length,short.length?'items at or under the level set on the item':'every item is above its reorder point','dash-st-short',''),
     dashNumber('Items holding stock',held.length,'of '+items.length+' on the item list','dash-st-held','')
   ]);
+}
+/* Quality: the module's figures and its chart, on its Board and nowhere else.
+   The sub-tabs below it hold the records themselves. */
+function qmsBoard(){
+  return '<section class="panel"><div class="phead">Quality</div><div class="pbody">'+qmsKpis()+ncrDash()
+    +'<div class="note">Every lot that leaves the dyehouse is tested, and a failed test raises a non-conformity with one press, with the link kept on both records. A non-conformity cannot be closed on a status alone: it holds what was done with the product, what was contained, the root cause and how it was found, the corrective action with its owner and date, and the effectiveness check that proves the action worked. Certificates and customer complaints land here too.</div></div></section>';
 }
 /* Quality: the non-conformities by month and the ones still open. */
 function ncrDash(){
@@ -15627,10 +15630,11 @@ function tracePlanBox(){
     +'</div></section>';
 }
 function viewProduction(){
-  const tab=ui.ptab||'Floor';
-  const tabs=`<div class="tabs">${['Floor','Orders','Planning','Production control','Documents'].map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tab=ui.ptab||'Board';
+  const tabs=`<div class="tabs">${['Board','Floor','Orders','Planning','Production control','Documents'].map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Production');
-  if(tab==='Orders')return tabs+prodDash()+viewOrders();
+  if(tab==='Board')return tabs+prodDash()+'<section class="panel"><div class="phead">Pipeline</div><div class="pbody">'+pipeStrip()+'</div></section>';
+  if(tab==='Orders')return tabs+viewOrders();
   if(tab==='Planning')return tabs+viewPlanning()+schedBasisBox();
   if(tab==='Production control')return tabs+shutdownBox()+tpmBox()+toolingBox()+tracePlanBox()+altBox();
   return tabs+viewFloor();
