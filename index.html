@@ -16564,7 +16564,7 @@ function onClick(e){
     const box=$('#copy-preview');
     if(!src){if(box)box.innerHTML='<div class="note">Choose the product to copy from first.</div>';return}
     const cur=productReg().filter(function(x){return x.id===ui.sel.preg})[0]||{};
-    const si=yarnInfo(src.yarn,false)||{}, ti=yarnInfo(cur.yarn,false)||{};
+    const si=productTech(src,false)||{}, ti=productTech(cur,false)||{};
     const n1=function(a){return Array.isArray(a)?a.length:0};
     const tb=n1(si.bom), rt=n1(si.routing), sp=n1(si.specRows);
     const cb=n1(ti.bom), cr=n1(ti.routing), cs=n1(ti.specRows);
@@ -16581,7 +16581,7 @@ function onClick(e){
     const src=productReg().filter(function(x){return x.id===id})[0];
     const cur=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
     if(!src||!cur){toast('Choose the product to copy from first');return}
-    const si=yarnInfo(src.yarn,false)||{}, ti=yarnInfo(cur.yarn,true);
+    const si=productTech(src,false)||{}, ti=productTech(cur,true);
     const tb=(si.bom||[]).length, rt=(si.routing||[]).length, sp=(si.specRows||[]).length;
     if(!tb&&!rt&&!sp){toast('That product has nothing to copy yet');return}
     const srcName=(byId(DB.customers,src.customer)||{}).name||'';
