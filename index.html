@@ -470,10 +470,6 @@ table.floor th.dayc{min-width:104px}
 .popbox{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden}
 .popbox .pbody{max-height:72vh;overflow:auto}
 .fldnote{font-size:10.5px;line-height:1.35;color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0;margin-top:3px}
-.potot{display:flex;justify-content:flex-end;gap:22px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg2);margin:8px 0}
-.potot>div{display:flex;gap:8px;align-items:baseline;font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
-.potot b{color:var(--ink);font-size:13px;white-space:nowrap}
-.potot .grand b{font-size:15px;color:var(--ink)}
 .roval{padding:7px 2px;font-weight:800;font-size:13px;color:var(--ink)}
 .popbox .phead{background:#3a1b1a;color:#ffd7d3;border-bottom:1px solid #7d2620}
 .popbox.add .phead{background:var(--acc-d);color:#fff;border-bottom:1px solid var(--line)}
@@ -5203,10 +5199,10 @@ function printOrder(o,skip){
       return `<tr><td>${esc(itemNameOnly(it?it.name:'',yc.c||l.shade))}</td><td>${esc(colourLabel(yc.c||l.shade||''))}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||'')}</td></tr>`}).join('');
     totalLabel='Total cones';(o.lines||[]).forEach(l=>{total+=num(l.qty)});
   }else{
-    heads=['Item','Qty','Unit','Unit price','Amount','Note'];
+    heads=['Item','Qty','Unit','Note'];
     rows=(o.lines||[]).map(l=>{const it=byId(DB.items,l.item);
-      return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td><td class="num">${esc(fmtMoney(num(l.price)))}</td><td class="num">${esc(fmtMoney(num(l.qty)*num(l.price)))}</td><td>${esc(l.desc||'')}</td></tr>`}).join('');
-    totalLabel='Order value';total=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);
+      return `<tr><td>${esc(it?it.name:'')}</td><td class="num">${num(l.qty)}</td><td>${esc(ucode(l.unit||(it?it.unit:'')))}</td><td>${esc(l.desc||'')}</td></tr>`}).join('');
+    totalLabel='Lines';total=(o.lines||[]).length;
   }
   const rowsHtml=rows||`<tr><td colspan="${heads.length}" style="text-align:center;padding:14px">No lines yet</td></tr>`;
   const steps=(isWO&&(o.steps||[]).length)?(()=>{const T=stepTimes(o);
@@ -5225,9 +5221,8 @@ function printOrder(o,skip){
       <div class="pdetails">${isWO?`<div><span>Colour</span><b>${esc(colourLabel(orderShade(o))||'—')}</b></div>`:''}${isWO&&o.machine?`<div><span>Machine</span><b>${esc(o.machine)}</b></div>`:''}${isSO&&o.coneLength?`<div><span>Length</span><b>${esc(o.coneLength)}</b></div>`:''}</div>
     </div>
     <table class="plines"><thead><tr>${heads.map((h,i)=>`<th${i>=2?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody>
-      <tfoot><tr><td colspan="${heads.length-1}" class="ptotl">${esc(totalLabel)}</td><td class="num ptotv">${esc(isPO?fmtMoney(total):String(num(total)))}</td></tr></tfoot></table>
+      <tfoot><tr><td colspan="${heads.length-1}" class="ptotl">${esc(totalLabel)}</td><td class="num ptotv">${num(total)}</td></tr></tfoot></table>
     ${steps}
-    ${isPO?(()=>{const t=poTotals(o);return `<div class="pnotes"><b>${esc(t.name)} ${t.pct?t.pct+'%':''}</b><div>${esc(fmtMoney(t.vat))}</div></div><div class="pnotes"><b>Total</b><div>${esc(fmtMoney(t.total))}</div></div>`})():''}
     ${o.notes?`<div class="pnotes"><b>Notes</b><div>${esc(o.notes)}</div></div>`:''}
     <div class="pfoot"><span>${esc(s.company)}</span><span>${esc(title)} ${esc(o.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`;
   if(!skip)printAndClear();
@@ -8275,16 +8270,7 @@ function poRead(o,sup){
   const terms=String(o.terms||(sup&&sup.terms)||(DB.payTerms||[])[0]||'');
   const m=terms.match(/\d+/);
   const days=m?num(m[0]):num(s.paidDays);
-  const cur=String(o.currency||s.currency||'EGP');
-  return {lead,due,terms,days,cur,buyer:String(o.buyer||s.currentUser||''),vat:num(s.taxPct),vatName:String(s.taxName||'VAT')};
-}
-function poCurrencies(o){
-  const out=[];
-  const add=c=>{const v=String(c||'').trim();if(v&&out.indexOf(v)<0)out.push(v)};
-  add((DB.settings||{}).currency);add(o&&o.currency);
-  (DB.orders||[]).forEach(x=>{if(x.type==='Purchase Order')add(x.currency)});
-  if(!out.length)out.push('EGP');
-  return out;
+  return {lead,due,terms,days,buyer:String(o.buyer||s.currentUser||'')};
 }
 function poPlaces(o,sup){
   const out=[];
@@ -8294,12 +8280,6 @@ function poPlaces(o,sup){
   add(sup?[sup.name,sup.address].filter(Boolean).join(', '):'');
   add(o&&o.deliveryPlace);
   return out;
-}
-function poTotals(o){
-  const r=poRead(o,byId(DB.suppliers,o.supplier));
-  const sub=(o.lines||[]).reduce((a,l)=>a+num(l.qty)*num(l.price),0);
-  const vat=sub*r.vat/100;
-  return {sub:sub,vat:vat,total:sub+vat,pct:r.vat,name:r.vatName};
 }
 function poFields(o,sup,p){
   const r=poRead(o,sup);
@@ -8317,22 +8297,13 @@ function poFields(o,sup,p){
     ${fld('Order No.','num',o.num,{note:'Raised by the app. The same number is never given twice.'})}
     ${fld('Date','date',o.date,{type:'date',note:'Today unless the order was placed on another day.'})}
     ${fld('Expected date','',r.due?fmtD(r.due):'',{ro:1,note:r.lead>0?('Worked out from this supplier\'s lead time of '+r.lead+' working day'+(r.lead===1?'':'s')+'. Nothing to type.'):'This supplier has no lead time yet, so the date cannot be worked out. Fill it in Purchasing › Suppliers data and it appears here.'})}
-    ${fld('Currency','currency',r.cur,{opts:poCurrencies(o),note:'From Admin › Company settings. Pick another only when this order is in a different currency.'})}
     ${fld('Payment terms','terms',r.terms,{opts:(DB.payTerms||[]).slice(),blank:1,note:(DB.payTerms||[]).length?'From the supplier\'s record. A term carrying a number of days sets the payment days below.':'No payment terms are registered yet. Add them in Admin › Lists and they appear here.'})}
     ${fld('Payment days','',r.days?String(r.days):'',{ro:1,note:'Read from the payment terms. Nothing to type.'})}
     ${fld('Buyer','',r.buyer,{ro:1,note:r.buyer?'The current user, from Admin.':'No current user is set. Name yourself on Admin and the buyer appears here.'})}
     ${fld('Delivery place','deliveryPlace',o.deliveryPlace||poPlaces(o,sup)[0]||'',{opts:poPlaces(o,sup),blank:1,note:'Where the material is wanted. Your own address is on Admin › Company settings; the supplier\'s on their record.'})}
-    ${fld(r.vatName+' rate','',r.vat?r.vat+'%':'',{ro:1,note:r.vat?'From Admin › Company settings. Applied to the lines below.':('No '+r.vatName+' rate is set. Fill it on Admin › Company settings and it is applied here.')})}
     ${miss.length?`<div class="fld full"><div class="fldnote" style="color:var(--amber);font-weight:700">Still missing before this order is complete: ${esc(miss.join(', '))}.</div></div>`:''}
   </div>`;
 }
-function poTotalsHtml(o){
-  const t=poTotals(o);
-  return `<div class="potot"><div><span>Order value</span><b>${esc(t.sub?fmtMoney(t.sub):'')}</b></div>
-    <div><span>${esc(t.name)} ${t.pct?t.pct+'%':''}</span><b>${esc(t.vat?fmtMoney(t.vat):'')}</b></div>
-    <div class="grand"><span>Total</span><b>${esc(t.total?fmtMoney(t.total):'')}</b></div></div>`;
-}
-const fmtMoney=v=>{const n=num(v);return (Math.round(n*100)/100).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2})};
 function orderDetail(o,isNew){
   const isPO=o.type==='Purchase Order';
   /* A work order's customer is the sales order's customer: the sales order is
@@ -8364,7 +8335,6 @@ function orderDetail(o,isNew){
       ${pickCells}
       <td class="num"><input style="width:70px" type="number" step="any" value="${l.qty}" data-olq="${i}"></td>
       ${o.type==='Purchase Order'?'':`<td>${conePick(l.cone||o.coneLength||'',`data-olcone="${i}"`)}</td>`}
-      ${o.type==='Purchase Order'?`<td class="num nw">${esc(l.price?fmtMoney(l.price):'')}</td><td class="num nw">${esc(l.price?fmtMoney(num(l.qty)*num(l.price)):'')}</td>`:''}
       <td><input data-oldesc="${i}" value="${esc(l.desc||'')}" placeholder="Description"></td>
       <td class="acts"><button class="ic" data-olok="${i}" title="Save this line">✓</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button></td></tr>`;
     }
@@ -8372,7 +8342,6 @@ function orderDetail(o,isNew){
       ${nameCells}
       <td class="num nw">${o.type==='Purchase Order'?esc(qtyFmt(num(l.qty))+' '+ucode(l.unit||(byId(DB.items,l.item)||{}).unit||'')):esc(qtyFmt(num(l.qty)))}</td>
       ${o.type==='Purchase Order'?'':`<td>${esc(l.cone||o.coneLength||'')}</td>`}
-      ${o.type==='Purchase Order'?`<td class="num nw">${esc(l.price?fmtMoney(l.price):'')}</td><td class="num nw">${esc(l.price?fmtMoney(num(l.qty)*num(l.price)):'')}</td>`:''}
       <td>${esc(l.desc||'')}</td>
       <td class="acts">${o.type==='Work Order'?'':`<button class="ic" data-oledit="${i}" title="Edit line">✎</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button>`}</td></tr>`;
   }).join('');
@@ -8388,8 +8357,6 @@ function orderDetail(o,isNew){
       <td class="acts"><button class="btn" data-act="line-add" title="Add this line">+</button></td>`
     : `<td><select id="oline">${items.map(i=>`<option value="${isPO?i.id:esc(i)}">${esc(isPO?i.name:i)}</option>`).join('')}${(isPO&&!items.length)?`<option value="">${poSup?'No material is linked to this supplier yet':'Choose the supplier first'}</option>`:''}</select></td>
       <td class="num"><input id="olqty" type="number" value="1" step="any" style="width:56%"> <span id="olunit">${items.length?esc(ucode(items[0].unit||'')):'—'}</span></td>
-      <td class="num" id="olprice">${items.length?esc(fmtMoney(num(items[0].price)||num(items[0].cost)||0)):'—'}</td>
-      <td class="num" id="olamount">${items.length?esc(fmtMoney(num(items[0].price)||num(items[0].cost)||0)):'—'}</td>
       <td><input id="oldescnew" placeholder="Note for this line"></td>
       <td class="acts"><button class="btn" data-act="line-add" title="Add this line">+</button></td>`;
   /* A work order carries the lines it was made from and nothing else. */
@@ -8444,8 +8411,7 @@ function orderDetail(o,isNew){
             ${meta('Status',o.status)}
             </div>`}
         </div>
-        ${isPO?poTotalsHtml(o):''}
-        <div class="scroll"><table class="doclines${isPO?' po':''}"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num nw">Qty</th><th class="num nw">Unit price</th><th class="num nw">Amount</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th></th></tr></thead>
+        <div class="scroll"><table class="doclines${isPO?' po':''}"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num nw">Qty</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
         ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
 
@@ -15368,9 +15334,9 @@ function viewAdmin(){
      asking for them: the currency, the tax name and rate, and the payment days
      a supplier's terms fall back on. */
   const sfCo=[['Company Name','company'],['Header text','headerText'],['Company Address','address'],['Company Contact','phone'],['Company Email','email'],
-    ['Currency','currency'],['Tax name','taxName'],['Tax rate (%)','taxPct','number'],['Payment days','paidDays','number']];
+    ['Payment days','paidDays','number']];
   const sfPlan=[['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number']];
-  const set=panel('Company',`<div class="pbody"><div class="form">${sfCo.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse logo</button><button class="btn sec" data-act="logo-del">Remove logo</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. The currency, the tax name and rate, and the payment days are what a purchase order reads instead of asking for them. Everything is stored in this browser only (local storage).</div></div>`);
+  const set=panel('Company',`<div class="pbody"><div class="form">${sfCo.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse logo</button><button class="btn sec" data-act="logo-del">Remove logo</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. The payment days are what a purchase order reads instead of asking for them. Everything is stored in this browser only (local storage).</div></div>`);
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="btns" style="margin-top:6px"><button class="btn sec" data-act="import-register">Load the system process documents</button></div><div class="note">The system process documents are kept with the app in a register file. Loading them goes through the same preview below: pick a mode, read the counts, then confirm. Nothing is written before that.</div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
   const atab=ui.adtab||'company';
@@ -17853,12 +17819,12 @@ function onClick(e){
   else if(a==='sup-po'){const s=ui.draft.suppliers;if(!s||!s.id){toast('Save the supplier first');return}
     const o=blankOrder('Purchase Order');o.supplier=s.id;o.status='On order';
     const r=poRead({date:todayStr(),supplier:s.id},s);
-    o.due=r.due;o.currency=r.cur;o.terms=r.terms;o.buyer=r.buyer;o.deliveryPlace=poPlaces(o,s)[0]||'';
+    o.due=r.due;o.terms=r.terms;o.buyer=r.buyer;o.deliveryPlace=poPlaces(o,s)[0]||'';
     o.notes='Raised from the supplier record';
     ui.sel.orders='new';ui.draft.orders=o;ui.tab='Suppliers';ui.stab='Purchase orders';
     render();toast('Fill the order, then Save')}
   else if(a==='po-new'){const o=blankOrder('Purchase Order');o.status='On order';
-    const r=poRead(o,null);o.due=r.due;o.currency=r.cur;o.terms=r.terms;o.buyer=r.buyer;
+    const r=poRead(o,null);o.due=r.due;o.terms=r.terms;o.buyer=r.buyer;
     ui.sel.orders='new';ui.draft.orders=o;ui.stab='Purchase orders';render();toast('Pick the supplier, add the lines, then Save')}
   else if(a==='sup-item-add'){const s=ui.draft.suppliers;if(!s||!s.id){toast('Save the supplier first');return}
     const it=byId(DB.items,($('#supitem')||{}).value);
@@ -17941,31 +17907,18 @@ document.addEventListener('drop',e=>{
   const c=e.target.closest('[data-drop]');if(!c||!ui.dragging)return;e.preventDefault();c.classList.remove('over');
   const[wc,day]=c.dataset.drop.split('|');const[oid,sid]=ui.dragging.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);
   if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));ui.dragging=null;save();toast('Rescheduled');render()}});
-/* On a purchase order the unit and the price are the item's own, so they follow
-   the picker instead of being typed: picking another material rewrites the three
-   cells beside the quantity before the line is added. */
+/* On a purchase order the unit is the item's own, so it follows the picker
+   instead of being typed: picking another material rewrites the unit beside the
+   quantity before the line is added. The price stays in the record and is never
+   shown: this app carries no money on any screen, document or report. */
 document.addEventListener('change',function(e){
   const t=e.target;
   if(!t||t.id!=='oline')return;
   const o=ui.draft&&ui.draft.orders;
   if(!o||o.type!=='Purchase Order')return;
   const it=byId(DB.items,t.value);
-  const u=$('#olunit'),pr=$('#olprice'),am=$('#olamount'),q=$('#olqty');
-  const price=it?(num(it.price)||num(it.cost)||0):0;
-  const qty=num(q&&q.value)||0;
+  const u=$('#olunit');
   if(u)u.textContent=it?ucode(it.unit||''):'—';
-  if(pr)pr.textContent=it?fmtMoney(price):'—';
-  if(am)am.textContent=it?fmtMoney(qty*price):'—';
-});
-document.addEventListener('input',function(e){
-  const t=e.target;
-  if(!t||t.id!=='olqty')return;
-  const o=ui.draft&&ui.draft.orders;
-  if(!o||o.type!=='Purchase Order')return;
-  const sel=$('#oline'),it=sel?byId(DB.items,sel.value):null;
-  if(!it)return;
-  const am=$('#olamount');
-  if(am)am.textContent=fmtMoney(num(t.value)*(num(it.price)||num(it.cost)||0));
 });
 /* A step's hours change the schedule at once, so the times under it stay true. */
 document.addEventListener('change',e=>{
@@ -18242,7 +18195,7 @@ document.addEventListener('change',e=>{
     if(o&&o.type==='Purchase Order'){
       const sup=byId(DB.suppliers,o.supplier);
       const r=poRead(o,sup);
-      o.terms=r.terms;o.due=r.due;o.currency=r.cur;o.buyer=r.buyer;
+      o.terms=r.terms;o.due=r.due;o.buyer=r.buyer;
       if(!o.deliveryPlace)o.deliveryPlace=poPlaces(o,sup)[0]||'';
       markDirty();
     }
