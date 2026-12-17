@@ -1505,9 +1505,17 @@ const PARAM_SUGGEST={
   dye:[['Batch weight','kg','setup'],['Liquor ratio','L/kg','setup'],['Dye concentration','% owf','setup'],['Bath pH','pH','both'],['Levelling agent','g/L','setup'],['Salt (Glauber)','g/L','setup'],['Alkali (soda ash)','g/L','setup'],['Heating rate','\u00b0C/min','run'],['Hold temperature','\u00b0C','run'],['Hold time','min','run'],['Cooling rate','\u00b0C/min','run'],['Machine pressure','bar','both'],['Flow rate','m\u00b3/h','both'],['Reversal interval','min','run'],['Shade difference to standard','\u0394E','run']]
 };
 function paramRows(pid){return (DB.paramSpecs||[]).filter(function(s){return s.product===pid})}
-function paramSpecsFor(prod,stepName){
+/* A parameter spec belongs to one product, one step and one machine: the same
+   machine running two products carries two different sets of numbers. A spec
+   with no machine applies to the step whatever machine runs it. */
+function paramSpecsFor(prod,stepName,machine){
   if(!prod)return [];
-  return paramRows(prod.id).filter(function(s){return !s.step||s.step===stepName});
+  const m=String(machine||'').trim();
+  return paramRows(prod.id).filter(function(s){
+    if(s.step&&s.step!==stepName)return false;
+    if(s.machine)return m!==''&&String(s.machine)===m;
+    return true;
+  });
 }
 /* A number against its limits, or nothing at all when there is no numeric
    limit: a verdict without a limit would be invented. */
@@ -1551,9 +1559,10 @@ function paramBox(p){
   const rows=paramRows(p.id);
   const steps=(p.routing||[]).map(function(r){const w=byId(DB.workCenters||[],r.wc);return r.name||(w?w.name:'')}).filter(Boolean);
   const stepOpts=steps.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('');
+  const machOpts=(DB.machines||[]).map(function(m){return '<option value="'+esc(String(m))+'">'+esc(String(m))+'</option>'}).join('');
   const whenOpts=function(cur){return ['setup','run','both'].map(function(k){return '<option value="'+k+'"'+(cur===k?' selected':'')+'>'+paramWhenText(k)+'</option>'}).join('')};
   const body=rows.length?rows.map(function(s){
-    return '<tr><td data-cap="Step">'+esc(s.step||'every step')+'</td>'
+    return '<tr><td data-cap="Step">'+esc(s.step||'every step')+'</td><td data-cap="Machine">'+esc(s.machine||'any machine')+'</td>'
       +'<td data-cap="Parameter"><input data-ps="'+esc(s.id)+'|name" value="'+esc(s.name||'')+'" style="min-width:120px"></td>'
       +'<td data-cap="Unit"><input data-ps="'+esc(s.id)+'|unit" value="'+esc(s.unit||'')+'" style="max-width:80px"></td>'
       +'<td data-cap="Nominal"><input data-ps="'+esc(s.id)+'|nominal" value="'+esc(s.nominal||'')+'" style="max-width:70px"></td>'
@@ -1561,11 +1570,12 @@ function paramBox(p){
       +'<td data-cap="High"><input data-ps="'+esc(s.id)+'|hi" value="'+esc(s.hi||'')+'" style="max-width:70px"></td>'
       +'<td data-cap="Recorded"><select data-ps="'+esc(s.id)+'|when">'+whenOpts(s.when||'setup')+'</select>'+(s.suggestion?' <span class="tag t-MADE">suggestion</span>':'')+'</td>'
       +'<td><button class="clr" data-act="ps-del" data-id="'+esc(s.id)+'" title="Delete this parameter">\u2715</button></td></tr>'}).join('')
-    :'<tr><td colspan="8" style="text-align:center;padding:12px">No parameters yet: add them one at a time, or start from a suggested list below.</td></tr>';
+    :'<tr><td colspan="9" style="text-align:center;padding:12px">No parameters yet: add them one at a time, or start from a suggested list below.</td></tr>';
   return '<div class="h2" style="margin-top:16px">Process parameters per step ('+rows.length+')</div>'
-    +'<div class="note">What the machine is set to, per product and step. The name, the unit, the nominal and the tolerance are his: nothing here carries a value until he types one, and a parameter with no numeric limit gets no pass or fail. The two lists below are suggestions drawn from what the process controls, not his standards: every row can be edited or deleted.</div>'
-    +'<div><table class="paramtbl"><thead><tr><th>Step</th><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Low</th><th>High</th><th>Recorded</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    +'<div class="note">What the machine is set to, for this product on one step and one machine. Two products on the same machine carry two different sets of numbers. The name, the unit, the nominal and the tolerance are his: nothing here carries a value until he types one, and a parameter with no numeric limit gets no pass or fail. The two lists below are suggestions drawn from what the process controls, not his standards: every row can be edited or deleted.</div>'
+    +'<div><table class="paramtbl"><thead><tr><th>Step</th><th>Machine</th><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Low</th><th>High</th><th>Recorded</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
     +'<div class="mini" style="margin-top:6px"><select id="psstep">'+(stepOpts||'<option value="">No route step yet</option>')+'</select>'
+    +'<select id="psmach"><option value="">Any machine</option>'+(machOpts||'')+'</select>'
     +'<input id="psname" placeholder="Parameter" style="min-width:150px"><input id="psunit" placeholder="Unit" style="max-width:80px">'
     +'<input id="psnom" placeholder="Nominal" style="max-width:70px"><input id="pslo" placeholder="Low" style="max-width:70px"><input id="pshi" placeholder="High" style="max-width:70px">'
     +'<select id="pswhen">'+whenOpts('setup')+'</select><button class="btn" data-act="ps-add">Add</button></div>'
@@ -1582,7 +1592,8 @@ function paramsPrinted(o){
   const many=orders.length>1;
   orders.forEach(function(wo){
     (wo.steps||[]).forEach(function(st,i){
-      const w=byId(DB.workCenters,st.wc),sname=(many?wo.num+' \u00b7 ':'')+(st.name||(w?w.name:''));
+      const w=byId(DB.workCenters,st.wc);
+      const sname=(many?wo.num+' \u00b7 ':'')+(prodLabel(orderTechnical(wo))||'no product')+' \u00b7 '+(st.name||(w?w.name:''));
       const rec=((wo.setups||{})[i])||{};
       const ps=rec.params||[];
       if(rec.override&&String(rec.override.reason||'').trim())overs.push([sname,rec.override]);
@@ -1590,9 +1601,9 @@ function paramsPrinted(o){
       ps.forEach(function(p){
         const lim=paramLimitText(p.lo,p.hi);
         const m=String(p.measured||'').trim(),rn=String(p.runMeasured||'').trim();
-        if(m===''&&rn===''){rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded','',rec.by||'',rec.at||'',rec.machine||'']);return}
-        if(m!=='')rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,paramResult(m,p.lo,p.hi),rec.by||'',rec.at||'',rec.machine||'']);
-        if(rn!=='')rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,paramResult(rn,p.lo,p.hi),rec.runBy||rec.by||'',rec.runAt||rec.at||'',rec.machine||'']);
+        if(m===''&&rn===''){rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded','',rec.by||'',rec.at||'',rec.machine||'no machine']);return}
+        if(m!=='')rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,paramResult(m,p.lo,p.hi),rec.by||'',rec.at||'',rec.machine||'no machine']);
+        if(rn!=='')rows.push([sname,p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,paramResult(rn,p.lo,p.hi),rec.runBy||rec.by||'',rec.runAt||rec.at||'',rec.machine||'no machine']);
       });
     });
   });
@@ -1608,8 +1619,8 @@ function woParamPanels(o){
   let out='';
   (o.steps||[]).forEach(function(st,i){
     const w=byId(DB.workCenters,st.wc),sname=st.name||(w?w.name:'');
-    const specs=paramSpecsFor(prod,sname);
     const rec=((o.setups||{})[i])||{};
+    const specs=paramSpecsFor(prod,sname,rec.machine);
     const stored=rec.params||[];
     if(!specs.length&&!stored.length)return;
     const rows=specs.length?specs.map(function(sp){
@@ -1618,7 +1629,7 @@ function woParamPanels(o){
     }):stored.map(function(p){
       return Object.assign({},p,{result:paramResult(p.measured||'',p.lo,p.hi),runResult:paramResult(p.runMeasured||'',p.lo,p.hi)});
     });
-    out+='<div class="h2" style="margin-top:12px">Step '+(i+1)+' \u00b7 '+esc(sname)+' \u00b7 process parameters'+(rec.machine?' \u00b7 '+esc(rec.machine):'')+'</div>'
+    out+='<div class="h2" style="margin-top:12px">Step '+(i+1)+' \u00b7 '+esc(sname)+(rec.machine?' \u00b7 '+esc(rec.machine):' \u00b7 no machine yet')+' \u00b7 '+esc(prodLabel(prod)||'no product')+'</div>'
       +'<div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Limits</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
       +rows.map(function(r){
         return '<tr><td data-cap="Parameter">'+esc(r.name||'')+'</td><td data-cap="Unit">'+esc(r.unit||'')+'</td><td data-cap="Nominal" class="num">'+esc(r.nominal||'\u2014')+'</td><td data-cap="Limits">'+esc(paramLimitText(r.lo,r.hi))+'</td><td data-cap="Recorded">'+esc(paramWhenText(r.when))+'</td>'
@@ -17831,7 +17842,7 @@ function onClick(e){
     const prodP=orderTechnical(o);
     (o.steps||[]).forEach(function(st,i){
       const w=byId(DB.workCenters,st.wc),sname=st.name||(w?w.name:'');
-      const specs=paramSpecsFor(prodP,sname);
+      const specs=paramSpecsFor(prodP,sname,(next[i]||{}).machine);
       const cur=meas[i]||{},prev=(((o.setups||{})[i])||{}).params||[];
       if(!specs.length&&!prev.length)return;
       const rows=specs.map(function(sp){
@@ -18392,7 +18403,7 @@ function onClick(e){
   else if(a==='ps-add'){const p=PR();if(!p||!p.id){toast('Save the product first');return}
     const name=String(($('#psname')||{}).value||'').trim();if(!name){toast('Type the parameter name');return}
     DB.paramSpecs=DB.paramSpecs||[];
-    DB.paramSpecs.push({id:uid('ps'),product:p.id,step:String(($('#psstep')||{}).value||''),name:name,unit:String(($('#psunit')||{}).value||'').trim(),nominal:String(($('#psnom')||{}).value||'').trim(),lo:String(($('#pslo')||{}).value||'').trim(),hi:String(($('#pshi')||{}).value||'').trim(),when:String(($('#pswhen')||{}).value||'setup'),suggestion:0});
+    DB.paramSpecs.push({id:uid('ps'),product:p.id,step:String(($('#psstep')||{}).value||''),machine:String(($('#psmach')||{}).value||''),name:name,unit:String(($('#psunit')||{}).value||'').trim(),nominal:String(($('#psnom')||{}).value||'').trim(),lo:String(($('#pslo')||{}).value||'').trim(),hi:String(($('#pshi')||{}).value||'').trim(),when:String(($('#pswhen')||{}).value||'setup'),suggestion:0});
     save();render();toast('Parameter added');return}
   else if(a==='ps-del'){DB.paramSpecs=(DB.paramSpecs||[]).filter(function(x){return x.id!==d.id});save();render();return}
   else if(a==='ps-save'){const p=PR();if(!p)return;const rows=DB.paramSpecs||[];
@@ -18402,11 +18413,12 @@ function onClick(e){
     const kind=d.kind==='dye'?'dye':'spin',list=PARAM_SUGGEST[kind]||[];
     const steps=(p.routing||[]).map(function(r){const w=byId(DB.workCenters||[],r.wc);return r.name||(w?w.name:'')}).filter(Boolean);
     const step=steps.filter(function(n){return kind==='dye'?/dye/i.test(n):/spin|wind|rewind|textur/i.test(n)})[0]||steps[0]||'';
+    const mach=String(($('#psmach')||{}).value||'');
     DB.paramSpecs=DB.paramSpecs||[];
     let added=0;
     list.forEach(function(row){
-      if(DB.paramSpecs.some(function(s){return s.product===p.id&&s.step===step&&String(s.name).toLowerCase()===String(row[0]).toLowerCase()}))return;
-      DB.paramSpecs.push({id:uid('ps'),product:p.id,step:step,name:row[0],unit:row[1],when:row[2],nominal:'',lo:'',hi:'',suggestion:1});added++;
+      if(DB.paramSpecs.some(function(s){return s.product===p.id&&s.step===step&&String(s.machine||'')===mach&&String(s.name).toLowerCase()===String(row[0]).toLowerCase()}))return;
+      DB.paramSpecs.push({id:uid('ps'),product:p.id,step:step,machine:mach,name:row[0],unit:row[1],when:row[2],nominal:'',lo:'',hi:'',suggestion:1});added++;
     });
     save();render();toast(added?('Added '+added+' suggested parameters for '+(step||'the product')+'. They are suggestions, not his standards: edit or delete any row'):'Those suggestions are already there');return}
   else if(a==='rt-add'){const it=PR();if(!it)return;it.routing=it.routing||[];it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});save();render()}
