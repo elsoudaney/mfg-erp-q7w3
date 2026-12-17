@@ -4381,12 +4381,6 @@ function shipmentsBox(){
     {k:'eta',label:'Expected',html:d=>esc(d.etaDate?fmtD(d.etaDate):'—')},
     {k:'st',label:'State',get:shipState,html:d=>'<span class="tag '+(shipLate(d)?'t-SHORT':(shipState(d)==='Delivered'?'t-OK':'t-EXPIRING'))+'">'+esc(shipState(d))+(shipLate(d)?' · late':'')+'</span>'},
     {k:'rel',label:'Released',get:shipReleased,html:d=>shipReleased(d)==='Released'?'<span class="tag t-OK">Released</span>':'<span class="tag t-SHORT">Not released</span>'}];
-  const counters=`<div class="kpis" style="margin-bottom:8px">
-      <div class="kpi"><b>${thisYear.length}</b><span>Shipments this year</span></div>
-      <div class="kpi"><b>${esc(qtyFmt(thisYear.reduce(function(a,d){return a+qty(d)},0)))}</b><span>Cones supplied this year</span></div>
-      <div class="kpi"><b>${list.filter(function(d){return shipState(d)!=='Delivered'&&shipState(d)!=='Returned'}).length}</b><span>Still on the way</span></div>
-      <div class="kpi"><b>${list.filter(shipLate).length}</b><span>Past the expected date</span></div>
-    </div>`;
   const form=open?`<section class="panel" style="margin-top:10px"><div class="phead">Follow-up · ${esc(open.num)}</div><div class="pbody"><div class="form">
       <div class="fld"><label>Way of shipping</label><select id="ship-method"><option value=""></option>${shipMethods().map(function(m){return '<option value="'+esc(m)+'"'+(String(open.method||'')===m?' selected':'')+'>'+esc(m)+'</option>'}).join('')}</select></div>
       <div class="fld"><label>Carrier or truck</label><input id="ship-carrier" value="${esc(open.carrier||'')}"></div>
@@ -4402,7 +4396,6 @@ function shipmentsBox(){
     </div><div class="btns"><button class="btn" data-act="ship-save">Save the follow-up</button><button class="btn sec" data-act="ship-print">Print the delivery note</button><button class="btn sec" data-act="ship-back">Close</button></div></div></section>`:'';
   return `<section class="panel"><div class="phead">Shipments</div><div class="pbody tight">
     <div class="note">Every delivery note in the book, as the record of what actually left the warehouse, with its follow-up: the way it was shipped, who carried it, its tracking number, and when it was expected and when it arrived. The Products table at the top of the Products tab counts its quantities from these same shipments, so there is one set of numbers and no second copy. Open a shipment to follow it up.</div>
-    ${counters}
     ${table('shipments',cols,list,{})}
     ${form}
   </div></section>`;
@@ -9079,7 +9072,7 @@ function viewSuppliers(){
   const tab=ui.stab||'Board';
   const tabs=`<div class="tabs">${['Board','Suppliers data','Supplier management','Purchase orders','Documents'].map(x=>`<button data-stab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Purchasing');
-  if(tab==='Board')return tabs+viewOrderBoard('po');
+  if(tab==='Board')return tabs+purchDash()+viewOrderBoard('po');
   if(tab==='Purchase orders')return tabs+purchaseOrdersBox();
   if(tab==='Supplier management')return tabs+smBox();
   const sel=ui.sel.suppliers,cur=ui.draft.suppliers;
@@ -9156,14 +9149,13 @@ function purchaseOrdersBox(){
     {k:'supplier',label:'Supplier',get:o=>{const s=byId(DB.suppliers,o.supplier);return s?s.name:''}},
     {k:'lines',label:'Lines',num:1,get:o=>(o.lines||[]).length},
     {k:'status',label:'Status',html:o=>`<span class="tag t-${o.status==='Received'?'OK':'MADE'}">${esc(o.status)}</span>`}];
-  const kpis=purchDash();
   const left=panel('Purchase orders',`<div class="pbody tight">${table('pos',cols,pos)}
     <div class="toolbar"><button class="btn" data-act="po-new">+ New Purchase Order</button><span class="note">${pos.length} purchase order${pos.length===1?'':'s'} · click a row to open it</span></div></div>`);
   const cur=ui.draft.orders;
   const right=(cur&&cur.type==='Purchase Order')
     ?orderDetail(cur,ui.sel.orders==='new')
     :panel('Purchase order','<div class="empty">Select a purchase order or press New</div>');
-  return `${kpis}<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
+  return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
 
 /* ================= QMS: quality management =================
@@ -13569,129 +13561,52 @@ function dashMonths(title,id,counts,note){
           +'<div class="col12m">'+esc(monthLabel(k))+'</div></div>';
       }).join('')+'</div>'+(note?'<div class="dashnote">'+esc(note)+'</div>':'')+'</div>';
 }
-/* Sales: what came in, what is late against the deadline the PO carries, and
-   what is still open. */
-function salesDash(tab){
+/* Sales: every figure and chart for the module sits on its Board and nowhere
+   else. The sub-tabs keep their lists and their own columns, so a number is not
+   read twice on two screens. Every card is pressable. */
+function salesBoardDash(){
   const sos=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'});
-  if(tab==='Sales Orders'){
-    if(!sos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Sales orders</div><div class="dashnote">No sales order is recorded yet. Record the first one and its months, its open count and its on-time record appear here.</div></div>']);
+  const pos=DB.customerPOs||[];
+  const dns=DB.deliveries||[];
+  if(!sos.length&&!pos.length&&!dns.length)return dashWrap(['<div class="dashcard"><div class="dasht">Sales</div><div class="dashnote">Nothing is recorded yet. Record the first sales order and its month, its open count, the customer POs and the shipments appear here.</div></div>']);
+  const qty=function(d){return (d.lines||[]).reduce(function(a,l){return a+num(l.qty)},0)};
+  const y=String(new Date().getFullYear());
+  const thisYear=dns.filter(function(d){return String(d.date||'').slice(0,4)===y});
+  const cards=[];
+  if(sos.length){
     const m={};sos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
-    const open=sos.filter(function(o){return o.status!=='Delivered'});
-    return dashWrap([
-      dashMonths('Orders by month','dash-so-month',m,'Press a month to see its orders'),
-      dashNumber('Open orders',open.length,'not delivered yet','dash-so-open','')
-    ]);
+    cards.push(dashMonths('Orders by month','dash-so-month',m,'Press a month to see its orders'));
+    cards.push(dashNumber('Open orders',sos.filter(function(o){return o.status!=='Delivered'}).length,'not delivered yet','dash-so-open',''));
   }
-  if(tab==='Customer POs'){
-    const pos=DB.customerPOs||[];
-    if(!pos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Customer POs</div><div class="dashnote">No customer PO is recorded yet. Record one and the on-time record against its deadline appears here.</div></div>']);
-    const m={};pos.forEach(function(p){const k=monthOf(p.date);if(k)m[k]=(m[k]||0)+1});
+  if(pos.length){
+    const m2={};pos.forEach(function(p){const k=monthOf(p.date);if(k)m2[k]=(m2[k]||0)+1});
     const withDl=pos.filter(function(p){return poDeadline(p)});
     const onTime=withDl.filter(function(p){const dl=poDeadline(p);const done=(DB.deliveries||[]).filter(function(d){return d.poId===p.id||(d.soId&&byId(DB.orders,d.soId)&&byId(DB.orders,d.soId).poId===p.id)});return !dl||done.some(function(d){return String(d.date||'')<=dl})});
     const pct=withDl.length?Math.round(onTime.length/withDl.length*100)+'%':'\u2014';
-    return dashWrap([
-      dashMonths('POs by month','dash-po-month',m,'Press a month to see its POs'),
-      dashNumber('On time against the PO deadline',pct,withDl.length?(onTime.length+' of '+withDl.length+' POs with a deadline delivered in time'):'no PO carries a deadline yet','dash-po-late','')
-    ]);
+    cards.push(dashMonths('Customer POs by month','dash-po-month',m2,'Press a month to see its POs'));
+    cards.push(dashNumber('On time against the PO deadline',pct,withDl.length?(onTime.length+' of '+withDl.length+' POs with a deadline delivered in time'):'no PO carries a deadline yet','dash-po-late',''));
   }
-  if(tab==='Shipments'){
-    const dns=DB.deliveries||[];
-    if(!dns.length)return dashWrap(['<div class="dashcard"><div class="dasht">Shipments</div><div class="dashnote">No delivery note is recorded yet. Record one and the shipments by month appear here.</div></div>']);
-    const m={};dns.forEach(function(d){const k=monthOf(d.date);if(k)m[k]=(m[k]||0)+1});
-    return dashWrap([dashMonths('Shipments by month','dash-dn-month',m,'Press a month to see its delivery notes')]);
+  if(dns.length){
+    const m3={};dns.forEach(function(d){const k=monthOf(d.date);if(k)m3[k]=(m3[k]||0)+1});
+    cards.push(dashMonths('Shipments by month','dash-dn-month',m3,'Press a month to see its delivery notes'));
+    cards.push(dashNumber('Shipments this year',thisYear.length,'delivery notes dated '+y,'dash-dn-year',''));
+    cards.push(dashNumber('Cones supplied this year',qtyFmt(thisYear.reduce(function(a,d){return a+qty(d)},0)),'counted from the lines of those notes','dash-dn-year',''));
+    cards.push(dashNumber('Still on the way',dns.filter(function(d){return shipState(d)!=='Delivered'&&shipState(d)!=='Returned'}).length,'not delivered yet','dash-dn-open',''));
+    cards.push(dashNumber('Past the expected date',dns.filter(shipLate).length,'later than the expected date on the note','dash-dn-late',''));
   }
-  return '';
-}
-/* Purchasing: what was ordered, what is still open and what is past its due
-   date. The three figures the tab used to carry are here with the trend. */
-function purchDash(){
-  const pos=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'});
-  if(!pos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Purchasing</div><div class="dashnote">No purchase order is recorded yet. Record one and its months, the open orders and the late ones appear here.</div></div>']);
-  const m={};pos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
-  const open=pos.filter(function(o){return o.status!=='Received'});
-  const late=open.filter(function(o){return o.due&&String(o.due)<today()});
-  return dashWrap([
-    dashMonths('Purchase orders by month','dash-pur-month',m,'Press a month to see its purchase orders'),
-    dashNumber('Open purchase orders',open.length,open.length?(late.length+' past their due date'):'every purchase order received','dash-pur-open','')
-  ]);
-}
-/* Production: the work orders by month, the ones still open, and which machine
-   they sit on. */
-function prodDash(){
-  const wos=(DB.orders||[]).filter(function(o){return o.type==='Work Order'});
-  if(!wos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Production</div><div class="dashnote">No work order is recorded yet. Record one and its months, the open ones and the machines appear here.</div></div>']);
-  const m={};wos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
-  const open=wos.filter(function(o){return o.status!=='Done'});
-  const byMach={};wos.forEach(function(o){const n=o.machine?String(o.machine):'no machine';byMach[n]=(byMach[n]||0)+1});
-  const bars=Object.keys(byMach).sort(function(a,b){return byMach[b]-byMach[a]}).slice(0,6).map(function(n){return {key:n,label:n,value:byMach[n]}});
-  return dashWrap([
-    dashMonths('Work orders by month','dash-wo-month',m,'Press a month to see its work orders'),
-    dashNumber('Open work orders',open.length,'not done yet','dash-wo-open',''),
-    bars.length?dashChart('Work orders by machine','dash-wo-machine',bars,'Press a machine to see its work orders'):null
-  ]);
-}
-/* Warehouse: what sits at or under the reorder point set on the item, and how
-   many items hold stock at all. */
-function whDash(){
-  const items=(DB.items||[]);
-  if(!items.length)return dashWrap(['<div class="dashcard"><div class="dasht">Warehouse</div><div class="dashnote">No item is on the list yet. Add the first item and the ones below the reorder point and the items holding stock appear here.</div></div>']);
-  const short=items.filter(function(i){return num(i.open)<num(i.reorder)});
-  const held=items.filter(function(i){return num(i.open)>0});
-  return dashWrap([
-    dashNumber('Below the reorder point',short.length,short.length?'items at or under the level set on the item':'every item is above its reorder point','dash-st-short',''),
-    dashNumber('Items holding stock',held.length,'of '+items.length+' on the item list','dash-st-held','')
-  ]);
-}
-/* Quality: the non-conformities by month and the ones still open. */
-function ncrDash(){
-  const ncrs=(DB.ncrs||[]);
-  if(!ncrs.length)return dashWrap(['<div class="dashcard"><div class="dasht">Non-conformities</div><div class="dashnote">No non-conformity is recorded yet. Record one and its months and the open ones appear here.</div></div>']);
-  const m={};ncrs.forEach(function(n){const k=monthOf(n.date);if(k)m[k]=(m[k]||0)+1});
-  const open=ncrs.filter(function(n){return n.status!=='Closed'});
-  return dashWrap([
-    dashMonths('Non-conformities by month','dash-ncr-month',m,'Press a month to see its non-conformities'),
-    dashNumber('Open non-conformities',open.length,open.length?'not closed yet':'every one closed','dash-ncr-open','')
-  ]);
-}
-/* Maintenance: the breakdowns and repairs by month. The counts of open jobs and
-   overdue planned jobs are already on the overview, so this adds the trend, not
-   the same figures again. */
-function maintDash(){
-  const rows=brkRows().filter(function(b){return String(b.date||'').trim()});
-  if(!rows.length)return dashWrap(['<div class="dashcard"><div class="dasht">Breakdowns and repairs</div><div class="dashnote">No breakdown or repair is recorded with a date yet. Record one on the Breakdowns tab and its months appear here.</div></div>']);
-  const m={};rows.forEach(function(b){const k=monthOf(b.date);if(k)m[k]=(m[k]||0)+1});
-  return dashWrap([dashMonths('Breakdowns and repairs by month','dash-brk-month',m,'Press a month to see what stopped and what was done')]);
-}
-/* People: the training actions by month, from the training plan. */
-function trainDash(){
-  const list=(DB.training||[]).filter(function(t){return String(t.date||'').trim()});
-  if(!list.length)return dashWrap(['<div class="dashcard"><div class="dasht">Training actions</div><div class="dashnote">No training action is in the plan yet. Add one on the Training plan tab and its months appear here.</div></div>']);
-  const m={};list.forEach(function(t){const k=monthOf(t.date);if(k)m[k]=(m[k]||0)+1});
-  return dashWrap([dashMonths('Training actions by month','dash-tr-month',m,'Press a month to see the actions planned in it')]);
-}
-/* Documents: what is past its review date and what falls due in the next thirty
-   days, counted from the review date each document already carries. */
-function docDash(){
-  const docs=(DB.docs||[]);
-  if(!docs.length)return dashWrap(['<div class="dashcard"><div class="dasht">Documents</div><div class="dashnote">No document is on the register yet. File one and the ones past their review date and the reviews falling due appear here.</div></div>']);
-  const over=docs.filter(function(d){return docReviewState(d)==='overdue'});
-  const soon=docs.filter(function(d){return docReviewState(d)==='due'});
-  return dashWrap([
-    dashNumber('Past their review date',over.length,over.length?'documents whose review date has gone by':'every document is inside its review period','dash-doc-overdue',''),
-    dashNumber('Reviews due in 30 days',soon.length,soon.length?'documents coming up for review':'nothing falls due in the next thirty days','dash-doc-due','')
-  ]);
+  return dashWrap(cards);
 }
 function viewSales(){
   const tab=ui.sstab||'Board';
   const tabs=`<div class="tabs">${['Board','Customers','Customer POs','Sales Orders','Shipments','Order review','Order chain','Customer requirements','Service','VOC','Documents'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Sales');
-  if(tab==='Board')return tabs+viewOrderBoard('so');
-  if(tab==='Customer POs')return tabs+salesDash(tab)+posBox();
-  if(tab==='Sales Orders')return tabs+salesDash(tab)+salesOrdersBox();
+  if(tab==='Board')return tabs+salesBoardDash()+viewOrderBoard('so');
+  if(tab==='Customer POs')return tabs+posBox();
+  if(tab==='Sales Orders')return tabs+salesOrdersBox();
   /* Shipments live here: a supply is the execution of a customer's order, and
      the follow-up and the way it went are looked at while working that order.
      The Warehouse keeps stock movements only. */
-  if(tab==='Shipments')return tabs+salesDash(tab)+shipmentsBox();
+  if(tab==='Shipments')return tabs+shipmentsBox();
   if(tab==='Order review')return tabs+orevBox();
   if(tab==='Order chain')return tabs+ocBox();
   if(tab==='Customer requirements')return tabs+csrBox();
@@ -16420,6 +16335,23 @@ function onClick(e){
       const want=kind==='dash-doc-overdue'?'overdue':'due';
       const rows=(DB.docs||[]).filter(function(d){return docReviewState(d)===want});
       popupActs(want==='overdue'?'Documents past their review date':'Reviews due in the next 30 days',rows.length+' document'+(rows.length===1?'':'s')+(want==='overdue'?' whose review date has gone by.':' coming up for review.'),rows.slice(0,8).map(function(d){return btn((d.code||'no code')+' \u00b7 '+docTitle(d),function(){ui.docTab='Documents';ui.docDraft=JSON.parse(JSON.stringify(d));ui.sel.docs=d.id;render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-dn-year'){
+      const y=String(new Date().getFullYear());
+      const rows=(DB.deliveries||[]).filter(function(d){return String(d.date||'').slice(0,4)===y});
+      const q=function(d){return (d.lines||[]).reduce(function(a,l){return a+num(l.qty)},0)};
+      popupActs('Delivery notes in '+y,rows.length+' note'+(rows.length===1?'':'s')+' dated this year, '+qtyFmt(rows.reduce(function(a,d){return a+q(d)},0))+' cones in all.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date)+' \u00b7 '+qtyFmt(q(d))+' cones',function(){ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-dn-open'){
+      const rows=(DB.deliveries||[]).filter(function(d){return shipState(d)!=='Delivered'&&shipState(d)!=='Returned'});
+      popupActs('Still on the way',rows.length+' note'+(rows.length===1?'':'s')+' not delivered yet.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date)+' \u00b7 '+shipState(d),function(){ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
+      return;
+    }
+    if(kind==='dash-dn-late'){
+      const rows=(DB.deliveries||[]).filter(shipLate);
+      popupActs('Past the expected date',rows.length+' note'+(rows.length===1?'':'s')+' later than the expected date on the note.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 expected '+fmtD(d.etaDate)+' \u00b7 '+shipState(d),function(){ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
       return;
     }
     return}
