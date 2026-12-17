@@ -10403,7 +10403,7 @@ function colourRecipeHtml(it){
     const q=num(l.qty)*per,conv=c?convQty(q,cu,c.unit,c):null;
     const sp=c?byId(DB.suppliers||[],c.supplier):null;
     const supCell=sp?(esc(sp.name)+(supApproved(sp)?' <span class="tag t-OK">approved</span>':' <span class="tag t-SHORT">'+esc(String(sp.appr||'not approved').toLowerCase())+'</span>')):'<span class="tag t-SHORT">no supplier</span>';
-    return `<tr><td class="nmcell" data-cap="${one}"><select data-crlid="${i}" style="width:100%">${dyes.map(x=>`<option value="${x.id}"${x.id===l.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
+    return `<tr><td class="nmcell" data-cap="Dye or chemical"><select data-crlid="${i}" style="width:100%">${dyes.map(x=>`<option value="${x.id}"${x.id===l.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select></td>
       <td data-cap="Supplier">${supCell}</td>
       <td class="num" data-cap="Qty per 1 ${esc(r.unit||'kg')}"><input style="width:80px" type="number" step="any" value="${l.qty}" data-crlq="${i}"></td>
       <td data-cap="Unit"><select data-crlu="${i}">${(function(){const list=['g','mg'];const cu=ucode(l.unit||'');if(cu&&list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(l.unit||'')?' selected':''}>${esc(u)}</option>`).join('')}</select></td>
