@@ -99,19 +99,19 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tabs button.on{background:var(--acc);color:#fff}
 /* Eighteen element tabs on a phone: one row that scrolls sideways rather than
 t   a wall of wrapped rows or text shrunk to nothing. */
-.ppaptabs{display:flex;flex-wrap:nowrap;gap:3px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.ppaptabs{display:flex;flex-wrap:wrap;gap:4px;overflow-x:visible;align-items:flex-start}
 .ppaptabs button{flex:0 0 auto;white-space:nowrap}
 .ppaptabs button.on{background:var(--acc);color:#fff}
 /* The Documents sub-tabs: one row at any width, short labels on a phone, and each one
    big enough to tap. Nothing wraps into a second line. */
-.doctabs{flex-wrap:nowrap;overflow-x:auto;gap:4px}
-.doctabs button{flex:1 1 auto;min-width:0;white-space:nowrap;font-size:12px;padding:9px 10px;text-align:center}
+.doctabs{flex-wrap:wrap;overflow-x:visible;gap:4px;align-items:flex-start}
+.doctabs button{flex:0 0 auto;min-width:0;max-width:100%;white-space:nowrap;font-size:12px;padding:9px 10px;text-align:center}
 .doctabs .dshort{display:none}
 @media (max-width:640px){
   .doctabs{gap:2px;padding:6px 6px 0}
   .doctabs button{font-size:12px;padding:10px 4px}
-  .doctabs .dlong{display:none}
-  .doctabs .dshort{display:inline}
+  .doctabs .dlong{display:inline}
+  .doctabs .dshort{display:none}
 }
 /* Documents: the picture is the record, so the grid shows the picture itself. */
 /* A locked document field is a fact, not a box: the app draws read-only fields
