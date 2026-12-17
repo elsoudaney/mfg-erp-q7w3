@@ -97,6 +97,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tabs{display:flex;flex-wrap:wrap;gap:2px;background:var(--panel2);padding:6px 8px 0;border-bottom:1px solid var(--line)}
 .tabs button{appearance:none;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:12px;padding:8px 12px;border-radius:6px 6px 0 0;cursor:pointer;font-family:inherit}
 .tabs button.on{background:var(--acc);color:#fff}
+/* Eighteen element tabs on a phone: one row that scrolls sideways rather than
+t   a wall of wrapped rows or text shrunk to nothing. */
+.ppaptabs{display:flex;flex-wrap:nowrap;gap:3px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.ppaptabs button{flex:0 0 auto;white-space:nowrap}
+.ppaptabs button.on{background:var(--acc);color:#fff}
 /* The Documents sub-tabs: one row at any width, short labels on a phone, and each one
    big enough to tap. Nothing wraps into a second line. */
 .doctabs{flex-wrap:nowrap;overflow-x:auto;gap:4px}
@@ -1313,50 +1318,62 @@ function ppapCopyBox(p){
 
     +'<div id="copy-preview"></div>';
 }
+function ppapRow(p,i){
+  const st=productPpapState(p);
+  const e=PPAP_ELEMENTS[i]||['','none'];
+  const name=e[0], src=e[1];
+  let ok=false,note='',excluded=(src==='excluded');
+  if(src==='specs'){ok=st.specs>0;note=ok?st.specs+' specification row'+(st.specs===1?'':'s')+' on this product':'No specification is recorded on this product yet'}
+  else if(src==='route'){ok=st.route>0;note=ok?('The '+st.route+' route step'+(st.route===1?'':'s')+' on this product, in their order, with their hours. The drawing below is made from them and changes when they change.'):'The drawing appears once the route has steps: add them on the Process Flow tab and the chart follows them in their order, with their hours.'}
+  else if(src==='pfmea'){ok=st.pfmea>0;note=ok?st.pfmea+' PFMEA line'+(st.pfmea===1?'':'s')+' for this product':'No PFMEA line is recorded for this product yet'}
+  else if(src==='cp'){ok=st.cp>0;note=ok?st.cp+' control plan'+(st.cp===1?'':'s')+' for this product':'No control plan is recorded for this product yet'}
+  else if(src==='msa'){ok=st.msa>0;note=ok?st.msa+' measurement study'+(st.msa===1?'':'s'):'No measurement system study is recorded'}
+  else if(src==='tests'){ok=st.tests>0;note=ok?st.tests+' test record'+(st.tests===1?'':'s')+' for this product':'No test is recorded for this product yet'}
+  else if(src==='capability'){ok=st.capability>0;note=ok?st.capability+' study with a capability figure':'No capability figure is recorded'}
+  else if(src==='lab'){ok=st.lab>0;note=ok?st.lab+' calibrated instrument'+(st.lab===1?'':'s'):'No calibrated instrument is recorded'}
+  else if(src==='csr'){ok=st.csr>0;note=ok?st.csr+' customer requirement'+(st.csr===1?'':'s')+' on this customer':'No customer-specific requirement is recorded on this customer'}
+  else {const at=ppapAttOf(p,i);
+    if(at){ok=true;note=at.name+' \u00b7 attached '+ppapAttWhen(at.at)}
+    else note='The app keeps no record for this element: attach the document itself.'}
+  if(excluded)note='Excluded: product design is out of his scope by his own decision';
+  return {name:name,src:src,ok:ok,note:note,excluded:excluded};
+}
+/* One element at a time: the eighteen are tabs, in their own order, and each
+   shows that element alone. The count above them keeps the overview the table
+   used to give, and the copy control stays at the foot under everything. */
 function productPpapBox(p){
   if(!p)return '';
-  const st=productPpapState(p);
-  const rows=PPAP_ELEMENTS.map(function(e,i){
-    const name=e[0],src=e[1];
-    let ok=false,note='',excluded=(src==='excluded');
-    if(src==='specs'){ok=st.specs>0;note=ok?st.specs+' specification row'+(st.specs===1?'':'s')+' on this product':'No specification is recorded on this product yet'}
-    else if(src==='route'){ok=st.route>0;note=ok?st.route+' route step'+(st.route===1?'':'s')+' on this product':'No route is recorded on this product yet'}
-    else if(src==='pfmea'){ok=st.pfmea>0;note=ok?st.pfmea+' PFMEA line'+(st.pfmea===1?'':'s')+' for this product':'No PFMEA line is recorded for this product yet'}
-    else if(src==='cp'){ok=st.cp>0;note=ok?st.cp+' control plan'+(st.cp===1?'':'s')+' for this product':'No control plan is recorded for this product yet'}
-    else if(src==='msa'){ok=st.msa>0;note=ok?st.msa+' measurement study'+(st.msa===1?'':'s'):'No measurement system study is recorded'}
-    else if(src==='tests'){ok=st.tests>0;note=ok?st.tests+' test record'+(st.tests===1?'':'s')+' for this product':'No test is recorded for this product yet'}
-    else if(src==='capability'){ok=st.capability>0;note=ok?st.capability+' study with a capability figure':'No capability figure is recorded'}
-    else if(src==='lab'){ok=st.lab>0;note=ok?st.lab+' calibrated instrument'+(st.lab===1?'':'s'):'No calibrated instrument is recorded'}
-    else if(src==='csr'){ok=st.csr>0;note=ok?st.csr+' customer requirement'+(st.csr===1?'':'s')+' on this customer':'No customer-specific requirement is recorded on this customer'}
-    else {const at=ppapAttOf(p,i);
-      if(at){ok=true;note=at.name+' \u00b7 attached '+ppapAttWhen(at.at)}
-      else note='The app keeps no record for this element: attach the document itself.'}
-    if(excluded)note='Excluded: product design is out of his scope by his own decision';
-    const tag=excluded?'<span class="tag t-MADE">Excluded</span>':(ok?'<span class="tag t-OK">Present</span>':'<span class="tag t-SHORT">Missing</span>');
-    let att='';
-    if(src==='none'&&!excluded){
-      const pid=esc(String(p.id||'')), at=ppapAttOf(p,i);
-      att='<div class="mini" style="margin-top:5px">'
-        +(at?('<button class="btn sec" data-act="ppap-open" data-pid="'+pid+'" data-i="'+i+'" style="padding:1px 8px">Open</button>'
-             +'<button class="btn sec" data-act="ppap-del" data-pid="'+pid+'" data-i="'+i+'" style="padding:1px 8px">Remove</button>')
-            :('<button class="btn sec" data-act="ppap-att" data-pid="'+pid+'" data-i="'+i+'" style="padding:1px 8px">Attach file</button>'))
-        +'</div>';
-    }
-    return '<tr><td>'+esc(name)+'</td><td style="white-space:nowrap">'+tag+'</td><td>'+esc(note)+att+'</td></tr>';
-  }).join('');
-  const present=PPAP_ELEMENTS.filter(function(e,i){
-    const src=e[1];
-    if(src==='excluded')return false;
-    if(src==='none')return false;
-    return true;
-  }).length;
-  const counted=PPAP_ELEMENTS.length-1;
+  const rows=PPAP_ELEMENTS.map(function(e,i){return ppapRow(p,i)});
+  const present=rows.filter(function(r){return !r.excluded&&r.ok}).length;
+  const missing=rows.filter(function(r){return !r.excluded&&!r.ok}).length;
+  const excludedN=rows.filter(function(r){return r.excluded}).length;
+  const cur=(ui.ppapTab===undefined||ui.ppapTab===null||isNaN(+ui.ppapTab))?0:Math.max(0,Math.min(rows.length-1,+ui.ppapTab));
+  const at=rows[cur]||rows[0];
+  const pid=esc(String(p.id||''));
+  const tabs=rows.map(function(r,i){return '<button data-act="ppap-tab" data-i="'+i+'" class="'+(i===cur?'on':'')+'">'+esc((i+1)+'. '+r.name)+'</button>'}).join('');
+  const tag=at.excluded?'<span class="tag t-MADE">Excluded</span>':(at.ok?'<span class="tag t-OK">Present</span>':'<span class="tag t-SHORT">Missing</span>');
+  let att='';
+  if(at.src==='none'&&!at.excluded){
+    const a=ppapAttOf(p,cur);
+    att='<div class="mini" style="margin-top:8px">'+(a
+      ?('<button class="btn sec" data-act="ppap-open" data-pid="'+pid+'" data-i="'+cur+'">Open</button>'
+        +'<button class="btn sec" data-act="ppap-del" data-pid="'+pid+'" data-i="'+cur+'">Remove</button>')
+      :('<button class="btn sec" data-act="ppap-att" data-pid="'+pid+'" data-i="'+cur+'">Attach file</button>'))
+      +'</div>';
+  }
+  const chart=(at.src==='route'&&at.ok)?flowRouteBlock(p):'';
   const attN=ppapAttCount(p), attUsed=ppapAttUsed();
   return '<div class="h2">PPAP</div>'
     +'<div class="note">Every element of the package, read from what the app already holds for this product. A green Present means the record behind it exists for this product; Missing names what is not there. The '+ppapAttSlots()+' elements the app keeps no record for carry the document itself, attached here: a photo or a PDF, up to '+ppapAttLimit()+' a file. Every other element is made on the screen named beside it.</div>'
-    +'<div class="scroll" style="margin-top:8px"><table class="regtab"><thead><tr><th style="min-width:260px">Element</th><th>State</th><th style="min-width:320px">Where it comes from, or what is missing</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    +'<div class="note" style="margin-top:8px">Attached files on this package: <b>'+attN+'</b> of '+ppapAttSlots()+' elements. A file is kept in this browser, not in the app file, and it does not travel in a backup. Limit: '+ppapAttLimit()+' a file, '+ppapAttTotalLimit()+' in total for the whole app; '+(attUsed?'this browser is holding '+ppapAttSizeText(attUsed)+' of attachments.':'nothing is attached yet.')+'</div>'
-    ;
+    +'<div class="note" style="margin-top:6px"><b>'+rows.length+' elements \u00b7 '+present+' present \u00b7 '+missing+' missing'+(excludedN?' \u00b7 '+excludedN+' excluded':'')+'</b> \u2014 press an element to open it.</div>'
+    +'<div class="tabs ppaptabs" style="margin-top:8px;border-radius:6px">'+tabs+'</div>'
+    +'<div style="padding:12px 2px 2px">'
+    +'<div class="h2">'+esc((cur+1)+'. '+at.name)+'</div>'
+    +'<div style="margin-top:6px">'+tag+'</div>'
+    +'<div class="note" style="margin-top:6px">'+esc(at.note)+'</div>'
+    +att+chart
+    +'</div>'
+    +'<div class="note" style="margin-top:8px">Attached files on this package: <b>'+attN+'</b> of '+ppapAttSlots()+' elements. A file is kept in this browser, not in the app file, and it does not travel in a backup. Limit: '+ppapAttLimit()+' a file, '+ppapAttTotalLimit()+' in total for the whole app; '+(attUsed?'this browser is holding '+ppapAttSizeText(attUsed)+' of attachments.':'nothing is attached yet.')+'</div>';
 }
 /* The PPAP pictures and statuses taken before the package moved to the product
    are still held against a yarn. They are listed here so they are seen and not
@@ -8620,8 +8637,7 @@ function yarnsBox(){
       <div class="note">Steps and hours per unit, in the order the work runs (per one kg). This is what the work order steps are generated from.</div>
       <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
       <div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours per unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${rt.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}">${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===rt.length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
-      <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>
-      ${flowRouteBlock(inf)}`})()}
+      <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>`})()}
     <div class="form" style="margin-top:14px"><div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div></div>
     <div class="btns"><button class="btn sec" data-act="yarn-save">${prodTech?'Save the product record':'Save the yarn record'}</button>${(isNew||prodTech)?'':'<button class="btn del" data-act="yarn-del">Delete the yarn record</button>'}</div>`
     :'<div class="note">Press + New Product to add the first one.</div>';
@@ -15973,6 +15989,7 @@ function onClick(e){
   if(!t)return;const d=t.dataset;
   if(d.act==='pdt'){ui.pdt=d.v||'data';render();return}
   if(d.pmiss){ui.pnew=false;ui.sel.preg=d.pmiss;ui.pdt='ppap';render();return}
+  if(d.act==='ppap-tab'){ui.ppapTab=+d.i;render();return}
   if(d.act==='ppap-att'){ppapAttach(d.pid,+d.i);return}
   if(d.act==='ppap-open'){ppapAttOpen(d.pid,+d.i);return}
   if(d.act==='ppap-del'){ppapAttRemove(d.pid,+d.i);return}
