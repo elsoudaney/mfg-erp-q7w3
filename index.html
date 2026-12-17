@@ -291,6 +291,7 @@ body.pv #printdoc{display:block}
    Every tab prints through printTab(): the same header, the same filter strip,
    the same tables, the same footer with the page number. Restyling a report
    means restyling these rules, not each screen. */
+.mxlinear{display:none}
 .tabpv{position:fixed;inset:0;background:#33383f;z-index:90;overflow:auto;padding:12px 12px 40px}
 .pvbar{position:sticky;top:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#1d2126;color:#fff;padding:8px 10px;border-radius:8px;margin:0 auto 12px;max-width:210mm;z-index:2;font-size:12px}
 .pvbar .lbl{color:#c9d2dc;font-weight:700}
@@ -907,6 +908,27 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
  #docpv .order-report-table td[data-report-label]:empty{display:none}
 }
 .tabpv .a4sheet table.order-report-table td{word-break:normal!important;overflow-wrap:break-word!important;hyphens:none}
+@media screen and (max-width:560px){
+ .mxwrap{display:none!important}
+ .mxlinear{display:block}
+ .mxblock{border:1px solid #ccd7e3;border-radius:6px;padding:8px 10px;margin:0 0 8px;background:#fff}
+ .mxbt{font-weight:800;color:#214767;font-size:12px;margin-bottom:4px}
+ .mxul{margin:0;padding-left:16px;line-height:1.55}
+ .mxul li{margin:0 0 3px}
+ .scroll{overflow-x:visible!important}
+ main table{display:block;width:100%!important;min-width:0!important;max-width:100%!important}
+ main table thead{display:none!important}
+ main table tbody{display:block}
+ main table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;padding:8px 9px;border-bottom:1px solid #ccd7e3}
+ main table td{display:block;min-width:0!important;max-width:100%;white-space:normal!important;text-align:left!important;border:0;padding:0;overflow-wrap:anywhere;word-break:normal}
+ main table td:before{content:attr(data-cap);display:block;color:#214767;font-size:9px;font-weight:700;margin-bottom:1px;letter-spacing:0;text-transform:uppercase}
+ main table td:empty{display:none}
+ main table td[colspan]{grid-column:1/-1}
+ main table td:first-child{grid-column:1/-1;font-weight:700}
+ main table td:before:empty{display:none}
+ main table td input,main table td select,main table td textarea{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box}
+ main table td button{max-width:100%}
+}
 </style>
 </head>
 <body>
@@ -2638,7 +2660,7 @@ function table(id,cols,rows,opts={}){
   const tb=opts.nobar?'':tableBar(id,cols);
   const th=cols.map(c=>`<th class="${c.num?'num':''}${s&&s.k===c.k?' sorted':''}" data-sort="${id}|${c.k}">${esc(c.label)}<span class="ar">${s&&s.k===c.k?(s.d>0?'▲':'▼'):'▲▼'}</span></th>`).join('');
   const emptyMsg=rows.length?'No matches':(opts.empty||'No matches');
-  const body=r.map(x=>`<tr data-row="${id}|${x.id}" class="${ui.sel[id]===x.id?'sel':''}">${cols.map(c=>{const v=c.get?c.get(x):x[c.k];return `<td class="${c.num?'num':''}">${c.html?c.html(x):esc(c.fmt?c.fmt(v):v)}</td>`}).join('')}</tr>`).join('');
+  const body=r.map(x=>`<tr data-row="${id}|${x.id}" class="${ui.sel[id]===x.id?'sel':''}">${cols.map(c=>{const v=c.get?c.get(x):x[c.k];return `<td class="${c.num?'num':''}" data-cap="${esc(c.label)}">${c.html?c.html(x):esc(c.fmt?c.fmt(v):v)}</td>`}).join('')}</tr>`).join('');
   return `${tb}<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length}" style="text-align:center;padding:16px">${esc(emptyMsg)}</td></tr>`}</tbody></table></div>`;
 }
 /* What an empty list says. A dropdown with nothing in it reads as a broken
@@ -4126,9 +4148,20 @@ function viewMatrix(){
       A &#9679; is a clause the section declares, in its own Documents area, with the current user and the date on it. The bottom row marks, in red, every clause no section declares.
       The rows are the sections of the app, each with the process codes it owns, and a section's row is filled by its own Compliance block. Document references are not counted here: the documents are being written again from what the app actually does, and until then a section's own declaration is the only honest source. A clause with no dot is a clause no section has claimed.
     </div></div>`;
+  /* A 196-column grid cannot be read on a phone. The same facts, linearised:
+     one block per section, naming every clause it declares, then the clauses no
+     section declares. Nothing is dropped; the grid is simply not drawn there. */
+  const linear=b.procs.map(function(p){
+    const got=cols.map(function(r){return (r.cells[p.code]||[]).length?r:null}).filter(Boolean);
+    return '<div class="mxblock"><div class="mxbt">'+esc(p.name||p.code)+' <span class="note">'+esc(p.code)+'</span></div>'
+      +(got.length?('<ul class="mxul">'+got.map(function(r){return '<li><b>'+esc(r.num)+'</b> '+esc(String(r.title).replace(/^\u2022\s*/,''))+' <span class="note">'+esc(clauseSrc(r))+'</span></li>'}).join('')+'</ul>')
+        :'<div class="note">This section declares no clause yet.</div>')+'</div>';
+  }).join('');
+  const missing=gaps.length?('<div class="mxblock"><div class="mxbt">Clauses no section declares ('+gaps.length+')</div><ul class="mxul">'+gaps.map(function(r){return '<li><b>'+esc(r.num)+'</b> '+esc(String(r.title).replace(/^\u2022\s*/,''))+' <span class="note">'+esc(clauseSrc(r))+'</span></li>'}).join('')+'</ul></div>'):'';
   return `<section class="panel"><div class="phead">Clause Matrix</div><div class="pbody">
     ${bar}
     <div class="mxwrap"><table class="mxtab"><thead>${head}</thead><tbody>${body}${uncRow}</tbody></table></div>
+    <div class="mxlinear">${linear}${missing}</div>
     ${foot}
   </div></section>`;
 }
