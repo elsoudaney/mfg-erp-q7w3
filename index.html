@@ -896,6 +896,16 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 }
 @container detail (min-width: 355px) and (max-width:580px){.fit-steps tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}.fit-steps tr.addrow td[data-cap="Work center"]{grid-column:auto}}
 
+
+@media screen and (max-width:560px){
+ #docpv .order-report-table,#docpv .order-report-table tbody{display:block;width:100%}
+ #docpv .order-report-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #docpv .order-report-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;padding:6px 8px;border-bottom:1px solid #ccd7e3}
+ #docpv .order-report-table td{display:block;min-width:0;white-space:normal!important;text-align:left!important;word-break:normal!important;overflow-wrap:break-word!important;border:0;padding:0}
+ #docpv .order-report-table td:not([data-report-label]),#docpv .order-report-table td[data-report-label="Description"]{grid-column:1/-1}
+ #docpv .order-report-table td[data-report-label]:before{content:attr(data-report-label);display:block;color:#214767;font-size:9px;font-weight:700;margin-bottom:2px}
+ #docpv .order-report-table td[data-report-label]:empty{display:none}
+}
 </style>
 </head>
 <body>
@@ -5222,14 +5232,17 @@ function printOrderReport(so,skip){
   const pr=orderTechnical(so);
   const recipe=colourRecipe(orderColour,false);
   const spec=(pr&&pr.specRows)||[];
-  const insp=wos.map(w=>w.inspection).filter(Boolean)[0]||null;
+  const po=(DB.customerPOs||[]).find(p=>p.id===so.fromPO||p.num===so.poNum);
+  const linkedRefs=[so.num,po?.num,...wos.map(w=>w.num),...dvs.map(d=>d.num)].filter(Boolean);
+  const complaints=(DB.ncrs||[]).filter(n=>n.source==='Customer'&&n.customer===so.customer&&linkedRefs.includes(String(n.ref||'').trim()));
+  const tbl=(headers,rows)=>rows.length?'<table class="plines"><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(String(x??''))+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p>No records.</p>';
   const parts=[];
   parts.push(`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
     <div class="pright"><div class="ptitle">ORDER REPORT</div><div class="pnum">${esc(so.num)}</div></div></div>`);
-  parts.push(kv([['Customer',c?c.name:''],['Customer PO',so.poNum],['Order date',fmtD(so.date)],['Status',salesStatus(so)],['Accepted by',acceptanceValid(so)?so.acceptedBy:'Not recorded'],['Order acceptance criteria',acceptanceValid(so)?so.acceptanceCriteria:''],['Lines',(so.lines||[]).length]]));
+  parts.push(kv([['Customer',c?c.name:''],['Customer PO',so.poNum],['Order date',fmtD(so.date)],['Due',fmtD(so.due)],['Status',salesStatus(so)],['Closed on',fmtD(so.closedOn)],['Closed by',so.closedBy],['Scope',simulatedOrder(so)?'SIMULATION ONLY. No goods or messages sent.':''],['Accepted by',acceptanceValid(so)?so.acceptedBy:'Not recorded'],['Order acceptance criteria',acceptanceValid(so)?so.acceptanceCriteria:''],['Lines',(so.lines||[]).length]]));
   parts.push(sec('The order',`<table class="plines"><thead><tr><th>Yarn</th><th>Colour</th><th class="num">Qty (cones)</th><th>Length (m)</th><th>Description</th></tr></thead><tbody>
     ${(so.lines||[]).map(l=>{const yc=lineYC(l);return `<tr><td>${esc(yc.y)}</td><td>${esc(yc.c)}</td><td class="num">${num(l.qty)}</td><td>${esc(l.cone||so.coneLength||'')}</td><td>${esc(l.desc||'')}</td></tr>`}).join('')||'<tr><td colspan="5" style="text-align:center;padding:10px">No lines</td></tr>'}</tbody></table>`));
-  parts.push(sec('The product',kv([['Yarn',yarn],['Colour',colourLabel(orderColour)],['Length',so.coneLength||'']])+
+  parts.push(sec('The product',kv([['Customer product code',pr?.code],['Local product code',pr?.local],['Yarn',yarn],['Colour',colourLabel(orderColour)],['Length',so.coneLength||'']])+
     `<div class="pbody2"><div class="pparty"><div class="plabel">Bill of materials</div>
       ${((pr&&pr.bom)||[]).map(b=>{const it=byId(DB.items,b.id);return `<div>${esc(it?it.name:'?')} — ${esc(String(b.qty))} ${esc(ucode(b.unit||''))}</div>`}).join('')||'<div>—</div>'}</div>
       <div class="pdetails"><div><span>Steps in the route</span><b>${((pr&&pr.routing)||[]).length}</b></div><div><span>Total hours per unit</span><b>${((pr&&pr.routing)||[]).reduce((a,r)=>a+num(r.hours),0).toFixed(2)}</b></div></div></div>`));
@@ -5237,19 +5250,21 @@ function printOrderReport(so,skip){
     `<table class="plines"><thead><tr><th>Dye or chemical</th><th class="num">Qty</th><th>Unit</th></tr></thead><tbody>
       ${((recipe&&recipe.lines)||[]).map(l=>{const it=byId(DB.items,l.id);return `<tr><td>${esc(it?it.name:'?')}</td><td class="num">${num(l.qty)}</td><td>${esc(l.unit||'')}</td></tr>`}).join('')||'<tr><td colspan="3" style="text-align:center;padding:10px">No recipe lines</td></tr>'}</tbody></table>`));
   parts.push(sec('The work order and its steps',wos.length?wos.map(w=>{const T=stepTimes(w);
-    return kv([['Work order',w.num],['Status',w.status],['Scheduled start',fmtD(w.date)],['Actual end',actualEnd(w)?fmtD(actualEnd(w)):'not finished']])+
+    return kv([['Work order',w.num],['Status',w.status],['Planned net batch (kg)',w.plannedKg],['Scheduled start',fmtD(w.date)],['Actual end',actualEnd(w)?fmtD(actualEnd(w)):'not finished']])+
       `<table class="plines"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Start</th><th>End</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>
       ${(w.steps||[]).map((st,i)=>{const wc=byId(DB.workCenters,st.wc);const t=T[i]||{};return `<tr><td>${i+1}</td><td>${esc(st.name||(wc?wc.name:''))}</td><td>${esc(wc?wc.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(st.hours).toFixed(2)}</td><td>${st.done?'yes':''}</td></tr>`}).join('')}</tbody></table>`}).join(''):'<div>No work order yet</div>'));
-  parts.push(sec('Inspection against the specification',(spec.length||insp)?
-    `<table class="plines"><thead><tr><th>Property</th><th>Special</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>
-      ${(spec.length?spec.map((r,i)=>{const got=insp&&insp.rows?insp.rows[i]:null;const res=got&&got.result?got.result:'';return `<tr><td>${esc(r.property||'')}</td><td>${esc(r.sc||'')}</td><td>${esc(r.value||'')}${r.notes?' '+esc(r.notes):''}</td><td>${esc(r.unit||'')}</td><td>${esc(got&&got.measured?got.measured:'')}</td><td>${esc(res?res.toUpperCase():'')}</td></tr>`}).join(''):(insp.rows||[]).map(r=>`<tr><td>${esc(r.property||'')}</td><td></td><td>${esc(r.required||'')}</td><td>${esc(r.unit||'')}</td><td>${esc(r.measured||'')}</td><td>${esc((r.result||'').toUpperCase())}</td></tr>`).join(''))}
-    </tbody></table>${insp&&insp.date?`<div class="paddr" style="margin-top:4px">Recorded ${esc(fmtD(insp.date))}</div>`:''}`
-    :'<div>No specification on this yarn</div>'));
+  const records=wos.flatMap(w=>[...(w.inspectionHistory||[]),...(w.inspection?[w.inspection]:[])].flatMap((i,j)=>(i.rows||[]).map(r=>[w.num,'Test '+(j+1),fmtD(i.date),i.by,r.property,r.required,r.measured,r.unit,String(r.result||'').toUpperCase()])));
+  parts.push(sec('Customer specification',tbl(['Property','Required','Unit','Note'],spec.map(r=>[r.property,r.value,r.unit,r.notes]))));
+  parts.push(sec('Inspection and retest history',tbl(['Work order','Run','Date','Inspector','Property','Required','Measured','Unit','Result'],records)));
+  parts.push(sec('Set-up and first-off',tbl(['Work order','Step','Set up by','Date','First-off approved by','Approval date'],wos.flatMap(w=>(w.steps||[]).map((r,i)=>{const q=(w.setups||{})[i]||{};return [w.num,r.name,q.by,fmtD(q.at),q.firstBy,fmtD(q.firstAt)]})))));
+  parts.push(sec('Material lot traceability',tbl(['Work order','Issue and lot'],wos.flatMap(w=>warrantEvidence(pr,w).map(x=>[w.num,x])))));
+  parts.push(sec('Part submission warrant',tbl(['Product','Work order','Scope','Decision','Signed by','Date'],wos.flatMap(w=>{const a=pr&&warrantStored(pr.id,warrantMode(w));return a&&a.work===w.id?[[pr.code,w.num,a.mode,a.status,a.signer,fmtD(a.date)]]:[]}))));
   const it0=lineInfo.it;
-  parts.push(sec('Stock and delivery',kv([['On hand now',it0?uqStock(num(it0.open),it0):''],['Deliveries',dvs.length],['Last delivery',dvs.length?dvs[dvs.length-1].num:'']])+
-    (dvs.length?`<table class="plines"><thead><tr><th>Note</th><th>Date</th><th class="num">Qty</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr><td>${esc(d.num)}</td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table>`:'')));
+  parts.push(sec('Stock and delivery',tbl(['Work order','Received into stock','Cones'],wos.filter(w=>w.receivedQty).map(w=>[w.num,fmtD(w.receivedOn),w.receivedQty]))+tbl(['Delivery note','Date','Batch','Cones','Released by','Criteria'],dvs.flatMap(d=>(d.lines||[]).map(l=>[d.num,fmtD(d.date),l.batch,l.qty,d.releasedBy,d.criteria])))));
+  parts.push(sec('Customer complaint history',complaints.length?complaints.map(c=>{const rv=c.recv||{},ak=c.ack||{},cc=c.custComm||{},v=c.verify||{},n=vocLinked(c);return kv([['Complaint',c.num],['Order or batch',c.ref],['Status',c.status],['Scope',simulatedOrder(so)?'SIMULATION ONLY':''],['What the customer reported',c.desc],['Received',fmtD(rv.date)],['Acknowledged',fmtD(ak.date)],['Internal nonconformity',n?.num||c.noNcrWhy],['Corrective action',c.action],['Customer response',cc.what],['Response by',cc.by],['Response date',fmtD(cc.date)],['Effectiveness',v.result],['Checked by',v.by],['Closed on',fmtD(c.closed)]])}).join(''):'<p>No complaint is linked to this order or its batches or deliveries.</p>'));
   parts.push(`<div class="pfoot"><span>${esc(s.company)}</span><span>Order report ${esc(so.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`);
-  $('#printdoc').innerHTML=parts.join('');
+  const print=$('#printdoc');print.innerHTML=parts.join('');
+  print.querySelectorAll('table.plines').forEach(t=>{t.classList.add('order-report-table');const labels=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>[...tr.cells].forEach((c,i)=>{if(c.colSpan===1)c.dataset.reportLabel=labels[i]||''}));});
   if(!skip)printAndClear();
 }
 function printOrder(o,skip){
@@ -8321,7 +8336,7 @@ function colourLabel(shade){
    operations, decides it. Nothing to type in. */
 function actualEnd(o){
   let d='';
-  (o&&o.steps||[]).forEach(s=>{if(s&&s.done&&s.endDay&&String(s.endDay)>d)d=s.endDay});
+  (o&&o.steps||[]).forEach(s=>{if(s&&s.done&&s.doneOn&&String(s.doneOn)>d)d=s.doneOn});
   return d;
 }
 /* The count a work order shows is its sales order's count. If that sales order
@@ -8573,7 +8588,7 @@ function orderDetail(o,isNew){
               <button class="btn sec" data-act="wo-complete"${o.status==='Done'?' disabled':''}>Complete</button>
               <button class="btn" data-act="wo-receive"${o.status!=='Done'||o.receivedQty?' disabled':''}>${o.receivedQty?'Received '+num(o.receivedQty)+' into stock':'Receive into stock'}</button>`:''}
             ${o.type==='Sales Order'&&!isNew?`${o.status==='Delivered'?'':`<button class="btn sec" data-act="so-accept">${acceptanceValid(o)?'Record acceptance again':'Accept sales order'}</button>`}<button class="btn sec" data-act="to-wo">Make Work Order</button>
-              <button class="btn" data-act="so-deliver">Deliver</button>
+              ${o.status==='Delivered'?'<button class="btn" data-act="so-close">Close order</button>':o.status==='Closed'?'<div>Order closed '+esc(fmtD(o.closedOn))+' by '+esc(o.closedBy||'')+'</div>':'<button class="btn" data-act="so-deliver">Deliver</button>'}
               <button class="btn sec" data-act="so-report">Order report</button>`:''}
             <button class="btn sec" data-act="order-print">Print</button>
           </div></div></div>
@@ -11259,7 +11274,7 @@ function viewQMS(){
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Disposition','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Disposition','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','PPAP','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Board')return tabs+qmsBoard();
   if(tab==='Documents')return tabs+deptDocs('QMS');
   if(tab==='Release')return tabs+releaseBox()+layoutBox()+externalBox();
@@ -11270,6 +11285,7 @@ function viewQMS(){
   if(tab==='Audit coverage')return tabs+audCovBox();
   if(tab==='Control plans')return tabs+cpBox();
   if(tab==='PFMEA')return tabs+pfBox();
+  if(tab==='PPAP')return tabs+qualityWarrants();
   if(tab==='Product safety')return tabs+psBox();
   if(tab==='Calibration')return tabs+instBox()+xlBox();
   if(tab==='Laboratory and MSA')return tabs+labBox();
@@ -13003,9 +13019,74 @@ function woInspState(wo){
 /* 8.3.4.4: a product does not ship before its part submission warrant is
    approved. The warrant is signed in the app, in Quality, PPAP, and this reads
    it. A product with no warrant at all is missing, not exempt. */
+function simulatedOrder(o){return !!(o&&/^TRIAL-[A-Z0-9-]+$/i.test(o.poNum||'')&&/^Simulation\s*:/i.test(o.acceptedCriteria||''))}
+function warrantMode(w){return simulatedOrder(w&&byId(DB.orders,w.fromSales))?'Simulation':'Production'}
+function warrantRoute(p){return JSON.stringify((p.routing||[]).map(r=>[r.wc,r.name||'',r.hours]))}
+function warrantStored(pid,mode){return (DB.productWarrants||[]).filter(w=>w.product===pid&&w.mode===mode).slice(-1)[0]||null}
+function warrantEvidence(p,w){
+  if(!p||!w)return [];
+  const lots=issuesOf(w.id).filter(x=>!x.reversal&&!isReversed(x.id));
+  return lots.map(x=>{const r=lotById(x.receipt);return [x.num,(byId(DB.items,x.item)||{}).name,r?.num||'',r?.invoiceNo||'',qtyFmt(x.qty)+' '+ucode(x.unit||'')].filter(Boolean).join(' · ')})
+}
+function warrantIssue(p,w,a){
+  if(!a)return 'no product warrant on file';
+  if(a.status!=='Approved')return 'the warrant is '+String(a.status||'not decided').toLowerCase();
+  if(!a.signer||!a.date||!a.material||!a.dim||!a.fmea)return 'the warrant is missing its signer, date or evidence';
+  if(warrantRoute(p)!==a.route)return 'the current product route differs from the approved warrant';
+  const basis=byId(DB.orders,a.work);
+  if(!basis||warrantMode(basis)!==a.mode||!woInspState(basis).ok||JSON.stringify(basis.inspection)!==a.performance)return 'the work order performance record has changed or is no longer a pass';
+  if(a.mode==='Simulation'&&(!w||w.id!==basis.id))return 'the simulation warrant belongs to a different trial work order';
+  return '';
+}
+function qualityWarrants(){
+  const products=productReg(),p=byId(products,ui.ppwProduct);
+  const opts=products.map(x=>`<option value="${esc(x.id)}"${p?.id===x.id?' selected':''}>${esc(x.code||'No code')} · ${esc((byId(DB.customers,x.customer)||{}).name||'No customer')} · ${esc(x.colour||'')}</option>`).join('');
+  const selector=`<label for="ppw-product">Registered product</label><select id="ppw-product"><option value="">Choose a product</option>${opts}</select>`;
+  if(!p)return `<section class="panel"><div class="phead">PPAP · product warrants</div><div class="pbody"><div class="form">${selector}</div></div></section>`;
+  const work=DB.orders.filter(w=>w.type==='Work Order'&&(w.lines||[]).some(l=>l.product===p.id));
+  const w=byId(work,ui.ppwWork)||work[0];const mode=warrantMode(w),past=warrantStored(p.id,mode);
+  const workOptions=work.map(x=>`<option value="${esc(x.id)}"${w?.id===x.id?' selected':''}>${esc(x.num)} · ${esc(warrantMode(x))}</option>`).join('');
+  const route=(p.routing||[]).map((x,i)=>`${i+1}. ${x.name||(byId(DB.workCenters,x.wc)||{}).name||'Work centre'} (${x.hours} h/kg)`).join(' → ');
+  const performance=w?.inspection?.rows?.map(r=>`${r.property}: ${r.measured||'not measured'} ${r.unit||''}, required ${r.required||'not set'} (${r.result||'unchecked'})`).join('; ');
+  const refs=warrantEvidence(p,w);
+  return `<section class="panel"><div class="phead">PPAP · product warrant · ${esc(p.code||'')}</div><div class="pbody">
+    <div class="form">${selector}<label for="ppw-work">Evidence work order</label><select id="ppw-work"><option value="">${work.length?'Choose a work order':'No linked work order'}</option>${workOptions}</select></div>
+    ${!w?'<p>No linked work order to provide evidence yet.</p>':`<p><b>${mode==='Simulation'?'SIMULATION ONLY · not customer approval':'Production · internal company decision'}</b></p><p>Decision on file: <b>${esc(past?.status||'None')}</b>${past?' · '+esc(past.signer)+' · '+esc(fmtD(past.date)):''}</p>
+    <div class="h2">Evidence read from the selected product and work order</div>
+    <p><b>Process flow:</b> ${esc(route||'Missing')}</p><p><b>Material lots:</b> ${esc(refs.join('; ')||'No net material issues')}</p><p><b>Performance test:</b> ${esc(performance||'No inspection recorded')}${w.inspection?.by?' · '+esc(w.inspection.by)+' · '+esc(fmtD(w.inspection.date)):''}</p>
+    <div class="form"><div class="fld full"><label for="ppw-material">Material result and evidence reference</label><textarea id="ppw-material">${esc(past?.material||'')}</textarea></div>
+    <div class="fld full"><label for="ppw-dim">Dimensional result and evidence reference</label><textarea id="ppw-dim">${esc(past?.dim||'')}</textarea></div>
+    <div class="fld full"><label for="ppw-fmea">Process FMEA reference</label><input id="ppw-fmea" value="${esc(past?.fmea||'')}"></div>
+    <div class="fld"><label for="ppw-date">Decision date</label><input type="date" id="ppw-date" value="${esc(past?.date||todayStr())}"></div>
+    <div class="fld"><label>Named signer (current user)</label><div>${esc(curUser()||'Set a current user in Admin')}</div></div>
+    <div class="fld"><label for="ppw-result">Decision</label><select id="ppw-result"><option value="">Choose a decision</option><option>Approved</option><option>Rejected</option></select></div></div>
+    <div class="btns"><button class="btn" data-act="ppw-save">Record warrant decision</button></div>`}
+    </div></section>`;
+}
+function saveProductWarrant(){
+ const p=byId(productReg(),ui.ppwProduct);
+ const w=byId(DB.orders,$('#ppw-work')?.value), signer=needUser();if(!signer)return;
+ if(!p||!w||w.type!=='Work Order'||!(w.lines||[]).some(l=>l.product===p.id)){toast('Select a work order linked to this product');return}
+ const read=k=>String($('#ppw-'+k)?.value||'').trim();
+ const status=read('result'),date=read('date'),material=read('material'),dim=read('dim'),fmea=read('fmea');
+ if(!['Approved','Rejected'].includes(status)||!date){toast('Choose Approved or Rejected and enter a valid decision date');return}
+ if(date>todayStr()){toast('The signed decision date cannot be in the future');return}
+ if(status==='Approved'){
+   const missing=[];
+   if(!p.routing?.length)missing.push('the product process flow');
+   if(!warrantEvidence(p,w).length||!material)missing.push('the material lots and signed material result reference');
+   if(!dim)missing.push('the dimensional result reference');
+   if(!fmea)missing.push('the process FMEA reference');
+   if(!woInspState(w).ok||w.status!=='Done')missing.push('a completed work order with passing performance tests');
+   if(missing.length){toast('Cannot approve: missing '+missing.join('; '));return}
+ }
+ const mode=warrantMode(w),a={id:uid('psw'),product:p.id,work:w.id,mode,status,date,signer,material,dim,fmea,route:warrantRoute(p),performance:JSON.stringify(w.inspection||null),lots:warrantEvidence(p,w)};
+ (DB.productWarrants||(DB.productWarrants=[])).push(a);docLogAdd({id:w.id,code:w.num},mode+' warrant '+status,p.code+' · '+a.id);save();render();toast(mode+' warrant '+status.toLowerCase()+' by '+signer);
+}
 function ppapGate(lines){
   const bad=[],seen={};
   (lines||[]).forEach(function(l){
+    if(l.product){const p=byId(productReg(),l.product),w=byId(DB.orders,l.wo),why=p?warrantIssue(p,w,warrantStored(p.id,warrantMode(w))):'registered product is missing';if(why)bad.push((p?.code||l.product)+': '+why);return}
     const it=byId(DB.items,l.item);if(!it)return;
     const yarn=String(it.ptype||it.name||'').trim();
     if(!yarn||seen[rkey(yarn)])return;seen[rkey(yarn)]=1;
@@ -16969,6 +17050,12 @@ function onClick(e){
     guardThen(()=>{pick('orders',list[j].id);render()})}
   else if(a==='order-print'){printOrder(ui.draft.orders)}
   else if(a==='so-report'){printOrderReport(ui.draft.orders)}
+  else if(a==='so-close'){
+    const so=byId(DB.orders,ui.draft.orders?.id), who=needUser();if(!who)return;
+    const dv=(DB.deliveries||[]).find(d=>d.soId===so?.id);
+    if(!dv||so.status!=='Delivered'){toast('Record the delivery before closing this order');return}
+    ask('Close '+so.num+'?',(simulatedOrder(so)?'SIMULATION ONLY. ':'')+'Delivery '+dv.num+' is on file. Close this order after checking that the delivery is complete.','Close order',()=>{so.status='Closed';so.closedOn=todayStr();so.closedBy=who;docLogAdd({id:so.id,code:so.num},'Closed sales order',dv.num);persistOrder(so);toast('Closed '+so.num)},{cancel:'Keep open'});
+  }
   else if(a==='so-deliver'){const so=ui.draft.orders;
     if(!so.id||ui.sel.orders==='new'){toast('Save the sales order first');return}
     const stored=DB.orders.find(x=>x.id===so.id)||so;
@@ -16998,6 +17085,9 @@ function onClick(e){
     /* 8.6: nothing leaves the plant until the inspection behind each batch has
        passed, and the person who authorises the release is on the record. */
     const ppapBad=ppapGate(outLines);
+    if(ppapBad.length&&lines.some(l=>l.product)){
+      popupActs('PPAP gate: not yet','The registered product needs a signed, approved warrant before shipment. '+ppapBad.join(' · '),[{label:'Open Quality > PPAP',go:()=>{ui.tab='Quality';ui.qtab='PPAP';ui.ppwProduct=lines.find(l=>l.product)?.product||'';ui.ppwWork='';render()}}]);return;
+    }
     if(ppapBad.length&&ui.ppapOk!==stored.id){
       askReason('PPAP gate: not yet',
         '8.3.4.4: a product does not ship before its part submission warrant is approved, and the warrant is signed here in the app. Still open: '+ppapBad.join('; ')+'. Quality, PPAP, on the yarn, signs the warrant. If the customer authorised this shipment in writing before the warrant, write who and why below and the shipment goes with that exception recorded against '+stored.num+'.',
@@ -17018,8 +17108,8 @@ function onClick(e){
     const releasedBy=String(stored.releaseBy||'').trim();
     if(!releasedBy){popup('Who released it?','8.6: the record has to name the person who authorised the release. Choose the person in Released by on this sales order, save the order, then press Deliver.');return}
     const criteria=String(stored.releaseCriteria||'').trim()||DEFAULT_CRITERIA;
-    const dv={id:uid('d'),num:nextDeliveryNum(),soId:stored.id,date:ymd(new Date()),
-      against:stored.num,customer:stored.customer,lines:outLines,notes:'',
+    const dv={id:uid('d'),num:nextDeliveryNum(),soId:stored.id,date:ymd(new Date()),simulation:simulatedOrder(stored),
+      against:stored.num,customer:stored.customer,lines:outLines,notes:simulatedOrder(stored)?'SIMULATION ONLY · no goods or customer communication sent.':'',
       releasedBy:releasedBy,releasedOn:ymd(new Date()),criteria:criteria};
     (DB.deliveries=DB.deliveries||[]).push(dv);
     /* The finished goods leave the warehouse: the stock row of the delivered
@@ -17031,6 +17121,7 @@ function onClick(e){
     save();render();
     printOrder(Object.assign({type:'Delivery Note'},dv),true);
     toast('Delivery '+dv.num+' recorded; finished goods taken out of stock')}
+  else if(a==='ppw-save'){saveProductWarrant()}
   else if(a==='wo-inspect'){const o=ui.draft.orders;
     if(!o.id){toast('Save the work order first');return}
     const who=needUser();if(!who)return;
@@ -18362,6 +18453,8 @@ document.addEventListener('change',e=>{
   if(d.cpr!==undefined){const c=ui.draft.cp;if(c){const f=String(d.cpr).split('|');if(c.rows&&c.rows[+f[0]]){c.rows[+f[0]][f[1]]=e.target.value;markDirty();render()}}return}
   if(d.crlid!==undefined){const r=CR();if(r&&r.lines[+d.crlid]){r.lines[+d.crlid].id=e.target.value;markDirty();render()}return}
   if(d.crlu!==undefined){const r=CR();if(r&&r.lines[+d.crlu]){r.lines[+d.crlu].unit=e.target.value;markDirty();render()}return}
+  if(e.target.id==='ppw-product'){ui.ppwProduct=e.target.value;ui.ppwWork='';render();return}
+  if(e.target.id==='ppw-work'){ui.ppwWork=e.target.value;render();return}
   if(d.f==='supplier'&&ui.tab==='Suppliers'&&ui.stab==='Purchase orders'){
     const o=ui.draft.orders;
     if(o&&o.type==='Purchase Order'){
