@@ -12487,7 +12487,7 @@ function importProcessesFromFile(f){
       have[rkey(code)]=1;added++;
     });
     save();render();
-    toast(added?('Added '+added+' process'+(added===1?'':'s')+(skipped?', '+skipped+' already here':'')+'. Nothing else was changed.'):'Every process in that file is already here. Nothing was changed.');
+    toast(added?('Added '+added+' process'+(added===1?'':'es')+(skipped?', '+skipped+' already here':'')+'. Nothing else was changed.'):'Every process in that file is already here. Nothing was changed.');
   };
   fr.onerror=function(){toast('Could not read that file')};
   fr.readAsText(f);
