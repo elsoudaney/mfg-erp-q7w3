@@ -8036,8 +8036,13 @@ function orderDetail(o,isNew){
    Four things a yarn needs before an order can be made and shipped: a bill of
    materials, a route, the customer specification, and a control plan for the
    yarn and the colour. Read from the records as the list draws, never stored. */
-function yarnReady(name){
-  const inf=yarnInfo(name,false)||{};
+function yarnReady(nameOrProduct){
+  /* Readiness is read from the product when a product is given, because the
+     bill, the route and the specifications now belong to the product. A yarn
+     name still works, for the places that hold no product row. */
+  const p=(nameOrProduct&&typeof nameOrProduct==='object')?nameOrProduct:null;
+  const name=p?String(p.yarn||''):nameOrProduct;
+  const inf=p||yarnInfo(name,false)||{};
   const hasBom=(inf.bom||[]).length>0;
   const hasRoute=(inf.routing||[]).length>0;
   const hasSpec=(inf.specRows||[]).length>0;
@@ -8290,7 +8295,7 @@ function yarnsBox(){
   const tot=registeredProductTotals();
   const rows=reg.map(function(p){
     const t=tot.filter(function(x){return x.id===p.id})[0]||{qty:0,ord:{}};
-    const ready=yarnReady(p.yarn);
+    const ready=yarnReady(p);
     const c=byId(DB.customers,p.customer);
     return {id:p.id,customer:c?c.name:'',yarn:p.yarn||'',material:cpYarnMaterial(p.yarn)||'',
       colour:p.colour||'',code:p.code||'',local:p.local||'',qty:t.qty,dn:Object.keys(t.ord||{}).length,
