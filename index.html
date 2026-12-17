@@ -102,6 +102,15 @@ t   a wall of wrapped rows or text shrunk to nothing. */
 .ppaptabs{display:flex;flex-wrap:wrap;gap:4px;overflow-x:visible;align-items:flex-start}
 .ppaptabs button{flex:0 0 auto;white-space:nowrap}
 .ppaptabs button.on{background:var(--acc);color:#fff}
+.ppaptabs .pnum{display:none}
+/* Eighteen element labels cannot each keep a whole line on a phone without the
+   strip running most of a screen tall: there the tabs show their number, and the
+   element's full name is the heading directly under the strip. */
+@media (max-width: 640px){
+  .ppaptabs .plong{display:none}
+  .ppaptabs .pnum{display:inline}
+  .ppaptabs button{padding:9px 12px}
+}
 /* The Documents sub-tabs: one row at any width, short labels on a phone, and each one
    big enough to tap. Nothing wraps into a second line. */
 .doctabs{flex-wrap:wrap;overflow-x:visible;gap:4px;align-items:flex-start}
@@ -1374,7 +1383,7 @@ function productPpapBox(p){
   const cur=(ui.ppapTab===undefined||ui.ppapTab===null||isNaN(+ui.ppapTab))?0:Math.max(0,Math.min(rows.length-1,+ui.ppapTab));
   const at=rows[cur]||rows[0];
   const pid=esc(String(p.id||''));
-  const tabs=rows.map(function(r,i){return '<button data-act="ppap-tab" data-i="'+i+'" class="'+(i===cur?'on':'')+'">'+esc((i+1)+'. '+r.name)+'</button>'}).join('');
+  const tabs=rows.map(function(r,i){return '<button data-act="ppap-tab" data-i="'+i+'" class="'+(i===cur?'on':'')+'" title="'+esc((i+1)+'. '+r.name)+'"><span class="plong">'+esc((i+1)+'. '+r.name)+'</span><span class="pnum">'+(i+1)+'</span></button>'}).join('');
   const tag=at.excluded?'<span class="tag t-MADE">Excluded</span>':(at.ok?'<span class="tag t-OK">Present</span>':'<span class="tag t-SHORT">Missing</span>');
   let att='';
   if(at.src==='none'&&!at.excluded){
