@@ -1141,7 +1141,7 @@ const PPAP_ELEMENTS=[
   ['Customer-specific requirements','csr'],
   ['Part submission warrant','none']
 ];
-function ppapState(p){
+function productPpapState(p){
   const yarn=String((p&&p.yarn)||'');
   const key=rkey(yarn);
   const n=function(a){return Array.isArray(a)?a.length:0};
@@ -1155,9 +1155,9 @@ function ppapState(p){
   const csr=(typeof csrRows==='function'?csrRows():[]).filter(function(r){return r.customer&&p&&rkey(r.customer)===rkey((byId(DB.customers,p.customer)||{}).name||'')});
   return {specs:specs,route:route,pfmea:pf.length,cp:cp.length,msa:msa.length,tests:tests.length,capability:cap.length,lab:inst.length,csr:csr.length};
 }
-function ppapBox(p){
+function productPpapBox(p){
   if(!p)return '';
-  const st=ppapState(p);
+  const st=productPpapState(p);
   const rows=PPAP_ELEMENTS.map(function(e){
     const name=e[0],src=e[1];
     let ok=false,note='',excluded=(src==='excluded');
@@ -8486,7 +8486,7 @@ function yarnsBox(){
   const newNote=function(what){return '<div class="pbody"><div class="note">Save the product first, then '+what+' goes in here.</div></div>'};
   const pdtBody=!(picked||isNew)?'':(pdt==='bom'?(isNew?newNote('its bill of materials'):`<div class="pbody">${secBom}</div>`)
     :(pdt==='flow'?(isNew?newNote('its process flow'):`<div class="pbody">${secFlow}</div>`)
-    :(pdt==='ppap'?(isNew?newNote('the PPAP package read from its records'):`<div class="pbody">${ppapBox(picked)}${secSpecs}</div>`)
+    :(pdt==='ppap'?(isNew?newNote('the PPAP package read from its records'):`<div class="pbody">${productPpapBox(picked)}${secSpecs}</div>`)
     :(isNew?`<div class="pbody">${five}</div>`:`<div class="pbody">${five}</div><div class="pbody">${secData}</div>`))));
   const unreg=productsUnregistered();
   return panel('Products',`<div class="pbody tight">
@@ -8983,8 +8983,9 @@ function viewProducts(){
   /* The product table. The record behind a row is the yarn, which is where the
      customer specification, the bill of materials and the route live; the stock
      line the warehouse holds and Sales ships is a stock item, on Warehouse, Items. */
-  const yrec=((ui.sel.preg&&!ui.pnew)&&((productReg().filter(function(x){return x.id===ui.sel.preg})[0]||{}).yarn))?yarnInfo((productReg().filter(function(x){return x.id===ui.sel.preg})[0]||{}).yarn,true):null;
-  return head+dtabs+yarnsBox()+(yrec?productRecord(yrec):'');
+  /* The old product page is gone: the product opens in its own four tabs, and
+     nothing here can draw the old single page again. */
+  return head+dtabs+yarnsBox();
 }
 /* ================= The dye recipe belongs to the colour =================
    He works the other way round from a bill of materials: the colour is the
