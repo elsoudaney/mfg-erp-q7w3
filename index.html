@@ -911,6 +911,17 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 </head>
 <body>
 <div id="app"></div>
+<style>#printdoc .paramtbl th{white-space:nowrap;letter-spacing:0}#printdoc .paramtbl td{overflow-wrap:normal;word-break:normal}
+@media screen and (max-width:560px){
+ table.paramtbl{display:block;width:100%;min-width:0!important;max-width:100%}
+ table.paramtbl thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ table.paramtbl tbody{display:block}
+ table.paramtbl tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;padding:8px 9px;border-bottom:1px solid #ccd7e3}
+ table.paramtbl td{display:block;min-width:0;max-width:100%;white-space:normal!important;text-align:left!important;border:0;padding:0;overflow-wrap:anywhere}
+ table.paramtbl td:before{content:attr(data-cap);display:block;color:#214767;font-size:9px;font-weight:700;margin-bottom:1px;letter-spacing:0}
+ table.paramtbl td:empty{display:none}
+ table.paramtbl input{width:100%!important;max-width:100%!important;box-sizing:border-box}
+}</style>
 <div id="printdoc"></div>
 <div id="undobar"></div>
 <div id="toast"></div>
@@ -1542,18 +1553,18 @@ function paramBox(p){
   const stepOpts=steps.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>'}).join('');
   const whenOpts=function(cur){return ['setup','run','both'].map(function(k){return '<option value="'+k+'"'+(cur===k?' selected':'')+'>'+paramWhenText(k)+'</option>'}).join('')};
   const body=rows.length?rows.map(function(s){
-    return '<tr><td>'+esc(s.step||'every step')+'</td>'
-      +'<td><input data-ps="'+esc(s.id)+'|name" value="'+esc(s.name||'')+'" style="min-width:150px"></td>'
-      +'<td><input data-ps="'+esc(s.id)+'|unit" value="'+esc(s.unit||'')+'" style="max-width:80px"></td>'
-      +'<td><input data-ps="'+esc(s.id)+'|nominal" value="'+esc(s.nominal||'')+'" style="max-width:70px"></td>'
-      +'<td><input data-ps="'+esc(s.id)+'|lo" value="'+esc(s.lo||'')+'" style="max-width:70px"></td>'
-      +'<td><input data-ps="'+esc(s.id)+'|hi" value="'+esc(s.hi||'')+'" style="max-width:70px"></td>'
-      +'<td><select data-ps="'+esc(s.id)+'|when">'+whenOpts(s.when||'setup')+'</select>'+(s.suggestion?' <span class="tag t-MADE">suggestion</span>':'')+'</td>'
+    return '<tr><td data-cap="Step">'+esc(s.step||'every step')+'</td>'
+      +'<td data-cap="Parameter"><input data-ps="'+esc(s.id)+'|name" value="'+esc(s.name||'')+'" style="min-width:120px"></td>'
+      +'<td data-cap="Unit"><input data-ps="'+esc(s.id)+'|unit" value="'+esc(s.unit||'')+'" style="max-width:80px"></td>'
+      +'<td data-cap="Nominal"><input data-ps="'+esc(s.id)+'|nominal" value="'+esc(s.nominal||'')+'" style="max-width:70px"></td>'
+      +'<td data-cap="Low"><input data-ps="'+esc(s.id)+'|lo" value="'+esc(s.lo||'')+'" style="max-width:70px"></td>'
+      +'<td data-cap="High"><input data-ps="'+esc(s.id)+'|hi" value="'+esc(s.hi||'')+'" style="max-width:70px"></td>'
+      +'<td data-cap="Recorded"><select data-ps="'+esc(s.id)+'|when">'+whenOpts(s.when||'setup')+'</select>'+(s.suggestion?' <span class="tag t-MADE">suggestion</span>':'')+'</td>'
       +'<td><button class="clr" data-act="ps-del" data-id="'+esc(s.id)+'" title="Delete this parameter">\u2715</button></td></tr>'}).join('')
     :'<tr><td colspan="8" style="text-align:center;padding:12px">No parameters yet: add them one at a time, or start from a suggested list below.</td></tr>';
   return '<div class="h2" style="margin-top:16px">Process parameters per step ('+rows.length+')</div>'
     +'<div class="note">What the machine is set to, per product and step. The name, the unit, the nominal and the tolerance are his: nothing here carries a value until he types one, and a parameter with no numeric limit gets no pass or fail. The two lists below are suggestions drawn from what the process controls, not his standards: every row can be edited or deleted.</div>'
-    +'<div class="scroll"><table style="min-width:760px"><thead><tr><th>Step</th><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Low</th><th>High</th><th>Recorded</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    +'<div><table class="paramtbl"><thead><tr><th>Step</th><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Low</th><th>High</th><th>Recorded</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
     +'<div class="mini" style="margin-top:6px"><select id="psstep">'+(stepOpts||'<option value="">No route step yet</option>')+'</select>'
     +'<input id="psname" placeholder="Parameter" style="min-width:150px"><input id="psunit" placeholder="Unit" style="max-width:80px">'
     +'<input id="psnom" placeholder="Nominal" style="max-width:70px"><input id="pslo" placeholder="Low" style="max-width:70px"><input id="pshi" placeholder="High" style="max-width:70px">'
@@ -1587,7 +1598,7 @@ function paramsPrinted(o){
   });
   const ovHtml=overs.length?('<div class="pnote"><b>Overrides.</b> '+overs.map(function(x){return esc(x[0])+': '+esc(x[1].by||'')+' on '+esc(fmtD(x[1].at||''))+' \u2014 '+esc(x[1].reason)}).join(' \u00b7 ')+'</div>'):'';
   if(!rows.length)return '<div class="psec">Machine set-up and process parameters</div><div class="pnote">No parameter is recorded for this order: none is set on its product, or none was entered at set-up.</div>'+ovHtml;
-  return '<div class="psec">Machine set-up and process parameters</div><table><thead><tr><th>Step</th><th>Parameter</th><th>Unit</th><th class="num">Nominal</th><th>Limits</th><th>When</th><th class="num">Measured</th><th>Result</th><th>Recorded by</th><th>Date</th><th>Machine</th></tr></thead><tbody>'
+  return '<div class="psec">Machine set-up and process parameters</div><table class="paramtbl"><thead><tr><th>Step</th><th>Parameter</th><th>Unit</th><th class="num">Nominal</th><th>Limits</th><th>When</th><th class="num">Measured</th><th>Result</th><th>By</th><th>Date</th><th>Machine</th></tr></thead><tbody>'
     +rows.map(function(r){return '<tr>'+r.map(function(c,k){return '<td'+(k===3||k===6?' class="num"':'')+'>'+esc(String(c==null?'':c))+'</td>'}).join('')+'</tr>'}).join('')
     +'</tbody></table>'+ovHtml;
 }
@@ -1608,11 +1619,11 @@ function woParamPanels(o){
       return Object.assign({},p,{result:paramResult(p.measured||'',p.lo,p.hi),runResult:paramResult(p.runMeasured||'',p.lo,p.hi)});
     });
     out+='<div class="h2" style="margin-top:12px">Step '+(i+1)+' \u00b7 '+esc(sname)+' \u00b7 process parameters'+(rec.machine?' \u00b7 '+esc(rec.machine):'')+'</div>'
-      +'<div class="scroll"><table><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Limits</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
+      +'<div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Limits</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
       +rows.map(function(r){
-        return '<tr><td>'+esc(r.name||'')+'</td><td>'+esc(r.unit||'')+'</td><td class="num">'+esc(r.nominal||'\u2014')+'</td><td>'+esc(paramLimitText(r.lo,r.hi))+'</td><td>'+esc(paramWhenText(r.when))+'</td>'
-          +(r.when==='run'?'<td></td><td></td>':'<td><input data-wp="'+i+'|'+esc(r.id)+'|setup" value="'+esc(r.measured||'')+'" style="max-width:90px"></td><td>'+paramTag(r.result)+'</td>')
-          +(r.when==='setup'?'<td></td><td></td>':'<td><input data-wp="'+i+'|'+esc(r.id)+'|run" value="'+esc(r.runMeasured||'')+'" style="max-width:90px"></td><td>'+paramTag(r.runResult)+'</td>')
+        return '<tr><td data-cap="Parameter">'+esc(r.name||'')+'</td><td data-cap="Unit">'+esc(r.unit||'')+'</td><td data-cap="Nominal" class="num">'+esc(r.nominal||'\u2014')+'</td><td data-cap="Limits">'+esc(paramLimitText(r.lo,r.hi))+'</td><td data-cap="Recorded">'+esc(paramWhenText(r.when))+'</td>'
+          +(r.when==='run'?'<td></td><td></td>':'<td data-cap="At set-up"><input data-wp="'+i+'|'+esc(r.id)+'|setup" value="'+esc(r.measured||'')+'" style="max-width:90px"></td><td data-cap="Result at set-up">'+paramTag(r.result)+'</td>')
+          +(r.when==='setup'?'<td></td><td></td>':'<td data-cap="During the run"><input data-wp="'+i+'|'+esc(r.id)+'|run" value="'+esc(r.runMeasured||'')+'" style="max-width:90px"></td><td data-cap="Result during the run">'+paramTag(r.runResult)+'</td>')
           +'</tr>'}).join('')
       +'</tbody></table></div>';
     const bad=paramFails(o,i);
