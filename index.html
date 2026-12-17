@@ -4874,9 +4874,8 @@ function itemDetail(it,isNew){
   const t=ui.itab||'Details';
   /* Stock is the warehouse: quantities, units, movements. The route and the
      bill of materials live on the yarn in Products. */
-  /* One level is not a choice: the strip with a single tab is gone and the screen
-     says what it is with a heading instead. */
-  const tabs=`<div class="phead" style="margin:0 0 8px">Details</div>`;
+  /* One heading per panel: the panel head already names the record, so there is
+     no second title under it saying "Details". */
 
   const acts=`<div class="btns"><button class="btn" data-act="item-save">Save</button>${isNew?'':'<button class="btn del" data-act="item-del">Delete</button>'}</div>`;
   let body;
@@ -4898,7 +4897,7 @@ function itemDetail(it,isNew){
      the name, the code, the type, the status badge, the on-hand figure - is
      already on the row in the stock list, which shows status and on hand for
      every item, so nothing is lost with it. */
-  return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div>${tabs}<div class="pbody"><div class="idetail"><div class="dcol" style="flex:1 1 100%">${body}${acts}</div></div></div></section>`;
+  return `<section class="panel"><div class="phead">${isNew?'New Item':'Item Details'}</div><div class="pbody"><div class="idetail"><div class="dcol" style="flex:1 1 100%">${body}${acts}</div></div></div></section>`;
 }
 /* ================= Phase 2: Orders, Floor, Pipeline ================= */
 const isWork=d=>new Date(d).getDay()!==5;
@@ -18036,6 +18035,10 @@ document.addEventListener('change',function(e){
   try{o=DP()}catch(err){o=null}
   if(!o)return;
   if(t.type==='number')o[t.dataset.f]=num(t.value);else o[t.dataset.f]=t.value;
+  /* The item's type decides which fields the form has: a shelf life belongs to a
+     chemical and to a dye and to nothing else, so choosing the type redraws the
+     form instead of leaving a field that no longer applies on the screen. */
+  if(t.dataset.f==='type')render();
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='procfile'){const f=e.target.files&&e.target.files[0];e.target.value='';importProcessesFromFile(f);return}
