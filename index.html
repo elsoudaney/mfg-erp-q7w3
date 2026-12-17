@@ -8578,6 +8578,7 @@ function orderDetail(o,isNew){
           <div class="btns" style="margin-top:8px">${poFullyReceived(o)?'<span class="tag t-OK">Fully received</span><span class="note" style="margin-left:8px">Every line on this order is in stock. Anything beyond it is a new purchase order, so the ordered quantity is never counted twice.</span>':'<button class="btn" data-act="po-receive">Receive into stock</button>'}</div>
           ${(()=>{const rs=(DB.receipts||[]).filter(r=>r.po===o.id);return rs.length?`<div class="h2" style="margin-top:10px">Lots received on this order</div><div class="scroll fit-reg"><table class="fit-grid fit-lots"><thead><tr><th>Lot</th><th>Invoice</th><th class="num">Qty</th><th>Expiry</th><th>Picture</th></tr></thead><tbody>${rs.map(r=>`<tr><td data-cap="Lot"><b>${esc(r.num)}</b></td><td data-cap="Invoice">${esc(r.invoiceNo||'')}</td><td data-cap="Qty" class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||''))}</td><td data-cap="Expiry">${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td data-cap="Picture">${r.img?`<span class="tag t-OK" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}</tbody></table></div>`:''})()}
         </div></div>`})():''}
+        ${soLine&&!isNew&&!['Delivered','Closed'].includes(o.status)?`<div class="panel" style="flex:1 0 100%;min-width:0"><div class="pbody">${deliveryPickView(byId(DB.orders,o.id)||o)}</div></div>`:''}
         <div class="panel" style="container-type:normal"><div class="phead">Next step</div><div class="pbody">
           <div class="btns" style="flex-direction:column">
             ${isNew?'':'<button class="btn sec" data-act="order-email">Email</button>'}
@@ -13019,8 +13020,20 @@ function woInspState(wo){
 /* 8.3.4.4: a product does not ship before its part submission warrant is
    approved. The warrant is signed in the app, in Quality, PPAP, and this reads
    it. A product with no warrant at all is missing, not exempt. */
-function simulatedOrder(o){return !!(o&&/^TRIAL-[A-Z0-9-]+$/i.test(o.poNum||'')&&/^Simulation\s*:/i.test(o.acceptedCriteria||''))}
-function warrantMode(w){return simulatedOrder(w&&byId(DB.orders,w.fromSales))?'Simulation':'Production'}
+function isTrialMarker(o){
+  if(!o)return false;
+  return /^(?:TRIAL|TEST|SIMULATION)(?:[ -]|$)/i.test(String(o.poNum||'').trim()) ||
+    /^(?:Simulation|Trial|Test)\s*:/i.test(String(o.acceptedCriteria||'').trim()) ||
+    /^(?:TRIAL|TEST|SIMULATION)(?:[ -]|$)/i.test(String(o.num||'').trim()) || o.simulation===true || o.test===true;
+}
+function simulatedOrder(o){return !!o&&(o.stockScope==='Simulation'||isTrialMarker(o))}
+function warrantMode(w){
+  if(!w)return '';
+  const source=w.fromSales?byId(DB.orders,w.fromSales):null;
+  if(w.stockScope==='Simulation'||isTrialMarker(w)||simulatedOrder(source)||(DB.productWarrants||[]).some(a=>a.work===w.id&&a.mode==='Simulation'))return 'Simulation';
+  if(w.fromSales&&(!source||source.type!=='Sales Order'))return 'Unverified';
+  return 'Production';
+}
 function warrantRoute(p){return JSON.stringify((p.routing||[]).map(r=>[r.wc,r.name||'',r.hours]))}
 function warrantStored(pid,mode){return (DB.productWarrants||[]).filter(w=>w.product===pid&&w.mode===mode).slice(-1)[0]||null}
 function warrantEvidence(p,w){
@@ -13080,13 +13093,14 @@ function saveProductWarrant(){
    if(!woInspState(w).ok||w.status!=='Done')missing.push('a completed work order with passing performance tests');
    if(missing.length){toast('Cannot approve: missing '+missing.join('; '));return}
  }
- const mode=warrantMode(w),a={id:uid('psw'),product:p.id,work:w.id,mode,status,date,signer,material,dim,fmea,route:warrantRoute(p),performance:JSON.stringify(w.inspection||null),lots:warrantEvidence(p,w)};
+ const mode=warrantMode(w);if(!['Simulation','Production'].includes(mode)){toast('Verify the work order source before recording its warrant');return}
+ const a={id:uid('psw'),product:p.id,work:w.id,mode,status,date,signer,material,dim,fmea,route:warrantRoute(p),performance:JSON.stringify(w.inspection||null),lots:warrantEvidence(p,w)};
  (DB.productWarrants||(DB.productWarrants=[])).push(a);docLogAdd({id:w.id,code:w.num},mode+' warrant '+status,p.code+' · '+a.id);save();render();toast(mode+' warrant '+status.toLowerCase()+' by '+signer);
 }
-function ppapGate(lines){
+function ppapGate(lines,scope){
   const bad=[],seen={};
   (lines||[]).forEach(function(l){
-    if(l.product){const p=byId(productReg(),l.product),w=byId(DB.orders,l.wo),why=p?warrantIssue(p,w,warrantStored(p.id,warrantMode(w))):'registered product is missing';if(why)bad.push((p?.code||l.product)+': '+why);return}
+    if(l.product){const p=byId(productReg(),l.product),w=byId(DB.orders,l.wo),mode=scope||warrantMode(w),why=!w||warrantMode(w)!==mode?'the batch is not eligible for this order scope':p?warrantIssue(p,w,warrantStored(p.id,mode)):'registered product is missing';if(why)bad.push((p?.code||l.product)+': '+why);return}
     const it=byId(DB.items,l.item);if(!it)return;
     const yarn=String(it.ptype||it.name||'').trim();
     if(!yarn||seen[rkey(yarn)])return;seen[rkey(yarn)]=1;
@@ -13228,6 +13242,30 @@ function batchDelivered(woId){
 }
 function batchesOf(itemId){
   return woBatches(itemId).map(o=>({wo:o,produced:num(o.receivedQty),delivered:batchDelivered(o.id),remaining:num(o.receivedQty)-batchDelivered(o.id)}));
+}
+function deliveryAllocation(so){
+  const scope=simulatedOrder(so)?'Simulation':'Production',outLines=[],groups=[],used=new Map();
+  for(const l of so.lines||[]){
+    let need=num(l.qty);const rows=[];
+    for(const b of batchesOf(l.item)){
+      if(b.remaining<=0.0001)continue;
+      const mode=warrantMode(b.wo), available=Math.max(0,b.remaining-(used.get(b.wo.id)||0));
+      const reason=mode==='Unverified'?'Excluded: work order source missing or invalid':mode!==scope?(mode==='Simulation'?'Excluded: trial/test stock cannot release for production':'Excluded: production stock cannot release for a trial/test order'):
+        l.product&&(b.wo.customer!==so.customer||!(b.wo.lines||[]).some(w=>w.product===l.product))?'Excluded: registered product or customer differs':'';
+      const take=reason?0:Math.min(Math.max(0,need),available);
+      if(take>0){used.set(b.wo.id,(used.get(b.wo.id)||0)+take);need-=take;outLines.push({...l,qty:take,wo:b.wo.id,batch:b.wo.num})}
+      rows.push({batch:b.wo.num,mode,available,take,reason});
+    }
+    groups.push({line:l,rows,short:Math.max(0,need)});
+  }
+  return {scope,outLines,groups};
+}
+function deliveryPickView(so){
+  const p=deliveryAllocation(so);
+  return `<div class="h2">Delivery batch picker · ${esc(p.scope)}</div><p class="note">The picker allocates only stock with the same scope as this order. Excluded rows cannot be used.</p>`+p.groups.map(g=>{
+    const name=lineYC(g.line);return `<p class="note"><b>${esc([name.y||'Order line',name.c].filter(Boolean).join(' · '))} · ${esc(qtyFmt(num(g.line.qty)))} cones</b>${g.short>0.0001?' · '+esc(qtyFmt(g.short))+' not allocated':''}</p>
+      <div class="scroll fit-reg"><table class="fit-grid"><thead><tr><th>Batch</th><th>Stock scope</th><th>Available</th><th>Picked</th><th>Decision</th></tr></thead><tbody>${g.rows.length?g.rows.map(r=>`<tr><td data-cap="Batch">${esc(r.batch)}</td><td data-cap="Stock scope">${esc(r.mode)}</td><td data-cap="Available">${esc(qtyFmt(r.available))}</td><td data-cap="Picked">${esc(qtyFmt(r.take))}</td><td data-cap="Decision">${r.reason?'<span class="tag t-SHORT">'+esc(r.reason)+'</span>':r.take?'Selected':'Eligible; not picked'}</td></tr>`).join(''):'<tr><td colspan="5">No finished batches on hand for this line</td></tr>'}</tbody></table></div>`;
+  }).join('');
 }
 function batchLots(woId){return issuesOf(woId).map(x=>({issue:x,lot:lotById(x.receipt),item:byId(DB.items,x.item)}))}
 function batchLotsText(woId){
@@ -17071,20 +17109,15 @@ function onClick(e){
     if(!lines.length){toast('The order has no lines to deliver');return}
     /* Each delivered quantity is taken out of a named batch, oldest first, so
        the delivery note says which work order made the cones that went out. */
-    const outLines=[];
-    lines.forEach(l=>{
-      let need=num(l.qty);
-      batchesOf(l.item).filter(b=>b.remaining>0.0001&&(!l.product||b.wo.customer===stored.customer&&(b.wo.lines||[]).some(wl=>wl.product===l.product))).forEach(b=>{
-        if(need<=0.0001)return;
-        const take=Math.min(need,b.remaining);
-        outLines.push(Object.assign({},l,{qty:take,wo:b.wo.id,batch:b.wo.num}));
-        need=need-take;
-      });
-      if(need>0.0001)outLines.push(Object.assign({},l,{qty:need,wo:'',batch:''}));
-    });
+    const allocation=deliveryAllocation(stored),outLines=allocation.outLines;
+    const shortages=allocation.groups.filter(g=>g.short>0.0001);
+    if(shortages.length){
+      const details=shortages.map(g=>{const x=lineYC(g.line);const excluded=g.rows.filter(r=>r.reason).map(r=>r.batch+' ('+r.reason+')');return (x.y||'Line')+': '+qtyFmt(g.short)+' cones short'+(excluded.length?'; '+excluded.join(', '):'')});
+      popup('Delivery batch picker: not enough eligible stock',allocation.scope+' order. '+details.join(' · ')+'. Review the decision on each row of the picker.');return;
+    }
     /* 8.6: nothing leaves the plant until the inspection behind each batch has
        passed, and the person who authorises the release is on the record. */
-    const ppapBad=ppapGate(outLines);
+    const ppapBad=ppapGate(outLines,allocation.scope);
     if(ppapBad.length&&lines.some(l=>l.product)){
       popupActs('PPAP gate: not yet','The registered product needs a signed, approved warrant before shipment. '+ppapBad.join(' · '),[{label:'Open Quality > PPAP',go:()=>{ui.tab='Quality';ui.qtab='PPAP';ui.ppwProduct=lines.find(l=>l.product)?.product||'';ui.ppwWork='';render()}}]);return;
     }
@@ -17633,7 +17666,7 @@ function onClick(e){
       const w=JSON.parse(JSON.stringify(q));
       w.id=uid('o');w.type='Work Order';w.num=nextNum('Work Order');w.status=l.product?'Planned':'Released';w.payments=[];
       w.lines=[JSON.parse(JSON.stringify(l))];w.lines[0].unit='';w.lines[0].wo='';
-      w.fromSales=q.id;w.fromLine=idx+1;w.syncCount=num(q.editCount)||0;w.received=todayStr();
+      w.fromSales=q.id;w.stockScope=simulatedOrder(q)?'Simulation':'Production';w.fromLine=idx+1;w.syncCount=num(q.editCount)||0;w.received=todayStr();
       w.shade=l.shade||q.shade||'';w.yarn=l.yarn||q.yarn||'';
       const sc=scheduleOrder(w);w.steps=sc.steps;w.due=sc.finish;
       DB.orders.push(w);l.wo=w.id;made.push(w.num);
@@ -17816,7 +17849,7 @@ function onClick(e){
     if(registeredWork(o)){const insp=woInspState(o);if(!insp.ok){toast('Cannot receive '+o.num+': '+insp.why);return}}
     let n=0;
     (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(it){it.open=num(it.open)+num(l.qty);n+=num(l.qty)}});
-    o.receivedQty=n;o.receivedOn=today();
+    o.receivedQty=n;o.receivedOn=today();if(warrantMode(o)==='Simulation')o.stockScope='Simulation';
     /* A batch received without its material issued is not traceable, and the
        batch says so from the moment it is posted. */
     const short=woShortages(o);
