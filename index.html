@@ -5447,7 +5447,7 @@ function printOrderReport(so,skip){
       warrantMaterialRows(pr,w).forEach(r=>{
         const lots=warrantLots(w).filter(l=>l.item===r.item);
         if(!lots.length){bomRows.push([r.name,'','',num(w.plannedKg),r.required==null?'':r.required,'',r.variance,'no lot issued','','','','work order '+w.num]);return}
-        lots.forEach(l=>bomRows.push([r.name,itCode(r.item),'',num(w.plannedKg),r.required==null?'':r.required,l.kg,r.variance,l.issueNum+' (lot)',l.receiptNum,l.invoice,fmtD(l.date),'issue '+l.issueNum]));
+        lots.forEach(l=>bomRows.push([r.name,itCode(r.item),bomPerKg(pr,r.item),num(w.plannedKg),r.required==null?'':r.required,l.kg,r.variance,l.issueNum+' (lot)',l.receiptNum,l.invoice,fmtD(l.date),'issue '+l.issueNum]));
       });
     });
   }
@@ -5479,7 +5479,7 @@ function printOrderReport(so,skip){
     runs.forEach((run,j)=>{
       (run.rows||[]).forEach(r=>{
         const specRow=((pr&&pr.specRows)||[]).find(x=>x.sid&&x.sid===r.sid)||null;
-        const limits=r.limits||(specRow?specLimitsText(specRow):'');
+        const limits=r.limits||(specRow?specLimitsText(specRow):'')||(String(r.required||'').trim()?String(r.required).trim()+' (written, not numeric)':'');
         insRows.push(['Test '+(j+1),fmtD(run.date),run.by||'not recorded',r.property||'',specRow?('product spec '+(specRow.sid||'row')):'spec row not stored',limits||'no numeric limits stored',r.unit||'',(r.measNum!=null?r.measNum:(r.measured||'')),String(r.result||'not computed').toUpperCase(),j>0?('retest after Test '+j):'first run','work order '+w.num+' inspection '+(j+1)]);
       });
     });
@@ -5507,9 +5507,9 @@ function printOrderReport(so,skip){
     const mat=(a.matRows||warrantMaterialRows(pr,w));
     wparts.push(tbl(['Material','Required kg','Issued kg','Variance kg','Lots'],[].concat(mat.map(r=>[r.name,r.required==null?'not on the BOM':r.required,r.issued,r.variance,r.lots.join(', ')||'—']))));
     const perf=a.perfRows||warrantPerfRows(w);
-    wparts.push(tbl(['Performance test','Limits','Measured','Unit','Result','Inspector','Date'],[].concat((perf.rows||[]).map(r=>[r.property,r.limits||'no numeric limits stored',(r.measNum!=null?r.measNum:r.measured),r.unit,String(r.result||'not computed').toUpperCase(),perf.by||'',fmtD(perf.date)]))));
+    wparts.push(tbl(['Performance test','Limits','Measured','Unit','Result','Inspector','Date'],[].concat((perf.rows||[]).map(r=>[r.property,r.limits||(String(r.required||'').trim()?String(r.required).trim()+' (written, not numeric)':'no numeric limits stored'),(r.measNum!=null?r.measNum:r.measured),r.unit,String(r.result||'not computed').toUpperCase(),perf.by||'',fmtD(perf.date)]))));
     const rt=a.routeRows||warrantRouteRows(pr);
-    wparts.push(tbl(['Step in the approved route','Work centre','Hours per kg'],[].concat(rt.map(r=>[(byId(DB.workCenters,r.wc)||{}).name||'',r.name||'',r.hours]))));
+    wparts.push(tbl(['Work centre','Step name','Hours per kg'],[].concat(rt.map(r=>[(byId(DB.workCenters,r.wc)||{}).name||'unknown work centre',r.name||'—',r.hours]))));
     const dim=(a.dimRows||[]);
     wparts.push(dim.length?tbl(['Dimension','Nominal','Tolerance','Measured','Unit','Result'],[].concat(dim.map(r=>[r.property,r.nominal,r.tol==null?'—':'± '+r.tol,r.measured,r.unit||'',r.tol==null?'no tolerance, no verdict':String(r.result||'').toUpperCase()])))
       :empty('No dimensional measurement','the warrant records no dimensional measurement, so the report prints none.'));
@@ -5574,6 +5574,7 @@ function printOrderReport(so,skip){
   if(!skip)printAndClear();
 }
 function itCode(id){return (byId(DB.items,id)||{}).code||''}
+function bomPerKg(p,itemId){const b=((p&&p.bom)||[]).find(x=>x.id===itemId);return b?b.qty:''}
 function printOrder(o,skip){
   /* Every printed document is built the same way: the company block, the
      document title and number, the dates, the party, the lines, the totals that
