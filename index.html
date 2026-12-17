@@ -5237,7 +5237,12 @@ function printOrderReport(so,skip){
   parts.push(sec('Part submission warrant',tbl(['Product','Work order','Scope','Decision','Signed by','Date'],wos.flatMap(w=>{const a=pr&&warrantStored(pr.id,warrantMode(w));return a&&a.work===w.id?[[pr.code,w.num,a.mode,a.status,a.signer,fmtD(a.date)]]:[]}))));
   const it0=lineInfo.it;
   parts.push(sec('Stock and delivery',tbl(['Work order','Received into stock','Cones'],wos.filter(w=>w.receivedQty).map(w=>[w.num,fmtD(w.receivedOn),w.receivedQty]))+tbl(['Delivery note','Date','Batch','Cones','Released by','Criteria'],dvs.flatMap(d=>(d.lines||[]).map(l=>[d.num,fmtD(d.date),l.batch,l.qty,d.releasedBy,d.criteria])))));
-  parts.push(sec('Customer complaint history',complaints.length?complaints.map(c=>{const rv=c.recv||{},ak=c.ack||{},cc=c.custComm||{},v=c.verify||{},n=vocLinked(c);return kv([['Complaint',c.num],['Order or batch',c.ref],['Status',c.status],['Scope',simulatedOrder(so)?'SIMULATION ONLY':''],['What the customer reported',c.desc],['Received',fmtD(rv.date)],['Acknowledged',fmtD(ak.date)],['Internal nonconformity',n?.num||c.noNcrWhy],['Corrective action',c.action],['Customer response',cc.what],['Response by',cc.by],['Response date',fmtD(cc.date)],['Effectiveness',v.result],['Checked by',v.by],['Closed on',fmtD(c.closed)]])}).join(''):'<p>No complaint is linked to this order or its batches or deliveries.</p>'));
+  parts.push(sec('Customer complaint history',complaints.length?complaints.map(c=>{
+    const rv=c.recv||{},ak=c.ack||{},cc=c.custComm||{},v=c.verify||{},n=vocLinked(c),sim=vocSimulation(c),sp=c.simVoc||{};
+    return kv([['Complaint',c.num],['Order or batch',c.ref],['Status',c.status],['Scope',sim?'SIMULATION ONLY · no customer contact':simulatedOrder(so)?'SIMULATION ORDER':''],['What was reported',c.desc],...(sim?[
+      ['Simulated receipt',fmtD(sp.recvDate)],['Simulated receipt evidence',sp.recvNote],['Simulated acknowledgement',fmtD(sp.ackDate)],['Simulated acknowledgement evidence',sp.ackNote],['Simulated answer',fmtD(sp.answerDate)],['Simulated answer evidence',sp.answerNote]]:[['Received',fmtD(rv.date)],['Acknowledged',fmtD(ak.date)],['Customer response',cc.what],['Response by',cc.by],['Response date',fmtD(cc.date)]]),
+      ['Internal nonconformity',n?.num||c.noNcrWhy],['Corrective action',c.action],['Effectiveness',v.result],['Effectiveness evidence',v.evidence],['Checked by',v.by],['Closed on',fmtD(c.closed)],['Closed by',c.closedBy]]);
+  }).join(''):'<p>No complaint is linked to this order or its batches or deliveries.</p>'));
   parts.push(`<div class="pfoot"><span>${esc(s.company)}</span><span>Order report ${esc(so.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`);
   const print=$('#printdoc');print.innerHTML=parts.join('');
   print.querySelectorAll('table.plines').forEach(t=>{t.classList.add('order-report-table');const labels=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>[...tr.cells].forEach((c,i)=>{if(c.colSpan===1)c.dataset.reportLabel=labels[i]||''}));});
@@ -13535,6 +13540,15 @@ function salesOrdersBox(){
    the same ones, not a second set written to satisfy the customer. */
 const VOC_CHANNELS=['Email','Phone','WhatsApp','Letter','Sample return','Visit'];
 const VOC_REPLY=['Containment notice','Interim reply','8D report','Test report','Replacement or credit note'];
+function vocTrialOrder(r){
+  if(!r||r.source!=='Customer'||!r.customer)return null;
+  const ref=String(r.ref||'').trim();if(!ref)return null;
+  const dns=(DB.deliveries||[]).filter(d=>d.simulation===true&&d.customer===r.customer);
+  return (DB.orders||[]).find(o=>o.type==='Sales Order'&&o.customer===r.customer&&simulatedOrder(o)&&dns.some(d=>d.soId===o.id&&(o.num===ref||d.num===ref||(d.lines||[]).some(l=>l.batch===ref))))||null;
+}
+function vocSimulation(r){return !!(r?.vocScope==='Simulation'&&vocTrialOrder(r))}
+function validVocDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s||'')&&s<=today()}
+function simEvidence(s){return /^SIMULATION ONLY(?:\s*[/:·-]|\s*$)/i.test(String(s||'').trim())}
 function vocLinked(r){
   const id=String((r&&r.internalNcr)||'').trim();
   return id?byId(DB.ncrs||[],id):null;
@@ -13543,26 +13557,36 @@ function vocLinked(r){
    evidence the customer's side of the loop happened. */
 function vocGaps(r){
   const g=[];if(!r)return g;
-  const rv=r.recv||{},ak=r.ack||{},cc=r.custComm||{};
-  if(!String(rv.date||'').trim())g.push('the date the complaint was received');
-  if(!String(rv.how||'').trim())g.push('how it was received');
-  if(!String(ak.date||'').trim())g.push('the date the customer was acknowledged');
-  if(!String(ak.how||'').trim())g.push('how the acknowledgement was sent');
-  if(!String(ak.to||'').trim())g.push('who at the customer was acknowledged');
+  const rv=r.recv||{},ak=r.ack||{},cc=r.custComm||{},sp=r.simVoc||{};
+  if(r.vocScope==='Simulation'&&!vocSimulation(r))return ['a matching simulation order and recorded simulation delivery for the same customer'];
+  if(vocSimulation(r)){
+    if([rv.date,ak.date,cc.date].some(Boolean))g.push('separate this trial from any real customer contact already recorded');
+    if(!validVocDate(sp.recvDate)||!simEvidence(sp.recvNote))g.push('the simulated receipt date and a note marked SIMULATION ONLY');
+    if(!validVocDate(sp.ackDate)||!simEvidence(sp.ackNote))g.push('the simulated acknowledgement date and a note marked SIMULATION ONLY');
+    if(!validVocDate(sp.answerDate)||!simEvidence(sp.answerNote))g.push('the simulated answer date and a note marked SIMULATION ONLY');
+    if(sp.recvDate&&sp.ackDate&&sp.answerDate&&(sp.recvDate>sp.ackDate||sp.ackDate>sp.answerDate))g.push('the simulated contact dates in receipt, acknowledgement and answer order');
+  }else{
+    if(!validVocDate(rv.date))g.push('the date the complaint was received');
+    if(!VOC_CHANNELS.includes(rv.how))g.push('how it was received');
+    if(!validVocDate(ak.date))g.push('the date the customer was acknowledged');
+    if(!VOC_CHANNELS.includes(ak.how))g.push('how the acknowledgement was sent');
+    if(!String(ak.to||'').trim()||simEvidence(ak.to))g.push('who at the customer was acknowledged');
+    if(!validVocDate(cc.date))g.push('the date the customer was answered');
+    if(!VOC_CHANNELS.includes(cc.how))g.push('how the answer went to the customer');
+    if(!VOC_REPLY.includes(cc.what))g.push('what was sent to the customer');
+    if(!String(cc.by||'').trim()||simEvidence(cc.by))g.push('who sent the answer');
+  }
   const linked=vocLinked(r);
   if(!linked&&!String(r.noNcrWhy||'').trim())g.push('the nonconformity raised in the plant, or the reason none was raised');
   if(linked){
     if(linked.status!=='Closed')g.push('the nonconformity '+(linked.num||linked.id)+' it points at to be closed');
     else if(String((linked.verify||{}).result||'')!=='Effective')g.push('an effective check on the nonconformity '+(linked.num||linked.id)+' it points at');
   }
-  if(!String(cc.date||'').trim())g.push('the date the customer was answered');
-  if(!String(cc.how||'').trim())g.push('how the answer went to the customer');
-  if(!String(cc.what||'').trim())g.push('what was sent to the customer');
-  if(!String(cc.by||'').trim())g.push('who sent the answer');
   return g;
 }
 function vocStateTag(r){
   const g=vocGaps(r);
+  if(vocSimulation(r))return '<span class="tag '+(g.length?'t-EXPIRING':'t-OK')+'">'+(r.status==='Closed'&&!g.length?'Simulation closed':'Simulation open')+'</span>';
   if(!g.length)return '<span class="tag t-OK">loop closed</span>';
   if(!String(((r||{}).ack||{}).date||'').trim())return '<span class="tag t-SHORT">not acknowledged</span>';
   if(!String(((r||{}).custComm||{}).date||'').trim())return '<span class="tag t-EXPIRING">no reply sent</span>';
@@ -13572,7 +13596,17 @@ function vocBlocks(r){
   const rv=r.recv||{},ak=r.ack||{},cc=r.custComm||{};
   const linked=vocLinked(r);
   const opts=[['','']].concat((DB.ncrs||[]).filter(n=>n.source!=='Customer').map(n=>[n.id,(n.num||n.id)+' · '+String(n.desc||'').slice(0,45)]));
-  return `<div class="h2" style="margin-top:12px">Receipt · how the complaint reached us</div>
+  const sp=r.simVoc||{},sim=vocSimulation(r),eligible=vocTrialOrder(r);
+  const mode=sim?`<div class="h2">SIMULATION ONLY · no customer contact</div><p class="note">This record uses separate simulated contact entries. Nothing was sent to or received from the customer. Start each note with SIMULATION ONLY.</p>`:r.vocScope==='Simulation'?'<p class="note">Simulation scope cannot close unless the original trial order and delivery are linked to this customer.</p>':eligible?`<div class="btns"><button class="btn sec" data-act="voc-sim-mark">Mark complaint as simulation</button></div>`:'';
+  const mock=sim?`<div class="form">
+      ${nfld('Simulated receipt date','simVoc.recvDate',sp.recvDate,{type:'date',req:1})}
+      ${nfld('Simulated receipt note','simVoc.recvNote',sp.recvNote,{area:1,full:1,req:1})}
+      ${nfld('Simulated acknowledgement date','simVoc.ackDate',sp.ackDate,{type:'date',req:1})}
+      ${nfld('Simulated acknowledgement note','simVoc.ackNote',sp.ackNote,{area:1,full:1,req:1})}
+      ${nfld('Simulated answer date','simVoc.answerDate',sp.answerDate,{type:'date',req:1})}
+      ${nfld('Simulated answer note','simVoc.answerNote',sp.answerNote,{area:1,full:1,req:1})}
+    </div>`:'';
+  return mode+(sim?mock:`<div class="h2" style="margin-top:12px">Receipt · how the complaint reached us</div>
     <div class="form">
       ${nfld('Received on','recv.date',rv.date,{type:'date',req:1})}
       ${nfld('Received how','recv.how',rv.how,{opts:VOC_CHANNELS,req:1})}
@@ -13586,20 +13620,20 @@ function vocBlocks(r){
       ${nfld('To whom at the customer','ack.to',ak.to,{req:1})}
       ${nfld('By','ack.by',ak.by,empPick())}
     </div>
-    <div class="h2" style="margin-top:12px">The nonconformity behind it</div>
+    `)+`<div class="h2" style="margin-top:12px">The nonconformity behind it</div>
     <div class="form">
       ${nfld('Nonconformity raised in the plant','internalNcr',r.internalNcr,{opts:opts,blank:1,full:1})}
       ${nfld('Or why none was raised','noNcrWhy',r.noNcrWhy,{area:1,full:1})}
     </div>
     ${linked?`<div class="note">${esc(linked.num||linked.id)} · ${esc(linked.status||'open')} · effectiveness: ${esc(String((linked.verify||{}).result||'not checked yet'))}${String(linked.action||'').trim()?(' · action: '+esc(linked.action)):''}</div>`:'<div class="note">Point the complaint at the nonconformity raised in the plant and its corrective action and effectiveness check are the same record. If the cause was never in the plant, say so in the box above instead.</div>'}
-    <div class="h2" style="margin-top:12px">The answer to the customer</div>
+    `+(sim?'':`<div class="h2" style="margin-top:12px">The answer to the customer</div>
     <div class="form">
       ${nfld('Answered on','custComm.date',cc.date,{type:'date',req:1})}
       ${nfld('Sent how','custComm.how',cc.how,{opts:VOC_CHANNELS,req:1})}
       ${nfld('What was sent','custComm.what',cc.what,{opts:VOC_REPLY,req:1})}
       ${nfld('Sent by','custComm.by',cc.by,empPick({req:1}))}
       ${nfld('Customer came back on','custComm.back',cc.back,{type:'date'})}
-    </div>`;
+    </div>`);
 }
 function vocCustomerOf(r){
   if(r&&r.customer){const c=byId(DB.customers,r.customer);if(c)return c.name}
@@ -15532,7 +15566,7 @@ function viewAdmin(){
   const sfPlan=[['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number']];
   const set=panel('Company',`<div class="pbody"><div class="form">${sfCo.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse logo</button><button class="btn sec" data-act="logo-del">Remove logo</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`);
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
-  const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="btns" style="margin-top:6px"><button class="btn sec" data-act="import-register">Load the system process documents</button></div><div class="note">The system process documents are kept with the app in a register file. Loading them goes through the same preview below: pick a mode, read the counts, then confirm. Nothing is written before that.</div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
+  const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
   const atab=ui.adtab||'company';
   const atabs=`<div class="tabs">${[['company','Company'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']].map(x=>`<button data-adtab="${x[0]}" class="${atab===x[0]?'on':''}">${x[1]}</button>`).join('')}</div>`;
   if(atab==='company')return dtabs+atabs+curUserPanel()+set;
@@ -17825,7 +17859,7 @@ function onClick(e){
   else if(a==='voc-save'){const v=ui.draft.voc;if(!v)return;
     v.source='Customer';
     if(!v.desc||!String(v.desc).trim()){toast('Write what the customer said');return}
-    if(v.status==='Closed'){const gaps=ncrGaps(v);
+    if(v.status==='Closed'){if(vocSimulation(v)&&byId(DB.ncrs,v.id)?.status!=='Closed'){toast('Use Verify effectiveness and close to sign the simulation closure');return}const gaps=ncrGaps(v);
       if(gaps.length){popup('Not yet','A complaint closes only when the whole loop is on record: received, acknowledged, contained, traced to a nonconformity, answered to the customer, and the action proved effective. Still missing: '+gaps.join('; ')+'.');return}
       v.closed=v.verify.date}
     else v.closed='';
@@ -17854,6 +17888,7 @@ function onClick(e){
     if(k==='ncrs'){
       if(!String(r.num||'').trim())r.num=nextNcrNum();
       if(r.status==='Closed'){
+        if(vocSimulation(r)&&byId(DB.ncrs,r.id)?.status!=='Closed'){toast('Use Verify effectiveness and close to sign the simulation closure');return}
         const gaps=ncrGaps(r);
         if(gaps.length){popup('Not yet','A non-conformity closes only when it holds: '+gaps.join('; ')+'.');return}
         r.closed=r.verify.date;
@@ -18047,10 +18082,17 @@ function onClick(e){
   else if(a==='ncr-open'){const n=byId(DB.ncrs||[],d.nid);if(!n)return;
     guardThen(()=>{ui.tab='QMS';ui.qtab='Non-conformities';ui.sel.ncrs=n.id;
       ui.draft.ncrs=JSON.parse(JSON.stringify(n));ui.sel.qmsTests=null;ui.draft.qmsTests=null;render()})}
+  else if(a==='voc-sim-mark'){
+    const r=ncrDraft(),source=vocTrialOrder(r);if(!source||r.status==='Closed'){toast('A saved, matching trial delivery is required before marking an open complaint');return}
+    if([r.recv?.date,r.ack?.date,r.custComm?.date].some(Boolean)){toast('Customer contact is already recorded; do not convert it to a simulation');return}
+    ask('Mark complaint as simulation?','Use a separate contact record for the trial. The actual customer was not contacted.','Mark as simulation',()=>{r.vocScope='Simulation';r.simVoc=r.simVoc||{};markDirty();render()},{cancel:'Keep editing'});
+  }
   else if(a==='ncr-verify'){const r=ncrDraft();if(!r)return;
     const gaps=ncrGaps(r);
     if(gaps.length){popup('Not yet','A non-conformity closes only when it holds: '+gaps.join('; ')+'.');return}
+    const signer=vocSimulation(r)?needUser():null;if(vocSimulation(r)&&!signer)return;
     r.status='Closed';r.closed=r.verify.date;
+    if(signer){r.closedBy=signer;docLogAdd({id:r.id,code:r.num},'Closed simulation complaint',r.ref+' · no customer contact')}
     if(ui.tab==='Customers'){
       if(!r.id||ui.sel.voc==='new'){r.id=uid('n');DB.ncrs.push(r);ui.sel.voc='ncr:'+r.id}
       else DB.ncrs[DB.ncrs.findIndex(x=>x.id===r.id)]=JSON.parse(JSON.stringify(r));
