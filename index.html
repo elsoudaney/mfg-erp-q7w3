@@ -5446,6 +5446,15 @@ function viewOrders(){
    the order and its customer, the product and its colour with the recipe, the
    work order and its steps, the inspection against the specification, what went
    into stock and what was delivered. */
+/* The person and the level that authorised the step. A name with no person
+   record prints as "not linked" rather than pretending to a level. */
+function actorCell(name,screen){
+  const n=String(name||'').trim();
+  if(!n)return 'not recorded';
+  const p=personByName(n);
+  if(!p)return n+' · not linked';
+  return n+' · '+permLevelOf(p,screen);
+}
 function printOrderReport(so,skip){
   /* The order report is evidence, not narrative. Every row carries its numbers,
      its dates, the person and the record it came from, and every output names
@@ -5466,12 +5475,12 @@ function printOrderReport(so,skip){
   const parts=[];
   parts.push(`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
     <div class="pright"><div class="ptitle">ORDER EVIDENCE REPORT</div><div class="pnum">${esc(so.num)}</div><div class="pnum">Printed ${esc(fmtD(new Date()))} by ${esc(curUser()||'not set')}</div></div></div>`);
-  parts.push(`<p class="note">Every row below is printed from a stored record and names it. A row the trial has no record for says so and says why. ${simulatedOrder(so)?'<b>This order is a marked simulation: no goods were sent, no customer was contacted, and no money is involved.</b>':''}</p>`);
+  parts.push(`<p class="note">Actor cells print the person and their level on the screen the action belongs to: none, view, edit or full. A name with no person record prints "not linked". Every row below is printed from a stored record and names it. A row the trial has no record for says so and says why. ${simulatedOrder(so)?'<b>This order is a marked simulation: no goods were sent, no customer was contacted, and no money is involved.</b>':''}</p>`);
 
   /* 1. customer order to product */
   parts.push(sec('1. Customer order to product',tbl(
     ['Customer PO','Order','Order date','Line due','Customer code','Local code','Yarn / colour','Qty','Accepted (by · on)','Source'],
-    [[po?po.num:so.poNum||'—',so.num,fmtD(so.date),fmtD(line.due||so.due),(pr&&pr.code)||line.poCode||'—',(pr&&pr.local)||'—',(line.yarn||so.yarn||'—')+' / '+(line.shade||so.shade||'—'),num(line.qty)+' '+(line.poUnit||'cones'),acceptanceValid(so)?(so.acceptedBy+' · '+fmtD(so.acceptedOn)):'not recorded','order '+so.num+' line 1'+(po?', customer PO '+po.num:'')]])));
+    [[po?po.num:so.poNum||'—',so.num,fmtD(so.date),fmtD(line.due||so.due),(pr&&pr.code)||line.poCode||'—',(pr&&pr.local)||'—',(line.yarn||so.yarn||'—')+' / '+(line.shade||so.shade||'—'),num(line.qty)+' '+(line.poUnit||'cones'),acceptanceValid(so)?(actorCell(so.acceptedBy,'Sales Orders')+' · '+fmtD(so.acceptedOn)):'not recorded','order '+so.num+' line 1'+(po?', customer PO '+po.num:'')]])));
 
   /* 2. product to BOM to the lots actually issued */
   const bomRows=[];
@@ -5498,7 +5507,7 @@ function printOrderReport(so,skip){
       const planned=rt?num(rt.hours)*num(w.plannedKg):null;
       const t=T[i]||{};
       const actual=num(st.hours);
-      routeRows.push([i+1,st.name||wc.name||'',wc.name||'',rt?num(rt.hours):'no route row',planned==null?'':Math.round(planned*100)/100,(t.start?fmtD(t.start)+' '+fmtT(t.start):'not started')+' → '+(t.end?fmtD(t.end)+' '+fmtT(t.end):'not finished'),actual,planned==null?'':Math.round((actual-planned)*100)/100,(st.doneBy||'not recorded')+' · '+(st.doneOn?fmtD(st.doneOn):'—'),'work order '+w.num+' step '+(i+1)]);
+      routeRows.push([i+1,st.name||wc.name||'',wc.name||'',rt?num(rt.hours):'no route row',planned==null?'':Math.round(planned*100)/100,(t.start?fmtD(t.start)+' '+fmtT(t.start):'not started')+' → '+(t.end?fmtD(t.end)+' '+fmtT(t.end):'not finished'),actual,planned==null?'':Math.round((actual-planned)*100)/100,(st.doneBy?actorCell(st.doneBy,'Orders'):'not recorded')+' · '+(st.doneOn?fmtD(st.doneOn):'—'),'work order '+w.num+' step '+(i+1)]);
     });
   });
   parts.push(sec('3. Work order route: planned hours against actual',routeRows.length
@@ -5513,7 +5522,7 @@ function printOrderReport(so,skip){
       (run.rows||[]).forEach(r=>{
         const specRow=((pr&&pr.specRows)||[]).find(x=>x.sid&&x.sid===r.sid)||null;
         const limits=r.limits||(specRow?specLimitsText(specRow):'')||(String(r.required||'').trim()?String(r.required).trim()+' (written, not numeric)':'');
-        insRows.push(['Test '+(j+1),fmtD(run.date)+' · '+(run.by||'not recorded'),r.property||'',(specRow?('product spec '+(specRow.sid||'row')):'spec row not stored')+' · '+(limits||'no numeric limits stored'),r.unit||'',(r.measNum!=null?r.measNum:(r.measured||'')),String(r.result||'not computed').toUpperCase(),j>0?('retest after Test '+j):'first run','work order '+w.num+' inspection '+(j+1)]);
+        insRows.push(['Test '+(j+1),fmtD(run.date)+' · '+(run.by?actorCell(run.by,'Orders'):'not recorded'),r.property||'',(specRow?('product spec '+(specRow.sid||'row')):'spec row not stored')+' · '+(limits||'no numeric limits stored'),r.unit||'',(r.measNum!=null?r.measNum:(r.measured||'')),String(r.result||'not computed').toUpperCase(),j>0?('retest after Test '+j):'first run','work order '+w.num+' inspection '+(j+1)]);
       });
     });
   });
@@ -5525,7 +5534,7 @@ function printOrderReport(so,skip){
   const setupRows=[];
   wos.forEach(w=>(w.steps||[]).forEach((st,i)=>{
     const q=(w.setups||{})[i]||{};
-    setupRows.push([i+1,st.name||(byId(DB.workCenters,st.wc)||{}).name||'',q.by||'not recorded',q.at?fmtD(q.at):'—',q.firstBy||'not recorded',q.firstAt?fmtD(q.firstAt):'—','work order '+w.num+' step '+(i+1)]);
+    setupRows.push([i+1,st.name||(byId(DB.workCenters,st.wc)||{}).name||'',q.by?actorCell(q.by,'Orders'):'not recorded',q.at?fmtD(q.at):'—',q.firstBy?actorCell(q.firstBy,'Orders'):'not recorded',q.firstAt?fmtD(q.firstAt):'—','work order '+w.num+' step '+(i+1)]);
   }));
   parts.push(sec('5. Set-up and first-off',setupRows.length
     ?tbl(['#','Step','Set up by','Set-up date','First-off approved by','First-off date','Source'],setupRows)
@@ -5536,7 +5545,7 @@ function printOrderReport(so,skip){
   wos.forEach(w=>{
     const a=warrantStored((pr||{}).id,warrantMode(w));
     if(!a||a.work!==w.id)return;
-    wparts.push(tbl(['Warrant','Scope','Decision','Signed by','Date','Source'],[['psw '+a.id,a.mode,a.status,a.signer,fmtD(a.date),'warrant record '+a.id]]));
+    wparts.push(tbl(['Warrant','Scope','Decision','Signed by','Date','Source'],[['psw '+a.id,a.mode,a.status,actorCell(a.signer,'PPAP'),fmtD(a.date),'warrant record '+a.id]]));
     const mat=(a.matRows||warrantMaterialRows(pr,w));
     wparts.push(tbl(['Material','Required kg','Issued kg','Variance kg','Lots'],[].concat(mat.map(r=>[r.name,r.required==null?'not on the BOM':r.required,r.issued,r.variance,r.lots.join(', ')||'—']))));
     const perf=a.perfRows||warrantPerfRows(w);
@@ -5551,7 +5560,7 @@ function printOrderReport(so,skip){
   parts.push(sec('6. Part submission warrant and the evidence it read',wparts.length?wparts.join(''):empty('No warrant on file','no part submission warrant is stored for this product and work order.')));
 
   /* 7. delivery, batch, stock movement */
-  const dvRows=dvs.flatMap(d=>(d.lines||[]).map(l=>[d.num,fmtD(d.date),so.num,l.batch||'—',(byId(DB.orders,l.wo)||{}).num||'—',num(l.qty),l.poUnit||'cones',d.releasedBy||'not recorded',(d.criteriaRows||[]).length?(criteriaRows(d.criteriaRows).filter(r=>r.met).length+' of '+criteriaRows(d.criteriaRows).length+' met'):'no criteria rows','delivery '+d.num]));
+  const dvRows=dvs.flatMap(d=>(d.lines||[]).map(l=>[d.num,fmtD(d.date),so.num,l.batch||'—',(byId(DB.orders,l.wo)||{}).num||'—',num(l.qty),l.poUnit||'cones',d.releasedBy?actorCell(d.releasedBy,'Sales Orders'):'not recorded',(d.criteriaRows||[]).length?(criteriaRows(d.criteriaRows).filter(r=>r.met).length+' of '+criteriaRows(d.criteriaRows).length+' met'):'no criteria rows','delivery '+d.num]));
   parts.push(sec('7. Delivery',dvRows.length?tbl(['Delivery note','Date','Against order','Batch','Work order','Qty','Unit','Released by','Criteria','Source'],dvRows):empty('No delivery','no delivery note is stored against this order.')));
 
   /* 8. stock movements */
@@ -5573,7 +5582,7 @@ function printOrderReport(so,skip){
     const lot=(ncr.woRef?(byId(DB.orders,ncr.woRef)||{}).num:'')||ncr.lot||'not linked';
     parts.push(sec('9. Customer complaint and its closure',tbl(
       ['Complaint','Raised','Against order','Delivery','Batch or work order','Status','Closed on','Closed by','Effectiveness','Evidence','Checked by','Scope'],
-      [[ncr.num,fmtD(ncr.date),(byId(DB.orders,ncr.soRef)||{}).num||ncr.ref||'not linked',(byId(DB.deliveries,ncr.deliveryRef)||{}).num||'not linked',lot,ncr.status||'',ncr.closed?fmtD(ncr.closed):'—',ncr.closedBy||'not recorded',v.result||'not recorded',v.evidence?'stored on the complaint':'none stored',v.by||'not recorded',ncr.vocScope||'']])));
+      [[ncr.num,fmtD(ncr.date),(byId(DB.orders,ncr.soRef)||{}).num||ncr.ref||'not linked',(byId(DB.deliveries,ncr.deliveryRef)||{}).num||'not linked',lot,ncr.status||'',ncr.closed?fmtD(ncr.closed):'—',ncr.closedBy?actorCell(ncr.closedBy,'Non-conformities'):'not recorded',v.result||'not recorded',v.evidence?'stored on the complaint':'none stored',v.by?actorCell(v.by,'Non-conformities'):'not recorded',ncr.vocScope||'']])));
   }else{
     parts.push(sec('9. Customer complaint and its closure',empty('No complaint linked','no customer complaint points at this order, its batches or its deliveries.')));
   }
