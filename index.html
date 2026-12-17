@@ -4918,7 +4918,7 @@ function nextStepShort(o){
 function pipeStrip(){
   const st=pipeBuckets(),label={};
   const cards=PIPE_STAGES.map(k=>{const list=st[k]||[];
-    return `<div class="pstage${ui.pstage===k?' on':''}" data-pstage="${esc(k)}" title="${esc((label[k]||k)+' · '+list.length+' work orders · press to open them on the Orders tab')}">
+    return `<div class="pstage${ui.pstage===k?' on':''}" data-pstage="${esc(k)}" title="${esc((label[k]||k)+' · '+list.length+' work order'+(list.length===1?'':'s')+' · press to open them on the Orders tab')}">
       <div class="pname">${esc(label[k]||k)}</div><div class="pnum">${list.length}</div></div>`}).join('');
   const note=ui.pstage
     ?`<span class="note">Showing <b>${esc(ui.pstage)}</b> only on the Orders tab <button class="btn sec" data-pstage-clear="1" style="margin-left:8px;padding:4px 10px">Show every stage</button></span>`
