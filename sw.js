@@ -1,11 +1,11 @@
-/* GLOBE ERP service worker.
+/* Manufacturing ERP service worker.
    The rule that matters: the page itself is always fetched from the network
    first, so a new deploy is what he opens next time. The cache is only the
    offline copy, never the preferred answer while he has a connection.
    A deploy that fails, or that is briefly missing while a file is swapped on
    GitHub, must never leave him with the error page or an empty cache: a page
    response that is not OK falls back to the copy already stored. */
-const SHELL='globe-erp-shell-v3';
+const SHELL='manufacturing-erp-shell-v4';
 const SHELL_FILES=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./apple-touch-icon.png'];
 
 self.addEventListener('install',e=>{
@@ -57,7 +57,7 @@ self.addEventListener('fetch',e=>{
   /* Icons, manifest, anything else: network first, cache as the offline copy. A
      failed answer falls back to what is stored rather than to an error page. */
   e.respondWith(
-    fetch(req)
+    fetch(req,{cache:'reload'})
       .then(res=>{
         if(res&&res.ok&&res.type==='basic'){const copy=res.clone();caches.open(SHELL).then(c=>c.put(req,copy)).catch(()=>{})}
         else if(!res||!res.ok){return caches.match(req,{ignoreSearch:true}).then(r=>r||res)}
