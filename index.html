@@ -13816,7 +13816,7 @@ function posBox(){
         <div class="kpi"><b>${unmapped}</b><span>Item codes not mapped</span></div>
         <div class="kpi"><b>${overdue}</b><span>Past the delivery deadline</span></div>
       </div>
-      <div class="toolbar"><button class="btn" data-act="po-new">+ New customer PO</button><span class="note">A purchase order is recorded as the customer wrote it, with the paper attached, and one press turns it into the sales order.</span></div>
+      <div class="toolbar"><button class="btn" data-act="cpo-new">+ New customer PO</button><span class="note">A purchase order is recorded as the customer wrote it, with the paper attached, and one press turns it into the sales order.</span></div>
       <div class="scroll"><table class="reftbl">${head}<tbody>${rows||'<tr><td colspan="7" style="text-align:center;padding:10px">No customer purchase order recorded yet. Press + New customer PO and copy the paper.</td></tr>'}</tbody></table></div>
       ${unmapped?poMapBox(Object.keys(unmap).map(function(k){return unmap[k]})):''}
     </div>`);
@@ -16698,7 +16698,7 @@ function onClick(e){
   if(a==='ref-import'){const f=$('#refpackfile');if(f)f.click();return}
   if(a==='wb-import'){const f=$('#clausewbfile');if(f)f.click();return}
   if(a==='wb-template'){downloadClauseTemplate();return}
-  if(a==='po-new'){const po={id:uid('po'),num:'',date:today(),customer:(DB.customers||[])[0]?DB.customers[0].id:'',lines:[{code:'',desc:'',qty:'',unit:'M',delivDate:''}],atts:[]};(DB.customerPOs=DB.customerPOs||[]).push(po);ui.poOpen=po.id;render();return}
+  if(a==='cpo-new'){const po={id:uid('po'),num:'',date:today(),customer:(DB.customers||[])[0]?DB.customers[0].id:'',lines:[{code:'',desc:'',qty:'',unit:'M',delivDate:''}],atts:[]};(DB.customerPOs=DB.customerPOs||[]).push(po);ui.poOpen=po.id;render();return}
   if(a==='po-cust-new'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);save()}ui.poNewCust=true;render();return}
   if(a==='po-cust-cancel'){ui.poNewCust=false;render();return}
   if(a==='po-cust-add'){
