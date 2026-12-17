@@ -6159,6 +6159,150 @@ function manningBox(){
     +'<div class="toolbar"><button class="btn" data-act="man-add">+ Record a line</button><button class="btn sec" data-act="man-save">Save</button></div>'
     +'</div></section>';
 }
+const PERM_SCREENS=[
+  ['TopMgmt','Indicators'],
+  ['TopMgmt','Responsibility'],
+  ['TopMgmt','Organisation chart'],
+  ['TopMgmt','Corporate responsibility'],
+  ['TopMgmt','Objectives'],
+  ['TopMgmt','Management review'],
+  ['TopMgmt','Context'],
+  ['TopMgmt','Scope'],
+  ['TopMgmt','Interested parties'],
+  ['TopMgmt','Communication'],
+  ['TopMgmt','Risk register'],
+  ['TopMgmt','Contingency plans'],
+  ['TopMgmt','Planning of changes'],
+  ['TopMgmt','Assumptions'],
+  ['TopMgmt','Documents'],
+  ['Products','Products'],
+  ['Products','Colours'],
+  ['Products','Process design'],
+  ['Products','Conformance'],
+  ['Products','Documents'],
+  ['Customers','Board'],
+  ['Customers','Customers'],
+  ['Customers','Customer POs'],
+  ['Customers','Sales Orders'],
+  ['Customers','Shipments'],
+  ['Customers','Order review'],
+  ['Customers','Order chain'],
+  ['Customers','Customer requirements'],
+  ['Customers','Service'],
+  ['Customers','VOC'],
+  ['Customers','Documents'],
+  ['Suppliers','Board'],
+  ['Suppliers','Suppliers data'],
+  ['Suppliers','Supplier management'],
+  ['Suppliers','Purchase orders'],
+  ['Suppliers','Documents'],
+  ['Production','Board'],
+  ['Production','Floor'],
+  ['Production','Orders'],
+  ['Production','Planning'],
+  ['Production','Production control'],
+  ['Production','Documents'],
+  ['Quality','Board'],
+  ['Quality','Tests'],
+  ['Quality','Non-conformities'],
+  ['Quality','Release'],
+  ['Quality','Disposition'],
+  ['Quality','Process capability'],
+  ['Quality','SPC'],
+  ['Quality','Improvement'],
+  ['Quality','Audit coverage'],
+  ['Quality','Control plans'],
+  ['Quality','PFMEA'],
+  ['Quality','PPAP'],
+  ['Quality','Product safety'],
+  ['Quality','Calibration'],
+  ['Quality','Laboratory and MSA'],
+  ['Quality','Second-party auditors'],
+  ['Quality','Internal audit'],
+  ['Quality','Documents'],
+  ['Warehouse','Board'],
+  ['Warehouse','Items'],
+  ['Warehouse','Traceability'],
+  ['Warehouse','Preservation'],
+  ['Warehouse','Customer property'],
+  ['Warehouse','Documents'],
+  ['Maintenance','Temperature'],
+  ['Maintenance','Heat'],
+  ['Maintenance','Humidity'],
+  ['Maintenance','Light'],
+  ['Maintenance','Airflow'],
+  ['Maintenance','Hygiene'],
+  ['Maintenance','Noise'],
+  ['Maintenance','Vibration'],
+  ['Maintenance','Cleanliness of air'],
+  ['Maintenance','Electrostatic discharge'],
+  ['People','Board'],
+  ['People','People'],
+  ['People','Competence'],
+  ['People','Manning'],
+  ['People','Resources'],
+  ['People','Training plan'],
+  ['People','Knowledge'],
+  ['People','Motivation'],
+  ['People','Documents'],
+  ['Documents','Documents'],
+  ['Reference','Reference'],
+  ['Admin','Settings'],
+  ['Admin','Risk scales'],
+];
+
+/* A person's permissions are rows per screen, with one of four levels. Nothing
+   here changes what anyone can do until the first level is set: while the app
+   has no permission rows at all it says so once and every gate behaves as it did
+   before, so nobody is locked out of their own data by a setting they never
+   made. */
+const PERM_LEVELS=['none','view','edit','full'];
+const PERM_RANK={none:0,view:1,edit:2,full:3};
+function permScreens(){return PERM_SCREENS}
+function personPerms(p){return (p&&p.perms&&typeof p.perms==='object')?p.perms:{}}
+function personPermCount(p){return Object.keys(personPerms(p)).length}
+function permLevelOf(p,screen){const v=personPerms(p)[screen];return PERM_LEVELS.indexOf(v)>=0?v:'none'}
+function permsConfigured(){return (DB.employees||[]).some(function(p){return personPermCount(p)>0})}
+function personByName(n){
+  const t=String(n||'').trim();if(!t)return null;
+  const hits=(DB.employees||[]).filter(function(p){return String(p.name||'').trim()===t});
+  return hits.length===1?hits[0]:null;
+}
+function currentPerson(){return personByName((DB.settings||{}).currentUser)}
+function screenLevelFor(p,screen){return p?permLevelOf(p,screen):null}
+/* The gate every screen uses. level is 'view', 'edit' or 'full'. */
+function permAllows(screen,level){
+  if(!permsConfigured())return true;          /* nothing set yet: unchanged behaviour */
+  const p=currentPerson();
+  if(!p){toast('Set the signed-in person in People first, then this action can be checked');return false}
+  const has=permLevelOf(p,screen);
+  if(PERM_RANK[has]>=PERM_RANK[level])return true;
+  toast(p.name+' has '+has+' on '+screen+', so cannot '+(level==='full'?'approve, release or close there':'change it'));
+  return false;
+}
+function permNotice(){
+  if(!DB||!DB.settings)return '';
+  if(permsConfigured()||DB.settings.permsNoticed)return '';
+  return '<div class="noticebar"><div><b>Permissions are not configured yet.</b> Everyone can still do what they did before. Open <b>People &gt; People</b> to set each person\'s level on each screen.</div><button class="btn sec" data-act="perm-notice-hide">Dismiss</button></div>';
+}
+function permEditor(p){
+  if(!p||!p.id)return '<div class="fld full"><div class="note">Save the person first, then set their screens.</div></div>';
+  const perms=personPerms(p);
+  const mods=[...new Set(PERM_SCREENS.map(function(x){return x[0]}))];
+  const rows=mods.map(function(mod){
+    const list=PERM_SCREENS.filter(function(x){return x[0]===mod});
+    return list.map(function(x,i){
+      const scr=x[1],cur=PERM_LEVELS.indexOf(perms[scr])>=0?perms[scr]:'none';
+      return `<tr><td>${i===0?'<b>'+esc(mod)+'</b>':''}</td><td>${esc(scr)}</td><td><select data-perm="${esc(scr)}">${PERM_LEVELS.map(function(l){return `<option value="${l}"${l===cur?' selected':''}>${l}</option>`}).join('')}</select></td></tr>`;
+    }).join('');
+  }).join('');
+  return `<div class="fld full"><label>What this person may do, screen by screen</label>
+    <div class="note">none keeps the screen out of their app · view reads it · edit adds and changes · full adds approve, release and close.</div>
+    <div class="scroll" style="max-height:320px"><table style="min-width:420px"><thead><tr><th>Module</th><th>Screen</th><th>Level</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="mini" style="margin-top:6px;gap:6px"><button class="btn sec" data-permsetall="view">View everywhere</button><button class="btn sec" data-permsetall="edit">Edit everywhere</button><button class="btn sec" data-permsetall="full">Full everywhere</button><button class="btn sec" data-permsetall="none">Clear all</button></div>
+    <div class="note">${personPermCount(p)} of ${PERM_SCREENS.length} screens set.</div></div>`;
+}
+
 function viewPeople(){
   const dsub=docSub('People')||'Board';
   const dtabs=`<div class="tabs">${['Board','People','Competence','Manning','Resources','Training plan','Knowledge','Motivation','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
@@ -6184,7 +6328,7 @@ function viewPeople(){
       ${fld('Role','role',cur.role,{opts:DB.roles,blank:1,add:addListButton('roles','role')})}${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1,add:`<button type="button" class="addbtn" data-addwc="1" data-addtarget="wc" title="Add a new work center">+</button>`})}
       ${fld('Start Date','start',cur.start,{type:'date'})}
       ${fld('Phone','phone',cur.phone)}
-      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div></div></section>`
+      ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>${permEditor(cur)}</div></section>`
     :panel('Employee Details','<div class="empty">Select a person, or press + New Employee under the list</div>');
   return dtabs+`<div class="peoplegrid"><div class="pg1">${left}</div><div class="pg2">${mid}</div></div>`;
 }
@@ -16026,7 +16170,7 @@ function render(){
       <div class="note">No data was changed. If it happens again, send this message to your assistant.</div></div></section>`;
   }
   const __due=(function(){try{return dueList()}catch(e){return []}})();const __docDue=(function(){try{return docReviewDueList().length}catch(e){return 0}})();
-  $('#app').innerHTML=`${noticeHtml()}<header class="topbar"><div class="co">${LOGO?'<img class="brand" src="'+LOGO+'" alt="">':''}<span>${esc(DB.settings.company)}</span></div><div class="title">${esc(DB.settings.headerText===undefined||DB.settings.headerText===null?'Manufacturing ERP':DB.settings.headerText)}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif?notifBox():''}${v}</main></div>`;
+  $('#app').innerHTML=`${noticeHtml()}${permNotice()}<header class="topbar"><div class="co">${LOGO?'<img class="brand" src="'+LOGO+'" alt="">':''}<span>${esc(DB.settings.company)}</span></div><div class="title">${esc(DB.settings.headerText===undefined||DB.settings.headerText===null?'Manufacturing ERP':DB.settings.headerText)}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif?notifBox():''}${v}</main></div>`;
   fitTitle();
   document.querySelectorAll('main .doclines,main .complaint-fit table').forEach(t=>{
     const heads=[...t.querySelectorAll('thead th')].map(h=>h.textContent.replace(/[▲▼]/g,'').trim());
@@ -17485,7 +17629,7 @@ function onClick(e){
     if(a==='wo-start'&&registeredWork(o)&&o.status!=='Released'){toast('Release the work order before starting it');return}
     if(a==='wo-stepdone'&&registeredWork(o)&&o.status!=='In progress'){toast('Start the work order before marking a step done');return}
     if(a==='wo-schedule'){let sc;try{sc=scheduleOrder(o)}catch(e){toast(e.message);return}o.steps=sc.steps;o.due=sc.finish;if(registeredWork(o))docLogAdd({id:o.id,code:o.num},'Scheduled work order',qtyFmt(o.plannedKg)+' kg planned, '+o.steps.length+' steps from the product route') }
-    else if(a==='wo-release'){const who=needUser();if(!who)return;o.status='Released';o.releaseRecordedBy=who;docLogAdd({id:o.id,code:o.num},'Released work order','Production authorised');}
+    else if(a==='wo-release'){if(!permAllows('Orders','full'))return;const who=needUser();if(!who)return;o.status='Released';o.releaseRecordedBy=who;docLogAdd({id:o.id,code:o.num},'Released work order','Production authorised');}
     else if(a==='wo-start'){if(!needUser())return;o.status='In progress';docLogAdd({id:o.id,code:o.num},'Started work order','Production started');}
     else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}if(!needUser())return;st.done=true;st.doneBy=curUser();st.doneOn=todayStr();docLogAdd({id:o.id,code:o.num},'Finished production step',st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step');if((o.steps||[]).every(s=>s.done))o.status='Done'}
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
@@ -17499,7 +17643,7 @@ function onClick(e){
     guardThen(()=>{pick('orders',list[j].id);render()})}
   else if(a==='order-print'){printOrder(ui.draft.orders)}
   else if(a==='so-report'){printOrderReport(ui.draft.orders)}
-  else if(a==='so-close'){
+  else if(a==='so-close'){if(!permAllows('Sales Orders','full'))return;
     const so=byId(DB.orders,ui.draft.orders?.id), who=needUser();if(!who)return;
     const dv=(DB.deliveries||[]).find(d=>d.soId===so?.id);
     if(!dv||so.status!=='Delivered'){toast('Record the delivery before closing this order');return}
@@ -17565,8 +17709,8 @@ function onClick(e){
     save();render();
     printOrder(Object.assign({type:'Delivery Note'},dv),true);
     toast('Delivery '+dv.num+' recorded; finished goods taken out of stock')}
-  else if(a==='ppw-save'){saveProductWarrant()}
-  else if(a==='wo-inspect'){const o=ui.draft.orders;
+  else if(a==='ppw-save'){if(!permAllows('PPAP','full'))return;saveProductWarrant()}
+  else if(a==='wo-inspect'){if(!permAllows('Orders','edit'))return;const o=ui.draft.orders;
     if(!o.id){toast('Save the work order first');return}
     const who=needUser();if(!who)return;
     const pri=orderTechnical(o);const sp=(pri&&pri.specRows)||[];
@@ -18048,12 +18192,18 @@ function onClick(e){
       +(kids.length?' The '+kids.length+' work order'+(kids.length===1?'':'s')+' made from it stay on the floor ('+kids.join(', ')+').':''),
       'Delete '+o.num,()=>{DB.orders=DB.orders.filter(x=>x.id!==o.id);ui.sel.orders=null;ui.draft.orders=null;save();render();undoBar(o.num+' deleted',snap)},
       {cancel:'Keep '+o.num})}
+  else if(d.permsetall!==undefined){const p=ui.draft.people;if(!p)return;
+    const lvl=d.permsetall;
+    p.perms=p.perms&&typeof p.perms==='object'?p.perms:{};
+    PERM_SCREENS.forEach(function(x){if(lvl==='none')delete p.perms[x[1]];else p.perms[x[1]]=lvl});
+    save();render();return}
+  else if(a==='perm-notice-hide'){DB.settings.permsNoticed=1;save();render();return}
   else if(d.crrowdel!==undefined){const o=ui.draft.orders;if(!o)return;const f=String(d.crrowdel).split('|');
     if(Array.isArray(o[f[0]]))o[f[0]].splice(+f[1],1);markDirty();render();return}
   else if(d.crrowadd!==undefined){const o=ui.draft.orders;if(!o)return;const key=d.crrowadd;
     const inp=document.getElementById('crnew-'+key);const t=String((inp||{}).value||'').trim();if(!t){toast('Type the criterion first');return}
     o[key]=Array.isArray(o[key])?o[key]:[];o[key].push({text:t,met:false,evidence:''});if(inp)inp.value='';markDirty();render();return}
-  else if(a==='so-accept'){
+  else if(a==='so-accept'){if(!permAllows('Sales Orders','full'))return;
     const o=ui.draft.orders,who=needUser();if(!who)return;
     if(!o||o.type!=='Sales Order'||!o.id||o.status==='Delivered')return;
     if(!o.customer||!(o.lines||[]).length||!o.date||!o.due){toast('Save the customer, lines and dates before you accept this order');return}
@@ -18899,6 +19049,11 @@ document.addEventListener('change',e=>{
   if(d.docstat!==undefined){ui.docStat=e.target.value;render();return}
   if(d.docreqsel!==undefined){if(ui.docDraft)ui.docDraft.__req=e.target.value;return}
   if(d.qf!==undefined){ui.qf[d.qf]=e.target.value;render();return}
+  if(d.perm!==undefined){
+    const p=ui.draft.people;if(!p)return;
+    p.perms=p.perms&&typeof p.perms==='object'?p.perms:{};
+    if(e.target.value==='none')delete p.perms[d.perm];else p.perms[d.perm]=e.target.value;
+    save();render();return}
   if(d.crrow!==undefined){
     const o=ui.draft.orders;if(!o)return;
     const f=String(d.crrow).split('|'),key=f[0],i=+f[1],field=f[2];
