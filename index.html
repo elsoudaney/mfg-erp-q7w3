@@ -16743,80 +16743,80 @@ function onClick(e){
     }
     if(kind==='dash-pur-month'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'&&monthOf(o.date)===key});
-      popupActs('Purchase orders in '+monthLabel(key),rows.length+' order'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+((byId(DB.suppliers,o.supplier)||{}).name||'no supplier')+' \u00b7 '+fmtD(o.date),function(){ui.stab='Purchase orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      popupActs('Purchase orders in '+monthLabel(key),rows.length+' order'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+((byId(DB.suppliers,o.supplier)||{}).name||'no supplier')+' \u00b7 '+fmtD(o.date),function(){ui.tab='Purchasing';ui.stab='Purchase orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-pur-open'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'&&o.status!=='Received'});
-      popupActs('Open purchase orders',rows.length+' order'+(rows.length===1?'':'s')+' not received yet.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+((byId(DB.suppliers,o.supplier)||{}).name||'no supplier')+' \u00b7 due '+fmtD(o.due),function(){ui.stab='Purchase orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      popupActs('Open purchase orders',rows.length+' order'+(rows.length===1?'':'s')+' not received yet.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+((byId(DB.suppliers,o.supplier)||{}).name||'no supplier')+' \u00b7 due '+fmtD(o.due),function(){ui.tab='Purchasing';ui.stab='Purchase orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-wo-month'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&monthOf(o.date)===key});
-      popupActs('Work orders in '+monthLabel(key),rows.length+' work order'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+fmtD(o.date),function(){ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      popupActs('Work orders in '+monthLabel(key),rows.length+' work order'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+fmtD(o.date),function(){ui.tab='Production';ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-wo-open'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&o.status!=='Done'});
-      popupActs('Open work orders',rows.length+' work order'+(rows.length===1?'':'s')+' not done yet.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+o.status,function(){ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      popupActs('Open work orders',rows.length+' work order'+(rows.length===1?'':'s')+' not done yet.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+o.status,function(){ui.tab='Production';ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-wo-machine'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&((o.machine?String(o.machine):'no machine')===key)});
-      popupActs('Work orders on '+key,rows.length+' work order'+(rows.length===1?'':'s')+' on that machine.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+o.status,function(){ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      popupActs('Work orders on '+key,rows.length+' work order'+(rows.length===1?'':'s')+' on that machine.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+o.status,function(){ui.tab='Production';ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-ncr-month'){
       const rows=(DB.ncrs||[]).filter(function(n){return monthOf(n.date)===key});
-      popupActs('Non-conformities in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 '+n.status,function(){ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
+      popupActs('Non-conformities in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 '+n.status,function(){ui.tab='Quality';ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-ncr-open'){
       const rows=(DB.ncrs||[]).filter(function(n){return n.status!=='Closed'});
-      popupActs('Open non-conformities',rows.length+' record'+(rows.length===1?'':'s')+' not closed yet.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 due '+fmtD(n.due),function(){ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
+      popupActs('Open non-conformities',rows.length+' record'+(rows.length===1?'':'s')+' not closed yet.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 due '+fmtD(n.due),function(){ui.tab='Quality';ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-st-short'){
       const rows=(DB.items||[]).filter(function(i){return num(i.open)<num(i.reorder)});
-      popupActs('Below the reorder point',rows.length?'These items are at or under the level set on the item.':'No item is below its reorder point.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open))+' \u00b7 reorder at '+qtyFmt(num(i.reorder)),function(){ui.dsub='Stock|Items';ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
+      popupActs('Below the reorder point',rows.length?'These items are at or under the level set on the item.':'No item is below its reorder point.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open))+' \u00b7 reorder at '+qtyFmt(num(i.reorder)),function(){ui.tab='Warehouse';docSubSet('Stock','Items');ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-st-held'){
       const rows=(DB.items||[]).filter(function(i){return num(i.open)>0});
-      popupActs('Items holding stock',rows.length+' item'+(rows.length===1?'':'s')+' hold stock.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open)),function(){ui.dsub='Stock|Items';ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
+      popupActs('Items holding stock',rows.length+' item'+(rows.length===1?'':'s')+' hold stock.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open)),function(){ui.tab='Warehouse';docSubSet('Stock','Items');ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-brk-month'){
       const rows=brkRows().filter(function(b){return monthOf(b.date)===key});
-      popupActs('Breakdowns and repairs in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(b){return btn(fmtD(b.date)+' \u00b7 '+(b.machine||'no machine')+' \u00b7 '+(b.what||b.kind||'')+' \u00b7 '+(b.hours||'0')+' h',function(){ui.mtab='Breakdowns';render()})}),{noOk:false});
+      popupActs('Breakdowns and repairs in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(b){return btn(fmtD(b.date)+' \u00b7 '+(b.machine||'no machine')+' \u00b7 '+(b.what||b.kind||'')+' \u00b7 '+(b.hours||'0')+' h',function(){ui.tab='Maintenance';ui.mtab='Breakdowns';ui.sel.brk=b.id;ui.draft.brk=JSON.parse(JSON.stringify(b));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-tr-month'){
       const rows=(DB.training||[]).filter(function(t){return monthOf(t.date)===key});
-      popupActs('Training actions in '+monthLabel(key),rows.length+' action'+(rows.length===1?'':'s')+' planned in that month.',rows.slice(0,8).map(function(t){return btn((t.num||'no number')+' \u00b7 '+(t.need||'')+' \u00b7 '+(t.emp?((byId(DB.employees,t.emp)||{}).name||''):(t.role||'')),function(){ui.dsub='People|Training plan';ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()})}),{noOk:false});
+      popupActs('Training actions in '+monthLabel(key),rows.length+' action'+(rows.length===1?'':'s')+' planned in that month.',rows.slice(0,8).map(function(t){return btn((t.num||'no number')+' \u00b7 '+(t.need||'')+' \u00b7 '+(t.emp?((byId(DB.employees,t.emp)||{}).name||''):(t.role||'')),function(){ui.tab='People';docSubSet('People','Training plan');ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-doc-overdue'||kind==='dash-doc-due'){
       const want=kind==='dash-doc-overdue'?'overdue':'due';
       const rows=(DB.docs||[]).filter(function(d){return docReviewState(d)===want});
-      popupActs(want==='overdue'?'Documents past their review date':'Reviews due in the next 30 days',rows.length+' document'+(rows.length===1?'':'s')+(want==='overdue'?' whose review date has gone by.':' coming up for review.'),rows.slice(0,8).map(function(d){return btn((d.code||'no code')+' \u00b7 '+docTitle(d),function(){ui.docTab='Documents';ui.docDraft=JSON.parse(JSON.stringify(d));ui.sel.docs=d.id;render()})}),{noOk:false});
+      popupActs(want==='overdue'?'Documents past their review date':'Reviews due in the next 30 days',rows.length+' document'+(rows.length===1?'':'s')+(want==='overdue'?' whose review date has gone by.':' coming up for review.'),rows.slice(0,8).map(function(d){return btn((d.code||'no code')+' \u00b7 '+docTitle(d),function(){ui.tab='Documents';ui.docTab='Documents';ui.docDraft=JSON.parse(JSON.stringify(d));ui.sel.docs=d.id;render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-dn-year'){
       const y=String(new Date().getFullYear());
       const rows=(DB.deliveries||[]).filter(function(d){return String(d.date||'').slice(0,4)===y});
       const q=function(d){return (d.lines||[]).reduce(function(a,l){return a+num(l.qty)},0)};
-      popupActs('Delivery notes in '+y,rows.length+' note'+(rows.length===1?'':'s')+' dated this year, '+qtyFmt(rows.reduce(function(a,d){return a+q(d)},0))+' cones in all.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date)+' \u00b7 '+qtyFmt(q(d))+' cones',function(){ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
+      popupActs('Delivery notes in '+y,rows.length+' note'+(rows.length===1?'':'s')+' dated this year, '+qtyFmt(rows.reduce(function(a,d){return a+q(d)},0))+' cones in all.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date)+' \u00b7 '+qtyFmt(q(d))+' cones',function(){ui.tab='Sales';ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-dn-open'){
       const rows=(DB.deliveries||[]).filter(function(d){return shipState(d)!=='Delivered'&&shipState(d)!=='Returned'});
-      popupActs('Still on the way',rows.length+' note'+(rows.length===1?'':'s')+' not delivered yet.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date)+' \u00b7 '+shipState(d),function(){ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
+      popupActs('Still on the way',rows.length+' note'+(rows.length===1?'':'s')+' not delivered yet.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date)+' \u00b7 '+shipState(d),function(){ui.tab='Sales';ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-dn-late'){
       const rows=(DB.deliveries||[]).filter(shipLate);
-      popupActs('Past the expected date',rows.length+' note'+(rows.length===1?'':'s')+' later than the expected date on the note.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 expected '+fmtD(d.etaDate)+' \u00b7 '+shipState(d),function(){ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
+      popupActs('Past the expected date',rows.length+' note'+(rows.length===1?'':'s')+' later than the expected date on the note.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 expected '+fmtD(d.etaDate)+' \u00b7 '+shipState(d),function(){ui.tab='Sales';ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
       return;
     }
     return}
