@@ -5214,11 +5214,6 @@ function trainBox(){
   const open=list.filter(t=>trainStatus(t)!=='Evaluated');
   const over=open.filter(t=>trainStatus(t)==='Overdue').length;
   const waitEval=list.filter(t=>String(t.doneOn||'').trim()&&!String(t.evalDate||'').trim()).length;
-  const kpis=`<div class="kpis" style="margin-bottom:8px">
-    <div class="kpi"><b>${list.length}</b><span>Actions in the plan</span></div>
-    <div class="kpi"${over?' style="border-color:#a1271e"':''}><b>${over}</b><span>Past their due date</span></div>
-    <div class="kpi"><b>${waitEval}</b><span>Done, waiting for the evaluation</span></div>
-    <div class="kpi"><b>${list.filter(t=>trainStatus(t)==='Evaluated').length}</b><span>Evaluated</span></div></div>`;
   const cols=[{k:'num',label:'Number'},{k:'need',label:'Need'},{k:'source',label:'Where the need came from'},
     {k:'who',label:'Who',get:t=>t.emp?((byId(DB.employees,t.emp)||{}).name||''):(t.role||'')},
     {k:'due',label:'Due',fmt:fmtD},{k:'doneOn',label:'Done on',fmt:fmtD},
@@ -5244,7 +5239,7 @@ function trainBox(){
       ${cur.id?'<button class="btn sec" data-act="train-eval">Record the evaluation</button><button class="btn del" data-act="train-del">Delete</button>':''}</div>
     <div class="note" style="margin-top:6px">${String(cur.evalDate||'').trim()?'Evaluated on '+fmtD(cur.evalDate)+'. This action is closed.':(String(cur.doneOn||'').trim()?'The training is done. It stays open until somebody looks at the work and records what the evaluation found.':'Not done yet.')}</div>
     </div></section>`:panel('Action','<div class="empty">Select an action, or press + New action</div>');
-  return `<section class="panel"><div class="phead">Training</div><div class="pbody">${kpis}
+  return `<section class="panel"><div class="phead">Training</div><div class="pbody">
     <div class="note">7.2.2 asks for training planned from a need, with a date, and then evaluated for its effect. An action here is not finished when the training happens: it is finished when the evaluation is recorded, and the count above says how many are waiting for exactly that.</div></div></section>
     <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
@@ -13617,7 +13612,6 @@ function prodDash(){
   const bars=Object.keys(byMach).sort(function(a,b){return byMach[b]-byMach[a]}).slice(0,6).map(function(n){return {key:n,label:n,value:byMach[n]}});
   return dashWrap([
     dashMonths('Work orders by month','dash-wo-month',m,'Press a month to see its work orders'),
-    dashNumber('Open work orders',open.length,'not done yet','dash-wo-open',''),
     bars.length?dashChart('Work orders by machine','dash-wo-machine',bars,'Press a machine to see its work orders'):null
   ]);
 }
@@ -13644,11 +13638,7 @@ function ncrDash(){
   const ncrs=(DB.ncrs||[]);
   if(!ncrs.length)return dashWrap(['<div class="dashcard"><div class="dasht">Non-conformities</div><div class="dashnote">No non-conformity is recorded yet. Record one and its months and the open ones appear here.</div></div>']);
   const m={};ncrs.forEach(function(n){const k=monthOf(n.date);if(k)m[k]=(m[k]||0)+1});
-  const open=ncrs.filter(function(n){return n.status!=='Closed'});
-  return dashWrap([
-    dashMonths('Non-conformities by month','dash-ncr-month',m,'Press a month to see its non-conformities'),
-    dashNumber('Open non-conformities',open.length,open.length?'not closed yet':'every one closed','dash-ncr-open','')
-  ]);
+  return dashWrap([dashMonths('Non-conformities by month','dash-ncr-month',m,'Press a month to see its non-conformities')]);
 }
 /* Maintenance: the breakdowns and repairs by month. The counts of open jobs and
    overdue planned jobs are already on the overview, so this adds the trend, not
@@ -13661,10 +13651,18 @@ function maintDash(){
 }
 /* People: the training actions by month, from the training plan. */
 function trainDash(){
-  const list=(DB.training||[]).filter(function(t){return String(t.date||'').trim()});
-  if(!list.length)return dashWrap(['<div class="dashcard"><div class="dasht">Training actions</div><div class="dashnote">No training action is in the plan yet. Add one on the Training plan tab and its months appear here.</div></div>']);
-  const m={};list.forEach(function(t){const k=monthOf(t.date);if(k)m[k]=(m[k]||0)+1});
-  return dashWrap([dashMonths('Training actions by month','dash-tr-month',m,'Press a month to see the actions planned in it')]);
+  const all=(DB.training||[]);
+  if(!all.length)return dashWrap(['<div class="dashcard"><div class="dasht">Training actions</div><div class="dashnote">No training action is in the plan yet. Add one on the Training plan tab and its months and its counts appear here.</div></div>']);
+  const open=all.filter(function(t){return trainStatus(t)!=='Evaluated'});
+  const over=open.filter(function(t){return trainStatus(t)==='Overdue'}).length;
+  const waitEval=all.filter(function(t){return String(t.doneOn||'').trim()&&!String(t.evalDate||'').trim()}).length;
+  const dated=all.filter(function(t){return String(t.date||'').trim()});
+  const m={};dated.forEach(function(t){const k=monthOf(t.date);if(k)m[k]=(m[k]||0)+1});
+  const cards=[];
+  if(dated.length)cards.push(dashMonths('Training actions by month','dash-tr-month',m,'Press a month to see the actions planned in it'));
+  cards.push(dashNumber('Past their due date',over,over?'training actions overdue':'nothing overdue','dash-tr-over',''));
+  cards.push(dashNumber('Waiting for the evaluation',waitEval,'done, not yet evaluated','dash-tr-wait',''));
+  return dashWrap(cards);
 }
 /* Documents: what is past its review date and what falls due in the next thirty
    days, counted from the review date each document already carries. */
