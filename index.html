@@ -463,6 +463,7 @@ table.floor th.dayc{min-width:104px}
 .addbtn:hover{background:#2a6dab}
 .popwrap{position:fixed;inset:0;background:rgba(4,8,14,.62);z-index:9000;display:flex;align-items:center;justify-content:center;padding:18px}
 .popbox{width:min(420px,100%);background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 18px 50px rgba(0,0,0,.5);overflow:hidden}
+.popbox .pbody{max-height:72vh;overflow:auto}
 .popbox .phead{background:#3a1b1a;color:#ffd7d3;border-bottom:1px solid #7d2620}
 .popbox.add .phead{background:var(--acc-d);color:#fff;border-bottom:1px solid var(--line)}
 .popmsg{font-size:12.5px;line-height:1.5;padding:2px 0 10px}
@@ -14080,12 +14081,35 @@ function prodDash(){
 }
 /* Warehouse: what sits at or under the reorder point set on the item, and how
    many items hold stock at all. */
+/* Deliveries near their expiry. The date is the receipt's own, so each delivery
+   of the same chemical carries its own; an item with no shelf life has no expiry
+   to be near, so a raw yarn or a packaging never appears here. A lot already
+   used up is not a risk, so only what is still in stock counts. */
+function daysTo(d){
+  if(!String(d||'').trim())return null;
+  const t=(new Date(String(d)+'T00:00:00')-new Date(new Date().toDateString()))/864e5;
+  return isNaN(t)?null:Math.round(t);
+}
+function expiringLots(){
+  const out=[];
+  (DB.receipts||[]).forEach(function(r){
+    const it=byId(DB.items,r.item);
+    if(!it||!hasShelf(it.type))return;
+    const d=daysTo(r.expiry);
+    if(d===null||d>30)return;
+    if(lotRemaining(r)<=1e-9)return;
+    out.push({r:r,it:it,days:d});
+  });
+  return out.sort(function(a,b){return String(a.r.expiry).localeCompare(String(b.r.expiry))});
+}
 function whDash(){
   const items=(DB.items||[]);
   if(!items.length)return dashWrap(['<div class="dashcard"><div class="dasht">Warehouse</div><div class="dashnote">No item is on the list yet. Add the first item and the ones below the reorder point and the items holding stock appear here.</div></div>']);
   const short=items.filter(function(i){return num(i.open)<num(i.reorder)});
   const held=items.filter(function(i){return num(i.open)>0});
+  const exp=expiringLots();
   return dashWrap([
+    dashNumber('Deliveries near their expiry',exp.length,exp.length?'lots still in stock whose expiry falls in the next thirty days, or has passed':'nothing falls due in the next thirty days','dash-st-exp',''),
     dashNumber('Below the reorder point',short.length,short.length?'items at or under the level set on the item':'every item is above its reorder point','dash-st-short',''),
     dashNumber('Items holding stock',held.length,'of '+items.length+' on the item list','dash-st-held','')
   ]);
@@ -16812,6 +16836,14 @@ function onClick(e){
     const btn=function(label,go){return {label:label,go:go}};
     const openOrder=function(id){return function(){ui.tab='Sales';ui.sstab='Sales Orders';ui.sel.orders=id;ui.draft.orders=JSON.parse(JSON.stringify(byId(DB.orders,id)||{}));render()}};
     let acts=[];
+    if(kind==='dash-st-exp'){
+      const rows=expiringLots();
+      popupActs('Deliveries near their expiry',rows.length?(rows.length+' lot'+(rows.length===1?'':'s')+' still in stock, soonest first. Press one to open its item.'):'Nothing in stock is near its expiry.',rows.map(function(x){
+        const left=x.days<0?(Math.abs(x.days)+' days past it'):(x.days===0?'expires today':x.days+' day'+(x.days===1?'':'s')+' left');
+        return btn(x.it.name+' · '+x.r.num+' · '+fmtD(x.r.expiry)+' · '+left,function(){ui.tab='Warehouse';docSubSet('Stock','Items');ui.sel.stock=x.it.id;ui.draft.stock=JSON.parse(JSON.stringify(x.it));render()});
+      }),{noOk:false});
+      return;
+    }
     if(kind==='dash-so-month'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'&&monthOf(o.date)===key});
       rows.slice(0,8).forEach(function(o){acts.push(btn((o.num||'no number')+' \u00b7 '+(byId(DB.customers,o.customer)||{}).name+' \u00b7 '+fmtD(o.date),openOrder(o.id)))});
