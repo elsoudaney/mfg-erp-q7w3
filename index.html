@@ -876,7 +876,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 @media print{#docpv .a4sheet,#tabpv .a4sheet{max-width:none}}
 
 /* Small detail panels have room for readable records, not seven squeezed columns. */
-.fit-reg{container:detail/inline-size;overflow-x:visible;width:100%;min-width:0}
+.fit-reg{container:detail/inline-size;overflow:visible;max-height:none;width:100%;min-width:0}
 .fit-grid td,.fit-grid th{overflow-wrap:normal!important;word-break:normal!important}
 .fit-grid td[data-cap="Start"],.fit-grid td[data-cap="End"]{white-space:nowrap!important}
 .fit-grid td .tag{white-space:normal;overflow-wrap:normal!important}
@@ -4926,7 +4926,7 @@ function shelfExpiry(dateStr,it){
   const d=new Date(String(dateStr||todayStr())+'T00:00:00');
   if(isNaN(d.getTime()))return '';
   if(String((it&&it.shelfUnit)||'months')==='days')d.setDate(d.getDate()+n);
-  else d.setMonth(d.getMonth()+n);
+  else{const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);const end=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,end))}
   return ymd(d);
 }
 function expTag(d){
@@ -5062,29 +5062,28 @@ function blankOrder(type){
    one function lays out any list of steps, so a route and a hand-made step list
    are scheduled exactly the same way. */
 function layOutSteps(o,raw){
-  const caps={};
-  const capOf=(wc,date)=>{caps[wc]=caps[wc]||{};if(caps[wc][date]===undefined){const w=byId(DB.workCenters,wc);caps[wc][date]=num(w?w.hours:8)||8}return caps[wc][date]};
-  let cursor=new Date(o.date);
-  if(isNaN(cursor.getTime()))cursor=new Date();
-  if(!isWork(cursor))cursor=nextWork(cursor);
+  let cursor=atOffset(o.date||todayStr(),0)||atOffset(todayStr(),0);
   const steps=[];
   (raw||[]).forEach(r=>{
     if(!r||!r.wc)return;
-    let need=num(r.hours);
-    const d=new Date(cursor);const days=[];let guard=0;
-    while(need>1e-9&&guard++<500){
-      if(!isWork(d)){d.setDate(d.getDate()+1);continue}
-      const key=ymd(d),cap=capOf(r.wc,key);
-      if(cap<=1e-9){d.setDate(d.getDate()+1);continue}
-      const take=Math.min(need,cap);
-      caps[r.wc][key]=cap-take;days.push({day:key,hours:take});need-=take;
-      if(need>1e-9)d.setDate(d.getDate()+1);
+    const capacity=Math.max(0,num((byId(DB.workCenters,r.wc)||{}).hours)||8)*60;
+    const shift=wcStartMin(r.wc);
+    let need=Math.max(0,num(r.hours))*60;
+    let d=new Date(cursor),days=[],guard=0;
+    while((need>1e-7||!days.length)&&guard++<500){
+      if(isWork(d)){
+        const key=ymd(d),open=atOffset(key,shift),close=atOffset(key,shift+capacity);
+        const start=new Date(Math.max(+open,+cursor));
+        if(start<close){
+          const take=Math.min(need,(+close-+start)/60000);
+          days.push({day:key,hours:take/60,startMin:(+start-+atOffset(key,0))/60000});
+          need-=take;cursor=new Date(+start+take*60000);
+        }
+      }
+      d.setDate(d.getDate()+1);d.setHours(0,0,0,0);
     }
-    if(!days.length)days.push({day:ymd(cursor),hours:0});
-    const end=days[days.length-1].day;
-    steps.push({id:r.id||uid('st'),wc:r.wc,name:r.name||'',item:r.item||'',qty:num(r.qty),hours:num(r.hours),days,day:days[0].day,endDay:end,done:!!r.done});
-    cursor=new Date(end);
-    if(!isWork(cursor))cursor=nextWork(cursor);
+    if(!days.length||need>1e-7)throw Error('Could not fit '+(r.name||'the production step')+' into the planning calendar.');
+    steps.push({id:r.id||uid('st'),wc:r.wc,name:r.name||'',item:r.item||'',qty:num(r.qty),hours:num(r.hours),days,day:days[0].day,endDay:ymd(cursor),done:!!r.done});
   });
   return {steps,finish:steps.length?steps[steps.length-1].endDay:ymd(o.date)};
 }
@@ -5101,6 +5100,7 @@ function lineTechnical(o,l){
   return p||(v.product?null:productRec(lineYC(v).y||o.yarn||'',false));
 }
 function orderTechnical(o){return lineTechnical(o,((o&&o.lines)||[])[0])}
+function setupVerified(r){return !!(r&&String(r.by||'').trim()&&String(r.at||'').trim()&&String(r.firstBy||'').trim()&&String(r.firstAt||'').trim())}
 function registeredWork(o){return o&&o.type==='Work Order'&&(o.lines||[]).some(l=>l.product)}
 function acceptanceKey(o){return JSON.stringify([o.customer,o.date,o.due,(o.lines||[]).map(l=>[l.product||'',lineYC(l),Number(l.qty),l.cone||'',l.desc||'',l.poCode||'',l.due||''])])}
 function acceptanceValid(o){return !!(o&&o.acceptedBy&&o.acceptedOn&&o.acceptanceCriteria&&o.acceptedCriteria===o.acceptanceCriteria&&o.acceptanceKey===acceptanceKey(o))}
@@ -5146,7 +5146,8 @@ function stepTimes(o){
     segs.forEach((sg,idx)=>{
       const key=st.wc+'|'+sg.day;
       const off=used[key]||0;
-      const a=atOffset(sg.day,base+off*60),b=atOffset(sg.day,base+(off+num(sg.hours))*60);
+      const mins=Number.isFinite(sg.startMin)?sg.startMin:base+off*60;
+      const a=atOffset(sg.day,mins),b=atOffset(sg.day,mins+num(sg.hours)*60);
       if(idx===0)a0=a;
       if(b)b0=b;
       used[key]=off+num(sg.hours);
@@ -8517,7 +8518,7 @@ function orderDetail(o,isNew){
           const pr=orderTechnical(o);const sp=(pr&&pr.specRows)||[];
           const insp=o.inspection||{};const got=insp.rows||[];
           const cp=cpFor(yc0.y,yc0.c);
-          const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'<div class="note">No control plan is linked to this work order. Check Quality &gt; Control plans for the route, the specifications and the recipe.</div>';
+          const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'<p class="field-hint" style="margin:4px 0 8px;color:#395f82">No control plan is linked to this work order. Check Quality &gt; Control plans.</p>';
           if(!sp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">No customer specification is attached to this order’s product. Open its product record in Products > PPAP > Design records to add the customer’s requirements.</div>`;
           return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Required</th><th>Unit</th><th>Measured</th><th>Result</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};const res=g.result||specResult(r.value,r.notes,g.measured);return `<tr><td>${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td>${esc(r.value||'')}${r.notes?' <span class="note">'+esc(r.notes)+'</span>':''}</td><td>${esc(r.unit||'')}</td><td><input data-insmeas="${i}" value="${esc(g.measured||'')}" style="width:90px" placeholder="measured"></td><td>${res==='pass'?'<span class="tag t-OK">Pass</span>':res==='fail'?'<span class="tag t-MADE" style="background:#c93a30;color:#fff">Fail</span>':res?'<span class="note">checked</span>':''}</td></tr>`}).join('')}</tbody></table></div>
           <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
@@ -8533,14 +8534,14 @@ function orderDetail(o,isNew){
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const su=o.setups||{};
           const rows=steps.map((st,i)=>{const r=su[i]||{};const wc=byId(DB.workCenters,st.wc);
-            const ok=String(r.by||'').trim()&&String(r.at||'').trim()&&String(r.firstBy||'').trim()&&String(r.firstAt||'').trim();
+            const ok=setupVerified(r);
             return `<tr><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(st.name||(wc?wc.name:''))}</td>
               <td data-cap="Set up by"><input data-ws="${i}|by" value="${esc(r.by||'')}" style="width:110px" placeholder="who set it up"></td>
               <td data-cap="Set up on"><input data-ws="${i}|at" type="date" value="${esc(r.at||'')}"></td>
               <td data-cap="First off approved by"><input data-ws="${i}|firstBy" value="${esc(r.firstBy||'')}" style="width:110px" placeholder="who approved the first off"></td>
               <td data-cap="Approved on"><input data-ws="${i}|firstAt" type="date" value="${esc(r.firstAt||'')}"></td>
               <td data-cap="State">${ok?'<span class="tag t-OK">verified</span>':'<span class="tag t-SHORT">not verified</span>'}</td></tr>`}).join('');
-          return `<div class="h2" style="margin-top:12px">Set-up verification and first-off (${steps.filter((x,i)=>String((su[i]||{}).by||'').trim()).length} of ${steps.length})</div>
+          return `<div class="h2" style="margin-top:12px">Set-up verification and first-off (${steps.filter((x,i)=>setupVerified(su[i])).length} of ${steps.length})</div>
             <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>State</th></tr></thead><tbody>
             ${rows||'<tr><td colspan="7" style="text-align:center;padding:10px">No steps yet</td></tr>'}</tbody></table></div>
             <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="wo-setup-save">Save the set-up records</button></div>
@@ -15523,11 +15524,11 @@ function parseDayFirst(v){
   const t=String(v||'').trim();
   if(!t)return '';
   let m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
-  if(m)return t;
+  if(m){const x=new Date(t+'T00:00:00');return !isNaN(+x)&&ymd(x)===t?t:''}
   m=/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(t);
   if(m){
     const d=+m[1],mo=+m[2],y=+m[3];
-    if(d>=1&&d<=31&&mo>=1&&mo<=12)return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    if(d>=1&&d<=31&&mo>=1&&mo<=12){const key=m[3]+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');const x=new Date(key+'T00:00:00');return !isNaN(+x)&&ymd(x)===key?key:''}
   }
   return '';
 }
@@ -16910,19 +16911,38 @@ function onClick(e){
     o.steps=arr;o.stepsEdited=true;relayoutSteps(o);persistOrder(o);
     toast(a==='wo-step-del'?'Step removed':'Step order changed')}
   else if(a==='wo-setup-save'){const o=ui.draft.orders;if(!o||!o.id){toast('Save the work order first');return}
+    if(!needUser())return;
+    const next={};
+    for(const el of document.querySelectorAll('[data-ws]')){
+      const [i,k]=el.dataset.ws.split('|');const value=String(el.value||'').trim();
+      const text=el.type==='hidden'&&el.nextElementSibling?.matches('.dfield')?el.nextElementSibling.value.trim():'';
+      if(text&&!value){toast('Step '+(+i+1)+': enter a valid date as DD/MM/YYYY');return}
+      (next[i]||(next[i]={}))[k]=value;
+    }
+    for(const [i,r] of Object.entries(next)){
+      const old=(o.setups||{})[i]||{};
+      if(o.steps?.[i]?.done&&['by','at','firstBy','firstAt'].some(k=>(old[k]||'')!==(r[k]||''))){toast('Step '+(+i+1)+' is done. Its verified set-up record cannot be changed here');return}
+      if(r.at&&r.firstAt&&r.firstAt<r.at){toast('Step '+(+i+1)+': first-off approval cannot be before set-up');return}
+    }
+    o.setups=next;
+    const ready=(o.steps||[]).filter((x,i)=>setupVerified(next[i])).length;
+    docLogAdd({id:o.id,code:o.num},'Recorded set-up and first-off',ready+' of '+(o.steps||[]).length+' steps verified');
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=JSON.parse(JSON.stringify(o));
-    ui.draft.orders=JSON.parse(JSON.stringify(o));clearDirty();save();render();toast('Set-up and first-off records saved')}
+    ui.draft.orders=JSON.parse(JSON.stringify(o));clearDirty();save();render();toast('Set-up records saved: '+ready+' of '+(o.steps||[]).length+' verified')}
   else if(a==='wo-schedule'||a==='wo-release'||a==='wo-start'||a==='wo-stepdone'){const o=ui.draft.orders;
     if(!o.id||ui.sel.orders==='new'){toast('Save the work order first');return}
     if(a==='wo-stepdone'){
       const i=(o.steps||[]).findIndex(s=>!s.done);
       const r=(o.setups||{})[i]||{};
-      if(i>=0&&!(String(r.by||'').trim()&&String(r.at||'').trim()&&String(r.firstBy||'').trim()&&String(r.firstAt||'').trim())){
+      if(i>=0&&!setupVerified(r)){
         popup('Not yet','8.5.1.3: this step cannot be marked done before its set-up is verified and its first-off approved. Fill Set up by, Set up on, First off approved by and Approved on for step '+(i+1)+', save the set-up records, then mark the step done.');return}}
     if(a==='wo-schedule'&&registeredWork(o)){
-      if((o.steps||[]).some(s=>s.done)||['In progress','Done'].includes(o.status)){toast('This recorded schedule cannot be replaced after production begins');return}
+      const repairing=o.status==='In progress'&&(o.steps||[]).length&&(o.steps||[]).every(s=>!s.done&&(s.days||[]).every(seg=>!Number.isFinite(seg.startMin)));
+      if((o.steps||[]).some(s=>s.done)||o.status==='Done'||(o.status==='In progress'&&!repairing)){toast('This recorded schedule cannot be replaced after production begins');return}
       const kg=Number(($('#wo-planned-kg')||{}).value);
       if(!(kg>0&&Number.isFinite(kg))){toast('Enter the planned net batch weight in kg before scheduling');return}
+      if(repairing&&ui.legacyScheduleConfirmed!==o.id){ask('Correct this legacy schedule?','Proceed only if no production step has actually started. This replaces the old overlapping plan and leaves the existing material issues and work order intact.','Correct schedule',()=>{ui.legacyScheduleConfirmed=o.id;document.querySelector('[data-act=wo-schedule]')?.click()},{cancel:'Keep the record'});return}
+      delete ui.legacyScheduleConfirmed;
       const p=orderTechnical(o);
       if(!p||!(p.routing||[]).length){toast('Give the registered product a route in Products > PPAP > Process flow diagram first');return}
       const src=o.fromSales?byId(DB.orders,o.fromSales):null;
@@ -16934,10 +16954,10 @@ function onClick(e){
     if(registeredWork(o)&&['wo-release','wo-start','wo-stepdone'].includes(a)&&(!(num(o.plannedKg)>0)||!(o.steps||[]).length)){toast('Schedule this product from its route and planned batch weight first');return}
     if(a==='wo-start'&&registeredWork(o)&&o.status!=='Released'){toast('Release the work order before starting it');return}
     if(a==='wo-stepdone'&&registeredWork(o)&&o.status!=='In progress'){toast('Start the work order before marking a step done');return}
-    if(a==='wo-schedule'){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(registeredWork(o))docLogAdd({id:o.id,code:o.num},'Scheduled work order',qtyFmt(o.plannedKg)+' kg planned, '+o.steps.length+' steps from the product route') }
+    if(a==='wo-schedule'){let sc;try{sc=scheduleOrder(o)}catch(e){toast(e.message);return}o.steps=sc.steps;o.due=sc.finish;if(registeredWork(o))docLogAdd({id:o.id,code:o.num},'Scheduled work order',qtyFmt(o.plannedKg)+' kg planned, '+o.steps.length+' steps from the product route') }
     else if(a==='wo-release'){const who=needUser();if(!who)return;o.status='Released';o.releaseRecordedBy=who;docLogAdd({id:o.id,code:o.num},'Released work order','Production authorised');}
-    else if(a==='wo-start')o.status='In progress';
-    else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}st.done=true;if((o.steps||[]).every(s=>s.done))o.status='Done'}
+    else if(a==='wo-start'){if(!needUser())return;o.status='In progress';docLogAdd({id:o.id,code:o.num},'Started work order','Production started');}
+    else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}if(!needUser())return;st.done=true;st.doneBy=curUser();st.doneOn=todayStr();docLogAdd({id:o.id,code:o.num},'Finished production step',st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step');if((o.steps||[]).every(s=>s.done))o.status='Done'}
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
     toast(a==='wo-schedule'?'Rescheduled from '+fmtD(o.date):a==='wo-stepdone'?'Step done':'Status set to '+o.status)}
   else if(a==='order-prev'||a==='order-next'){const inPO=ui.tab==='Suppliers',inSales=ui.tab==='Customers';
@@ -17536,6 +17556,7 @@ function onClick(e){
     const inv=(($('#rcinv')||{}).value||'').trim();
     const invd=(($('#rcdate')||{}).value||'').trim();
     if(!inv){toast('Write the supplier invoice number');return}
+    if(!invd){toast('Enter a valid supplier invoice date as DD/MM/YYYY');return}
     /* The order's own remaining quantity is the ceiling: what a line has already
        taken in is never taken in again, so one delivery cannot be posted twice
        and a line cannot be received beyond what was ordered. */
@@ -17544,6 +17565,8 @@ function onClick(e){
     const exps={};[...document.querySelectorAll('[data-rcexp]')].forEach(el=>{exps[el.getAttribute('data-rcexp')]=(el.value||'').trim()});
     const lines=(o.lines||[]);const made=[];
     const want=lines.map((l,i)=>({l,q:inputs[i]?num(inputs[i].value):0}));
+    const invalid=[...document.querySelectorAll('[data-rcexp]')].find(el=>want[+el.dataset.rcexp]?.q>0&&!el.value);
+    if(invalid){toast('Enter a valid expiry date as DD/MM/YYYY for '+((byId(DB.items,want[+invalid.dataset.rcexp].l.item)||{}).name||'this item'));return}
     const over=want.find(w=>w.q>poRemaining(o,w.l)+1e-9);
     if(over){const it=byId(DB.items,over.l.item)||{};const rem=poRemaining(o,over.l);
       popup('More than this order still owes',(it.name||'That line')+' has '+qtyFmt(rem)+' '+ucode(over.l.unit||it.unit||'')+' left to receive on '+o.num+'. Write that or less; anything beyond it arrives on its own purchase order.');
