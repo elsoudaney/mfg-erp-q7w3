@@ -7728,18 +7728,31 @@ function tabContentClone(root){
   c.querySelectorAll('table').forEach(function(t){
     const hdr=t.querySelector('thead tr');
     if(hdr){
-      let cut=0;
-      for(let i=hdr.children.length-1;i>=0;i--){
-        if(String(hdr.children[i].textContent||'').trim()!=='')break;
-        const empty=[...t.querySelectorAll('tbody tr')].every(function(tr){
-          const cell=tr.children[i];
-          return !cell||(String(cell.textContent||'').trim()===''&&!cell.querySelector('input,select,img'));
+      /* A printed table carries exactly the columns that carry a heading: a
+         column with no heading is a column of nothing, wherever it sits. */
+      const drop=[];
+      [...hdr.children].forEach(function(th,i){if(String(th.textContent||'').trim()==='')drop.push(i)});
+      if(drop.length){
+        [...t.querySelectorAll('tr')].forEach(function(tr){
+          [...tr.children].forEach(function(cell,i){
+            if(drop.indexOf(i)<0)return;
+            const span=parseInt(cell.getAttribute('colspan')||'1',10);
+            if(span>1){cell.setAttribute('colspan',String(span-drop.filter(function(d){return d>=i&&d<i+span}).length));return}
+            cell.remove();
+          });
         });
-        if(!empty)break;cut++;
       }
-      if(cut){t.querySelectorAll('tr').forEach(function(tr){for(let k=0;k<cut;k++){const last=tr.lastElementChild;if(last)last.remove()}}) }
     }
-    t.style.width='100%';t.style.minWidth='0';t.style.maxWidth='100%';t.style.tableLayout='fixed';
+    /* Columns are sized by what they carry: an even split leaves a wide empty box
+       that reads as a column of nothing, and row rules that stop short of the edge. */
+    t.style.width='100%';t.style.minWidth='0';t.style.maxWidth='100%';t.style.tableLayout='auto';
+  });
+  /* A cell with a label and no value reads as an omission on paper: it prints a
+     dash instead of a bare label. */
+  c.querySelectorAll('td[data-cap]').forEach(function(td){
+    if(String(td.textContent||'').trim()!=='')return;
+    if(td.querySelector('input,select,img,button'))return;
+    td.textContent='\u2014';
   });
   return c;
 }
@@ -8014,7 +8027,9 @@ function printRecord(){
   const pn=currentRecordPanel();
   if(!pn){toast('Open a record first, then print it');return}
   const head=pn.querySelector('.phead');
-  const name=head?head.textContent.trim():'';
+  /* The panel title carries an info button whose glyph is a "!", and the title
+     goes into the sheet header and every page footer: take the words only. */
+  const name=head?[...head.childNodes].filter(function(n){return !(n.nodeType===1&&n.classList&&n.classList.contains('infoi'))}).map(function(n){return n.textContent||''}).join('').replace(/\s+/g,' ').trim():'';
   printTab(pn,tabLabelNow(),tabSubNow()+(name?' · '+name:''));
 }
 function closeTabPrint(){
