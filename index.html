@@ -3296,6 +3296,12 @@ const docLangOf=d=>{
   const l=String((d&&d.lang)||((DB.settings||{}).docLang)||'en').toLowerCase();
   return ['en','ar','both'].indexOf(l)<0?'en':l;
 };
+/* A band that carries one language looks like a label that lost the other. Every
+   section band carries both, the same way the revision history band does. */
+function docSecTitle(label){
+  const ar=(typeof GS_SEC_AR!=='undefined'&&GS_SEC_AR[label])||'';
+  return ar?label+' / '+ar:label;
+}
 function docWord(key,d){
   const w=DOC_WORDS[key],l=docLangOf(d);
   if(Array.isArray(w.en)){
@@ -4776,7 +4782,7 @@ function docDetail(d){
     const hist=docRevList(d).slice().reverse().map(x=>`<tr class="${x===r?'sel':''}">
         <td>${esc(x.n)}</td><td>${esc(x.date?fmtD(x.date):'')}</td><td>${esc(x.change||'')}</td>
         <td>${esc(x.kind||(x.n==='00'?'First issue':'Change'))}</td><td>${esc(x.approvedBy||'')}</td>
-        <td><span class="tag t-${x.status==='Approved'?'OK':x.status==='Draft'?'EXPIRING':'SHORT'}">${esc(x.status)}</span></td></tr>`).join('');
+        <td><span class="tag t-${docRevShow(x)==='Approved'?'OK':docRevShow(x)==='Draft'?'EXPIRING':'SHORT'}">${esc(docRevShow(x))}</span></td></tr>`).join('');
     const obsForm=ui.docObsoleteForm?`<div class="panel" style="border:1px solid #7d2620"><div class="phead">Mark obsolete</div><div class="pbody">
         <div class="form"><div class="fld full"><label>Why is it obsolete? *</label><input data-doco="reason" value="${esc(ui.docObsoleteForm.reason||'')}" placeholder="for example replaced by QMS-004 Rev 02"></div>
           <div class="fld"><label>By</label><input data-doco="by" value="${esc(ui.docObsoleteForm.by||'')}"></div>
@@ -13447,7 +13453,19 @@ function qrSVG(text,opts){
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${o.px||96}" height="${o.px||96}" shape-rendering="crispEdges" role="img" aria-label="QR code for this document"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
 
-const docGenBody=r=>{if(!r)return {};r.body=(r.body&&typeof r.body==='object')?r.body:{};return r.body};
+/* A document written before the body took its keys from the type shape keeps its
+   text under the old names: policyAr and policyEn are the policy statement. The
+   sheet prints what the record holds, so the old name is read rather than a
+   policy going to paper without its policy. */
+const DOC_BODY_ALIAS={policy:'purpose'};
+const docGenBody=r=>{if(!r)return {};r.body=(r.body&&typeof r.body==='object')?r.body:{};
+  const b=r.body;
+  Object.keys(DOC_BODY_ALIAS).forEach(function(oldK){
+    const nk=DOC_BODY_ALIAS[oldK];
+    if(b[oldK+'Ar']!==undefined&&b[nk]===undefined)b[nk]=b[oldK+'Ar'];
+    if(b[oldK+'En']!==undefined&&b[nk+'En']===undefined)b[nk+'En']=b[oldK+'En'];
+  });
+  return b};
 const docGenCols=s=>s.cols&&s.cols.length?s.cols:(s.t==='steps'?['Step','What is done','Owner']:[]);
 /* A row written before a column was taken out still prints in its columns. */
 const docGenRow=(row,cols)=>(cols||[]).map((c,i)=>Array.isArray(row)?row[i]:'');
@@ -13751,12 +13769,23 @@ function docGenWizard(){
 }
 
 /* ---------- the A4 shell: header and footer on every page ---------- */
+/* What a revision is, read from the approval the record carries. The stored
+   status is not trusted on its own: a revision with an empty approval block has
+   not been approved, whatever its status says, and the sheet must not carry a
+   row that claims Issued under a stamp that says NOT APPROVED. */
+function docRevShow(r){
+  if(!r)return 'Draft';
+  if(String(r.status||'')==='Superseded')return 'Superseded';
+  if(String(r.approvedBy||'').trim())return 'Approved';
+  if(String(r.reviewedBy||'').trim())return 'In review';
+  return 'Draft';
+}
 function docGenStamp(d,r){
   if(!d)return null;
   const st=docStatus(d);
   if(st==='Obsolete')return {txt:'OBSOLETE — NOT FOR USE',cls:'bad'};
-  if(!r||r.status==='Superseded')return {txt:'SUPERSEDED — NOT FOR USE',cls:'bad'};
-  if(r.status!=='Approved')return {txt:'DRAFT — NOT APPROVED — NOT FOR USE',cls:'bad'};
+  if(!r||String(r.status||'')==='Superseded')return {txt:'SUPERSEDED — NOT FOR USE',cls:'bad'};
+  if(docRevShow(r)!=='Approved')return {txt:'DRAFT — NOT APPROVED — NOT FOR USE',cls:'bad'};
   return {txt:'CONTROLLED COPY',cls:'ok'};
 }
 const docDeepLink=d=>{
@@ -13787,6 +13816,7 @@ function docGenNewPage(d,r){
 }
 function docA4Fill(d,r,blocks){
   const pd=$('#printdoc');if(!pd)return 0;
+  docA4Fill.sheets=function(){return pd.querySelectorAll('.a4sheet').length};
   pd.className='genmeas';pd.innerHTML='';
   let page=docGenNewPage(d,r);
   const over=()=>page.body.scrollHeight>page.body.clientHeight+1;
@@ -13856,7 +13886,7 @@ function docGenBlocks(d,r){
   (DOC_GEN[d.type]||[]).forEach(sec=>{
     const v=docGenVal(sec,r);
     if(!docGenFilled(sec,r))return;
-    out.push({sec:sec.label});
+    out.push({sec:docSecTitle(sec.label)});
     const vEn=docGenValEn(sec,r);
     const enHas=(sec.t==='text')?!!String(vEn).trim():vEn.some(function(x){return String(x==null?'':x).trim()});
     if(sec.t==='text'){
@@ -13891,7 +13921,7 @@ function docGenBlocks(d,r){
   });
   out.push({sec:docWord('revHistory',d)});
   out.push({table:{cols:docWord('revCols',d),dir:docTableDir(d),
-    rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',x.status])}});
+    rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',docRevShow(x)])}});
   const e=docRetEffective(d);
   const recs=e&&e.kind==='none'?(e.records||[]):[];
   const retWhy=!e?''
@@ -13919,7 +13949,7 @@ function docGenPrint(d,revN){
 function genBar(title,num,totalIn){
   const by=curUser();
   const pd=document.getElementById('printdoc');
-  const total=Math.max(1,totalIn||(pd?pd.querySelectorAll('.a4sheet:not(.gscover)').length:0));
+  const total=Math.max(1,totalIn||(pd?pd.querySelectorAll('.a4sheet').length:0));
   let bar=document.getElementById('genbar');
   if(!bar){bar=document.createElement('div');bar.id='genbar';document.body.appendChild(bar)}
   bar.innerHTML=`<div class="pvbar"><span class="lbl">Print preview \u00b7 ${esc(title||'')}${num?' \u00b7 '+esc(num):''} \u00b7 ${total} page${total===1?'':'s'}</span>`
@@ -13934,7 +13964,7 @@ function docGenPreview(d,revN){
   const r=revN?docRevList(d).find(x=>x.n===revN):docCurRev(d);
   if(!docA4Fill(d,r,docGenBlocks(d,r)))return toast('Nothing to print');
   document.body.classList.add('pv');
-  genBar(docTitle(d),d.code||'');
+  genBar(docTitle(d),d.code||'',docA4Fill.sheets?docA4Fill.sheets():0);
   PV_KEY=pvKey();
   return;
 }
@@ -13953,7 +13983,7 @@ const GS_HEAD_AR='\u0648\u062b\u0627\u0626\u0642 \u0646\u0638\u0627\u0645 \u0625
 const GS_HEAD_EN='Quality Management System Documents';
 const GS_SHOW_AR_NAME=true;
 const GS_TYPE_AR={'Procedure':'\u0625\u062c\u0631\u0627\u0621','Process description':'\u0648\u0635\u0641 \u0639\u0645\u0644\u064a\u0629','Work instruction':'\u062a\u0639\u0644\u064a\u0645\u0627\u062a \u0639\u0645\u0644','Form':'\u0646\u0645\u0648\u0630\u062c','Record':'\u0633\u062c\u0644','Policy':'\u0633\u064a\u0627\u0633\u0629','Quality manual':'\u062f\u0644\u064a\u0644 \u0627\u0644\u062c\u0648\u062f\u0629','Other':'\u0645\u0633\u062a\u0646\u062f'};
-const GS_SEC_AR={'Purpose':'\u0627\u0644\u063a\u0631\u0636','Scope':'\u0627\u0644\u0646\u0637\u0627\u0642','References':'\u0627\u0644\u0645\u0631\u0627\u062c\u0639','Definitions':'\u0627\u0644\u062a\u0639\u0631\u064a\u0641\u0627\u062a','Responsibilities and authorities':'\u0627\u0644\u0645\u0633\u0624\u0648\u0644\u064a\u0627\u062a \u0648\u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0627\u062a','The process steps':'\u062e\u0637\u0648\u0627\u062a \u0627\u0644\u0639\u0645\u0644\u064a\u0629','Records this procedure produces':'\u0627\u0644\u0633\u062c\u0644\u0627\u062a \u0627\u0644\u0646\u0627\u062a\u062c\u0629 \u0639\u0646 \u0647\u0630\u0627 \u0627\u0644\u0625\u062c\u0631\u0627\u0621','Related documents':'\u0627\u0644\u0645\u0633\u062a\u0646\u062f\u0627\u062a \u0630\u0627\u062a \u0627\u0644\u0635\u0644\u0629','Revision history':'\u0633\u062c\u0644 \u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0627\u062a','Safety notes':'\u0645\u0644\u0627\u062d\u0638\u0627\u062a \u0627\u0644\u0633\u0644\u0627\u0645\u0629','The fields on the form':'\u062d\u0642\u0648\u0644 \u0627\u0644\u0646\u0645\u0648\u0630\u062c','How it is used':'\u0643\u064a\u0641 \u064a\u064f\u0633\u062a\u062e\u062f\u0645','What this form records':'\u0645\u0627 \u064a\u064f\u0633\u062c\u0644\u0647 \u0647\u0630\u0627 \u0627\u0644\u0646\u0645\u0648\u0630\u062c','What this record proves':'\u0645\u0627 \u064a\u064f\u062b\u0628\u062a\u0647 \u0647\u0630\u0627 \u0627\u0644\u0633\u062c\u0644','Inputs':'\u0627\u0644\u0645\u062f\u062e\u0644\u0627\u062a','Outputs and who receives them':'\u0627\u0644\u0645\u062e\u0631\u062c\u0627\u062a \u0648\u0645\u0646 \u064a\u0633\u062a\u0644\u0645\u0647\u0627','Key performance indicators':'\u0645\u0624\u0634\u0631\u0627\u062a \u0627\u0644\u0623\u062f\u0627\u0621 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629','Records this process produces':'\u0627\u0644\u0633\u062c\u0644\u0627\u062a \u0627\u0644\u0646\u0627\u062a\u062c\u0629 \u0639\u0646 \u0647\u0630\u0647 \u0627\u0644\u0639\u0645\u0644\u064a\u0629','The steps, with their parameters and tolerances':'\u0627\u0644\u062e\u0637\u0648\u0627\u062a \u0645\u0639 \u0627\u0644\u0645\u0639\u0627\u064a\u064a\u0631 \u0648\u0627\u0644\u062a\u0641\u0627\u0648\u062a\u0627\u062a','Forms used with this instruction':'\u0627\u0644\u0646\u0645\u0627\u0630\u062c \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645\u0629 \u0645\u0639 \u0647\u0630\u0647 \u0627\u0644\u062a\u0639\u0644\u064a\u0645\u0627\u062a'};
+const GS_SEC_AR={'Purpose':'\u0627\u0644\u063a\u0631\u0636','Scope':'\u0627\u0644\u0646\u0637\u0627\u0642','References':'\u0627\u0644\u0645\u0631\u0627\u062c\u0639','Definitions':'\u0627\u0644\u062a\u0639\u0631\u064a\u0641\u0627\u062a','Responsibilities and authorities':'\u0627\u0644\u0645\u0633\u0624\u0648\u0644\u064a\u0627\u062a \u0648\u0627\u0644\u0635\u0644\u0627\u062d\u064a\u0627\u062a','The process steps':'\u062e\u0637\u0648\u0627\u062a \u0627\u0644\u0639\u0645\u0644\u064a\u0629','Records this procedure produces':'\u0627\u0644\u0633\u062c\u0644\u0627\u062a \u0627\u0644\u0646\u0627\u062a\u062c\u0629 \u0639\u0646 \u0647\u0630\u0627 \u0627\u0644\u0625\u062c\u0631\u0627\u0621','Related documents':'\u0627\u0644\u0645\u0633\u062a\u0646\u062f\u0627\u062a \u0630\u0627\u062a \u0627\u0644\u0635\u0644\u0629','Revision history':'\u0633\u062c\u0644 \u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0627\u062a','Safety notes':'\u0645\u0644\u0627\u062d\u0638\u0627\u062a \u0627\u0644\u0633\u0644\u0627\u0645\u0629','The fields on the form':'\u062d\u0642\u0648\u0644 \u0627\u0644\u0646\u0645\u0648\u0630\u062c','How it is used':'\u0643\u064a\u0641 \u064a\u064f\u0633\u062a\u062e\u062f\u0645','What this form records':'\u0645\u0627 \u064a\u064f\u0633\u062c\u0644\u0647 \u0647\u0630\u0627 \u0627\u0644\u0646\u0645\u0648\u0630\u062c','What this record proves':'\u0645\u0627 \u064a\u064f\u062b\u0628\u062a\u0647 \u0647\u0630\u0627 \u0627\u0644\u0633\u062c\u0644','Inputs':'\u0627\u0644\u0645\u062f\u062e\u0644\u0627\u062a','Outputs and who receives them':'\u0627\u0644\u0645\u062e\u0631\u062c\u0627\u062a \u0648\u0645\u0646 \u064a\u0633\u062a\u0644\u0645\u0647\u0627','Key performance indicators':'\u0645\u0624\u0634\u0631\u0627\u062a \u0627\u0644\u0623\u062f\u0627\u0621 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629','Records this process produces':'\u0627\u0644\u0633\u062c\u0644\u0627\u062a \u0627\u0644\u0646\u0627\u062a\u062c\u0629 \u0639\u0646 \u0647\u0630\u0647 \u0627\u0644\u0639\u0645\u0644\u064a\u0629','The steps, with their parameters and tolerances':'\u0627\u0644\u062e\u0637\u0648\u0627\u062a \u0645\u0639 \u0627\u0644\u0645\u0639\u0627\u064a\u064a\u0631 \u0648\u0627\u0644\u062a\u0641\u0627\u0648\u062a\u0627\u062a','Forms used with this instruction':'\u0627\u0644\u0646\u0645\u0627\u0630\u062c \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645\u0629 \u0645\u0639 \u0647\u0630\u0647 \u0627\u0644\u062a\u0639\u0644\u064a\u0645\u0627\u062a',"The fields on the record":"\u062d\u0642\u0648\u0644 \u0627\u0644\u0633\u062c\u0644","Scope and period":"\u0627\u0644\u0646\u0637\u0627\u0642 \u0648\u0627\u0644\u0641\u062a\u0631\u0629","Actions":"\u0627\u0644\u0625\u062c\u0631\u0627\u0621\u0627\u062a","The policy statement":"\u0628\u064a\u0627\u0646 \u0627\u0644\u0633\u064a\u0627\u0633\u0629","Commitments":"\u0627\u0644\u0627\u0644\u062a\u0632\u0627\u0645\u0627\u062a","Who is accountable":"\u0645\u0646 \u0647\u0648 \u0627\u0644\u0645\u0633\u0624\u0648\u0644","The objective":"\u0627\u0644\u0647\u062f\u0641","Where it applies":"\u0623\u064a\u0646 \u064a\u064f\u0637\u0628\u064e\u0651\u0642","What is done to reach it":"\u0645\u0627 \u064a\u064f\u0641\u0639\u0644 \u0644\u0644\u0648\u0635\u0648\u0644 \u0625\u0644\u064a\u0647"};
 const gsIsAr=v=>/[\u0600-\u06FF]/.test(String(v||''));
 /* A table cell holds text or a picture; a picture prints inside its cell, capped by the cell width. */
 const gsCellHtml=c=>{
@@ -14301,7 +14331,7 @@ function gsBlocks(d,r){
   });
   out.push({sec:docWord('revHistory',d)});
   out.push({table:{cols:docWord('revCols',d),dir:docTableDir(d),
-    rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',x.status])}});
+    rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',docRevShow(x)])}});
   const e=docRetEffective(d);
   const retTxt=!e?'':(e.kind==='none'
     ?`Retention: a ${String(d.type||'document').toLowerCase()} carries no period of its own \u2014 it stays in force until superseded, and its obsolete copies are kept as long as the records it governs.`
@@ -14417,7 +14447,11 @@ function gsRender(d,revN,print){
        unrelated page in front of it. */
     if(print){PV_KEY=pvKey();try{window.print()}finally{pvClear()}return}
     document.body.classList.add('pv');
-    genBar(docTitle(d),d.code||'',pg);
+    /* The bar counts what comes out of the printer, cover sheet included, not
+       only the content pages the fill reports. */
+    {const pdx=document.getElementById('printdoc');
+     const onPaper=pdx?pdx.querySelectorAll('.a4sheet').length:0;
+     genBar(docTitle(d),d.code||'',onPaper||pg);}
     PV_KEY=pvKey();
   });
 }
