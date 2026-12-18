@@ -10265,13 +10265,13 @@ function ppapDone(yid){
 function ppapBox(yrec){
   const yid=yrec.id||rkey(yrec.name), r=ppapOf(yid), done=ppapDone(yid);
   const cell=(i,k)=>String((r.items[i]||{})[k]||'');
-  const head=`<div class="note">The eighteen elements of AIAG PPAP, 4th edition (2.2.1 to 2.2.18). <b>${done.n}</b> of ${done.total} carry a status for this product. Press an element to open it.</div>
+  const head=`<div class="note">AIAG PPAP 4th edition · <b>${done.n}</b> of ${done.total} carry a status. Press an element to open it.</div>
     <div class="form"><label>Submission level</label><select onchange="ppapSet('${esc(yid)}',null,'level',this.value)"><option value="">not chosen</option>${PPAP_LEVELS.map(function(x){return `<option value="${esc(x[0])}"${r.level===x[0]?' selected':''}>${esc(x[1])}</option>`}).join('')}</select></div>
     <div class="form"><label>Reason for submission</label><input value="${esc(r.reason||'')}" onchange="ppapSet('${esc(yid)}',null,'reason',this.value)" placeholder="new part, change, re-submission"></div>
     <div class="form"><label>PSW date</label><input type="date" value="${esc(r.pswDate||'')}" onchange="ppapSet('${esc(yid)}',null,'pswDate',this.value)">
     <label>Signed for the company by</label><select onchange="ppapSet('${esc(yid)}',null,'pswBy',this.value)"><option value="">not signed</option>${peopleNames().map(function(n){return `<option value="${esc(n)}"${r.pswBy===n?' selected':''}>${esc(n)}</option>`}).join('')}</select></div>
     <div class="form"><label>PSW outcome</label><select onchange="ppapSet('${esc(yid)}',null,'pswResult',this.value)"><option value="">not answered</option>${PPAP_PSW.map(function(x){return `<option value="${esc(x)}"${r.pswResult===x?' selected':''}>${esc(x)}</option>`}).join('')}</select></div>
-    <div class="note">The samples come from a significant production run, one to eight hours of production at the production site and rate (PPAP 2.1). An Interim approval is not an approval: it allows shipment for a limited time or quantity only (PPAP 5.2.2, Note 2).</div>`;
+    <div class="note">Samples: 1 to 8 hours of production at the site and rate (PPAP 2.1). Interim allows shipment for a limited time or quantity only (PPAP 5.2.2).</div>`;
   const cur=(ui.ppapItem===undefined||ui.ppapItem===null)?null:ui.ppapItem;
   if(cur!==null&&cur>=0&&cur<PPAP_ITEMS.length){
     const it=r.items[cur]||{};
@@ -10295,7 +10295,14 @@ function ppapBox(yrec){
 function productRecord(yrec){
   const t=ui.ytab||'data';
   const tabs=`<div class="tabs" style="margin-top:10px">${[['data','Process route'],['ppap','PPAP']].map(function(x){return `<button data-ytab="${x[0]}" class="${t===x[0]?'on':''}">${x[1]}</button>`}).join('')}</div>`;
-  if(t==='ppap')return tabs+`<section class="panel"><div class="phead">PPAP · ${esc(yrec.name)}</div><div class="pbody">${ppapBox(yrec)}</div></section>`;
+  if(t==='ppap'){
+    /* The eighteen elements and the warrant are one record in one place: the
+       product. The warrant reads this product's work order, so it is drawn here
+       with the product already chosen rather than asking for it again. */
+    ui.ppwProduct=yrec.id;
+    return tabs+`<section class="panel"><div class="phead">PPAP · ${esc(yrec.code||yrec.name||'')}</div><div class="pbody">${ppapBox(yrec)}</div></section>`
+      +`<section class="panel" style="margin-top:10px"><div class="phead">Part submission warrant · ${esc(yrec.code||yrec.name||'')}</div><div class="pbody">${qualityWarrants()}</div></section>`;
+  }
   return tabs+`<section class="panel"><div class="phead">Process route · ${esc(yrec.name)}</div><div class="pbody">
     <div class="note">The route of this product, drawn from its steps. The yarn and the customer specification are edited above; the colours that run on it carry their own dye recipes, in Colours &amp; recipes.</div>
     ${flowRouteBlock(yrec)}</div></section>`;
@@ -12552,7 +12559,7 @@ function viewQMS(){
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Disposition','Concessions','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','PPAP','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Disposition','Concessions','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Board')return tabs+qmsBoard();
   if(tab==='Documents')return tabs+deptDocs('QMS');
   if(tab==='Release')return tabs+releaseBox()+layoutBox()+externalBox();
@@ -12564,7 +12571,7 @@ function viewQMS(){
   if(tab==='Audit coverage')return tabs+audCovBox();
   if(tab==='Control plans')return tabs+cpBox();
   if(tab==='PFMEA')return tabs+pfBox();
-  if(tab==='PPAP')return tabs+qualityWarrants();
+  if(tab==='PPAP'){ui.qtab='Board';return tabs+''}
   if(tab==='Product safety')return tabs+psBox();
   if(tab==='Calibration')return tabs+instBox()+xlBox();
   if(tab==='Laboratory and MSA')return tabs+labBox();
