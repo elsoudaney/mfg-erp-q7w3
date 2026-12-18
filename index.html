@@ -19382,7 +19382,8 @@ function onClick(e){
     }
     save();toast('Saved');render();return}
   if(a==='orev-close'){ui.orevOpen=null;render();return}
-  if(a==='man-save'){save();toast('Requirement saved, still marked as assumed');render();return}
+  /* A second, identical man-save handler stood here and could never run: the first
+     one returns. Removed so the screen has one Save and a reader is not misled. */
   if(a==='chn-add'){chainRec().stages.push({stage:'',carries:''});save();render();return}
   if(a==='chn-del'){chainRec().stages.splice(+d.i,1);save();render();return}
   if(a==='chn-save'){if(!needUser())return;const d=ui.edit&&ui.edit.trace;if(!d){toast('Nothing to save');return}
