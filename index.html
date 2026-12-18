@@ -664,6 +664,11 @@ main table input,main table select,main table textarea{min-width:0;max-width:100
    over the title, so on a narrow sheet the box stacks, each part on its own
    line, and the code square sits under it. */
 @media(max-width:520px){
+  .gs-cov-appr{width:100%!important;max-width:100%!important;padding:4mm 2mm!important}
+  .gs-cov-row{flex-wrap:wrap!important;gap:1mm!important}
+  .gs-cov-row b{min-width:0!important;flex:1 1 auto;text-align:left!important}
+  .gs-cov-en{font-size:26px!important;margin-top:6mm!important}
+  .gs-cover{padding:0 2mm!important}
   .gs-box{grid-template-columns:minmax(0,1fr)!important;gap:1.5mm!important}
   .gs-zl,.gs-zc,.gs-zr{text-align:left!important}
   .gs-zr .gs-id{justify-content:flex-start!important}
@@ -885,6 +890,9 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 .doc .scroll>table,.sheet-fit .scroll>table,.tabpv .a4sheet table{table-layout:fixed;width:100%;min-width:0}
 .doc .scroll :is(th,td),.sheet-fit .scroll :is(th,td),.tabpv .a4sheet :is(th,td){white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;min-width:0;vertical-align:top}
 .tabpv .a4sheet td{overflow-wrap:anywhere!important}
+.tabpv .a4sheet th{text-align:center!important}
+/* The preview wrapper repeats the sheet's own rule: one rule on the page. */
+#docpv .phead2,#printdoc .phead2{border-bottom:0!important}
 
 /* A phone shows the sheet 366 px wide, and a six-column table cannot hold a
    header word whole in that width. The sheet stacks each row into its label and
@@ -13824,7 +13832,7 @@ function gsTitlePair(d,r){
   const en=String((rev&&rev.titleEn!=null?rev.titleEn:(d&&d.nameEn))||'').trim()||String((rev&&rev.title)||'').trim();
   return {ar,en};
 }
-function gsSpine(){return `<div class="gs-spine" aria-hidden="true" style="border-left:3px solid #0d4780"></div>`}
+function gsSpine(){return `<div class="gs-spine" aria-hidden="true"></div>`}
 const gsDocDate=(d,r)=>{
   const v=(r&&r.effective)||(d&&d.issueDate)||'';
   return v?fmtD(v):fmtD(new Date());
@@ -13840,17 +13848,21 @@ function gsHeadBox(d,r,pg){
   const dat=v=>v?fmtD(v):undef;
   const issueNo=num(r?r.n:'');
   const revNo=num(r?r.n:'');
-  const issueDt=dat(d&&d.issueDate);
+  /* A controlled document cannot go out with no issue date. The first issue is
+     the date of its first revision, and if the register holds no date at all the
+     day it is printed is the issue. "not specified" is never printed. */
+  const firstRev=(docRevList(d)||[]).filter(function(x){return x&&x.date}).sort(function(a,b){return String(a.date)<String(b.date)?-1:1})[0];
+  const issueDt=dat((d&&d.issueDate)||(firstRev&&firstRev.date)||ymd(new Date()));
   const revDt=dat(r&&r.date);
   const lastDt=dat(lastDate);
   /* A date that is not on the register prints nothing rather than an empty pair
      of brackets, and the last review prints a dash rather than a blank. */
   const pair=(n,dt)=>esc(n)+(dt?' ('+esc(dt)+')':'');
   return `<div class="gs-box">
-    <div class="gs-z gs-zl"><div class="gs-brand">${esc(DB.settings.company||'')}</div><div class="gs-sub">${GS_HEAD_EN}</div></div>
+    <div class="gs-z gs-zl"><div class="gs-brand">${esc(DB.settings.company||'')}</div><div class="gs-sub">${esc(APP_SHORT)} \u00b7 ${GS_HEAD_EN}</div></div>
     <div class="gs-z gs-zc"><div class="gs-en">${esc(p.en)}</div>${GS_SHOW_AR_NAME?`<div class="gs-ar">${esc(p.ar)}</div>`:''}<div class="gs-cd">${esc((d&&d.code)||'')}</div></div>
     <div class="gs-z gs-zr"><div class="gs-id">
-      <span class="k">Issue date</span><span class="c">:</span><span class="v">${dat(d&&d.issueDate)}</span>
+      <span class="k">Issue date</span><span class="c">:</span><span class="v">${esc(issueDt)}</span>
       <span class="k">Revision no.</span><span class="c">:</span><span class="v">${num(r?r.n:'')}</span>
       <span class="k">Revision date</span><span class="c">:</span><span class="v">${dat(r&&r.date)}</span>
       ${r&&r.effective?`<span class="k">Effective</span><span class="c">:</span><span class="v">${esc(fmtD(r.effective))}</span>`:''}
