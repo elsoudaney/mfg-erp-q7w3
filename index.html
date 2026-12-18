@@ -4102,7 +4102,7 @@ function complianceBox(dept){
       +'<div class="note" style="margin:4px 0 8px">Pick a clause, then <b>Declare</b>.</div>'
       +'<div style="display:flex;align-items:baseline;gap:8px;margin:10px 0 4px"><b style="font-size:12px">Declared clauses</b><span class="note">'+c.total+' recorded for this process</span></div>'
       +(c.total?'<div class="scroll"><table><thead><tr><th>Clause</th><th>What it is</th><th>Standard</th><th>Declared by</th><th>On</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-        :'<div class="note">This section has declared no clause yet. Nothing is recorded until you press Declare this clause.</div>');
+        :'<div class="note">This section has declared no clause yet. Nothing is recorded until this clause is declared.</div>');
   }).join('');
   return '<section class="panel" style="margin-top:12px"><div class="phead">Compliance \u00b7 what this section covers</div><div class="pbody">'
     +'<div class="note">Each section declares here the standard clauses it covers: choose the clause from the one merged list: the ISO 9001 clause and the IATF 16949 clauses that extend it, each labelled with where it comes from. The Clause Matrix reads these declarations: its rows are the sections of the app and its ticks are what each section declares here. Every declaration is recorded with the current user and the date, and the matrix shows them on hover. ISO 9001:2015 4.4.1 and IATF 16949:2016 4.4.1.1: the processes of the system, and what each one does.</div>'
@@ -4675,7 +4675,7 @@ function docManagerBox(){
       <span class="note">${rows.length} document${rows.length===1?'':'s'}</span></div>
     ${(!rows.length&&!f&&sf==='All')?'<div class="empty">No document yet. </div>':table('docs',cols,rows)}`}
     <div class="toolbar"><button class="btn" data-act="docgen-new">+ New document</button><button class="btn sec" data-act="doc-new">File a paper</button><span class="note">A new document is written on the company template and gets its code from the system. File a paper when the document already exists on paper.</span></div></div>`);
-  const right=cur?docDetail(cur):panel('Document','<div class="empty">Select a document, or press New document</div>');
+  const right=cur?docDetail(cur):panel('Document','<div class="empty">No document is open.</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
 /* ---- the document panel ---- */
@@ -5713,7 +5713,7 @@ function viewStock(){
     <div class="h2">Material</div>${table('stock',cols,mat,{nobar:true})}
     <div class="h2" style="margin-top:14px">Finished products</div>${table('stock',cols,fin,{nobar:true})}
     <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items</span></div></div>`);
-  return dtabs+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
+  return dtabs+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">No item is open.</div>')}</div></div>`;
 }
 /* Shelf life is the one property of a chemical or a dye that decides whether a
    delivery of it is still usable. It belongs to those two types, so a raw yarn,
@@ -6204,7 +6204,7 @@ function viewOrders(){
   const curOrd=(cur&&cur.type==='Work Order')?cur:null;
   const left=`<section class="panel"><div class="phead">Work Orders</div><div class="pbody tight">${table('orders',cols,rows)}${newMenu}
     <div class="note">The production side of every order. Sales orders are on the Sales tab; a sales order becomes a work order with "Make Work Order" on it.</div></div></section>`;
-  return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${curOrd?orderDetail(curOrd,sel==='new'):panel('Order Details','<div class="empty">Select a work order, or press + Work Order</div>')}</div></div>`;
+  return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${curOrd?orderDetail(curOrd,sel==='new'):panel('Order Details','<div class="empty">No work order is open.</div>')}</div></div>`;
 }
 /* The order report: one page that carries the whole chain for one sales order -
    the order and its customer, the product and its colour with the recipe, the
@@ -6981,7 +6981,7 @@ function trainBox(){
     <div class="btns" style="margin-top:10px"><button class="btn" data-act="train-save">Save</button>
       ${cur.id?'<button class="btn sec" data-act="train-eval">Record the evaluation</button><button class="btn del" data-act="train-del">Delete</button>':''}</div>
     <div class="note" style="margin-top:6px">${String(cur.evalDate||'').trim()?'Evaluated on '+fmtD(cur.evalDate)+'. This action is closed.':(String(cur.doneOn||'').trim()?'The training is done. It stays open until somebody looks at the work and records what the evaluation found.':'Not done yet.')}</div>
-    </div></section>`:panel('Action','<div class="empty">Select an action, or press + New action</div>');
+    </div></section>`:panel('Action','<div class="empty">No action is open.</div>');
   return `<section class="panel"><div class="phead">Training</div><div class="pbody">
     <div class="note">Plan the training from a need, then record its effect.</div></div></section>
     <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
@@ -7256,7 +7256,7 @@ function viewPeople(){
       ${fld('Start Date','start',cur.start,{type:'date'})}
       ${fld('Phone','phone',cur.phone)}
       ${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>${permEditor(cur)}</div></section>`
-    :panel('Employee Details','<div class="empty">Select a person, or press + New Employee under the list</div>');
+    :panel('Employee Details','<div class="empty">No person is open.</div>');
   return dtabs+`<div class="peoplegrid"><div class="pg1">${left}</div><div class="pg2">${mid}</div></div>`;
 }
 /* ================= Indicators, objectives and management review ==========
@@ -7485,7 +7485,7 @@ function objBox(){
   const left=panel('Quality objectives',`<div class="pbody tight">${table('objs',cols,list)}
     <div class="toolbar"><button class="btn" data-act="obj-new">+ New objective</button><span class="note">${list.length} objectives · the actual is read from the app where an indicator is chosen, otherwise it is entered for the month</span></div></div>`);
   const cur=ui.draft.obj;
-  let body=panel('Objective','<div class="empty">Select an objective, or press + New objective</div>');
+  let body=panel('Objective','<div class="empty">No objective is open.</div>');
   if(cur){
     const m=objMet(cur,period);
     const acts=(cur.actions||[]).map((a,i)=>`<tr><td><input data-oa="${i}|what" value="${esc(a.what||'')}" style="width:100%"></td>
@@ -7590,7 +7590,7 @@ function mrBox(){
   const left=panel('Management review',`<div class="pbody tight">${table('reviews',cols,list)}
     <div class="toolbar"><button class="btn" data-act="mr-new">+ New review</button><span class="note">${list.length} reviews · a review is signed only when every input carries its figure or names its source</span></div></div>`);
   const cur=ui.draft.review;
-  let body=panel('Review','<div class="empty">Select a review, or press + New review</div>');
+  let body=panel('Review','<div class="empty">No review is open.</div>');
   if(cur){
     const prev=(DB.reviews||[]).filter(x=>x.id!==cur.id).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]||null;
     const gaps=mrGaps(cur,period,prev);
@@ -7641,7 +7641,7 @@ function mrBox(){
       <div class="btns" style="margin-top:10px"><button class="btn" data-act="mr-save">Save</button>
         <button class="btn sec" data-act="mr-sign">Sign the review</button>
         ${cur.id?'<button class="btn sec" data-act="mr-print">Print</button><button class="btn del" data-act="mr-del">Delete</button>':''}</div>
-      <div class="note" style="margin-top:6px">${cur.signedOn?('Signed on '+fmtD(cur.signedOn)+'. Its open actions are carried into the next review as the first input.'):(gaps.length?('Cannot be signed yet. Still missing: '+gaps.join('; ')+'.'):'Every input is covered and every action has an owner and a date. Press Sign the review.')}</div>
+      <div class="note" style="margin-top:6px">${cur.signedOn?('Signed on '+fmtD(cur.signedOn)+'. Its open actions are carried into the next review as the first input.'):(gaps.length?('Cannot be signed yet. Still missing: '+gaps.join('; ')+'.'):'Every input is covered and every action has an owner and a date.')}</div>
     </div></section>`;
   }
   return `<section class="panel"><div class="phead">Management review</div><div class="pbody">
@@ -7804,7 +7804,7 @@ function tabContentClone(root){
   });
   c.querySelectorAll('button,.toolbar,.tabs,.popwrap,.clr,.docpick,.acts,nav,#toast,#undobar').forEach(el=>el.remove());
   c.querySelectorAll('tr.addrow').forEach(el=>el.remove());
-  /* "Select a record or press New" is screen furniture, not a record. */
+  /* "No record is open." is screen furniture, not a record. */
   c.querySelectorAll('.empty').forEach(el=>{if(/select a record|press new/i.test(el.textContent||''))el.remove()});
   /* A panel that held nothing but a "select a record" box leaves its heading
      behind; a heading with no body under it is noise on paper. */
@@ -9263,7 +9263,7 @@ function custPropBox(){
       <div class="kpi"><b>${bad}</b><span>Lost or damaged</span></div>
       <div class="kpi"><b>${untold}</b><span>Customer not told yet</span></div></div>
     <section class="panel"><div class="phead">Customer property \u00b7 8.5.3</div><div class="pbody tight">
-      <div class="note" style="padding:8px 10px 0">Anything a customer owns while it is with us: yarn, cones, packaging, tools. One line each, with what condition it arrived in and who checked it. If it is lost or damaged the customer is told, the date is recorded, and a non-conformity can be raised in Quality with one press. If the company holds no customer material, press the button below instead of adding a line.</div>
+      <div class="note" style="padding:8px 10px 0">Anything a customer owns while it is with us: yarn, cones, packaging, tools. One line each, with what condition it arrived in and who checked it. If it is lost or damaged the customer is told, the date is recorded, and a non-conformity can be raised in Quality with one press. If the company holds no customer material, the button below records that instead of a line.</div>
       ${noneBar}
       <div class="scroll"><table class="regtab"><thead><tr>
         <th style="min-width:130px">Customer</th><th style="min-width:150px">Item</th><th>Qty</th><th>Unit</th><th>Received</th><th style="min-width:120px">Kept at</th><th style="min-width:150px">Condition on receipt</th><th style="min-width:100px">Checked by</th><th>Status</th><th>Customer told</th><th></th><th></th>
@@ -10042,7 +10042,7 @@ function orderDetail(o,isNew){
           const pullBtn=(!steps.length&&yarnRoute.length&&!isNew)?`<button class="btn" data-act="wo-pull-route" title="Copy the route from the product record">Use the product route (${yarnRoute.length} steps)</button>`:'';
           const longStep=steps.filter(function(s){return num(s.hours)>PLAN_STEP_HOURS}).sort(function(a,b){return num(b.hours)-num(a.hours)})[0];
           const longNote=longStep?`<div class="note" style="border:1px solid #a1271e;border-radius:6px;padding:6px 9px;margin:6px 0">Step \u201c${esc(longStep.name||'')}\u201d plans ${num(longStep.hours).toFixed(2)} hours, past the ${PLAN_STEP_HOURS} hours one step is expected to take on one order. Check the planned weight (${esc(qtyFmt(num(o.plannedKg)))} kg) and the route hours per kilogram.</div>`:'';
-          return longNote+`<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'the product already has '+yarnRoute.length+' steps. Enter the planned weight and press Schedule.':'open this product in Products > PPAP > Process flow diagram and enter its route.'}</span>${pullBtn}`}</div><div class="scroll fit-reg"><table class="stepstbl fit-grid fit-steps"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
+          return longNote+`<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'the product already has '+yarnRoute.length+' steps. The planned weight is needed before this can be scheduled.':'open this product in Products > PPAP > Process flow diagram and enter its route.'}</span>${pullBtn}`}</div><div class="scroll fit-reg"><table class="stepstbl fit-grid fit-steps"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const su=o.setups||{};
           const need=steps.filter((x,i)=>stepNeedsSetup(o,i));
@@ -10834,7 +10834,7 @@ function coloursBox(){
   /* The colour's name lives on the colour, not in a box above it. Rename and
      Delete sit on the record they act on. */
   const nameField=shade?`<div class="form" style="margin-top:8px"><div class="fld full"><label>Colour name</label><div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div></div></div>`:'';
-  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):(isNew?'':'<div class="note">Press + New Colour, then its recipe opens here.</div>');
+  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):(isNew?'':'<div class="note">A colour's recipe is entered on the colour's own record.</div>');
   return panel('Colours',`<div class="pbody tight">
     <div class="note">A colour carries its own code and its own dye recipe.</div>
     ${table('colours',cols,rows)}
@@ -11313,7 +11313,7 @@ function viewSuppliers(){
     <div class="scroll"><table><thead><tr><th>Material</th><th>Type</th><th class="num">On hand</th><th></th><th>Last bought</th><th></th></tr></thead><tbody>${itemRows||'<tr><td colspan="6" style="text-align:center;padding:12px">No material is linked to this supplier yet</td></tr>'}</tbody></table></div>
     ${linkRow}
     <div class="note">These are the materials he buys from this supplier, and a purchase order for this supplier offers only these. Add or remove them here or by setting an item's supplier on Stock. The planning purchase list uses the supplier and lead days from here. This supplier's ${itsPOs.length} purchase order${itsPOs.length===1?'':'s'} are on the Purchase orders tab.</div></div></section>`
-    :panel('Supplier Details','<div class="empty">Select a supplier or press New</div>');
+    :panel('Supplier Details','<div class="empty">No supplier is open.</div>');
   return `${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
 /* The purchase orders on their own: every order to every supplier, with what
@@ -11332,7 +11332,7 @@ function purchaseOrdersBox(){
   const cur=ui.draft.orders;
   const right=(cur&&cur.type==='Purchase Order')
     ?orderDetail(cur,ui.sel.orders==='new')
-    :panel('Purchase order','<div class="empty">Select a purchase order or press New</div>');
+    :panel('Purchase order','<div class="empty">No purchase order is open.</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
 
@@ -11474,7 +11474,7 @@ function ncrCloseNote(r){
   if(!r)return '';
   if(r.status==='Closed'&&String(r.closed||'').trim())return 'Closed on '+fmtD(r.closed)+', after the effectiveness check.';
   const g=ncrGaps(r);
-  return g.length?('Not closeable yet. Still missing: '+g.join('; ')+'.'):'Every field the close needs is filled. Press Verify effectiveness and close once the check has been made.';
+  return g.length?('Not closeable yet. Still missing: '+g.join('; ')+'.'):'Every field the close needs is filled.';
 }
 function ncrRaisedFrom(r){
   const rf=r&&r.raisedFrom;if(!rf)return '';
@@ -11850,7 +11850,7 @@ function pfBox(){
     <div class="toolbar"><button class="btn" data-act="pf-new">+ New PFMEA</button><span class="note">${list.length} analyses · a control plan points at one of these</span></div>
     </div>`);
   const cur=ui.draft.pf;
-  let body=panel('PFMEA','<div class="empty">Select a PFMEA, or press + New PFMEA</div>');
+  let body=panel('PFMEA','<div class="empty">No PFMEA is open.</div>');
   if(cur){
     const rows=cur.rows||[];
     const gaps=pfGaps(cur);
@@ -11905,7 +11905,7 @@ function pfBox(){
         <button class="btn sec" data-act="pf-approve">Approve this analysis</button>
         ${cur.id?'<button class="btn del" data-act="pf-del">Delete</button>':''}
       </div>
-      <div class="note" style="margin-top:6px">${cur.status==='Approved'?('Approved on '+fmtD(cur.approvedOn||'')+'.'):(gaps.length?('Cannot be approved yet. Still missing: '+gaps.slice(0,8).join('; ')+(gaps.length>8?' and '+(gaps.length-8)+' more':'')+'.'):'Every row carries its failure mode, effect, severity, cause, occurrence and detection, and every action has an owner and a date. Press Approve this analysis.')}</div>
+      <div class="note" style="margin-top:6px">${cur.status==='Approved'?('Approved on '+fmtD(cur.approvedOn||'')+'.'):(gaps.length?('Cannot be approved yet. Still missing: '+gaps.slice(0,8).join('; ')+(gaps.length>8?' and '+(gaps.length-8)+' more':'')+'.'):'Every row carries its failure mode, effect, severity, cause, occurrence and detection, and every action has an owner and a date.')}</div>
       <div class="note">The action priority in each row is looked up in Table AP of the AIAG-VDA FMEA Handbook, First Edition (2017), pages 70-71, from that row's own S, O and D. A row missing any of the three shows no priority rather than a default. RPN (S × O × D) is kept beside it only as the legacy 2008 figure: the 2019 method ranks by action priority, and nothing in this app uses the RPN to decide anything.</div>
     </div></section>`;
   }
@@ -12040,7 +12040,7 @@ function instBox(){
   const left=panel('Instruments',`<div class="pbody tight">${table('instruments',cols,list)}
     <div class="toolbar"><button class="btn" data-act="ins-new">+ New instrument</button><span class="note">${list.length} instruments · a test that names an instrument carries its calibration state</span></div></div>`);
   const cur=ui.draft.inst;
-  let body=panel('Instrument','<div class="empty">Select an instrument, or press + New instrument</div>');
+  let body=panel('Instrument','<div class="empty">No instrument is open.</div>');
   if(cur){
     const recs=calRecords(cur.id);
     body=`<section class="panel"><div class="phead">${esc(cur.code||'')} · ${esc(cur.name||'')}</div><div class="pbody"><div class="form">
@@ -12256,7 +12256,7 @@ function cpBox(){
         <td><input data-cpr="${i}|freq" value="${esc(r.freq||'')}" style="width:90px"></td>
         <td><input data-cpr="${i}|control" value="${esc(r.control||'')}" style="width:150px"></td>
         <td><input data-cpr="${i}|reaction" value="${esc(r.reaction||'')}" style="width:150px"></td>
-        <td class="acts"><button class="clr" data-act="cp-rowdel" data-i="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="13" style="text-align:center;padding:12px">No rows yet. Press "Build the rows from the route, the specifications and the recipe".</td></tr>'}
+        <td class="acts"><button class="clr" data-act="cp-rowdel" data-i="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="13" style="text-align:center;padding:12px">No rows yet.</td></tr>'}
       </tbody></table></div>
       ${cpReviseWhy(cur).length?`<div class="note" style="margin-top:8px"><span class="tag t-SHORT">Revision due</span> This plan was overtaken after it was approved: ${esc(cpReviseWhy(cur).join('; '))}. Approving it as it stands is refused until a new revision is issued.</div>`:''}
       <div class="btns" style="margin-top:12px">
@@ -12266,10 +12266,10 @@ function cpBox(){
         <button class="btn sec" data-act="cp-approve">Approve this plan</button>
         ${cur.id?'<button class="btn sec" data-act="cp-print">Print</button><button class="btn del" data-act="cp-del">Delete</button>':''}
       </div>
-      <div class="note" style="margin-top:6px">${cur.status==='Approved'?('Approved on '+fmtD(cur.approvedOn||'')+'. A change to the plan raises its revision; the work order keeps the plan it was issued with.'):(gaps.length?('Cannot be approved yet. Still missing: '+gaps.join('; ')+'.'):'Every field the approval needs is filled. Press Approve this plan.')}</div>
+      <div class="note" style="margin-top:6px">${cur.status==='Approved'?('Approved on '+fmtD(cur.approvedOn||'')+'. A change to the plan raises its revision; the work order keeps the plan it was issued with.'):(gaps.length?('Cannot be approved yet. Still missing: '+gaps.join('; ')+'.'):'Every field the approval needs is filled.')}</div>
       <div class="note" style="margin-top:6px">A characteristic marked CC or SC here is marked the same way on the work order and on its inspection sheet, so the shop floor reads the mark from the plan and not from memory.</div>
     </div></section>`;
-  }else body=panel('Control plan','<div class="empty">Select a plan, or press + New control plan</div>');
+  }else body=panel('Control plan','<div class="empty">No plan is open.</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 function printMR(r){
@@ -13013,7 +13013,7 @@ function viewQMS(){
       ${testNcrBlock(cur,sel)}
       ${changeLogBox(cur)}
       <div class="btns"><button class="btn" data-act="qms-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="qms-del">Delete</button>'}</div></div></section>`
-      :panel('Test','<div class="empty">Select a test or press New</div>');
+      :panel('Test','<div class="empty">No test is open.</div>');
   }else{
     body=cur?`<section class="panel"><div class="phead">${sel==='new'?'New non-conformity':esc(cur.num||'')+' · '+esc(cur.source||'')+' · '+fmtD(cur.date)}</div><div class="pbody">
       <div class="form">
@@ -13027,7 +13027,7 @@ function viewQMS(){
       ${ncrRaisedFrom(cur)}
       ${ncrBlocks(cur)}
       ${ncrButtons(cur,sel,'qms-del')}${changeLogBox(cur)}</div></section>`
-      :panel('Non-conformity','<div class="empty">Select a record or press New</div>');
+      :panel('Non-conformity','<div class="empty">No record is open.</div>');
   }
   return `${tabs}<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
@@ -14643,7 +14643,7 @@ function viewAudits(){
       ${changeLogBox(cur)}
       <div class="note" style="margin-top:8px">A finding carries its clause and its type (major, minor, observation, opportunity). NC raises a non-conformity from it in the QMS, so the corrective action is followed where every other non-conformity is.</div>
     </div></section>`
-    :panel('Audit','<div class="empty">Select an audit, or press + New audit under the list</div>');
+    :panel('Audit','<div class="empty">No audit is open.</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
 function viewAuditors(){
@@ -14672,7 +14672,7 @@ function viewAuditors(){
       <div class="row2"><span>Audits executed this year</span><b>${thisYear} ${thisYear>=2?'<span class="tag t-OK">kept up</span>':'<span class="tag t-SHORT">2 a year needed</span>'}</b></div>
       <div class="note">An internal auditor keeps their competence by executing at least two audits a year and keeping their knowledge current (IATF 7.2.3, SI 4). An auditor never audits their own work: the app refuses an audit where the auditor owns the process being audited.</div>
     </div></section>`
-    :panel('Auditor','<div class="empty">Select an auditor, or press + New auditor under the list</div>');
+    :panel('Auditor','<div class="empty">No auditor is open.</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
 function viewAudit(){
@@ -15440,7 +15440,7 @@ function salesOrdersBox(){
     <div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Sales Order">+ Sales Order</button>
       <span class="note">${rows.length} shown</span></div>
   </div></section>`;
-  const right=curSale?orderDetail(curSale,sel==='new'):panel('Sales Document','<div class="empty">Select a sales order, or press + Sales Order</div>');
+  const right=curSale?orderDetail(curSale,sel==='new'):panel('Sales Document','<div class="empty">No sales order is open.</div>');
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${right}</div></div>`;
 }
 /* VOC: what the customer reported - the customer complaints. A complaint is
@@ -15583,7 +15583,7 @@ function vocBox(){
       ${ncrBlocks(cur)}
       ${ncrButtons(cur,sel,'voc-del')}
       <div class="note">The same record appears on QMS under Non-conformities, found at: Customer. Close it here or there, it is one record, and it closes the same way on both screens.</div></div></section>`;
-  }else body=panel('Voice of the Customer','<div class="empty">Select a complaint, or press + New Complaint</div>');
+  }else body=panel('Voice of the Customer','<div class="empty">No complaint is open.</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 /* ---------- Customer-specific requirements · IATF 16949 4.3.2 ----------
@@ -15969,7 +15969,7 @@ function posBox(){
         <div class="kpi"><b>${overdue}</b><span>Past the delivery deadline</span></div>
       </div>
       <div class="toolbar"><button class="btn" data-act="cpo-new">+ New customer PO</button><span class="note">A purchase order is recorded as the customer wrote it, with the paper attached, and one press turns it into the sales order.</span></div>
-      <div class="scroll"><table class="reftbl">${head}<tbody>${rows||'<tr><td colspan="7" style="text-align:center;padding:10px">No customer purchase order recorded yet. Press + New customer PO and copy the paper.</td></tr>'}</tbody></table></div>
+      <div class="scroll"><table class="reftbl">${head}<tbody>${rows||'<tr><td colspan="7" style="text-align:center;padding:10px">No customer purchase order recorded yet.</td></tr>'}</tbody></table></div>
       ${unmapped?poMapBox(Object.keys(unmap).map(function(k){return unmap[k]})):''}
     </div>`);
 }
@@ -16055,7 +16055,7 @@ function poForm(po){
     <div class="phead" style="margin-top:10px">Lines</div>
     <div class="note" style="margin-bottom:6px">Pick the line from what is already registered: type a code or a name and the list offers it. Registered customer products match by their exact code. Keep the quantity, unit and delivery date from the customer’s PO.</div>
     <div class="scroll"><table class="reftbl"><thead><tr><th style="width:160px">Customer item code</th><th>Description</th><th style="width:90px">Qty</th><th style="width:56px">Unit</th><th style="width:140px">Delivery date</th><th style="width:150px">Mapped to</th></tr></thead>
-      <tbody>${lines||'<tr><td colspan="6" style="text-align:center;padding:8px">No line yet. Press + Add line.</td></tr>'}</tbody></table></div>
+      <tbody>${lines||'<tr><td colspan="6" style="text-align:center;padding:8px">No line yet.</td></tr>'}</tbody></table></div>
     <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="po-addline">+ Add line</button></div>
     <div class="phead" style="margin-top:10px">The paper</div>
     <div class="btns"><input type="file" id="po-file" multiple accept="image/*,application/pdf" style="display:none"><button class="btn sec" data-act="po-att">Attach the PO document</button></div>
@@ -16479,7 +16479,7 @@ ${kind==='customers'?`<div class="h2">The products this customer orders \u00b7 $
   </tbody></table></div>`:''}
   ${kind==='customers'?buyBlock:''}
   <div class="h2" style="margin-top:14px">Notes</div><div class="form">${fld('Notes','notes',cur.notes,{area:1,full:1})}</div>
-  <div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">Select a row or press New</div>');
+  <div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">No row is open.</div>');
   return `<div class="cols"><div class="c1">${left}</div><div class="c2">${form}</div></div>`;
 }
 /* ---------- Backup & restore ---------- */
@@ -17380,7 +17380,7 @@ function onDblClick(e){
   const p=t.dataset.cltext.split('|');
   const std=p[0],cl=p[1];
   const r=refFindClause(std,cl);
-  if(!r.pack){clauseSheet('No reference pack loaded','No reference pack is loaded, so the app holds no clause text to open.\n\nLoad the pack on Coverage, Work standards, with the button there, and a double click on any requirement opens the clause text here.');return}
+  if(!r.pack){clauseSheet('No reference pack loaded','No reference pack is loaded, so the app holds no clause text to open.\n\nThe pack is loaded on Coverage, Work standards.');return}
   if(!r.std){clauseSheet('No text for '+std,'The reference pack holds no copy of '+std+', so there is no clause text to open for this line.');return}
   if(!r.clause){clauseSheet(std+' '+cl,'The pack holds '+std+' but no clause numbered '+cl+', so there is no text to open for this line.');return}
   clauseSheet(std+' · '+(r.clause.cl||cl)+(r.clause.title?' · '+r.clause.title:''),String(r.text||''));
@@ -19259,7 +19259,7 @@ function onClick(e){
     let acts=[];
     if(kind==='dash-st-exp'){
       const rows=expiringLots();
-      popupActs('Deliveries near their expiry',rows.length?(rows.length+' lot'+(rows.length===1?'':'s')+' still in stock, soonest first. Press one to open its item.'):'Nothing in stock is near its expiry.',rows.map(function(x){
+      popupActs('Deliveries near their expiry',rows.length?(rows.length+' lot'+(rows.length===1?'':'s')+' still in stock, soonest first.'):'Nothing in stock is near its expiry.',rows.map(function(x){
         const left=x.days<0?(Math.abs(x.days)+' days past it'):(x.days===0?'expires today':x.days+' day'+(x.days===1?'':'s')+' left');
         return btn(x.it.name+' · '+x.r.num+' · '+fmtD(x.r.expiry)+' · '+left,function(){ui.tab='Warehouse';docSubSet('Stock','Items');ui.sel.stock=x.it.id;ui.draft.stock=JSON.parse(JSON.stringify(x.it));render()});
       }),{noOk:false});
