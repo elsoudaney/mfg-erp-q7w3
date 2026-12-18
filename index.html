@@ -7787,7 +7787,10 @@ function tabContentClone(root){
      holds nothing: the document's own letterhead and the report header would
      print the company twice, a hint that says "type" or "press" is not a value,
      and a column with no heading and no content is not part of the document. */
-  c.querySelectorAll('.dochead,.fldnote,.note,.hint,.help,.mini,.btns,.toolbar,.noprint').forEach(function(el){el.remove()});
+  /* A line that states the record's own condition is a value, not a hint: an
+     order that carries no limits, or a reading taken on an instrument that was
+     out of calibration, must reach the paper. Explanations still come off. */
+  c.querySelectorAll('.dochead,.fldnote,.note,.hint,.help,.mini,.btns,.toolbar,.noprint').forEach(function(el){if(isLiveNote(el))return;el.remove()});
   c.querySelectorAll('input,select,textarea').forEach(el=>{
     let v='';
     if(el.tagName==='SELECT'){const o=el.selectedOptions&&el.selectedOptions[0];v=o?o.textContent.trim():''}
@@ -10008,7 +10011,7 @@ function orderDetail(o,isNew){
           /* Neither the order nor the product has a limit: the section still
              draws, with the sentence, so a blank block can never be mistaken
              for one that failed to load. */
-          if(!sp.length&&!liveSp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note" data-wo-none="1">This order carries no inspection limits of its own, and the product has none either, so there is nothing to carry in.</div>`;
+          if(!sp.length&&!liveSp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note" id="state-wo-insp">This order carries no inspection limits of its own, and the product has none either, so there is nothing to carry in.</div>`;
           if(!sp.length){
             const c=(ui.woCarry&&ui.woCarry.doc===o.id)?ui.woCarry:null;
             if(c){
@@ -11546,7 +11549,7 @@ function testEvidenceBlock(t){
     : `<div class="note">No instrument named. A measurement without its instrument is a number without evidence.</div>`;
   /* What that one reading is worth, not what the instrument is. */
   const calLine=(ins&&calOutOn(ins.id,t.date))
-    ? `<div class="note">This reading was taken on an instrument that was out of calibration on ${esc(fmtD(t.date))}. See Calibration.</div>`
+    ? `<div class="note" id="state-cal">This reading was taken on an instrument that was out of calibration on ${esc(fmtD(t.date))}. See Calibration.</div>`
     : '';
   const calc=testResultOf(t);
   return `<div class="h2" style="margin-top:12px">Measurements (${rows.length})${rows.length?' · result '+esc(calc):''}</div>
