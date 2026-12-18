@@ -3306,7 +3306,7 @@ const docStatus=d=>!d?'':(d.obsolete?'Obsolete':(docRevList(d).some(r=>r.status=
    rewrite. Only the revision-history table has both wordings in the app today;
    anything else falls back to English until he gives the Arabic. */
 const DOC_WORDS={
-  revHistory:{en:'Revision history',ar:'Revision history'},
+  revHistory:{en:'Revision history',ar:'\u0633\u062c\u0644 \u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0627\u062a'},
   revCols:{en:['Rev','Date','What changed','Prepared','Approved','Approval date','Status'],
            ar:['\u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629','\u0627\u0644\u062a\u0627\u0631\u064a\u062e','\u0645\u0627 \u062a\u063a\u064a\u0631','\u0623\u0639\u062f\u0647','\u0627\u0639\u062a\u0645\u062f\u0647','\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f','\u0627\u0644\u062d\u0627\u0644\u0629']}
 };
@@ -5263,7 +5263,16 @@ function docAct(a,d){
         approvalDate:'',effective:'',imgKey:'',status:'Draft'}]};
     docSubSet('Documents','Documents');ui.tab='Documents';render();return}
   if(a==='doc-pane'){ui.docPane=d.pane;render();return}
-  if(a==='doc-open'){const rec=docById(d.doc);if(!rec)return;ui.docOpen=rec.id;render();navPush();return}
+  /* Opening a document from the manual list or a register cell is the same act as
+     opening it from the tree: the record is selected and a working copy goes into
+     the panel. Setting only the open id left the panel saying "No document is
+     open" while the screen showed the document's row. */
+  if(a==='doc-open'){const rec=docById(d.doc);if(!rec)return;
+    ui.sel=ui.sel||{};ui.sel.docs=rec.id;
+    ui.docOpen=rec.id;
+    ui.docDraft=JSON.parse(JSON.stringify(rec));
+    ui.docPane=ui.docPane||'Details';
+    render();navPush();return}
   if(a==='docview'){ui.docView=d.v==='flat'?'flat':'tree';render();return}
   if(a==='doc-tree'){const st=docTreeState();const raw=String(d.dt||'');const cut=raw.indexOf('|');const k=cut<0?raw:raw.slice(0,cut);const v=cut<0?'':raw.slice(cut+1);
     if(k==='root'){st.dept='';st.group='';st.stage='';}
@@ -14287,7 +14296,9 @@ function docGenBlocks(d,r){
       out.push({table:{cols:cols1,w:tw1?tw1.w:null,wr:tw1?tw1.wr:null,rows:rows1}});
     }
   });
-  out.push({sec:docWord('revHistory',d)});
+  /* Every band on the sheet carries both languages: this one was the exception,
+     because its Arabic word was the English one typed twice. */
+  out.push({sec:docSecTitle('Revision history')});
   out.push({table:{cols:docWord('revCols',d),dir:docTableDir(d),
     rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',docRevShow(x)])}});
   const e=docRetEffective(d);
@@ -14697,7 +14708,9 @@ function gsBlocks(d,r){
     if(out.length>before&&g.label)out.splice(before,0,{sec:g.label});
     else if(out.length===before&&g.label){/* nothing printed: no bar */}
   });
-  out.push({sec:docWord('revHistory',d)});
+  /* Every band on the sheet carries both languages: this one was the exception,
+     because its Arabic word was the English one typed twice. */
+  out.push({sec:docSecTitle('Revision history')});
   out.push({table:{cols:docWord('revCols',d),dir:docTableDir(d),
     rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',docRevShow(x)])}});
   const e=docRetEffective(d);
