@@ -11183,6 +11183,8 @@ function ncrBlocks(r){
     <div class="h2" style="margin-top:12px">Disposition of the product</div>
     <div class="form">
       ${nfld('Disposition','disposition',r.disposition,{opts:NC_DISPOSITIONS,req:1})}
+      ${nfld('Customer approval','custApproval',r.custApproval,{opts:['','Not required','Obtained','Refused'],blank:1})}
+      ${nfld('Customer’s own control','custCtrl',r.custCtrl)}
       ${nfld('Quantity affected','qty',r.qty)}
       ${nfld('Lot / batch','lot',r.lot)}
       ${nfld('Unit','unit',r.unit,{opts:['cones','kg','cartons','lots'],blank:1})}
@@ -12370,6 +12372,37 @@ function externalBox(){
     +'<div class="toolbar"><button class="btn" data-act="ext-add">+ Record a check</button><button class="btn sec" data-act="ext-save">Save</button></div>'
     +'</div></section>';
 }
+/* The disposition register held a second copy of a decision the nonconformity
+   already carries. Everything it held that the nonconformity did not is moved
+   onto the nonconformity it names, once, and the register is then empty. The
+   move is recorded so it is not run twice. */
+function migrateDispositions(){
+  if(DB.dspMigrated)return 0;
+  const rows=(DB.dsp||[]).slice();
+  let moved=0;
+  DB.dspOrphans=[];
+  rows.forEach(function(p){
+    const nc=(DB.ncrs||[]).filter(function(x){return String(x.num)===String(p.num)})[0];
+    /* A row that names no nonconformity on file is kept, not dropped: it is a
+       decision somebody recorded, and losing it silently is worse than keeping
+       it in a list that says it has no nonconformity behind it. */
+    if(!nc){DB.dspOrphans.push(p);return}
+    let touched=false;
+    if(p.type&&!String(nc.disposition||'').trim()){nc.disposition=p.type;touched=true}
+    if(p.cust&&!String(nc.custApproval||'').trim()){nc.custApproval=p.cust;touched=true}
+    if(p.cctrl&&!String(nc.custCtrl||'').trim()){nc.custCtrl=p.cctrl;touched=true}
+    if(p.qty&&!(nc.concession&&String(nc.concession.qty||'').trim())){nc.concession=nc.concession||{no:'',authDate:'',expiry:'',qty:'',labelled:false};nc.concession.qty=p.qty;touched=true}
+    if(p.risk&&!String(nc.repairRisk||'').trim()){nc.repairRisk=p.risk;touched=true}
+    if(p.reinsp&&!String(nc.reinsp||'').trim()){nc.reinsp=p.reinsp;touched=true}
+    if(p.notify&&!String(nc.custNotified||'').trim()){nc.custNotified=p.notify;touched=true}
+    if(p.unus&&!String(nc.unusedVerified||'').trim()){nc.unusedVerified=p.unus;touched=true}
+    if(p.date&&!String(nc.dispDate||'').trim()){nc.dispDate=p.date;touched=true}
+    if(p.by&&!String(nc.dispBy||'').trim()){nc.dispBy=p.by;touched=true}
+    if(touched)moved++;
+  });
+  DB.dspMoved=moved;DB.dsp=[];DB.dspMigrated=true;
+  return moved;
+}
 function dispBox(){
   const rows=dspRows();
   const ncNums=(DB.ncrs||[]).map(function(x){return x.num}).filter(Boolean);
@@ -12559,11 +12592,11 @@ function viewQMS(){
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Disposition','Concessions','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Concessions','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Board')return tabs+qmsBoard();
   if(tab==='Documents')return tabs+deptDocs('QMS');
   if(tab==='Release')return tabs+releaseBox()+layoutBox()+externalBox();
-  if(tab==='Disposition')return tabs+dispBox();
+  if(tab==='Disposition'){ui.qtab='Non-conformities';return tabs+''}
   if(tab==='Concessions')return tabs+concessionsBox();
   if(tab==='Process capability')return tabs+capabilityBox();
   if(tab==='Improvement')return tabs+impBox()+epBox()+wrBox();
@@ -20701,6 +20734,7 @@ upgradeSampleRouting();
     if(o.num==='WO-2210'){o.steps.slice(0,2).forEach(st=>st.done=true)}
   }
 });
+try{migrateDispositions()}catch(e){}
 save();
 const h=decodeURIComponent(location.hash.slice(1)).split('/');if(SUB_TAB[h[0]]){ui.ptab=SUB_TAB[h[0]];h[0]='Production'}h[0]=ROUTE_ALIAS[h[0]]||h[0];if(TABS.includes(h[0])){ui.tab=h[0];/* #Production/Orders names the sub-tab, so a saved work-order link lands on the work order and not on the floor. */if(h[0]==='Production'&&h[1]&&['Floor','Orders','Planning'].includes(h[1]))ui.ptab=h[1];if(h[1]&&h[0]==='Warehouse'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}if(h[0]==='Production'&&h[1]&&(ui.ptab||'Floor')==='Orders'){const o=DB.orders.find(x=>x.num===h[1]);if(o){pick('orders',o.id);if(h[2]==='print'){document.body.classList.add('pv');setTimeout(()=>{printOrder(o,true)},50)}}}}
 if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();const p=DB[k].find(x=>x.name===h[1]);if(p)pick(k,p.id)}
