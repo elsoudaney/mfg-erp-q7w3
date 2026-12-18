@@ -7365,7 +7365,11 @@ function indicators(period){
   const raised=ncrs.filter(n=>inP(n.date));
   const closedP=ncrs.filter(n=>n.status==='Closed'&&inP(n.closed));
   const openN=ncrs.filter(n=>n.status!=='Closed');
-  const late=openN.filter(n=>ncrLate(n));
+  /* The register is the one place an action is followed up, so the indicator
+     reads it: an action past its due date is past it whether it came from a
+     nonconformity, a calibration, a breakdown or a review. Counting only the
+     nonconformities made this number disagree with Quality › CAPA. */
+  const late=(function(){try{return capaAll().filter(function(a){return capaState(a)==='Overdue'})}catch(e){return []}})();
   const comp=ncrs.filter(n=>n.source==='Customer'&&inP(n.date));
   const compClosed=ncrs.filter(n=>n.source==='Customer'&&n.status==='Closed'&&inP(n.closed));
   const compReplied=ncrs.filter(n=>n.source==='Customer'&&inP(((n.custComm||{}).date)));
@@ -7393,7 +7397,7 @@ function indicators(period){
   const rows=[
     {k:'tests',label:'Tests recorded',n:tests.length,value:tests.length,note:tests.length?(pass+' passed · '+Math.round(pass*100/tests.length)+'% pass'):'no test this month'},
     {k:'ncrs',label:'Nonconformities raised',n:raised.length,value:raised.length,note:closedP.length+' closed this month · '+openN.length+' open now'},
-    {k:'late',label:'Corrective actions past their due date',n:late.length,value:late.length,note:late.length?late.map(n=>n.num||n.id).join(', '):'none',warn:late.length>0},
+    {k:'late',label:'Corrective and preventive actions past their due date',n:late.length,value:late.length,note:late.length?late.map(function(a){return (a.ref?String(a.ref)+' ':'')+(capaDaysLate(a.due)||0)+' days late'}).join(', '):'none',warn:late.length>0},
     {k:'complaints',label:'Customer complaints received',n:comp.length,value:comp.length,note:compClosed.length+' closed this month'},
     {k:'vocReplied',label:'Complaints answered to the customer',n:compReplied.length,value:compReplied.length,note:comp.length+' received this month'},
     {k:'vocWait',label:'Complaints received with no answer sent yet',n:compWaiting.length,value:compWaiting.length,note:compWaiting.length?compWaiting.map(n=>n.num||n.ref||n.id).join(', '):'every complaint received this month has been answered',warn:compWaiting.length>0},
@@ -7473,10 +7477,15 @@ function sparkSVG(key,w,h){
   const per=trendPeriods(12),ser=trendSeries(key,per),tg=indTargetOf(key);
   const vals=ser.map(s=>s.v).filter(v=>v!==null);
   if(tg)vals.push(tg.v);
-  if(!vals.length)return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><text x="${w/2}" y="${h/2+3}" font-size="9" fill="#9fb0c4" text-anchor="middle">no data in twelve months</text></svg>`;
+  /* One figure is a fact, not a trend: a line needs two points. With less than
+     that nothing is drawn at all, because an empty frame with crosses in it reads
+     as a chart that failed rather than as a month nobody recorded. */
+  if(vals.length<2)return '';
   let lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals);
   if(lo>0)lo=0;
-  if(hi===lo)hi=lo+1;
+  /* A flat line sits in the middle of its frame. Left at the bottom edge it read
+     as a stray dash in an empty box rather than as two months at the same figure. */
+  if(hi===lo){lo=lo-1;hi=hi+1}
   const X=i=>8+(i*(w-16)/11),Y=v=>h-7-((v-lo)/(hi-lo))*(h-16);
   const segs=[];let cur=[];
   ser.forEach((s,i)=>{if(s.v===null){if(cur.length)segs.push(cur);cur=[]}else cur.push([X(i),Y(s.v)])});
@@ -7484,9 +7493,7 @@ function sparkSVG(key,w,h){
   const line=segs.map(sg=>sg.length>1
     ?`<polyline fill="none" stroke="#2f80c9" stroke-width="1.6" points="${sg.map(q=>q.join(',')).join(' ')}"/>`
     :`<circle cx="${sg[0][0]}" cy="${sg[0][1]}" r="2" fill="#2f80c9"/>`).join('');
-  const dots=ser.map((s,i)=>s.v===null
-    ?`<text x="${X(i)}" y="${h-1}" font-size="8" fill="#e0453c" text-anchor="middle">×</text>`
-    :`<circle cx="${X(i)}" cy="${Y(s.v)}" r="2" fill="#2f80c9"/>`).join('');
+  const dots=ser.map((s,i)=>s.v===null?'':`<circle cx="${X(i)}" cy="${Y(s.v)}" r="2" fill="#2f80c9"/>`).join('');
   const tl=tg?`<line x1="8" x2="${w-8}" y1="${Y(tg.v)}" y2="${Y(tg.v)}" stroke="#e8756a" stroke-dasharray="4 3" stroke-width="1.1"/>`:'';
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${tl}${line}${dots}</svg>`;
 }
@@ -7781,7 +7788,7 @@ function indBox(){
   const met=objs.filter(o=>objMet(o,period).state==='met').length;
   const tableRows=rows.map(r=>{const t=trendBlock(r.k);
     return `<tr><td>${esc(r.label)}</td><td class="num"${r.warn?' style="color:#e0453c;font-weight:800"':''}>${esc(String(r.value))}</td><td>${esc(r.note)}</td>
-    <td>${t.svg}${t.miss.length?`<div class="note" style="font-size:10px">no data: ${esc(missLabel(t.miss))}</div>`:''}${t.tg?`<div class="note" style="font-size:10px">target ${esc(String(t.tg.v))} (${esc(t.tg.num)})</div>`:''}</td></tr>`}).join('');
+    <td>${t.svg?(t.svg+(t.miss.length?`<div class="note" style="font-size:10px">no figures recorded: ${esc(missLabel(t.miss))}</div>`:'')+(t.tg?`<div class="note" style="font-size:10px">target ${esc(String(t.tg.v))} (${esc(t.tg.num)})</div>`:'')):'<span class="note" style="font-size:10px">not enough figures in twelve months to draw a line</span>'}</td></tr>`}).join('');
   return `<section class="panel"><div class="phead">Indicators</div><div class="pbody">
     <div class="toolbar"><span class="lbl">Month</span><button class="btn sec" data-rmonth="-1">◀</button><b>${esc(monthLabel(period))}</b><button class="btn sec" data-rmonth="1">▶</button></div>
     <div class="scroll"><table><thead><tr><th>Indicator</th><th class="num">This month</th><th>What it says</th><th>Last twelve months</th></tr></thead><tbody>${tableRows}</tbody></table></div>
@@ -10123,10 +10130,11 @@ function orderDetail(o,isNew){
               <td data-cap="Set up on"><input data-ws="${i}|at" type="date" value="${esc(r.at||todayStr())}"></td>
               <td data-cap="First off approved by"><input data-ws="${i}|firstBy" value="${esc(r.firstBy||r.by||curUser())}" style="width:110px" placeholder="who approved the first off"></td>
               <td data-cap="Approved on"><input data-ws="${i}|firstAt" type="date" value="${esc(r.firstAt||r.at||todayStr())}"></td>
-              <td data-cap="State">${ok?'<span class="tag t-OK">verified</span>':'<span class="tag t-SHORT">not verified</span>'}</td></tr>`}).join('');
+              <td data-cap="Result"><select data-ws="${i}|result"><option value="">—</option>${['Approved','Rejected'].map(v=>`<option${String(r.result||'')===v?' selected':''}>${v}</option>`).join('')}</select></td>
+              <td data-cap="State">${r.result==='Rejected'?'<span class="tag t-SHORT">rejected</span>':ok?'<span class="tag t-OK">verified</span>':'<span class="tag t-SHORT">not verified</span>'}</td></tr>`}).join('');
           return `<div class="h2" style="margin-top:12px">Set-up verification and first-off (${need.filter((x,i)=>setupVerified(su[steps.indexOf(x)])).length} of ${need.length} steps that need one)</div>
-            <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Machine</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>State</th></tr></thead><tbody>
-            ${rows||'<tr><td colspan="8" style="text-align:center;padding:10px">No step in this order needs a set-up</td></tr>'}</tbody></table></div>
+            <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Machine</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>Result</th><th>State</th></tr></thead><tbody>
+            ${rows||'<tr><td colspan="9" style="text-align:center;padding:10px">No step in this order needs a set-up</td></tr>'}</tbody></table></div>
             ${skip.length?`<div class="note">No set-up applies to: ${esc(skip.join(', '))} — those steps have no machine or no parameters, so a set-up is not required and does not block them.</div>`:''}
             ${woParamPanels(o)}
             <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="wo-setup-save">Save the set-up records</button></div>
@@ -13222,6 +13230,25 @@ function capaFromRecords(){
         what:'Lot '+String(r.num||'')+(it?' of '+String(it.name||''):'')+' has no invoice and no purchase order behind it, so it cannot be traced to where it came from.',
         type:'Corrective',owner:'',due:'',opened:String(r.date||''),closed:'',verify:{},readAcross:'',
         tab:'Warehouse',sel:r.id});
+    });
+  }catch(e){}
+  /* A set-up that was rejected is a failed first-off: the parameters were set and
+     somebody said the result was not acceptable, which is exactly the thing an
+     auditor asks about before the step runs. */
+  try{
+    (DB.orders||[]).forEach(function(o){
+      if(o.type!=='Work Order')return;
+      const su=o.setups||{};
+      Object.keys(su).forEach(function(k){
+        const r=su[k]||{};
+        if(String(r.result||'')!=='Rejected')return;
+        const step=(o.steps||[])[+k];
+        out.push({key:'setup:'+o.id+':'+k,src:'Setup verification failed',ref:String(o.num||''),
+          label:'Order '+(o.num||''),
+          what:'The set-up for '+(step?String(step.name||''):'step '+(+k+1))+' on '+String(r.machine||'the machine')+' was rejected'+(r.firstBy?' by '+String(r.firstBy):'')+' on '+fmtD(r.firstAt||r.at)+'.',
+          type:'Corrective',owner:String(r.firstBy||r.by||''),due:'',opened:String(r.firstAt||r.at||''),closed:'',verify:{},readAcross:'',
+          tab:'Production',sel:o.id});
+      });
     });
   }catch(e){}
   return out;
@@ -18929,6 +18956,7 @@ function onClick(e){
     if(k.indexOf('late:')===0||k.indexOf('ret:')===0){ui.tab='Customers';ui.sstab='Shipments';render();return}
     if(k.indexOf('rej:')===0||k.indexOf('untrace:')===0){ui.tab='Warehouse';render();return}
     if(k.indexOf('sup:')===0){ui.tab='Suppliers';render();return}
+    if(k.indexOf('setup:')===0){ui.tab='Production';render();return}
     if(k.indexOf('mra:')===0){ui.tab='TopMgmt';render();return}
     const c=capaList().find(function(x){return x.id===k});
     if(c){const d=JSON.parse(JSON.stringify(c));d.vDate=(c.verify||{}).date||'';d.vBy=(c.verify||{}).by||'';d.vResult=(c.verify||{}).result||'';ui.draft.capa=d;render()}
