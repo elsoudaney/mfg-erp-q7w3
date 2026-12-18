@@ -6868,7 +6868,7 @@ function trainBox(){
     <div class="note" style="margin-top:6px">${String(cur.evalDate||'').trim()?'Evaluated on '+fmtD(cur.evalDate)+'. This action is closed.':(String(cur.doneOn||'').trim()?'The training is done. It stays open until somebody looks at the work and records what the evaluation found.':'Not done yet.')}</div>
     </div></section>`:panel('Action','<div class="empty">Select an action, or press + New action</div>');
   return `<section class="panel"><div class="phead">Training</div><div class="pbody">
-    <div class="note">7.2.2 asks for training planned from a need, with a date, and then evaluated for its effect. An action here is not finished when the training happens: it is finished when the evaluation is recorded, and the count above says how many are waiting for exactly that.</div></div></section>
+    <div class="note">Plan the training from a need, then record its effect.</div></div></section>
     <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 /* ---------- Resource decisions and manning · ISO 9001 5.1.1, 7.1.1, 7.1.2 ----------
@@ -8403,7 +8403,7 @@ function commBox(){
       <div class="toolbar"><button class="btn" data-act="cm-plan" data-doc="${esc(d.id)}">+ Add a line to the communication plan</button></div>`;
   }).join('');
   return `<section class="panel"><div class="phead">Communicating the quality policy \u00b7 5.2.2</div><div class="pbody tight">
-    <div class="note" style="padding:8px 10px 0">5.2.2 asks that the policy is communicated and understood. Two fields per department that holds the policy say how it was communicated and when; the awareness assessment says whether it was understood. Nothing is typed twice: the departments come from the document\u2019s own distribution list, and the line below is the one line in the communication plan that names the policy.</div>
+    <div class="note" style="padding:8px 10px 0">Record how each department got the policy, and when.</div>
     <div class="note" style="padding:6px 10px 0">${awLine}</div>
     ${blocks}
   </div></section>`;
@@ -11700,7 +11700,7 @@ function pfBox(){
     </div></section>`;
   }
   return `<section class="panel"><div class="phead">PFMEA</div><div class="pbody">${kpis}
-    <div class="note">8.5.1.1 asks for a process FMEA behind the control plan. Each row is one process step of the same route the control plan uses, and each special characteristic in the plan has a failure mode here. A row with severity 9 or 10 and no action, or an action past its date, is listed at the top of the analysis as work to look at.</div></div></section>
+    <div class="note">Add a row per process step of the route the control plan uses.</div></div></section>
     <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>
     <section class="panel" style="margin-top:12px"><div class="phead">The rating scales and the action priority, AIAG-VDA FMEA Handbook, First Edition (2017)</div><div class="pbody">${pfScalesHtml()}</div></section>`;
 }
@@ -11856,7 +11856,7 @@ function instBox(){
     </div></section>`;
   }
   return `<section class="panel"><div class="phead">Instruments and calibration</div><div class="pbody">${kpis}
-    <div class="note">7.1.5.2.1 with SI 10 asks for the instrument, its range and resolution, the method, the calibration interval and the laboratory. Each calibration is kept as its own record, and the app works out the next due date and whether it is overdue, so a measurement can say whether the instrument was in calibration on the day it was taken.</div></div></section>
+    <div class="note">Record the instrument, its range, the method and the interval.</div></div></section>
     <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 /* ================= Control plan =================
@@ -16703,7 +16703,7 @@ function workStdBox(){
       +'<td>'+esc(x.gov)+'</td>'
       +'<td class="num" style="text-align:right">'+(pack?cnt:'\u2014')+'</td></tr>';
   }).join('');
-  const loaded=(p&&(p.standards||[]).length)?(p.standards.length+' standards loaded '+esc(p.loadedAt||'')+' from '+esc(p.source||'a pack')+'. Pick one to read it.'):'Nothing loaded yet. The text of a standard is deliberately not in this app: anyone with the link can open it, and the text is not ours to publish. Load the reference pack once and each standard opens here, kept in this browser\u2019s own data and never in the file on the link.';
+  const loaded=(p&&(p.standards||[]).length)?(p.standards.length+' standards loaded '+esc(p.loadedAt||'')+' from '+esc(p.source||'a pack')+'. Pick one to read it.'):'Load the reference pack to open a standard here.';
   return panel('Work standards',`<div class="pbody tight">
       <div class="note" style="padding:8px 10px 0">Every requirement in this app was read from these copies, not from memory. The name carries its edition, and the column beside it says which screens the standard governs. The text of a standard is not reproduced in the published app. If the full texts are carried at all, they live in this browser\u2019s own data and are loaded once from his own pack.</div>
       <div class="toolbar" style="background:transparent;border:0"><span class="note">${loaded}</span>
@@ -16714,7 +16714,7 @@ function workStdBox(){
       </div>
       <input type="file" id="refpackfile" accept="application/json,.json" style="display:none">
       <input type="file" id="clausewbfile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none">
-      ${refHasPack()?'':'<div class="note" id="refnopackmsg" style="margin:6px 0 0;padding:6px 8px;border-left:3px solid var(--amber)"><b>No reference pack is loaded.</b> The app holds no clause text, so a double click on a standard or on a requirement has nothing to open. Load the pack with the button above and the clauses become readable here and on the requirement table.</div>'}
+      ${refHasPack()?'':'<div class="note" id="refnopackmsg" style="margin:6px 0 0;padding:6px 8px;border-left:3px solid var(--amber)"><b>No reference pack is loaded.</b> Load it with the button above to read the clauses here.</div>'}
       <div class="scroll"><table class="reftbl"><thead><tr><th style="width:230px">Standard</th><th style="width:96px">Kind</th><th>What it governs here</th><th style="width:90px">Clauses</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
       ${ui.wbReport?wbReportBox():''}
