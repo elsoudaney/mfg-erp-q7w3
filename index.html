@@ -7271,7 +7271,7 @@ function objBox(){
     </div></section>`;
   }
   return `<section class="panel"><div class="phead">Objectives</div><div class="pbody">${kpis}
-    <div class="note">6.2.1 and 6.2.2 ask for objectives that are measurable, with a target, a way to read them at planned intervals, and an action plan behind each one. Choose an indicator from this app and the figure follows the records; leave it blank and the figure is entered by hand for the month, which is what a figure the app cannot know needs.</div></div></section>
+    <div class="note">Pick an indicator from this app and the figure follows the records; leave it blank and the figure is entered by hand.</div></div></section>
     <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 function mrNum(){
@@ -7399,7 +7399,7 @@ function mrBox(){
     </div></section>`;
   }
   return `<section class="panel"><div class="phead">Management review</div><div class="pbody">
-    <div class="note">9.3.2 with IATF 9.3.2.1 and SI 13 and SI 16 names the inputs a review has to take. This screen holds each one: where the app can compute it, the figure is there with its month; where it cannot, the review names where the figure came from, so a blank never reads as zero. A review is signed only when every input is covered and every action has an owner and a date, and its open actions become the first input of the next review.</div></div></section>
+    <div class="note">Where the app can compute an input, the figure is here with its month; where it cannot, the review names where the figure came from.</div></div></section>
     <div class="cols"><div class="c1">${left}</div><div class="c2">${body}</div></div>`;
 }
 /* ---------- Process capability and customer performance · IATF 9.1.1.1, 9.1.1.2, 9.1.1.3, 9.1.2.1, 9.1.3.1 ----------
@@ -7462,7 +7462,7 @@ function custPerfBox(){
   return '<section class="panel" style="margin-top:10px"><div class="phead">Customer performance and what it led to \u00b7 IATF 16949 9.1.2.1, 9.1.3.1</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">Customer satisfaction read from the customer\u2019s own figures, month by month: delivered quality, disruptions, field returns and warranty, delivery performance including premium freight, and the notifications that come with a special status. The scorecard is marked when it was reviewed. The last column is the point of the record: what the trend led to, and which action came first.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:130px">Month</th><th style="min-width:150px">Customer</th><th style="min-width:180px">Delivered quality</th><th style="min-width:180px">Disruptions</th><th style="min-width:180px">Field returns and warranty</th><th style="min-width:180px">Delivery</th><th style="min-width:180px">Notifications</th><th style="width:140px">Scorecard</th><th style="min-width:220px">What it led to</th><th></th></tr></thead>'
-    +'<tbody>'+(body||'<tr><td colspan="10" class="note">Nothing recorded yet. Indicators on the same tab carry the app\u2019s own figures; this table is where the customer\u2019s figures are written down.</td></tr>')+'</tbody></table></div>'
+    +'<tbody>'+(body||'<tr><td colspan="10" class="note">Nothing recorded yet.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="cf-add">+ Record a month</button><button class="btn sec" data-act="cf-save">Save</button><span class="note">'+rows.length+' months</span></div>'
     +'</div></section>';
 }
@@ -8003,7 +8003,7 @@ function riskBox(){
       ${scaleNote}
       <div class="scroll"><table class="regtab"><thead><tr>
         <th>ID</th><th>Risk or opportunity</th><th style="min-width:240px">What it is</th><th>Process</th><th>L</th><th>C</th><th>Score</th><th>Band</th><th style="min-width:110px">Owner</th><th>Status</th><th></th>
-      </tr></thead><tbody>${body||'<tr><td colspan="11" class="note">No entry yet. The first one starts with the risks the 4.1 issues and the 4.2 requirements point at.</td></tr>'}</tbody></table></div>
+      </tr></thead><tbody>${body||'<tr><td colspan="11" class="note">No entry yet.</td></tr>'}</tbody></table></div>
       <div class="toolbar"><button class="btn" data-act="rr-add">+ Add a risk or an opportunity</button>
         <button class="btn sec" data-act="rr-save">Save the register</button>
         <span class="note">${rows.length} entr${rows.length===1?'y':'ies'}</span></div>
@@ -8197,7 +8197,7 @@ function scopeBox(){
     +'<tbody>'+(sup||'<tr><td colspan="4" style="text-align:center;padding:12px">Nothing listed yet</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn sec" data-act="scope-support-add">+ Add a supporting function</button><span class="note">'+sc.support.length+' listed</span></div>'
     +'<div class="h2" style="margin-top:14px">Customer-specific requirements inside the scope \u00b7 IATF 4.3.2</div>'
-    +'<div class="note" style="font-size:11px">'+csrRows().length+' recorded, '+csrRows().filter(function(r){return r.inScope==="yes"}).length+' inside the scope. 4.3.2 asks that each one is evaluated and brought inside the scope. '
+    +'<div class="note" style="font-size:11px">'+csrRows().length+' recorded, '+csrRows().filter(function(r){return r.inScope==="yes"}).length+' inside the scope. '
     +'<button class="btn sec" data-act="go-csr" style="margin-left:6px">Open the register</button></div>'
     +'<div class="h2" style="margin-top:14px">Exclusions ('+ex.length+')</div>'
     +'<div class="scroll"><table><thead><tr><th style="min-width:260px">Clause</th><th>Why it does not apply</th><th>Recorded by</th><th>On</th><th></th></tr></thead>'
@@ -8624,7 +8624,7 @@ function corpBox(){
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:220px">Policy</th><th style="min-width:180px">Document</th><th>Approved on</th><th>Communicated on</th><th style="min-width:220px">Acknowledged</th></tr></thead><tbody>'+polRows+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="ld-save">Save</button><span class="note">'+pol+' of 3 with a document and an approval date</span></div></div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">Ethics escalation log \u00b7 IATF 16949 5.1.1.1</div><div class="pbody tight">'
-    +'<div class="scroll"><table class="regtab"><thead><tr><th>Case</th><th>Raised on</th><th style="min-width:140px">Raised by</th><th style="min-width:120px">Channel</th><th style="min-width:220px">What was raised</th><th>Status</th><th style="min-width:200px">Resolution</th><th>Closed on</th><th></th></tr></thead><tbody>'+(ethRows||'<tr><td colspan="9" class="note">No case recorded. That is the normal state; the log is here so that one is written down when it comes.</td></tr>')+'</tbody></table></div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th>Case</th><th>Raised on</th><th style="min-width:140px">Raised by</th><th style="min-width:120px">Channel</th><th style="min-width:220px">What was raised</th><th>Status</th><th style="min-width:200px">Resolution</th><th>Closed on</th><th></th></tr></thead><tbody>'+(ethRows||'<tr><td colspan="9" class="note">No case recorded.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="ld-addeth">+ Record a case</button><button class="btn sec" data-act="ld-save">Save</button><span class="note">'+ethOpen+' open</span></div></div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">Process effectiveness and efficiency \u00b7 IATF 16949 5.1.1.2</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">Top management reviews the product realization processes and the support processes for effectiveness and for efficiency, and the result goes into the management review. One line per process per period: the measure used for each, what it came to, the conclusion and the action. The count of reviews done this year is read by Management review as its measures of process efficiency input.</div>'
@@ -8815,7 +8815,7 @@ function essBox(){
     +'</div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">Outside dependencies, not equipment</div><div class="pbody tight">'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Kind</th><th style="min-width:220px">What it is</th><th style="min-width:240px">What could stop it</th><th style="min-width:200px">What is done about it</th><th></th></tr></thead><tbody>'
-    +(extRows||'<tr><td colspan="5" class="note">Nothing named yet. A utility feed, a single-source supplier or a skill one person holds are the usual three.</td></tr>')+'</tbody></table></div>'
+    +(extRows||'<tr><td colspan="5" class="note">Nothing named yet.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="ess-addext">+ Name a dependency</button><button class="btn sec" data-act="ess-save">Save</button><span class="note">'+E.ext.length+' named</span></div>'
     +'</div></section>';
 }
