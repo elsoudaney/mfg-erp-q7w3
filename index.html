@@ -18291,7 +18291,7 @@ function searchPanel(){
 function searchGo(g){
   if(!g)return;
   ui.search=false;
-  if(g.order)pick('orders',g.order);
+  if(g.order)orderOpen(g.order);
   if(g.doc)docOpenId(g.doc,'Details');
   if(g.ncr)pick('ncrs',g.ncr);
   if(g.supplier)pick('suppliers',g.supplier);
@@ -18513,6 +18513,20 @@ function pick(id,rid){
   const src=id==='stock'?DB.items:(id==='people'?DB.employees:DB[id]);
   ui.draft[id]=JSON.parse(JSON.stringify(byId(src,rid)));
   if(id==='stock')ui.itab='Details';
+}
+/* One way into an order. A work order, a sales order and a purchase order are one
+   record with three homes, so every route that opens one calls this: it selects the
+   record, puts a working copy in the panel and lands on the screen that holds it.
+   The dashboard pop-ups built that themselves and sent sales orders to a tab called
+   Sales, which is not a screen, so the order never appeared. */
+function orderOpen(id){
+  const o=byId(DB.orders,id);
+  if(!o)return false;
+  pick('orders',o.id);
+  if(o.type==='Sales Order'){ui.tab='Customers';ui.sstab='Sales Orders'}
+  else if(o.type==='Purchase Order'){ui.tab='Suppliers';ui.stab='Purchase orders'}
+  else{ui.tab='Production';ui.ptab='Orders'}
+  return true;
 }
 /* Stock and Products edit the same record, so both tabs type into the same
    draft. Without this a field typed on Products was written to Settings. */
@@ -19025,9 +19039,9 @@ function onClick(e){
     if(id==='yarncat'){guardThen(()=>{ui.ycNew=false;ui.ycSel=+rid;render()});return}
     if(id==='cpos'){ui.poOpen=rid;render();return}
     if(id==='shipments'){ui.shipOpen=rid;render();return}
-    if(id==='sales'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
+    if(id==='sales'){orderOpen(rid);render();return}
     if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
-      ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){pick('orders',rid);ui.tab='Customers';ui.sstab='Sales Orders';render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();});return}
+      ui.draft.voc=JSON.parse(JSON.stringify(byId(DB.ncrs,vv)));render();return}if(id==='pipeline'){orderOpen(rid);render();return}pick(id,rid);ui.scrollTo=innerWidth<=860;render();});return}
   if(d.lotimg){const r=lotById(d.lotimg);if(!r||!r.img)return;
     const w=window.open('','_blank');
     if(w)w.document.write('<title>Invoice '+(r.invoiceNo||r.num)+'</title><body style="margin:0;background:#111"><img src="'+r.img+'" style="max-width:100%"></body>');
@@ -19068,11 +19082,11 @@ function onClick(e){
     render()});return}
   if(d.week!==undefined){const w=Number(d.week);ui.weekOff=w===0?0:(ui.weekOff||0)+w;render();return}
   if(d.bweek!==undefined){const k=d.bk||'so',w=Number(d.bweek);ui.bweek=ui.bweek||{so:0,po:0};ui.bweek[k]=w===0?0:(ui.bweek[k]||0)+w;render();return}
-  if(d.openorder){pick('orders',d.openorder);ui.tab='Production';ui.ptab='Orders';render();return}
-  if(d.openso){pick('orders',d.openso);ui.tab='Customers';ui.sstab='Sales Orders';render();return}
+  if(d.openorder){orderOpen(d.openorder);render();return}
+  if(d.openso){orderOpen(d.openso);render();return}
   if(d.soboard!==undefined||d.poboard!==undefined){ui.boardPick=d.soboard!==undefined?d.soboard:d.poboard;render();return}
   if(d.bar){ui.boardWO=d.bar;render();return}
-  if(d.boardwo!==undefined){if(ui.boardWO){pick('orders',ui.boardWO);ui.tab='Production';ui.ptab='Orders';render()}else toast('Click a bar on the board first');return}
+  if(d.boardwo!==undefined){if(ui.boardWO){orderOpen(ui.boardWO);render()}else toast('Click a bar on the board first');return}
   if(d.rmonth){const b=(ui.rmonth||today()).slice(0,7);const x=new Date(b+'-01T12:00:00');x.setMonth(x.getMonth()+Number(d.rmonth));ui.rmonth=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');render();return}
   if(d.tesel){ui.tesel=d.tesel;render();return}
   if(d.oldel!==undefined){const o=ui.draft.orders;const l=(o.lines||[])[+d.oldel];if(!l)return;
@@ -19424,12 +19438,7 @@ function onClick(e){
     const rec=docById(d.doc);if(!rec)return;
     docGenPreview(rec);return}
   if(a&&a.indexOf('doc')===0){docAct(a,d);return}
-  if(a==='board-open'){const o=DB.orders.find(x=>x.id===ui.boardPick);if(!o)return;
-    pick('orders',o.id);
-    if(o.type==='Sales Order'){ui.tab='Customers';ui.sstab='Sales Orders'}
-    else if(o.type==='Purchase Order'){ui.tab='Suppliers';ui.stab='Purchase orders'}
-    else{ui.tab='Production';ui.ptab='Orders'}
-    render();return}
+  if(a==='board-open'){if(!orderOpen(ui.boardPick))return;render();return}
   if(a==='reload'){location.reload();return}
   if(a==='export'){exportData();return}
   if(a==='share'){shareBackup();return}
@@ -19648,7 +19657,7 @@ function onClick(e){
       const want=TYPEOF[ui.ofilter||'All'];return o.type!=='Purchase Order'&&(!want||o.type===want)});
     const i=list.findIndex(o=>o.id===ui.draft.orders.id);const j=a==='order-prev'?i-1:i+1;
     if(j<0||j>=list.length){toast('No more orders');return}
-    guardThen(()=>{pick('orders',list[j].id);render()})}
+    guardThen(()=>{orderOpen(list[j].id);render()})}
   else if(a==='order-print'){printOrder(ui.draft.orders)}
   else if(a==='so-report'){printOrderReport(ui.draft.orders)}
   else if(a==='so-close'){if(!permAllows('Sales Orders','full'))return;
@@ -19781,7 +19790,7 @@ function onClick(e){
     const raw=t.getAttribute('data-dash')||'';
     const parts=raw.split('|'),kind=parts[0],key=parts[1]||'';
     const btn=function(label,go){return {label:label,go:go}};
-    const openOrder=function(id){return function(){ui.tab='Sales';ui.sstab='Sales Orders';ui.sel.orders=id;ui.draft.orders=JSON.parse(JSON.stringify(byId(DB.orders,id)||{}));render()}};
+    const openOrder=function(id){return function(){orderOpen(id);render()}};
     let acts=[];
     if(kind==='dash-st-exp'){
       const rows=expiringLots();
@@ -19820,27 +19829,27 @@ function onClick(e){
     }
     if(kind==='dash-pur-month'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'&&monthOf(o.date)===key});
-      popupActs('Purchase orders in '+monthLabel(key),rows.length+' order'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+((byId(DB.suppliers,o.supplier)||{}).name||'no supplier')+' \u00b7 '+fmtD(o.date),function(){ui.tab='Purchasing';ui.stab='Purchase orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      popupActs('Purchase orders in '+monthLabel(key),rows.length+' order'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+((byId(DB.suppliers,o.supplier)||{}).name||'no supplier')+' \u00b7 '+fmtD(o.date),function(){orderOpen(o.id);render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-pur-open'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'&&o.status!=='Received'});
-      popupActs('Open purchase orders',rows.length+' order'+(rows.length===1?'':'s')+' not received yet.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+((byId(DB.suppliers,o.supplier)||{}).name||'no supplier')+' \u00b7 due '+fmtD(o.due),function(){ui.tab='Purchasing';ui.stab='Purchase orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      popupActs('Open purchase orders',rows.length+' order'+(rows.length===1?'':'s')+' not received yet.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+((byId(DB.suppliers,o.supplier)||{}).name||'no supplier')+' \u00b7 due '+fmtD(o.due),function(){orderOpen(o.id);render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-wo-month'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&monthOf(o.date)===key});
-      popupActs('Work orders in '+monthLabel(key),rows.length+' work order'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+fmtD(o.date),function(){ui.tab='Production';ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      popupActs('Work orders in '+monthLabel(key),rows.length+' work order'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+fmtD(o.date),function(){orderOpen(o.id);render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-wo-open'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&o.status!=='Done'});
-      popupActs('Open work orders',rows.length+' work order'+(rows.length===1?'':'s')+' not done yet.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+o.status,function(){ui.tab='Production';ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      popupActs('Open work orders',rows.length+' work order'+(rows.length===1?'':'s')+' not done yet.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+o.status,function(){orderOpen(o.id);render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-wo-machine'){
       const rows=(DB.orders||[]).filter(function(o){return o.type==='Work Order'&&((o.machine?String(o.machine):'no machine')===key)});
-      popupActs('Work orders on '+key,rows.length+' work order'+(rows.length===1?'':'s')+' on that machine.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+o.status,function(){ui.tab='Production';ui.ptab='Orders';ui.sel.orders=o.id;ui.draft.orders=JSON.parse(JSON.stringify(o));render()})}),{noOk:false});
+      popupActs('Work orders on '+key,rows.length+' work order'+(rows.length===1?'':'s')+' on that machine.',rows.slice(0,8).map(function(o){return btn((o.num||'no number')+' \u00b7 '+partyName(o)+' \u00b7 '+o.status,function(){orderOpen(o.id);render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-ncr-month'){
@@ -20052,8 +20061,7 @@ function onClick(e){
       const acts=busy.map(function(it){return {label:(it.name||it.code||'stock line'),
         go:function(){ui.tab='Stock';ui.itab='Details';pick('stock',it.id);render()}}})
         .concat(orders.slice(0,4).map(function(o){return {label:'Order '+String(o.num||''),
-        go:function(){ui.tab=(o.type==='Sales Order'?'Customers':(o.type==='Purchase Order'?'Suppliers':'Production'));
-          if(o.type==='Sales Order')ui.sstab='Sales Orders';pick('orders',o.id);render()}}}));
+        go:function(){orderOpen(o.id);render()}}}));
       const why=busy.map(function(it){
         const held=num(it.open)!==0;
         const moved=itemMoved(it);
@@ -20341,7 +20349,7 @@ function onClick(e){
       DB.orders.push(w);l.wo=w.id;made.push(w.num);
     });
     DB.orders[DB.orders.findIndex(x=>x.id===q.id)]=q;
-    save();ui.sel.orders=q.id;ui.draft.orders=JSON.parse(JSON.stringify(q));render();
+    save();orderOpen(q.id);render();
     toast(made.length?made.length+' work order'+(made.length===1?'':'s')+' made: '+made.join(', '):'Every line already has a work order')}
   else if(a==='po-invpic'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,900/im.width);c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ui.poImg=c.toDataURL('image/jpeg',.75);render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
   else if(a==='po-receive'){const o=ui.draft.orders;
