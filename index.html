@@ -1558,6 +1558,23 @@ function paramRows(pid){return (DB.paramSpecs||[]).filter(function(s){return s.p
 /* A parameter spec belongs to one product, one step and one machine: the same
    machine running two products carries two different sets of numbers. A spec
    with no machine applies to the step whatever machine runs it. */
+/* A step has a set-up only when it runs on a machine and that machine carries at
+   least one parameter for this product. Packing by hand and a colour checked by
+   eye have neither, so no set-up is asked of them and none is printed for them.
+   This is read from the route and the parameter spec, never from a list of names. */
+function stepMachine(w,i){
+  const st=((w.steps||[])[i])||{};
+  const rec=((w.setups||{})[i])||{};
+  return String(rec.machine||st.machine||w.machine||'').trim();
+}
+function stepNeedsSetup(w,i){
+  const st=((w.steps||[])[i])||{};
+  const m=stepMachine(w,i);
+  if(!m)return false;
+  const wc=byId(DB.workCenters,st.wc);
+  const name=st.name||(wc?wc.name:'');
+  return paramSpecsFor(orderTechnical(w),name,m).length>0;
+}
 function paramSpecsFor(prod,stepName,machine){
   if(!prod)return [];
   const m=String(machine||'').trim();
@@ -5907,19 +5924,38 @@ function printOrderReport(so,skip){
     ?tbl(['Run','Date · inspector','Property','Specification and limits','Unit','Measured','Result','Follows','Source'],insRows)
     :empty('No inspection recorded','no inspection is stored against the work order.')));
 
-  /* 5. set-up and first-off */
-  const setupRows=[];
+  /* 5. set-up and first-off. Only the steps that have a set-up, and for each one
+     what the set-up was: the machine, every parameter with its value, its limits
+     and its verdict for this run, who set it up, who approved the first off, and
+     the outcome. A step with no machine or no parameters is not here at all. */
+  const setupBlocks=[];
   wos.forEach(w=>(w.steps||[]).forEach((st,i)=>{
-    const q=(w.setups||{})[i]||{};
-    setupRows.push([i+1,st.name||(byId(DB.workCenters,st.wc)||{}).name||'',q.by?actorCell(q.by,'Orders'):'not recorded',q.at?fmtD(q.at):'—',q.firstBy?actorCell(q.firstBy,'Orders'):'not recorded',q.firstAt?fmtD(q.firstAt):'—','work order '+w.num+' step '+(i+1)]);
+    if(!stepNeedsSetup(w,i))return;
+    const rec=(w.setups||{})[i]||{};
+    const wc=byId(DB.workCenters,st.wc);
+    const ok=setupVerified(rec);
+    const head='work order '+w.num+' · step '+(i+1)+' · '+(st.name||(wc?wc.name:''))+' · '+(stepMachine(w,i)||'no machine');
+    const who=ok
+      ?('set up by '+actorCell(rec.by,'Orders')+' on '+fmtD(rec.at)+' · first off approved by '+actorCell(rec.firstBy,'Orders')+' on '+fmtD(rec.firstAt)+' · <b>verified</b>')
+      :'<b>set-up required and not recorded</b> — the machine is on the step and its parameters are set, but no person or date is on the record.';
+    const prow=[];
+    (rec.params||[]).forEach(function(p){
+      const m=paramRaw(p.measured),rn=paramRaw(p.runMeasured);
+      const nl=!paramHasLimit(p.lo,p.hi);
+      const res=function(v){return nl?'not assessed':paramResult(v,p.lo,p.hi)};
+      if(m===''&&rn==='')prow.push({c:[p.name||'',p.unit||'',p.nominal||'',paramLimitText(p.lo,p.hi),'—','not recorded',nl?'not assessed':'not measured'],n:nl});
+      if(m!=='')prow.push({c:[p.name||'',p.unit||'',p.nominal||'',paramLimitText(p.lo,p.hi),'set-up',m,res(m)],n:nl});
+      if(rn!=='')prow.push({c:[p.name||'',p.unit||'',p.nominal||'',paramLimitText(p.lo,p.hi),'during the run',rn,res(rn)],n:nl});
+    });
+    setupBlocks.push('<div class="pnote"><b>'+esc(head)+'</b><br>'+who+'</div>'
+      +(prow.length?('<table class="plines paramtbl"><thead><tr>'+['Parameter','Unit','Nominal','Limits','When','Measured','Result'].map(function(x){return '<th>'+esc(x)+'</th>'}).join('')+'</tr></thead><tbody>'
+          +prow.map(function(r){return '<tr'+(r.n?' class="pnolim"':'')+'>'+r.c.map(function(c,k){return '<td'+(k===2||k===5?' class="num"':'')+'>'+esc(String(c==null?'':c))+'</td>'}).join('')+'</tr>'}).join('')
+          +'</tbody></table>')
+        :empty('Nothing was recorded for this set-up','this step needs a set-up and nothing was entered for it.')));
   }));
-  parts.push(sec('5. Set-up and first-off',setupRows.length
-    ?tbl(['#','Step','Set up by','Set-up date','First-off approved by','First-off date','Source'],setupRows)
-    :empty('No set-up or first-off recorded','the work order has no steps, so no set-up could be recorded against one.')));
-
-  /* 5b. what the machine was set to, read from the set-up record itself: one
-     line per reading, with its nominal, its limits, its verdict and who took it */
-  parts.push(paramsPrinted(so));
+  parts.push(sec('5. Set-up and first-off',setupBlocks.length
+    ?setupBlocks.join('')
+    :empty('No step in this order needs a set-up','every step is manual or visual: no machine carrying parameters, so no set-up applies.')));
 
   /* 6. the warrant and the evidence it read */
   const wparts=[];
@@ -9425,7 +9461,10 @@ function orderDetail(o,isNew){
           return `<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'the product already has '+yarnRoute.length+' steps. Enter the planned weight and press Schedule.':'open this product in Products > PPAP > Process flow diagram and enter its route.'}</span>${pullBtn}`}</div><div class="scroll fit-reg"><table class="stepstbl fit-grid fit-steps"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const su=o.setups||{};
+          const need=steps.filter((x,i)=>stepNeedsSetup(o,i));
+          const skip=steps.map((st,i)=>({st:st,i:i})).filter(x=>!stepNeedsSetup(o,x.i)).map(x=>x.st.name||(byId(DB.workCenters,x.st.wc)||{}).name||'').filter(Boolean);
           const rows=steps.map((st,i)=>{const r=su[i]||{};const wc=byId(DB.workCenters,st.wc);
+            if(!stepNeedsSetup(o,i))return '';
             const ok=setupVerified(r);
             return `<tr><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(st.name||(wc?wc.name:''))}</td>
               <td data-cap="Machine"><select data-wsm="${i}"><option value="">—</option>${(DB.machines||[]).map(m=>`<option${String(m)===String(r.machine||'')?' selected':''}>${esc(String(m))}</option>`).join('')}</select></td>
@@ -9434,9 +9473,10 @@ function orderDetail(o,isNew){
               <td data-cap="First off approved by"><input data-ws="${i}|firstBy" value="${esc(r.firstBy||'')}" style="width:110px" placeholder="who approved the first off"></td>
               <td data-cap="Approved on"><input data-ws="${i}|firstAt" type="date" value="${esc(r.firstAt||'')}"></td>
               <td data-cap="State">${ok?'<span class="tag t-OK">verified</span>':'<span class="tag t-SHORT">not verified</span>'}</td></tr>`}).join('');
-          return `<div class="h2" style="margin-top:12px">Set-up verification and first-off (${steps.filter((x,i)=>setupVerified(su[i])).length} of ${steps.length})</div>
+          return `<div class="h2" style="margin-top:12px">Set-up verification and first-off (${need.filter((x,i)=>setupVerified(su[steps.indexOf(x)])).length} of ${need.length} steps that need one)</div>
             <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Machine</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>State</th></tr></thead><tbody>
-            ${rows||'<tr><td colspan="8" style="text-align:center;padding:10px">No steps yet</td></tr>'}</tbody></table></div>
+            ${rows||'<tr><td colspan="8" style="text-align:center;padding:10px">No step in this order needs a set-up</td></tr>'}</tbody></table></div>
+            ${skip.length?`<div class="note">No set-up applies to: ${esc(skip.join(', '))} — those steps have no machine or no parameters, so a set-up is not required and does not block them.</div>`:''}
             ${woParamPanels(o)}
             <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="wo-setup-save">Save the set-up records</button></div>
             <div class="note">IATF 16949 8.5.1.3: the set-up is verified and the first-off is approved before the step runs. A step cannot be marked done until its set-up and its first-off are both recorded here.</div>`})():''}
@@ -18136,7 +18176,7 @@ function onClick(e){
       const ovP=r.override;
       if(badP.length&&!paramOverrideCovers(badP,ovP)){
         popup('Not yet','Step '+(i+1)+' cannot be marked done: '+badP.map(function(b){return b.name+' '+b.why+(b.measured!==''?' (measured '+b.measured+')':'')+' against '+b.limit+' ('+b.when+')'}).join('; ')+'. '+(ovP&&paramRaw(ovP.reason)?'The override on file covers different readings, so it no longer applies. ':'')+'Correct the readings and save the set-up records, or override exactly these readings with a reason, then mark the step done.');return}
-      if(i>=0&&!setupVerified(r)){
+      if(i>=0&&stepNeedsSetup(o,i)&&!setupVerified(r)){
         popup('Not yet','8.5.1.3: this step cannot be marked done before its set-up is verified and its first-off approved. Fill Set up by, Set up on, First off approved by and Approved on for step '+(i+1)+', save the set-up records, then mark the step done.');return}}
     if(a==='wo-schedule'&&registeredWork(o)){
       const repairing=o.status==='In progress'&&(o.steps||[]).length&&(o.steps||[]).every(s=>!s.done&&(s.days||[]).every(seg=>!Number.isFinite(seg.startMin)));
