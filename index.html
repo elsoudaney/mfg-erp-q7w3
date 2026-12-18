@@ -8622,6 +8622,8 @@ function dropOffscreenDrafts(){
   if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Assumptions'))editDrop('asm');
   if(!(ui.tab==='Quality'&&ui.qtab==='Laboratory and MSA'))editDrop('lab');
   if(!(ui.tab==='People'&&(docSub('People')||'Board')==='Manning'))editDrop('man');
+  if(!(ui.tab==='Quality'&&ui.qtab==='Second-party auditors'))editDrop('spa');
+  if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Contingency plans'))editDrop('ess');
   if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Scope'))ui.scopeDraft=null;
   if(!(ui.tab==='Admin'&&(docSub('Admin')||'Settings')==='Risk scales'))ui.riskScaleDraft=null;
   if(!(ui.tab==='Documents'&&ui.docTab==='Register'))ui.docRulesDraft=null;
@@ -9255,7 +9257,7 @@ function chgBox(){
    dependencies that are not equipment at all. */
 function essRec(){DB.contEss=DB.contEss||{};DB.contEss.wc=DB.contEss.wc||{};DB.contEss.mach=DB.contEss.mach||{};DB.contEss.ext=Array.isArray(DB.contEss.ext)?DB.contEss.ext:[];return DB.contEss}
 function essBox(){
-  const E=essRec();
+  const E=editDraft('ess',essRec);
   const wcs=(DB.workCenters||[]);
   const machs=(DB.machines||[]).map(function(m){return (typeof m==='string')?m:String(m.name||m)}).filter(Boolean);
   const wcRow=function(w,i){
@@ -9289,17 +9291,17 @@ function essBox(){
     +'<div class="note" style="padding:8px 10px 0">The clause asks for the internal and external risks to every manufacturing process and every piece of infrastructure equipment essential to keep output going. The work centres and machines are already records in Admin, so the judgement is put on them here rather than written again: for each one, whether output stops without it, the processes that stop with it, what could stop it and which contingency plan answers it. The outside dependencies that are not equipment, a utility feed, a single-source supplier, a skill only one person holds, are named under them.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:180px">Work centre</th><th>Essential</th><th style="min-width:220px">Processes that stop without it</th><th style="min-width:240px">What could stop it</th><th style="min-width:180px">Plan that answers it</th></tr></thead><tbody>'
     +(wcs.map(wcRow).join('')||'<tr><td colspan="5" class="note">No work centre in Admin yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn sec" data-act="ess-save">Save</button><span class="note">'+wcs.length+' work centres</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="ess-save">Save</button><button class="btn sec" data-act="ess-cancel">Cancel</button><span class="note">'+wcs.length+' work centres</span></div>'
     +'</div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">Machines</div><div class="pbody tight">'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:200px">Machine</th><th>Essential</th><th style="min-width:280px">What could stop it</th></tr></thead><tbody>'
     +(machs.map(machRow).join('')||'<tr><td colspan="3" class="note">No machine in the Admin list yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn sec" data-act="ess-save">Save</button><span class="note">'+machs.length+' machines</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="ess-save">Save</button><button class="btn sec" data-act="ess-cancel">Cancel</button><span class="note">'+machs.length+' machines</span></div>'
     +'</div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">Outside dependencies, not equipment</div><div class="pbody tight">'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Kind</th><th style="min-width:220px">What it is</th><th style="min-width:240px">What could stop it</th><th style="min-width:200px">What is done about it</th><th></th></tr></thead><tbody>'
     +(extRows||'<tr><td colspan="5" class="note">Nothing named yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="ess-addext">+ Name a dependency</button><button class="btn sec" data-act="ess-save">Save</button><span class="note">'+E.ext.length+' named</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="ess-addext">+ Name a dependency</button><button class="btn" data-act="ess-save">Save</button><button class="btn sec" data-act="ess-cancel">Cancel</button><span class="note">'+E.ext.length+' named</span></div>'
     +'</div></section>';
 }
 
@@ -12809,7 +12811,7 @@ function spaRec(){
   return DB.spa;
 }
 function spaBox(){
-  const S=spaRec();
+  const S=editDraft('spa',spaRec);
   const req=S.req.map(function(r,i){
     return '<tr><td><input data-spa="req|'+i+'" value="'+esc(r||'')+'"></td><td><button class="clr" data-act="spa-reqdel" data-i="'+i+'">\u2715</button></td></tr>';
   }).join('');
@@ -12831,7 +12833,7 @@ function spaBox(){
     +'<div class="btns"><button class="btn sec" data-act="spa-reqadd">+ Add a requirement</button></div></div>'
     +'<div><div class="mini" style="color:var(--amber);font-weight:800;padding:6px 0">THE AUDITORS APPROVED TO RUN THEM</div>'
     +'<table class="regtab"><thead><tr><th style="min-width:140px">Auditor</th><th style="min-width:180px">May audit</th><th style="min-width:180px">Evidence of competence</th><th style="width:120px">Approved on</th><th style="width:120px">Review due</th><th></th></tr></thead><tbody>'+(body||'<tr><td colspan="6" class="note">Nobody approved yet.</td></tr>')+'</tbody></table>'
-    +'<div class="btns"><button class="btn" data-act="spa-add">+ Approve an auditor</button><button class="btn sec" data-act="spa-save">Save</button></div></div>'
+    +'<div class="btns"><button class="btn" data-act="spa-add">+ Approve an auditor</button><button class="btn" data-act="spa-save">Save</button><button class="btn sec" data-act="spa-cancel">Cancel</button></div></div>'
     +'</div></div></section>';
 }
 /* ---------- Release of product and nonconforming output · ISO 8.6, 8.7 and IATF 8.6.1-8.6.6, 8.7.1.1-8.7.1.7 ----------
@@ -19389,11 +19391,13 @@ function onClick(e){
   if(a==='chn-save'){if(!needUser())return;const d=ui.edit&&ui.edit.trace;if(!d){toast('Nothing to save');return}
     DB.trace=JSON.parse(JSON.stringify(d));editDrop('trace');save();render();toast('Chain saved, still marked as assumed');return}
   if(a==='chn-cancel'){editDrop('trace');render();return}
-  if(a==='spa-add'){spaRec().rows.push({who:'',scope:'',comp:'',on:today(),due:''});save();render();return}
-  if(a==='spa-del'){spaRec().rows.splice(+d.i,1);save();render();return}
-  if(a==='spa-reqadd'){spaRec().req.push('');save();render();return}
+  if(a==='spa-add'){editDraft('spa',spaRec).rows.push({who:'',scope:'',comp:'',on:today(),due:''});render();return}
+  if(a==='spa-del'){editDraft('spa',spaRec).rows.splice(+d.i,1);render();return}
+  if(a==='spa-reqadd'){editDraft('spa',spaRec).req.push('');render();return}
   if(a==='spa-reqdel'){spaRec().req.splice(+d.i,1);save();render();return}
-  if(a==='spa-save'){save();toast('Saved');render();return}
+  if(a==='spa-save'){if(!needUser())return;const d=ui.edit&&ui.edit.spa;if(!d){toast('Nothing to save');return}
+    DB.spa=JSON.parse(JSON.stringify(d));editDrop('spa');save();render();toast('Saved');return}
+  if(a==='spa-cancel'){editDrop('spa');render();return}
   if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='ref-clr'){ui.refCl=null;render();return}
    if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){const hit=(ui.srchList||[])[+d.i];searchGo(hit&&hit.go);return}   if(a==='notif'){ui.notif=!ui.notif;if(ui.notif)tabGo('Home');render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
@@ -19418,9 +19422,11 @@ function onClick(e){
     r.approvedBy=r.approvedBy||u;r.approved=true;r.approvedOn=today();
     docLogAdd(null,'Change approved',(r.num||'')+' \u00b7 '+(r.what||''));
     save();render();toast('Change approved');return}
-  if(a==='ess-save'){save();toast('Saved');render();return}
-  if(a==='ess-addext'){if(!needUser())return;const E=essRec();E.ext.push({id:uid('ex'),kind:'Utility'});save();render();return}
-  if(a==='ess-delext'){if(!needUser())return;const E=essRec();if(!confirm('Remove this dependency?'))return;E.ext.splice(+d.i,1);save();render();return}
+  if(a==='ess-save'){if(!needUser())return;const d=ui.edit&&ui.edit.ess;if(!d){toast('Nothing to save');return}
+    DB.contEss=JSON.parse(JSON.stringify(d));editDrop('ess');save();render();toast('Saved');return}
+  if(a==='ess-cancel'){editDrop('ess');render();return}
+  if(a==='ess-addext'){if(!needUser())return;const E=editDraft('ess',essRec);E.ext.push({id:uid('ex'),kind:'Utility'});render();return}
+  if(a==='ess-delext'){if(!needUser())return;const E=editDraft('ess',essRec);if(!confirm('Remove this dependency?'))return;E.ext.splice(+d.i,1);render();return}
   if(a==='org-save'){save();toast('Organisation chart saved');render();return}
   if(a==='ld-save'){save();toast('Saved');render();return}
   if(a==='ld-addstop'){if(!needUser())return;const L=leadRec();L.stop.push({person:''});save();render();return}
@@ -21249,15 +21255,15 @@ document.addEventListener('input',e=>{
   if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.prem!==undefined){const pp=String(d.prem).split('|');const r=premRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.xl!==undefined){const pp=String(d.xl).split('|');const r=xlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.spa!==undefined){const S=spaRec();const pp=String(d.spa).split('|');
-    if(pp[0]==='req'){S.req[+pp[1]]=t.value;markDirty();return}
-    const r=S.rows[+pp[2]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.spa!==undefined){const S=editDraft('spa',spaRec);const pp=String(d.spa).split('|');
+    if(pp[0]==='req'){S.req[+pp[1]]=t.value;return}
+    const r=S.rows[+pp[2]];if(!r)return;r[pp[1]]=t.value;return}
   if(d.chg!==undefined){
     const pp=String(d.chg).split('|');const i=+pp[0],k=pp[1];
     const rows=chgRows();const r=rows[i];if(!r)return;
     r[k]=t.value;markDirty();return}
   if(d.ess!==undefined){
-    const pp=String(d.ess).split('|');const E=essRec();
+    const pp=String(d.ess).split('|');const E=editDraft('ess',essRec);
     if(pp[0]==='ext'){const x=E.ext[+pp[1]];if(!x)return;x[pp[2]]=t.value;markDirty();return}
     const bucket=(pp[0]==='wc')?E.wc:E.mach;
     const r=bucket[pp[1]]=bucket[pp[1]]||{};
