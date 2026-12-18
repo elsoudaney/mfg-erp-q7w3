@@ -169,9 +169,14 @@ t   a wall of wrapped rows or text shrunk to nothing. */
 .doc table.stepstbl td.acts{white-space:nowrap}
 
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+/* A tile label wraps between its words and never inside one, and on a phone the
+   tiles go two to a row so the words have the room to do it. */
+.kpi span{overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important}
+@media(max-width:430px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.kpi span{font-size:9.5px!important;letter-spacing:0!important}}
 .kpis.one-row,.kpis6.one-row{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow-x:auto;overflow-y:hidden}
 .kpis.one-row .kpi,.kpis6.one-row .kpi{min-width:0}
-.kpis.one-row .kpi span,.kpis6.one-row .kpi span{white-space:normal;overflow-wrap:anywhere}
+.kpis.one-row .kpi span,.kpis6.one-row .kpi span{white-space:normal;overflow-wrap:break-word;word-break:normal;hyphens:none}
+@media(max-width:430px){.kpi span{font-size:9px;letter-spacing:0}.kpis6 .kpi{padding:6px 4px}}
 .kpi{background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
 .kpi b{display:block;font-size:17px;color:#fff}.kpi span{font-size:10px;color:var(--acc-t);font-weight:800;text-transform:uppercase}
 .h2{color:var(--acc-t);font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--acc-d);padding-bottom:4px}
@@ -5582,7 +5587,7 @@ function viewStock(){
   const left=panel('Stock Items',`<div class="pbody tight">${lotsBoardBox()}${tableBar('stock',cols)}
     <div class="h2">Material</div>${table('stock',cols,mat,{nobar:true})}
     <div class="h2" style="margin-top:14px">Finished products</div>${table('stock',cols,fin,{nobar:true})}
-    <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
+    <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items</span></div></div>`);
   return dtabs+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">Select an item or press New</div>')}</div></div>`;
 }
 /* Shelf life is the one property of a chemical or a dye that decides whether a
@@ -10649,7 +10654,7 @@ function confBox(){
     +'<div class="note" style="padding:8px 10px 0">Every product and process, including service parts and anything bought in, has to conform to the customer\u2019s requirements and to the law. This register is where each product says which requirements apply to it and which record shows that it meets them. A row with no proof named is counted at the top.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr>'
     +'<th style="min-width:150px">Product</th><th>Kind</th><th style="min-width:230px">The requirement</th><th>Where it comes from</th><th>How conformance is shown</th><th>Which record proves it</th><th>Service part</th><th>Outsourced</th><th>Last verified</th><th></th>'
-    +'</tr></thead><tbody>'+(body||'<tr><td colspan="10" class="note">Nothing recorded yet. Start with the products that ship to automotive customers, then the ones the law covers.</td></tr>')+'</tbody></table></div>'
+    +'</tr></thead><tbody>'+(body||'<tr><td colspan="10" class="note">Add the requirements the products that ship to automotive customers carry.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="conf-add">+ Add a requirement</button>'
     +'<button class="btn sec" data-act="conf-save">Save the list</button>'
     +'<span class="note">'+rows.length+' recorded</span></div>'
