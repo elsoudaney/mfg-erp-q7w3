@@ -8623,6 +8623,7 @@ function dropOffscreenDrafts(){
   if(!(ui.tab==='Quality'&&ui.qtab==='Laboratory and MSA'))editDrop('lab');
   if(!(ui.tab==='People'&&(docSub('People')||'Board')==='Manning'))editDrop('man');
   if(!(ui.tab==='Quality'&&ui.qtab==='Second-party auditors'))editDrop('spa');
+  if(!(ui.tab==='Suppliers'&&ui.stab==='Supplier management'))editDrop('sm');
   {
     const top=(ui.tab==='TopMgmt')?(docSub('TopMgmt')||'Indicators'):'';
     if(!(top==='Responsibility'||top==='Corporate responsibility'||top==='Organisation chart'))editDrop('lead');
@@ -11397,8 +11398,28 @@ function smFields(){return [
  ['smCascade','Its confirmation that they were passed down the chain']
 ]}
 function outsRows(){DB.outs=Array.isArray(DB.outs)?DB.outs:[];DB.outs.forEach(function(o){if(!o.id)o.id=uid('os')});return DB.outs}
+/* The supplier management screen edits the supplier records and the outsourced
+   process register on one working copy: typing changes the copy, Save writes it
+   back, Cancel throws it away, leaving the screen drops it. */
+function smDraft(){
+  if(!ui.edit)ui.edit={};
+  if(!ui.edit.sm)ui.edit.sm={sups:JSON.parse(JSON.stringify(DB.suppliers||[])),outs:JSON.parse(JSON.stringify(outsRows()))};
+  return ui.edit.sm;
+}
+/* One path writes the supplier records and the outsourced process register:
+   both Save buttons on the screen call this, so neither can save half of it. */
+function smCommit(){
+  const D=ui.edit&&ui.edit.sm;
+  if(!D)return false;
+  DB.suppliers=JSON.parse(JSON.stringify(D.sups||[]));
+  DB.outs=JSON.parse(JSON.stringify(D.outs||[]));
+  editDrop('sm');
+  save();
+  return true;
+}
 function smBox(){
-  const sups=DB.suppliers||[];
+  const D=smDraft();
+  const sups=D.sups||[];
   const cur=sups[ui.smOpen];
   const cell=function(s,k){
     const v=s[k]||'';
@@ -11428,8 +11449,8 @@ function smBox(){
       const type=(k==='smCertExp'||k==='smDecidedOn'||k==='smAuditDate'||k==='smDevDue')?'date':'text';
       return '<div class="fld"><label>'+esc(label)+'</label><input data-smp="'+esc(cur.id)+'|'+k+'" type="'+type+'" value="'+esc(cur[k]||'')+'"></div>';
     }).join('')
-    +'</div><div class="btns" style="margin-top:8px"><button class="btn" data-act="sm-save">Save the supplier</button><button class="btn sec" data-act="sm-close">Close</button></div></div></section>'):'';
-  const outs=outsRows();
+    +'</div><div class="btns" style="margin-top:8px"><button class="btn" data-act="sm-save">Save the supplier</button><button class="btn sec" data-act="sm-cancel">Cancel</button><button class="btn sec" data-act="sm-close">Close</button></div></div></section>'):'';
+  const outs=D.outs||[];
   const outsBody=outs.map(function(o,i){
     return '<tr><td><input data-outs="'+i+'|proc" value="'+esc(o.proc||'')+'" placeholder="the process or the product"></td>'
       +'<td>'+pickList('outs',i+'|sup',o.sup,'the supplier',(DB.suppliers||[]).map(function(s){return s.name}).filter(Boolean))+'</td>'
@@ -19379,10 +19400,11 @@ function onClick(e){
   if(a==='tpl-save'){save();toast('Saved');render();return}
   if(a==='sm-open'){ui.smOpen=+d.i;render();return}
   if(a==='sm-close'){ui.smOpen=null;render();return}
-  if(a==='sm-save'){save();toast('Saved');render();return}
-  if(a==='outs-add'){if(!needUser())return;outsRows().push({id:uid('os')});save();render();return}
-  if(a==='outs-del'){if(!needUser())return;outsRows().splice(+d.i,1);save();render();return}
-  if(a==='outs-save'){save();toast('Saved');render();return}
+  if(a==='sm-save'){if(!needUser())return;if(!smCommit()){toast('Nothing to save');return}render();toast('Supplier management saved');return}
+  if(a==='sm-cancel'){editDrop('sm');render();return}
+  if(a==='outs-add'){if(!needUser())return;smDraft().outs.push({id:uid('os')});render();return}
+  if(a==='outs-del'){if(!needUser())return;smDraft().outs.splice(+d.i,1);render();return}
+  if(a==='outs-save'){if(!needUser())return;if(!smCommit()){toast('Nothing to save');return}render();toast('Outsourced processes saved');return}
   if(a==='pd-add'){if(!needUser())return;const r=editDraft('pd',pdRows);r.push({id:uid('pd'),name:'',f:{}});ui.pdOpen=r.length-1;render();return}
   if(a==='pd-open'){ui.pdOpen=+d.i;render();return}
   if(a==='pd-close'){ui.pdOpen=null;render();return}
@@ -21643,8 +21665,8 @@ document.addEventListener('input',e=>{
   if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tpl!==undefined){const pp=String(d.tpl).split('|');const r=tpRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.smp!==undefined){const pp=String(d.smp).split('|');const s=(DB.suppliers||[]).find(function(x){return x.id===pp[0]});if(!s)return;s[pp[1]]=t.value;markDirty();return}
-  if(d.outs!==undefined){const pp=String(d.outs).split('|');const r=outsRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.smp!==undefined){const pp=String(d.smp).split('|');const D=smDraft();const s=(D.sups||[]).find(function(x){return x.id===pp[0]});if(!s)return;s[pp[1]]=t.value;return}
+  if(d.outs!==undefined){const pp=String(d.outs).split('|');const D=smDraft();const r=(D.outs||[])[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}
   if(d.pdh!==undefined){const pp=String(d.pdh).split('|');const r=editDraft('pd',pdRows)[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}
   if(d.pdv!==undefined){const pp=String(d.pdv).split('|');const r=editDraft('pd',pdRows)[+pp[0]];if(!r)return;r.f=r.f||{};r.f[pp[1]+'|'+pp[2]]=t.value;return}
   if(d.orev!==undefined){const pp=String(d.orev).split('|');const r=orevRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
