@@ -3941,7 +3941,7 @@ function complianceBox(dept){
       +'<span style="display:flex;flex-direction:column;gap:4px;flex:1 1 420px;min-width:260px"><span class="lbl">Clause to declare</span>'
       +'<select id="cmpcl-'+esc(pc)+'" style="width:100%">'+cmpOptions(m)+'</select></span>'
       +'<button class="btn" data-act="cmp-add" data-proc="'+esc(pc)+'" style="white-space:nowrap">Declare this clause</button></div>'
-      +'<div class="note" style="margin:4px 0 8px">Pick a clause from the list, then press <b>Declare this clause</b>. Choosing alone does not save it; the declaration is written under your name with today\u2019s date, and it appears in the list below and as a tick in the Clause Matrix.</div>'
+      +'<div class="note" style="margin:4px 0 8px">Pick a clause, then <b>Declare</b>.</div>'
       +'<div style="display:flex;align-items:baseline;gap:8px;margin:10px 0 4px"><b style="font-size:12px">Declared clauses</b><span class="note">'+c.total+' recorded for this process</span></div>'
       +(c.total?'<div class="scroll"><table><thead><tr><th>Clause</th><th>What it is</th><th>Standard</th><th>Declared by</th><th>On</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
         :'<div class="note">This section has declared no clause yet. Nothing is recorded until you press Declare this clause.</div>');
