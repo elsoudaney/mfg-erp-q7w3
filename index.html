@@ -4691,7 +4691,23 @@ function docTreeBox(){
   return docTreeCrumb()+procRow+(rows.length?rows.slice().sort((x,y)=>String(x.code||'').localeCompare(String(y.code||''),'en',{numeric:true})).map(dtDocRow).join(''):emptyNote)
     +`<div class="note" style="padding:10px 2px 4px">The other levels under ${esc(st.group||'this process')}:</div>`+fwd;
 }
+/* One way into a document. Every route that opens one — the tree, the manual
+   list, the flat table and a search result — calls this and nothing else, so no
+   route can set half the state and leave the panel empty. A fifth route added
+   later gets the same behaviour without having to know what the state is. */
+function docOpenId(id,pane){
+  const rec=docById(id);
+  if(!rec)return false;
+  ui.sel=ui.sel||{};ui.sel.docs=rec.id;
+  ui.docOpen=rec.id;
+  ui.docDraft=JSON.parse(JSON.stringify(rec));
+  if(pane)ui.docPane=pane;
+  return true;
+}
 function docManagerBox(){
+  /* If an open document is named and the panel holds nothing, the panel takes the
+     record: whichever route set the name, the document is on screen. */
+  if(ui.docOpen&&!ui.docDraft)docOpenId(ui.docOpen);
   const cur=ui.docDraft;
   const f=ui.docDept||'', sf=ui.docStat||'All';
   const cols=[{k:'code',label:'Code',html:d=>esc(d.code||'')+(docDupCount(d.code)>1?' <span class="tag t-SHORT" title="this code is on another document too">dup</span>':'')},
@@ -5267,12 +5283,7 @@ function docAct(a,d){
      opening it from the tree: the record is selected and a working copy goes into
      the panel. Setting only the open id left the panel saying "No document is
      open" while the screen showed the document's row. */
-  if(a==='doc-open'){const rec=docById(d.doc);if(!rec)return;
-    ui.sel=ui.sel||{};ui.sel.docs=rec.id;
-    ui.docOpen=rec.id;
-    ui.docDraft=JSON.parse(JSON.stringify(rec));
-    ui.docPane=ui.docPane||'Details';
-    render();navPush();return}
+  if(a==='doc-open'){if(docOpenId(d.doc,ui.docPane||'Details')){render();navPush()}return}
   if(a==='docview'){ui.docView=d.v==='flat'?'flat':'tree';render();return}
   if(a==='doc-tree'){const st=docTreeState();const raw=String(d.dt||'');const cut=raw.indexOf('|');const k=cut<0?raw:raw.slice(0,cut);const v=cut<0?'':raw.slice(cut+1);
     if(k==='root'){st.dept='';st.group='';st.stage='';}
@@ -5284,12 +5295,7 @@ function docAct(a,d){
   /* Opening a paper from the tree is the same act as opening it from the flat
      table: the record is selected and a working copy is put in the panel, so the
      document screen is the same screen however it was reached. */
-  if(a==='doc-tree-open'){const rec=docById(d.doc);if(!rec)return;
-    ui.sel=ui.sel||{};ui.sel.docs=rec.id;
-    ui.docOpen=rec.id;
-    ui.docDraft=JSON.parse(JSON.stringify(rec));
-    ui.docPane=d.pane||'Details';
-    render();navPush();return}
+  if(a==='doc-tree-open'){if(docOpenId(d.doc,d.pane||'Details')){render();navPush()}return}
   if(a==='doc-open2'){const rec=docById(d.doc);if(!rec)return;ui.docOpen=rec.id;
     const dep=rec.dept;
     if(dep==='Sales'){ui.tab='Customers';ui.sstab='Documents'}
@@ -18289,7 +18295,7 @@ function searchGo(g){
   if(!g)return;
   ui.search=false;
   if(g.order)pick('orders',g.order);
-  if(g.doc)ui.docOpen=g.doc;
+  if(g.doc)docOpenId(g.doc,'Details');
   if(g.ncr)pick('ncrs',g.ncr);
   if(g.supplier)pick('suppliers',g.supplier);
   if(g.customer)pick('customers',g.customer);
