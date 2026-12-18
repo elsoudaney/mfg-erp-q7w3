@@ -6300,6 +6300,8 @@ function printOrder(o,skip){
   else if(isDN){meta.push(['Delivery note',o.num],['Date',fmtD(o.date)],['Against order',o.against||''],['Status','Delivered'],
     ['Released by',o.releasedBy||'—'],['Released on',o.releasedOn?fmtD(o.releasedOn):'—'],['Acceptance criteria',o.criteria||'—'])}
   else {meta.push(['Purchase order',o.num],['Date',fmtD(o.date)],['Due',fmtD(o.due)],['Status',o.status])}
+  const planGap=(o.type==='Sales Order'&&!isNew)?soPlanGap(o):null;
+  const planLine=planGap?`<div class="note" style="border:1px solid #a1271e;border-radius:6px;padding:6px 9px;margin:8px 0"><b>The plan finishes after the promised date.</b> The plan finishes ${esc(fmtD(planGap.finish))}, the promise is ${esc(fmtD(planGap.due))}: ${planGap.days} day${planGap.days===1?'':'s'} short. It comes from the routing hours per step against the planned weight. Nothing is blocked; change the promise or the plan.</div>`:'';
   const partyLabel=isPO?'SUPPLIER':isWO?'CUSTOMER':isDN?'DELIVER TO':'BILL TO';
   const party=`<div class="pparty"><div class="plabel">${partyLabel}</div><b>${esc(p?p.name:'')}</b>
     ${p&&p.address?`<div>${esc(p.address)}</div>`:''}
@@ -6341,6 +6343,7 @@ function printOrder(o,skip){
       <div class="pright"><div class="ptitle">${esc(title)}</div><div class="pnum">${esc(o.num)}</div></div>
     </div>
     <div class="pstrip">${meta.map(([k,v])=>`<div class="pcell"><span>${esc(k)}</span><b>${esc(String(v==null?'':v))}</b></div>`).join('')}</div>
+    ${planLine}
     <div class="pbody2">${party}
       <div class="pdetails">${isWO?`<div><span>Colour</span><b>${esc(colourLabel(orderShade(o))||'—')}</b></div>`:''}${isWO&&o.machine?`<div><span>Machine</span><b>${esc(o.machine)}</b></div>`:''}${isSO&&o.coneLength?`<div><span>Length</span><b>${esc(o.coneLength)}</b></div>`:''}</div>
     </div>
@@ -9571,6 +9574,29 @@ function poFields(o,sup,p){
     ${miss.length?`<div class="fld full"><div class="fldnote" style="color:var(--amber);font-weight:700">Still missing before this order is complete: ${esc(miss.join(', '))}.</div></div>`:''}
   </div>`;
 }
+/* What the routing says the plan will finish, against the date promised to the
+   customer. The routing hours per step and the planned weight are what produce
+   the finish, so the warning names them; nothing is blocked, and the line stays
+   on the order instead of living in a dialog that can be dismissed. */
+function soPlanFinish(so){
+  const wos=(DB.orders||[]).filter(function(x){return x.type==='Work Order'&&x.fromSales===so.id});
+  let finish='';
+  wos.forEach(function(w){
+    let f=w.due||'';
+    if(!f){try{f=(scheduleOrder(w)||{}).finish||''}catch(e){f=''}}
+    if(f&&(!finish||f>finish))finish=f;
+  });
+  return finish;
+}
+function soPlanGap(so){
+  if(!so||so.type!=='Sales Order'||!so.due)return null;
+  const finish=soPlanFinish(so);
+  if(!finish)return null;
+  const ms=new Date(finish+'T12:00:00')-new Date(so.due+'T12:00:00');
+  const days=Math.round(ms/86400000);
+  if(!(days>0))return null;
+  return {finish:finish,due:so.due,days:days};
+}
 function orderDetail(o,isNew){
   const isPO=o.type==='Purchase Order';
   /* A work order's customer is the sales order's customer: the sales order is
@@ -9629,7 +9655,10 @@ function orderDetail(o,isNew){
   /* A work order carries the lines it was made from and nothing else. */
   const addRow=o.type==='Work Order'?'':`<tr class="addrow" data-addrow="1">${addCells}</tr>`;
   const meta=(label,val)=>`<div class="mrow"><span>${esc(label)}</span><b>${esc(val)}</b></div>`;
+  const planGap2=(o.type==='Sales Order'&&!isNew&&o.due)?soPlanGap(o):null;
+  const planLine2=planGap2?`<div class="note" style="border:1px solid #a1271e;border-radius:6px;padding:6px 9px;margin:8px 0"><b>The plan finishes after the promised date.</b> The plan finishes ${esc(fmtD(planGap2.finish))}, the promise is ${esc(fmtD(planGap2.due))}: ${planGap2.days} day${planGap2.days===1?'':'s'} short. It comes from the routing hours per step against the planned weight. Nothing is blocked; change the promise or the plan.</div>`:'';
   return `<section class="panel"><div class="phead">${isNew?'New '+o.type:esc(o.type)+' '+esc(o.num)}</div>
+    ${planLine2}
     <div class="toolbar">
       <button class="btn" data-act="order-save">Save</button>
       ${isNew?'':'<button class="btn del" data-act="order-del">Delete</button>'}
@@ -9664,7 +9693,7 @@ function orderDetail(o,isNew){
                 ? `${fld('Scheduled production start date','date',o.date,{type:'date'})}
               <div class="fld"><label>Actual end date</label><input value="${esc(actualEnd(o)?fmtD(actualEnd(o)):'not finished')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="The last day an operation was marked done"></div>
               `
-                : `${fld('Date','date',o.date,{type:'date'})}${isPO?fld('Due','due',o.due,{type:'date'}):''}`}
+                : `${fld('Date','date',o.date,{type:'date'})}${isPO?fld('Due','due',o.due,{type:'date'}):(o.type==='Sales Order'?fld('Promised delivery','due',o.due,{type:'date'}):'')}`}
               ${isPO?'':`${o.type==='Sales Order'?'':`${fld('Machine','machine',o.machine||defaultMachineFor(o),{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}
               <div class="fld"><label>Sales order</label><input value="${soSrc?esc(soSrc.num)+(o.lineGone?' \u00b7 line removed':(o.fromLine?' \u00b7 line '+o.fromLine:'')):'—'}" readonly tabindex="-1" ${soSrc?`data-openso="${esc(o.fromSales)}" title="Open the sales order"`:'title="This work order is not linked to a sales order"'} style="background:var(--bg2);${soSrc?'cursor:pointer;color:var(--acc-t);font-weight:800':'cursor:default'}"></div>`}
 `}
