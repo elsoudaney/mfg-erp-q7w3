@@ -8623,6 +8623,10 @@ function dropOffscreenDrafts(){
   if(!(ui.tab==='Quality'&&ui.qtab==='Laboratory and MSA'))editDrop('lab');
   if(!(ui.tab==='People'&&(docSub('People')||'Board')==='Manning'))editDrop('man');
   if(!(ui.tab==='Quality'&&ui.qtab==='Second-party auditors'))editDrop('spa');
+  {
+    const top=(ui.tab==='TopMgmt')?(docSub('TopMgmt')||'Indicators'):'';
+    if(!(top==='Responsibility'||top==='Corporate responsibility'||top==='Organisation chart'))editDrop('lead');
+  }
   if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Contingency plans'))editDrop('ess');
   if(!(ui.tab==='Products'&&(docSub('Products')||'Products')==='Process design'))editDrop('pd');
   if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Scope'))ui.scopeDraft=null;
@@ -8923,6 +8927,20 @@ const LEAD_RESP=[
  ['score','5.3.1 Customer scorecards'],
  ['portal','5.3.1 Customer portals']
 ];
+/* The leadership record is one record with several panels on it: responsibility,
+   corporate responsibility and the organisation chart all read and write the same
+   object, so they share one working copy. One way in, one Save, one Cancel - the
+   same shape the documents and the orders got. */
+function leadCur(){return (ui.edit&&ui.edit.lead)||leadRec()}
+function leadDraft(){
+  if(!ui.edit)ui.edit={};
+  if(!ui.edit.lead)ui.edit.lead=JSON.parse(JSON.stringify(leadRec()));
+  return ui.edit.lead;
+}
+function leadCommit(){
+  const d=ui.edit&&ui.edit.lead;if(!d)return false;
+  DB.lead=JSON.parse(JSON.stringify(d));editDrop('lead');save();return true;
+}
 function leadRec(){
   const L=DB.lead=DB.lead||{};
   L.corp=Array.isArray(L.corp)?L.corp:[];
@@ -9021,7 +9039,7 @@ function resBox(){
     +'</div></section>';
 }
 function respBox(){
-  const L=leadRec();
+  const L=leadCur();
   const named=L.resp.filter(function(r){return String(r.holder||'').trim()}).length;
   const okOwn=L.owners.filter(function(o){return String(o.owner||'').trim()&&String(o.competence||'').trim()}).length;
   const canStop=L.stop.filter(function(s){return String(s.person||'').trim()&&(s.ship==='Yes'||s.prod==='Yes')}).length;
@@ -9063,10 +9081,10 @@ function respBox(){
     +'<section class="panel" style="margin-top:10px"><div class="phead">Authority to stop shipment and production \u00b7 IATF 16949 5.3.2</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">Who may stop a shipment, who may stop production, which shifts they cover, how they are told of a nonconforming product, and who they hand the authority to when they are not there. Where a process cannot be stopped at once, the batch is contained and the shipment is held: the containment record on a nonconformity is where that is written down.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:140px">Person</th><th style="min-width:130px">Role</th><th>Stop shipment</th><th>Stop production</th><th style="min-width:150px">Shifts covered</th><th style="min-width:200px">Told of nonconforming product</th><th style="min-width:140px">Delegated to</th><th></th></tr></thead><tbody>'+(stopRows||'<tr><td colspan="8" class="note">Nobody named yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="ld-addstop">+ Name someone</button><button class="btn sec" data-act="ld-save">Save</button><span class="note">'+canStop+' may stop shipment or production</span></div></div></section>';
+    +'<div class="toolbar"><button class="btn" data-act="ld-addstop">+ Name someone</button><button class="btn" data-act="ld-save">Save</button><button class="btn sec" data-act="ld-cancel">Cancel</button><span class="note">'+canStop+' may stop shipment or production</span></div></div></section>';
 }
 function corpBox(){
-  const L=leadRec();
+  const L=leadCur();
   const pol=L.corp.filter(function(r){return String(r.doc||'').trim()&&String(r.approved||'').trim()}).length;
   const ethOpen=L.ethics.filter(function(e){return e.status!=='Closed'}).length;
   const yr=today().slice(0,4);
@@ -9111,11 +9129,11 @@ function corpBox(){
     +'<div class="toolbar"><button class="btn" data-act="ld-save">Save</button><span class="note">'+pol+' of 3 with a document and an approval date</span></div></div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">Ethics escalation log \u00b7 IATF 16949 5.1.1.1</div><div class="pbody tight">'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Case</th><th>Raised on</th><th style="min-width:140px">Raised by</th><th style="min-width:120px">Channel</th><th style="min-width:220px">What was raised</th><th>Status</th><th style="min-width:200px">Resolution</th><th>Closed on</th><th></th></tr></thead><tbody>'+(ethRows||'<tr><td colspan="9" class="note">No case recorded.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="ld-addeth">+ Record a case</button><button class="btn sec" data-act="ld-save">Save</button><span class="note">'+ethOpen+' open</span></div></div></section>'
+    +'<div class="toolbar"><button class="btn" data-act="ld-addeth">+ Record a case</button><button class="btn" data-act="ld-save">Save</button><button class="btn sec" data-act="ld-cancel">Cancel</button><span class="note">'+ethOpen+' open</span></div></div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">Process effectiveness and efficiency \u00b7 IATF 16949 5.1.1.2</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">Top management reviews the product realization processes and the support processes for effectiveness and for efficiency, and the result goes into the management review. One line per process per period: the measure used for each, what it came to, the conclusion and the action. The count of reviews done this year is read by Management review as its measures of process efficiency input.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:150px">Process</th><th>Period</th><th style="min-width:200px">Effectiveness: measure and result</th><th style="min-width:200px">Efficiency: measure and result</th><th style="min-width:190px">Conclusion</th><th style="min-width:190px">Action</th><th>Reviewed on</th><th></th></tr></thead><tbody>'+(perfRows||'<tr><td colspan="8" class="note">No process reviewed yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="ld-addperf">+ Review a process</button><button class="btn sec" data-act="ld-save">Save</button><span class="note">'+reviewed+' this year</span></div></div></section>'
+    +'<div class="toolbar"><button class="btn" data-act="ld-addperf">+ Review a process</button><button class="btn" data-act="ld-save">Save</button><button class="btn sec" data-act="ld-cancel">Cancel</button><span class="note">'+reviewed+' this year</span></div></div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">The quality policy: review cycle and availability \u00b7 ISO 9001 5.2.1, 5.2.2</div><div class="pbody">'
     +'<div class="form"><div class="fld"><label>The policy as a document</label>'+pickList('ld','policy|doc',L.policy.doc,'the document in the register',docNames())+'</div>'
     +'<div class="fld"><label>Last reviewed on</label>'+ldIn('policy|lastReview',L.policy.lastReview,'date')+'</div>'
@@ -9132,7 +9150,7 @@ function corpBox(){
    Who reports to whom, and the authority each position carries. The people come
    from the People module: a person is entered there once, and this screen reads
    the same record, so no name is kept twice. */
-function orgRec(){const L=leadRec();L.org=L.org||{};L.org.byId=L.org.byId||{};return L.org}
+function orgRec(){const L=leadCur();L.org=L.org||{};L.org.byId=L.org.byId||{};return L.org}
 function orgOf(id){const O=orgRec();O.byId[id]=O.byId[id]||{};return O.byId[id]}
 function orgKids(id,emps){const O=orgRec();return emps.filter(function(e){return (O.byId[e.id]||{}).to===id})}
 function orgCycle(id,to,emps){
@@ -9189,7 +9207,7 @@ function orgBox(){
     +'<section class="panel"><div class="phead">Organisation chart \u00b7 ISO 9001 5.3</div><div class="pbody">'
     +'<div class="note">The people are read from the People module, so a name is entered once and this screen follows it. For each person: who they report to, and the authority the position carries, which is what the clause asks to be assigned, communicated and understood. The outline below is the chart itself: each person at the top, and the people under them indented beneath. A person with nobody above them is a top of the chart, and the count above says how many there are.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:200px">Person</th><th>Reports to</th><th style="min-width:320px">Authority this position carries</th><th>Direct</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="note">No employee in the People module yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="org-save">Save</button><span class="note">'+withMgr+' of '+emps.length+' report to somebody</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="org-save">Save</button><button class="btn sec" data-act="org-cancel">Cancel</button><span class="note">'+withMgr+' of '+emps.length+' report to somebody</span></div>'
     +'</div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">The chart, drawn</div><div class="pbody">'+chart+'</div></section>';
 }
@@ -19430,14 +19448,16 @@ function onClick(e){
   if(a==='ess-cancel'){editDrop('ess');render();return}
   if(a==='ess-addext'){if(!needUser())return;const E=editDraft('ess',essRec);E.ext.push({id:uid('ex'),kind:'Utility'});render();return}
   if(a==='ess-delext'){if(!needUser())return;const E=editDraft('ess',essRec);if(!confirm('Remove this dependency?'))return;E.ext.splice(+d.i,1);render();return}
-  if(a==='org-save'){save();toast('Organisation chart saved');render();return}
-  if(a==='ld-save'){save();toast('Saved');render();return}
-  if(a==='ld-addstop'){if(!needUser())return;const L=leadRec();L.stop.push({person:''});save();render();return}
-  if(a==='ld-delstop'){if(!needUser())return;const L=leadRec();if(!confirm('Remove this person from the stop authority list?'))return;L.stop.splice(+d.i,1);save();render();return}
-  if(a==='ld-addeth'){if(!needUser())return;const L=leadRec();L.ethics.push({id:'ET-'+String(L.ethics.length+1).padStart(2,'0'),date:today(),status:'Open'});save();render();return}
-  if(a==='ld-deleth'){if(!needUser())return;const L=leadRec();if(!confirm('Delete this ethics case?'))return;L.ethics.splice(+d.i,1);save();render();return}
-  if(a==='ld-addperf'){if(!needUser())return;const L=leadRec();L.perf.push({proc:'',period:indMonth(),date:today()});save();render();return}
-  if(a==='ld-delperf'){if(!needUser())return;const L=leadRec();if(!confirm('Delete this process review?'))return;L.perf.splice(+d.i,1);save();render();return}
+
+  if(a==='ld-save'||a==='org-save'||a==='lead-save'){if(!needUser())return;if(!leadCommit()){toast('Nothing to save');return}
+    render();toast('Leadership record saved');return}
+  if(a==='ld-cancel'||a==='org-cancel'||a==='lead-cancel'){editDrop('lead');render();return}
+  if(a==='ld-addstop'){if(!needUser())return;const L=leadDraft();L.stop.push({person:''});save();render();return}
+  if(a==='ld-delstop'){if(!needUser())return;const L=leadDraft();if(!confirm('Remove this person from the stop authority list?'))return;L.stop.splice(+d.i,1);save();render();return}
+  if(a==='ld-addeth'){if(!needUser())return;const L=leadDraft();L.ethics.push({id:'ET-'+String(L.ethics.length+1).padStart(2,'0'),date:today(),status:'Open'});save();render();return}
+  if(a==='ld-deleth'){if(!needUser())return;const L=leadDraft();if(!confirm('Delete this ethics case?'))return;L.ethics.splice(+d.i,1);save();render();return}
+  if(a==='ld-addperf'){if(!needUser())return;const L=leadDraft();L.perf.push({proc:'',period:indMonth(),date:today()});save();render();return}
+  if(a==='ld-delperf'){if(!needUser())return;const L=leadDraft();if(!confirm('Delete this process review?'))return;L.perf.splice(+d.i,1);save();render();return}
   if(a==='ct-add'){if(!needUser())return;const rows=contRows();rows.push({id:uid('ct'),scenario:'',named:false});ui.ctOpen=rows.length-1;save();render();return}
   if(a==='ct-open'){ui.ctOpen=+d.i;render();return}
   if(a==='ct-close'){ui.ctOpen=null;render();return}
@@ -21240,7 +21260,8 @@ document.addEventListener('input',e=>{
     return}
   if(d.org!==undefined){
     const pp=String(d.org).split('|');
-    const r=orgOf(pp[0]);
+    const L=leadDraft();L.org=L.org||{};L.org.byId=L.org.byId||{};
+    const r=L.org.byId[pp[0]]=L.org.byId[pp[0]]||{};
     if(pp[1]==='to'&&t.value&&orgCycle(pp[0],t.value,DB.employees||[])){toast('That would make the person report to themselves, directly or through the chain');render();return}
     r[pp[1]]=t.value;markDirty();return}
   if(d.lab!==undefined){const L=editDraft('lab',labRec);L[d.lab]=t.value;return}
@@ -21273,7 +21294,7 @@ document.addEventListener('input',e=>{
     r[pp[2]]=t.value;markDirty();return}
   if(d.ld!==undefined){
     const pp=String(d.ld).split('|');
-    const L=leadRec();
+    const L=leadDraft();
     if(pp[0]==='policy'){L.policy[pp[1]]=t.value;markDirty();return}
     const arr=L[pp[0]];const rr=arr&&arr[+pp[1]];if(!rr)return;
     rr[pp[2]]=t.value;markDirty();return}
