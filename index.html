@@ -2043,8 +2043,16 @@ function specRowVerdict(r,m){
 }
 function insRowOf(g){return {measured:(g&&g.measured)||'',measNum:(g&&g.measNum!=null?g.measNum:(g&&g.measured!=null?g.measured:''))}}
 function insVerdict(r,g){
-  if(g&&g.result==='pass'||g&&g.result==='fail'){
-    if(specHasLimits(r)){const again=specRowVerdict(r,(g.measNum!=null?g.measNum:g.measured));if(again.result)return again}
+  /* A result is computed from the measurement, never taken on trust. A record
+     that says pass with nothing measured is not a pass: it is a row waiting for
+     its number, and it says so instead of showing a tick nobody earned. */
+  const measuredRaw=(g&&String(g.measNum!=null?g.measNum:(g.measured!=null?g.measured:'')).trim())||'';
+  if(g&&(g.result==='pass'||g.result==='fail')){
+    if(specHasLimits(r)){
+      const again=specRowVerdict(r,(g.measNum!=null?g.measNum:g.measured));
+      if(again.result)return again;
+      return {result:'',why:measuredRaw?'':'not measured'};
+    }
     return {result:g.result,why:''};
   }
   return specRowVerdict(r,(g&&g.measNum!=null?g.measNum:(g&&g.measured)));
@@ -2054,7 +2062,7 @@ function insCell(r,g){
   if(v.result==='pass')return '<span class="tag t-OK">Pass</span>';
   if(v.result==='fail')return '<span class="tag t-MADE" style="background:#c93a30;color:#fff">Fail</span>';
   if(v.result==='checked')return '<span class="note">checked</span>';
-  if(!String((g&&(g.measNum!=null?g.measNum:g.measured))||'').trim())return '';
+  if(!String((g&&(g.measNum!=null?g.measNum:g.measured))||'').trim())return specHasLimits(r)?'<span class="tag t-SHORT">not measured</span>':'';
   return '<span class="tag t-SHORT" title="'+esc(v.why||'')+'">'+esc(v.why||'no result')+'</span>';
 }
 /* A complaint used to point at its order and its batch by typing their numbers
@@ -5543,7 +5551,7 @@ function lotsBoardBox(){
     +'</div>';
   const line=function(x){
     const r=x.r,j=lotRej(r);
-    const stateTag=x.st.key==='good'?'<span class="tag t-OK">good stock</span>':x.st.key==='concession'?'<span class="tag t-MADE">concession</span>':x.st.key==='rejected'?'<span class="tag t-SHORT">rejected</span>':'<span class="tag t-SHORT">waiting for its check</span>';
+    const stateTag=x.st.key==='good'?'<span class="tag t-OK">good stock</span>':x.st.key==='concession'?'<span class="tag t-MADE">concession</span>':x.st.key==='rejected'?'<span class="tag t-SHORT">rejected</span>':'<span class="tag t-SHORT">'+esc(x.st.label||'waiting for its check')+'</span>';
     const rejTxt=x.rej==null?'':(qtyFmt(x.rej)+' rejected');
     const backTxt=x.back?(' · '+qtyFmt(x.back)+' back to the supplier'+(j.date?(' on '+fmtD(j.date)):'')):(x.rej!=null?' · still with us':'');
     const setQty=x.st.key==='rejected'&&x.rej==null
@@ -17714,6 +17722,22 @@ function foldPanelNotes(){
     io.pop.innerHTML=io.pop.innerHTML+html;
   });
 }
+/* The result beside a measured value is worked out as the number is typed, not
+   only when the inspection is saved: a reading outside the limits shows Fail at
+   once, and a row with nothing measured says so instead of keeping an old tick. */
+document.addEventListener('input',function(e){
+  const t=e.target;
+  if(!t||!t.getAttribute||!t.hasAttribute('data-insmeas'))return;
+  const i=+t.getAttribute('data-insmeas');
+  const o=(ui&&ui.draft&&ui.draft.orders)||{};
+  const pr=(typeof orderTechnical==='function')?orderTechnical(o):null;
+  const sp=(pr&&pr.specRows)||[];
+  const r=sp[i];if(!r)return;
+  const raw=String(t.value||'').trim();
+  const n=(raw!==''&&/^[+-]?\d+(?:[.,]\d+)?$/.test(raw))?Number(raw.replace(',','.')):null;
+  const tr=t.closest('tr');const cell=tr?tr.querySelector('[data-cap="Result"]'):null;
+  if(cell)cell.innerHTML=insCell(r,{measNum:n,measured:raw,result:''});
+});
 document.addEventListener('dblclick',onDblClick);
 document.addEventListener('click',function(){
   const open=document.querySelectorAll('.infopop.on');
