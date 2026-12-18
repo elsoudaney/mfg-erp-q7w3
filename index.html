@@ -17549,7 +17549,11 @@ function viewAdmin(){
   const atabs=`<div class="tabs">${[['company','Company'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']].map(x=>`<button data-adtab="${x[0]}" class="${atab===x[0]?'on':''}">${x[1]}</button>`).join('')}</div>`;
   if(atab==='company')return dtabs+atabs+curUserPanel()+set;
   if(atab==='planning')return dtabs+atabs+plan+wc;
-  if(atab==='backup')return dtabs+atabs+data;
+  if(atab==='backup'){const stray=straySettings();
+    const orph=stray.length?panel('Values that went nowhere',
+      `<div class="pbody"><div class="note">These rows are not settings the app reads. They are what is left of values typed into a field whose record could not be found, kept here instead of in the record. Only the last value written to each key survives, so a record older than that cannot be rebuilt from this list. Nothing here is deleted by the app.</div>
+      <div class="scroll"><table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody>${stray.map(function(x){return `<tr><td>${esc(x[0])}</td><td>${esc(String(x[1]))}</td></tr>`}).join('')}</tbody></table></div></div>`):'';
+    return dtabs+atabs+data+orph}
   return dtabs+atabs+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}${listBox('Delivery terms','delivTerms','How the goods travel and who pays for them. The customer record picks from this list.')}</div>`;
 }
 /* ---------- shell ---------- */
@@ -18359,6 +18363,19 @@ document.addEventListener('change',function(e){
   if(f!=='yarn'&&f!=='colour')return;
   cpCheckDup(Number(parts[1]));
 });
+/* Settings keys the app does not define. A field whose draft could not be found
+   used to be written here under a key made by slicing the field name, so these
+   rows are what is left of values that never reached their record. They are
+   shown, never deleted: the last value written to each key is all that is left,
+   and an older one has already been overwritten. */
+const SETTINGS_KEYS=['address', 'auditCycleStart', 'bkRepo', 'chainLinkRev', 'compRev', 'company', 'coneMetres', 'currency', 'currentPersonRev', 'currentUser', 'currentUserId', 'dueDays', 'email', 'headerText', 'labourRate', 'logo', 'ncrRev', 'ordersFolder', 'overheadPct', 'paidDays', 'permsNoticed', 'phone', 'picFolder', 'planWeeks', 'poRev', 'printedBy', 'productRoutesRev', 'recipeRev', 'routingRev', 'sampleAnchor', 'sampleMode', 'specNumRev', 'specRowsRev', 'startScreen', 'taxName', 'taxPct', 'techToProductsAt', 'techToProductsCount', 'techToProductsMoved', 'techToProductsRev', 'useTax', 'user', 'vocRev', 'yarnRev'];
+function straySettings(){
+  const known=SETTINGS_KEYS.concat(Object.keys((emptySeed().settings)||{}));
+  const out=[];
+  Object.keys(DB.settings||{}).forEach(function(k){if(known.indexOf(k)<0)out.push([k,DB.settings[k]])});
+  return out;
+}
+const TAB_IDS=['Home','TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Reference','Admin'];
 function DP(){
   if(['Stock','Warehouse','Products'].includes(ui.tab))return ui.draft.stock;
   if(ui.tab==='Customers'){const st=ui.sstab||'Customers';
@@ -18366,6 +18383,10 @@ function DP(){
   /* The Quality tab was called QMS once. Both names are answered here, and the
      sub-tab picks the draft: a field that is typed into must land in the record
      that is open, never in settings under a made-up key. */
+  /* Asked by the tab's id, which the rail carries. 'QMS' is kept only because
+     the id was that once; the label has been Quality for a long time, and a
+     rename must never be able to send a field into the settings store again. */
+  if(TAB_IDS.indexOf(ui.tab)<0)console.warn('DP: no draft is defined for tab',ui.tab);
   if(ui.tab==='QMS'||ui.tab==='Quality'){
     const byQ={'Tests':'qmsTests','Lab tests':'qmsTests','Non-conformities':'ncrs','PFMEA':'pf',
       'Control plans':'cp','Internal audit':'audits','Second-party auditors':'auditors'};
