@@ -12316,11 +12316,12 @@ function viewQMS(){
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Disposition','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','PPAP','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Disposition','Concessions','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','PPAP','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
   if(tab==='Board')return tabs+qmsBoard();
   if(tab==='Documents')return tabs+deptDocs('QMS');
   if(tab==='Release')return tabs+releaseBox()+layoutBox()+externalBox();
   if(tab==='Disposition')return tabs+dispBox();
+  if(tab==='Concessions')return tabs+concessionsBox();
   if(tab==='Process capability')return tabs+capabilityBox();
   if(tab==='Improvement')return tabs+impBox()+epBox()+wrBox();
   if(tab==='SPC')return tabs+spcBox();
@@ -14028,6 +14029,71 @@ function nextItemCode(made){
 }
 function lotsOf(itemId){return (DB.receipts||[]).filter(r=>r.item===itemId)}
 function lotById(id){return (DB.receipts||[]).find(r=>r.id===id)}
+/* Lots let through under concession, and whether each one is still in play.
+   A concession is closed when nothing of its lot is left in stock and every
+   issue of it has gone to a work order that is closed, so a lot cannot drop
+   off this list while its material is still on the floor. Read from the lots,
+   the issues and the orders that already exist: nothing new is stored. */
+function concessionLots(){
+  return (DB.receipts||[]).filter(function(r){return r&&r.check&&r.check.concession});
+}
+function concessionUse(r){
+  const rem=lotRemaining(r);
+  const iss=issueRowsOfLot(r.id);
+  const wos=[],custs=[],live=[];
+  iss.forEach(function(x){
+    const w=byId(DB.orders,x.wo);
+    if(w&&w.num&&wos.indexOf(w.num)<0)wos.push(w.num);
+    const so=w&&w.fromSales?byId(DB.orders,w.fromSales):null;
+    if(so){const c=byId(DB.customers,so.customer);const nm=c?c.name:(so.customer||'');if(nm&&custs.indexOf(nm)<0)custs.push(nm)}
+    const closed=w&&(w.status==='Closed'||(so&&so.status==='Closed'));
+    if(!closed)live.push(x);
+  });
+  const open=(rem>1e-9)||live.length>0;
+  return {remaining:rem,issued:iss.reduce(function(a,x){return a+num(x.qty)},0),wos:wos,custs:custs,open:open,live:live.length};
+}
+function concessionFails(r){
+  const c=r.check||{};
+  return (c.rows||[]).filter(function(x){return x.result==='FAIL'||x.result==='NOT A NUMBER'||x.result==='NOT MEASURED'});
+}
+function concessionsBox(){
+  const rows=concessionLots().map(function(r){
+    const it=byId(DB.items,r.item)||{};
+    const c=r.check.concession||{};
+    const bad=concessionFails(r);
+    const first=bad[0]||{};
+    const spec=((it.arrival)||[]).filter(function(x){return String(x.property)===String(first.property)})[0]||{};
+    const use=concessionUse(r);
+    return {id:r.id,lot:r.num||'',material:it.name||'',supplier:supplierName(r.supplier)||'',
+      property:first.property||'',measured:(first.measured==null?'':first.measured),lo:(spec.lo==null?'':spec.lo),hi:(spec.hi==null?'':spec.hi),
+      by:c.by||'',at:c.at||'',why:c.reason||'',
+      wos:use.wos.join(', '),custs:use.custs.join(', '),open:use.open,remaining:use.remaining,issued:use.issued};
+  });
+  const cols=[
+    {k:'lot',label:'Lot'},
+    {k:'material',label:'Material'},
+    {k:'supplier',label:'Supplier'},
+    {k:'property',label:'Failed property'},
+    {k:'measured',label:'Measured'},
+    {k:'lo',label:'Min'},
+    {k:'hi',label:'Max'},
+    {k:'by',label:'Accepted by'},
+    {k:'at',label:'Date',fmt:function(v){return v?fmtD(v):''}},
+    {k:'why',label:'Why'},
+    {k:'wos',label:'Work orders'},
+    {k:'custs',label:'Customers'},
+    {k:'open',label:'State',nosearch:1,html:function(x){return x.open?'<span class="tag t-SHORT">open</span>':'<span class="tag t-OK">closed</span>'}}
+  ];
+  const openN=rows.filter(function(x){return x.open}).length;
+  return panel('Lots accepted under concession',`<div class="pbody tight">
+    <div class="kpis" style="margin-bottom:8px">
+      <div class="kpi"><b>${rows.length}</b><span>Concessions on record</span></div>
+      <div class="kpi"${openN?' style="border-color:#a1271e"':''}><b>${openN}</b><span>Still in play</span></div>
+      <div class="kpi"><b>${rows.length-openN}</b><span>Closed out</span></div>
+    </div>
+    ${table('concessions',cols,rows,{empty:'No lot has been accepted under concession yet.'})}
+  </div>`);
+}
 function lotIssues(receiptId){return (DB.issues||[]).filter(x=>x.receipt===receiptId)}
 /* A reversal never erases an issue: it is its own row against the same lot,
    so the lot's net figure falls by both, while the original link stays. */
