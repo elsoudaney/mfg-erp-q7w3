@@ -8606,6 +8606,12 @@ function printScope(){
 /* The fields on this screen that used to write into the record on every keystroke.
    They hold a working copy now: typing changes the copy, Save writes it into the
    record, Cancel throws it away. Nothing typed here reaches his data until Save. */
+function dropOffscreenDrafts(){
+  if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Scope'))ui.scopeDraft=null;
+  if(!(ui.tab==='Admin'&&(docSub('Admin')||'Settings')==='Risk scales'))ui.riskScaleDraft=null;
+  if(!(ui.tab==='Documents'&&ui.docTab==='Register'))ui.docRulesDraft=null;
+  if(!(ui.tab==='Documents'&&ui.docTab==='Manual'))ui.manualCoversDraft=null;
+}
 function scopeDraft(){
   const r=scopeRec();
   if(!ui.scopeDraft)ui.scopeDraft={statement:String(r.statement||''),products:String(r.products||''),support:JSON.parse(JSON.stringify(r.support||[]))};
@@ -9746,13 +9752,22 @@ function planningData(){
    checks, because a work instruction nobody can read at the machine is not a
    work instruction. */
 function manualCovers(){DB.manualCovers=DB.manualCovers||{};return DB.manualCovers}
+/* What the manual list says each document covers, held as a working copy while the
+   screen is open: typing changes the copy, Save writes it into the record, Cancel
+   throws it away. Before this the text went into the stored map on every keystroke
+   and the next save anywhere wrote it to his data. */
+function manualCoversDraft(){
+  manualCovers();
+  if(!ui.manualCoversDraft)ui.manualCoversDraft=JSON.parse(JSON.stringify(DB.manualCovers||{}));
+  return ui.manualCoversDraft;
+}
 function instrRows(){DB.instr=Array.isArray(DB.instr)?DB.instr:[];DB.instr.forEach(function(p){if(!p.id)p.id=uid('in')});return DB.instr}
 function manualListBox(){
   const docs=(DB.docs||[]).filter(function(d){return String(d.status||'')!=='Obsolete'});
   const rows=docs.map(function(d,i){
     const rev=(d.revs||[])[0]||{};
     const auto=(d.process?('Covers the process '+d.process+'. '):'')+(d.dept?('Held by '+d.dept+'. '):'')+(d.type?('A '+String(d.type).toLowerCase()+'.'):'');
-    const cur=manualCovers()[d.id];
+    const cur=manualCoversDraft()[d.id];
     return '<tr><td>'+esc(d.title||'')+' <button class="lnk" data-act="doc-open" data-doc="'+esc(d.id)+'" title="Open it in the register">open</button></td>'
       +'<td><textarea data-mc="'+esc(d.id)+'" rows="2" style="width:100%;font-family:inherit;font-size:12px">'+esc(cur!==undefined?cur:auto)+'</textarea></td>'
       +'<td class="nw">'+(cur===undefined?'<span class="tag t-MADE">ASSUMED</span>':'<span class="tag t-EXPIRING">written</span>')+'</td></tr>';
@@ -9761,7 +9776,7 @@ function manualListBox(){
     +'<div class="note" style="padding:8px 10px 0"><span class="tag t-MADE">ASSUMED</span> '+esc(assumedText('manual'))+'</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:240px">Document</th><th style="min-width:380px">What it covers</th><th style="width:110px">State</th></tr></thead>'
     +'<tbody>'+(rows||'<tr><td colspan="3" class="note">The register holds no documents yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn sec" data-act="mc-save">Save the covering notes</button><span class="note">'+docs.length+' documents in the list</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="mc-save">Save the covering notes</button><button class="btn sec" data-act="mc-cancel">Cancel</button><span class="note">'+docs.length+' documents in the list</span></div>'
     +'</div></section>';
 }
 function instrBox(){
@@ -18071,6 +18086,9 @@ function render(){
   if(pdx&&pdx.childElementCount&&PV_KEY===null)pvClear();
   if(PV_KEY!==null&&PV_KEY!==pvKey())pvClear();
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
+  /* A working copy belongs to the screen it was typed on. Leaving that screen drops
+     it, so coming back shows what is stored and never an edit that was never saved. */
+  dropOffscreenDrafts();
   const VIEWS={Home:viewHome,Warehouse:viewStock,Customers:viewSales,Suppliers:viewSuppliers,Quality:viewQMS,Admin:viewAdmin,People:viewPeople,Production:viewProduction,TopMgmt:viewTopMgmt,Maintenance:viewMaintenance,Products:viewProducts,Documents:viewDocuments,Matrix:viewMatrix,Reference:viewReference};
   /* A screen named by an older build or an older address is resolved through the
      registry. A name nobody has is refused out loud and Home is drawn, because a
@@ -19289,7 +19307,9 @@ function onClick(e){
   if(a==='asm-save'){save();toast('Saved');render();return}
   if(a==='asm-reset'){const a2=ASSUMED[+d.i];if(a2){DB.assumed=DB.assumed||{};delete DB.assumed[a2.k];save();render();toast('Back to the assumed wording')}return}
   if(a==='plant-save'){save();toast('Saved');render();return}
-  if(a==='mc-save'){save();toast('Saved');render();return}
+  if(a==='mc-save'){if(!needUser())return;const d=ui.manualCoversDraft;if(!d){toast('Nothing to save');return}
+    DB.manualCovers=JSON.parse(JSON.stringify(d));ui.manualCoversDraft=null;save();render();toast('Covering notes saved');return}
+  if(a==='mc-cancel'){ui.manualCoversDraft=null;render();return}
   if(a==='instr-add'){if(!needUser())return;instrRows().push({id:uid('in'),legible:'Yes',bilingual:'Yes',posted:'Yes',date:today()});save();render();return}
   if(a==='instr-del'){if(!needUser())return;instrRows().splice(+d.i,1);save();render();return}
   if(a==='instr-save'){save();toast('Saved');render();return}
@@ -21552,7 +21572,7 @@ document.addEventListener('input',e=>{
   if(d.av!==undefined){const pp=String(d.av).split('|');const r=acovRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.asm!==undefined){DB.assumed=DB.assumed||{};DB.assumed[d.asm]=t.value;markDirty();return}
   if(d.plant!==undefined){const pp=String(d.plant).split('|');DB.plant=Array.isArray(DB.plant)?DB.plant:[];DB.plant[+pp[0]]=DB.plant[+pp[0]]||{};DB.plant[+pp[0]][pp[1]]=t.value;markDirty();return}
-  if(d.mc!==undefined){manualCovers()[d.mc]=t.value;markDirty();return}
+  if(d.mc!==undefined){manualCoversDraft()[d.mc]=t.value;return}
   if(d.instr!==undefined){const pp=String(d.instr).split('|');const r=instrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.man!==undefined){const pp=String(d.man).split('|');const f=pp[1];
