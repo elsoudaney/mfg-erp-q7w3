@@ -2734,6 +2734,31 @@ const SUB_TAB={Floor:'Floor',Orders:'Orders',Planning:'Planning',Pipeline:'Order
    to keep as a tab), the document register and settings. Eight departments plus
    three, eleven in all, which is the count that was there before. */
 const TABS=['TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Reference','Admin'];
+/* The screen the app opens on. The choice is stored with the data, so it
+   survives a reload and another device opening the backup; the default is what
+   the app has always opened on, the Products tab. A stored screen that no
+   longer exists falls back to the default instead of drawing nothing. */
+const START_DEFAULT={tab:'Products',sub:''};
+function startScreenList(){
+  return (typeof PERM_SCREENS!=='undefined'?PERM_SCREENS:[]).map(function(x){return {tab:x[0],sub:x[1],label:(x[0]==='TopMgmt'?'Top Management':x[0])+' \u203a '+x[1]}});
+}
+function startScreenLabel(v){
+  if(!v||!v.tab)return 'Default (Products)';
+  const hit=startScreenList().filter(function(x){return x.tab===v.tab&&x.sub===v.sub})[0];
+  return hit?hit.label:('Default (Products)');
+}
+function applyStartScreen(){
+  const s=(DB.settings||{}).startScreen;
+  if(!s||!s.tab)return false;
+  if(TABS.indexOf(s.tab)<0)return false;
+  const rail=[].slice.call(document.querySelectorAll('nav.rail button')).filter(function(b){return b.getAttribute('data-tab')===s.tab})[0];
+  if(!rail)return false;
+  rail.click();
+  if(!s.sub)return true;
+  const sub=[].slice.call(document.querySelectorAll('main .tabs button')).filter(function(b){return (b.innerText||'').trim()===s.sub})[0];
+  if(sub)sub.click();
+  return true;
+}
 /* The tab's record keeps the key the screens and the saved data use; the name
    on the rail is what he reads. */
 const TAB_LABEL={TopMgmt:'Top Management',Customers:'Sales',Suppliers:'Purchasing',Quality:'Quality',Warehouse:'Warehouse',Maintenance:'Maintenance',Reference:'Coverage',Matrix:'Clause Matrix'};
@@ -6888,6 +6913,7 @@ const PERM_SCREENS=[
   ['Quality','Non-conformities'],
   ['Quality','Release'],
   ['Quality','Disposition'],
+  ['Quality','Concessions'],
   ['Quality','Process capability'],
   ['Quality','SPC'],
   ['Quality','Improvement'],
@@ -16975,7 +17001,10 @@ function viewAdmin(){
      a supplier's terms fall back on. */
   const sfCo=[['Company Name','company'],['Header text','headerText'],['Company Address','address'],['Company Contact','phone'],['Company Email','email']];
   const sfPlan=[['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number']];
-  const set=panel('Company',`<div class="pbody"><div class="form">${sfCo.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse logo</button><button class="btn sec" data-act="logo-del">Remove logo</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`);
+  const startSel='<div class="fld"><label>Screen the app opens on</label><select data-startscr="1"><option value="">Default (Products)</option>'
+    +startScreenList().map(function(x){const cur=(s.startScreen||{});const on=(cur.tab===x.tab&&cur.sub===x.sub);return '<option value="'+esc(x.tab+'|'+x.sub)+'"'+(on?' selected':'')+'>'+esc(x.label)+'</option>'}).join('')
+    +'</select></div>';
+  const set=panel('Company',`<div class="pbody"><div class="form">${sfCo.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}${startSel}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse logo</button><button class="btn sec" data-act="logo-del">Remove logo</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`);
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, ledger, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
   const atab=ui.adtab||'company';
@@ -20094,6 +20123,11 @@ document.addEventListener('change',e=>{
     p.specRows[i][k]=e.target.value;
     if(k==='value'){const lim=specParseLimits(p.specRows[i]);p.specRows[i].lo=lim.lo;p.specRows[i].hi=lim.hi;if(lim.unparsed)p.specRows[i].vunparsed=1;else delete p.specRows[i].vunparsed}
     save();return}
+  if(d.startscr!==undefined){
+    const v=String(e.target.value||'');
+    if(!v){delete DB.settings.startScreen;}
+    else{const p=v.split('|');DB.settings.startScreen={tab:p[0],sub:p[1]||''}}
+    save();render();toast(v?('The app will open on '+startScreenLabel(DB.settings.startScreen)):'The app will open on its default screen');return}
   if(d.specm!==undefined){
     const p=PR();if(!p||!p.specRows||!p.specRows[+d.specm])return;
     p.specRows[+d.specm].test=e.target.value||'';
@@ -20635,6 +20669,9 @@ save();
 const h=decodeURIComponent(location.hash.slice(1)).split('/');if(SUB_TAB[h[0]]){ui.ptab=SUB_TAB[h[0]];h[0]='Production'}h[0]=ROUTE_ALIAS[h[0]]||h[0];if(TABS.includes(h[0])){ui.tab=h[0];/* #Production/Orders names the sub-tab, so a saved work-order link lands on the work order and not on the floor. */if(h[0]==='Production'&&h[1]&&['Floor','Orders','Planning'].includes(h[1]))ui.ptab=h[1];if(h[1]&&h[0]==='Warehouse'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}if(h[0]==='Production'&&h[1]&&(ui.ptab||'Floor')==='Orders'){const o=DB.orders.find(x=>x.num===h[1]);if(o){pick('orders',o.id);if(h[2]==='print'){document.body.classList.add('pv');setTimeout(()=>{printOrder(o,true)},50)}}}}
 if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();const p=DB[k].find(x=>x.name===h[1]);if(p)pick(k,p.id)}
 render();
+/* The screen he chose to open on, if any. A hash in the address wins over the
+   stored choice, so a link to one screen still lands there. */
+try{if(!location.hash)applyStartScreen()}catch(e){}
 /* The pictures of the documents are read from the browser's image store after
    the first draw, and the screen is drawn once more when they arrive. */
 docImgLoadAll().then(()=>{try{if(Object.keys(DOCIMG).length)render()}catch(e){}}).catch(()=>{});
