@@ -2934,6 +2934,14 @@ function nfld(label,path,val,o={}){
 }
 /* A field that writes into a named draft (the competence, the training action,
    the assessment), because those forms are not the tab's own record. */
+/* A field's draft is not always under ui.draft: the calibration form keeps its
+   draft on ui.calDraft and a competence assessment on ui.assessDraft. Resolve
+   the target by name so a field can never be typed into and silently dropped. */
+function f2obj(k){
+  if(k==='calDraft')return ui.calDraft;
+  if(k==='assessDraft')return ui.assessDraft;
+  return (ui.draft||{})[k];
+}
 function fld2(k,label,name,val,o={}){
   const v=(val===undefined||val===null)?'':val;
   let inp;
@@ -18456,6 +18464,7 @@ function viewProduction(){
   if(tab==='Production control')return tabs+shutdownBox()+tpmBox()+toolingBox()+tracePlanBox()+altBox();
   return tabs+viewFloor();
 }
+const SPECIFIC_ROW_IDS={instruments:1,pfmeas:1,objs:1,reviews:1,compemps:1,comps:1,training:1,cps:1};
 function onClick(e){
   const t=e.target.closest('[data-ppitem],[data-ytab],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash],[data-pmiss]');
   if(!t)return;const d=t.dataset;
@@ -18499,7 +18508,11 @@ function onClick(e){
   if(d.row&&/^compemps\|/.test(d.row)){ui.sel.compEmp=d.row.split('|')[1];ui.assessDraft=null;render();return}
   if(d.row&&/^comps\|/.test(d.row)){const cid=d.row.split('|')[1];ui.sel.comps=cid;ui.draft.comp=JSON.parse(JSON.stringify(compById(cid)||{}));render();return}
   if(d.row&&/^training\|/.test(d.row)){const t=byId(DB.training||[],d.row.split('|')[1]);if(t){ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()}return}
-  if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(d.opendn){const dv=(DB.deliveries||[]).find(x=>x.id===d.opendn);if(dv){printOrder(Object.assign({type:'Delivery Note'},dv),false)}return}
+  /* Rows whose panel reads its own selection key have a handler of their own.
+     The generic branch below must never consume them, whatever order the code
+     sits in: a new table is added to this list, not placed above a line. */
+  if(d.row&&SPECIFIC_ROW_IDS[d.row.split('|')[0]]){/* falls through to its own handler */}
+  else if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(d.opendn){const dv=(DB.deliveries||[]).find(x=>x.id===d.opendn);if(dv){printOrder(Object.assign({type:'Delivery Note'},dv),false)}return}
   if(id==='cps'){guardThen(()=>{const p=(DB.controlPlans||[]).find(x=>x.id===rid);if(!p){toast('That plan is no longer in the register');return}ui.sel.cp=p.id;ui.draft.cp=JSON.parse(JSON.stringify(p));render()});return}if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
     if(id==='yarncat'){guardThen(()=>{ui.ycNew=false;ui.ycSel=+rid;render()});return}
     if(id==='cpos'){ui.poOpen=rid;render();return}
@@ -20601,7 +20614,7 @@ document.addEventListener('input',e=>{
   /* Typing in the new-colour form counts as unsaved work, so leaving it asks
      before the typing is lost. */
   if(t&&t.id&&/^c-/.test(t.id)&&ui.cnew){ui.cnewTyped=true;markDirty()}
-  if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=ui.draft[kf[0]];if(o){o[kf[1]]=t.value;markDirty();if(kf[1]==='kind'||kf[1]==='result'||kf[1]==='ind'||kf[1]==='direction')render()}return}
+  if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=f2obj(kf[0]);if(o){o[kf[1]]=t.value;markDirty();if(kf[1]==='kind'||kf[1]==='result'||kf[1]==='ind'||kf[1]==='direction')render()}return}
   if(d.ws!==undefined){const o=ui.draft.orders;if(o){const f=String(d.ws).split('|');o.setups=o.setups||{};o.setups[f[0]]=o.setups[f[0]]||{};o.setups[f[0]][f[1]]=t.value;markDirty()}return}
   if(d.pfr!==undefined){const pf=ui.draft.pf;if(pf){const f=String(d.pfr).split('|');pf.rows=pf.rows||[];
     if(f[1]&&f[1].indexOf('action.')===0){const r=pf.rows[+f[0]];if(r){r.action=r.action||{};r.action[f[1].slice(7)]=t.value}}
@@ -20681,7 +20694,7 @@ document.addEventListener('change',e=>{
     });
     return}
   const d=e.target.dataset;
-  if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=ui.draft[kf[0]];if(o){o[kf[1]]=e.target.value;markDirty();if(kf[1]==='kind'||kf[1]==='result')render()}return}
+  if(d.f2!==undefined){const kf=String(d.f2).split('|');const o=f2obj(kf[0]);if(o){o[kf[1]]=e.target.value;markDirty();if(kf[1]==='kind'||kf[1]==='result')render()}return}
   if(d.oac!==undefined){const o=ui.draft.obj;if(o&&o.actions&&o.actions[+d.oac])o.actions[+d.oac].done=!!e.target.checked;markDirty();return}
   if(d.rac!==undefined){const r=ui.draft.review;if(r&&r.actions&&r.actions[+d.rac])r.actions[+d.rac].done=!!e.target.checked;markDirty();return}
   if(d.ncc!==undefined){const r=ncrDraft();if(r){const f=String(d.ncc).split('.');if(f[1]){r[f[0]]=r[f[0]]||{};r[f[0]][f[1]]=!!e.target.checked}else r[f[0]]=!!e.target.checked}markDirty();return}
