@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1119">
-<title>Manufacturing ERP</title>
+<title>Document Control and Local Reporting System (DCLRS)</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0b1119">
-<meta name="application-name" content="Manufacturing ERP">
+<meta name="application-name" content="DCLRS">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Manufacturing ERP">
+<meta name="apple-mobile-web-app-title" content="DCLRS">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <style>
@@ -26,6 +26,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-s
 .topbar .co .brand{height:34px;width:auto;display:block}
 .topbar .co span{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc-t);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .curuserbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 8px;font-size:11px;color:var(--mut,#8aa)}.curuserbar label{font-weight:800;letter-spacing:.06em;text-transform:uppercase}.curuserbar input{width:170px;padding:4px 8px}.curuserbar span{opacity:.7}@media(max-width:700px){.curuserbar span{display:none}}
+.appname-short{display:none}
+@media(max-width:900px){.appname-long{display:none}.appname-short{display:inline}}
 .topbar .title{font-family:Impact,Haettenschweiler,'Arial Narrow','Roboto Condensed','Liberation Sans Narrow','Franklin Gothic Medium',sans-serif;font-stretch:condensed;font-size:22px;font-weight:800;letter-spacing:0;color:#fff;text-transform:uppercase}
 .topbar .hact{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px}
 .topbar .hact .badge{position:static;transform:none}
@@ -1041,6 +1043,11 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 /* The brand mark is the company's own: it is uploaded in Admin and kept in
    this browser. The file ships with no logo in it. */
 const LOGO='';
+/* The system's own name. The company is a different thing and keeps its name
+   everywhere: this renames the software, not the business. */
+const APP_NAME='Document Control and Local Reporting System (DCLRS)';
+const APP_SHORT='DCLRS';
+const APP_CREDIT='Designed By Mohamed El-Sodaney';
 const uid=p=>p+Math.random().toString(36).slice(2,8);
 /* Money is off across the whole interface. The stored prices, costs and rates are
    left exactly as they are - nothing is deleted - so this can be switched back. */
@@ -3493,7 +3500,7 @@ function printDocReq(r){
   if(!r)return;
   const s=DB.settings;
   $('#printdoc').innerHTML=`<div class="phead2">
-      <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div>
+      <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(APP_SHORT)}</div>
         <div class="paddr">${esc(s.address||'')}</div>
         <div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
       <div class="pright"><div class="ptitle">DOCUMENT REQUEST</div><div class="pnum">${esc(r.dept)}</div></div></div>
@@ -5546,11 +5553,11 @@ function viewHome(){
   const src=String((DB.settings||{}).logo||LOGO||'').trim();
   const mark=src?('<img class="brand" src="'+src+'" alt="" style="width:96px;height:96px;object-fit:contain">')
     :('<div style="width:96px;height:96px;border-radius:16px;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:30px;letter-spacing:.5px">GL</div>');
-  const credit=String(s.credit||'').trim();
+  const credit=String(s.credit||APP_CREDIT).trim();
   return '<div style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 12px"><section class="panel" style="width:100%;max-width:520px"><div class="pbody" style="text-align:center;padding:28px 18px">'
     +'<div style="display:flex;justify-content:center;margin-bottom:14px">'+mark+'</div>'
     +'<div style="font-weight:900;font-size:20px;letter-spacing:.6px">'+esc(s.company||'GLOBE')+'</div>'
-    +'<div style="font-size:13px;opacity:.8;margin-top:4px">Manufacturing ERP</div>'
+    +'<div style="font-size:13px;opacity:.85;margin-top:6px">'+esc(APP_NAME)+'</div>'
     +(credit?'<div style="margin-top:22px;font-size:12px;opacity:.75">'+esc(credit)+'</div>':'')
     +'</div></section></div>';
 }
@@ -6107,7 +6114,7 @@ function printOrderReport(so,skip){
   const ncr=(DB.ncrs||[]).filter(n=>n.source==='Customer'&&(n.soRef===so.id||(!n.soRef&&[so.num,...dvs.map(d=>d.num)].includes(String(n.ref||'').trim()))))[0]||null;
   const hhmm=(iso)=>{try{const d=new Date(iso);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}catch(e){return ''}};
   const parts=[];
-  parts.push(`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
+  parts.push(`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(APP_SHORT)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
     <div class="pright"><div class="ptitle">ORDER EVIDENCE REPORT</div><div class="pnum">${esc(so.num)}</div><div class="pnum">Printed ${esc(fmtD(new Date()))} by ${esc(curUser()||'not set')}</div></div></div>`);
   parts.push(`<p class="note">Actor cells print the name of the person the record names. The link between that name and a person record, and the level the person holds on the screen the action belongs to, are shown on the screen, not repeated on the printed page. Every row below is printed from a stored record and names it. A row the trial has no record for says so and says why. ${simulatedOrder(so)?'<b>This order is a marked simulation: no goods were sent, no customer was contacted, and no money is involved.</b>':''}</p>`);
 
@@ -6356,7 +6363,7 @@ function printOrder(o,skip){
         return `<tr><td>${i+1}</td><td>${esc(st.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(st.hours).toFixed(2)}</td><td>${st.done?'yes':''}</td></tr>`}).join('')}
     </tbody></table>`})():'';
   $('#printdoc').innerHTML=`<div class="phead2">
-      <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div>
+      <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(APP_SHORT)}</div>
         <div class="paddr">${esc(s.address||'')}</div>
         <div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
       <div class="pright"><div class="ptitle">${esc(title)}</div><div class="pnum">${esc(o.num)}</div></div>
@@ -7886,7 +7893,7 @@ function printTab(rootOverride,titleOverride,subOverride){
   const printedBy=curUser();
   const stamp=fmtD(new Date());
   const head=`<div class="pph">
-      <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div>
+      <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(APP_SHORT)}</div>
         <div class="paddr">${esc(s.address||'')}</div>
         <div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
       <div class="pright"><div class="ptitle">${esc(String(title).toUpperCase())}</div>
@@ -9735,6 +9742,7 @@ function orderDetail(o,isNew){
           <div class="docc">
             ${s.logo?`<img src="${s.logo}" class="doclogo">`:''}
             <div class="docname">${esc(s.company)}</div>
+            <div class="docsmall">${esc(APP_SHORT)}</div>
             <div class="docsmall">${esc(s.address||'')}</div>
             <div class="docsmall">${esc(s.phone||'')} ${esc(s.email||'')}</div>
           </div>
@@ -12009,7 +12017,7 @@ function printMR(r){
   const s=DB.settings;
   const period=indMonth(r.date||ui.rmonth);
   const prev=(DB.reviews||[]).filter(x=>x.id!==r.id).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]||null;
-  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div></div>
+  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(APP_SHORT)}</div><div class="paddr">${esc(s.address||'')}</div></div>
     <div class="pright"><div class="ptitle">MANAGEMENT REVIEW</div><div class="pnum">${esc(r.num)}</div></div></div>
     <div class="pstrip">
       <div class="pcell"><span>Date</span><b>${esc(fmtD(r.date))}</b></div>
@@ -12036,7 +12044,7 @@ function printMR(r){
 function printCP(plan){
   const s=DB.settings;
   const sp=cpSpecials(plan);
-  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}</div></div>
+  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(APP_SHORT)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}</div></div>
     <div class="pright"><div class="ptitle">CONTROL PLAN</div><div class="pnum">${esc(plan.num)}</div></div></div>
     <div class="pstrip">
       <div class="pcell"><span>Part number</span><b>${esc(plan.partNo||'')}</b></div>
@@ -15839,7 +15847,7 @@ function printCPO(po){
     const mapped=poMappedLabel(m);
     return '<tr><td>'+esc(l.code||'')+'</td><td>'+esc(l.desc||'')+'</td><td class="num">'+esc(qtyFmt(num(l.qty)))+'</td><td>'+esc(l.unit||'')+'</td><td>'+esc(fmtD(l.delivDate||''))+'</td><td>'+esc(mapped)+'</td></tr>';
   }).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No lines</td></tr>';
-  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
+  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(APP_SHORT)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
       <div class="pright"><div class="ptitle">CUSTOMER PURCHASE ORDER</div><div class="pnum">${esc(po.num||'(no number)')}</div></div></div>
     <div class="pstrip">
       <div class="pcell"><span>PO date</span><b>${esc(fmtD(po.date))}</b></div>
@@ -17220,7 +17228,7 @@ function render(){
       <div class="note">No data was changed. If it happens again, send this message to your assistant.</div></div></section>`;
   }
   const __due=(function(){try{return dueList()}catch(e){return []}})();const __docDue=(function(){try{return docReviewDueList().length}catch(e){return 0}})();
-  $('#app').innerHTML=`${noticeHtml()}${permNotice()}<header class="topbar"><div class="co">${LOGO?'<img class="brand" src="'+LOGO+'" alt="">':''}<span>${esc(DB.settings.company)}</span></div><div class="title">${esc(DB.settings.headerText===undefined||DB.settings.headerText===null?'Manufacturing ERP':DB.settings.headerText)}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif?notifBox():''}${v}</main></div>`;
+  $('#app').innerHTML=`${noticeHtml()}${permNotice()}<header class="topbar"><div class="co">${LOGO?'<img class="brand" src="'+LOGO+'" alt="">':''}<span>${esc(DB.settings.company)}</span></div><div class="title">${DB.settings.headerText?'<span>'+esc(DB.settings.headerText)+'</span>':'<span class="appname-long">'+esc(APP_NAME)+'</span><span class="appname-short">'+esc(APP_SHORT)+'</span>'}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif?notifBox():''}${v}</main></div>`;
   fitTitle();
   document.querySelectorAll('main .doclines,main .complaint-fit table').forEach(t=>{
     const heads=[...t.querySelectorAll('thead th')].map(h=>h.textContent.replace(/[▲▼]/g,'').trim());
