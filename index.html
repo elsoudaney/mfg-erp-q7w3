@@ -6987,7 +6987,7 @@ function compBox(){
     const d=ui.assessDraft;
     const form=d?`<div class="h2" style="margin-top:12px">Record an assessment · ${esc(compName(d.comp))}</div><div class="form">
       ${fld2('assessDraft','Assessed on','date',d.date,{type:'date'})}${fld2('assessDraft','Assessor','assessor',d.assessor,empPick({req:1}))}
-      ${fld2('assessDraft','Result','result',d.result,{opts:ASSESS_RESULTS})}${fld2('assessDraft','Expires on','expiry',d.expiry,{type:'date'})}
+      ${fld2('assessDraft','Result','result',d.result,{opts:ASSESS_RESULTS})}${fld2('assessDraft','Expires on','expiry',d.expiry,{type:'date'})}${fld2('assessDraft','Reassessment due','reassess',d.reassess,{type:'date'})}
       ${fld2('assessDraft','Evidence','evidence',d.evidence,{full:1})}
       </div><div class="btns" style="margin-top:8px"><button class="btn" data-act="assess-save">Save the assessment</button><button class="btn sec" data-act="assess-cancel">Cancel</button></div>
       <div class="note">Leave the expiry empty and it is counted from the competence's own validity: ${num((compById(d.comp)||{}).months)||0} months.</div>`:'';
@@ -12124,7 +12124,7 @@ function instBox(){
       ${recs.map(c=>`<tr><td>${esc(fmtD(c.date))}</td><td>${esc(c.nextDue?fmtD(c.nextDue):'')}</td><td>${esc(c.result||'')}</td><td>${esc(c.certificate||'')}</td><td>${esc(c.lab||'')}</td><td>${c.accredited?'yes':''}</td><td>${esc(c.outOfSpec||'')}</td><td>${esc(c.riskAssess||'')}</td><td>${esc(c.by||'')}</td></tr>`).join('')||'<tr><td colspan="9" style="text-align:center;padding:10px">No calibration recorded yet</td></tr>'}
       </tbody></table></div>
       ${ui.calDraft?`<div class="h2" style="margin-top:12px">Record a calibration</div><div class="form">
-        ${fld2('calDraft','Calibrated on','date',ui.calDraft.date,{type:'date'})}${fld2('calDraft','Next due','nextDue',ui.calDraft.nextDue,{type:'date'})}
+        ${fld2('calDraft','Calibrated on','date',ui.calDraft.date,{type:'date'})}${fld2('calDraft','Next due','nextDue',ui.calDraft.nextDue,{type:'date'})}${fld2('calDraft','Recheck due','recheck',ui.calDraft.recheck,{type:'date'})}
         ${fld2('calDraft','Result','result',ui.calDraft.result,{opts:CAL_RESULTS})}${fld2('calDraft','Certificate','certificate',ui.calDraft.certificate)}
         ${fld2('calDraft','Laboratory','lab',ui.calDraft.lab,{opts:(DB.extLab||[]).map(function(x){return x.name}).filter(Boolean),blank:1})}${fld2('calDraft','Accredited laboratory','accredited',ui.calDraft.accredited,{opts:[['yes','yes'],['no','no']]})}
         ${fld2('calDraft','Calibrated by','by',ui.calDraft.by,empPick())}
@@ -13084,7 +13084,7 @@ function capaFromRecords(){
     out.push({key:'cal:'+c.inst+':'+c.date,src:'Out-of-tolerance instrument',ref:i?(i.code||''):'',
       label:'Calibration '+(c.date?fmtD(c.date):''),
       what:'The calibration of '+label+' came back '+res+'. Assess every reading taken on it since the last good calibration.',
-      type:'Corrective',owner:'',due:String(c.nextDue||''),opened:String(c.date||''),closed:'',verify:{},readAcross:'',
+      type:'Corrective',owner:'',due:String(c.recheck||''),opened:String(c.date||''),closed:'',verify:{},readAcross:'',
       tab:'Quality',qtab:'Calibration',sel:c.inst});
   });
   /* An assessment that found someone not yet competent carries the training need
@@ -13096,7 +13096,7 @@ function capaFromRecords(){
     out.push({key:'ass:'+x.id,src:'Failed competence',ref:comp?(comp.code||''):'',
       label:'Assessment '+(x.date?fmtD(x.date):''),
       what:'The assessment found '+(emp?emp.name:'a person')+' not yet competent in '+(comp?(comp.name||''):'the competence')+'. Plan the training and assess again.',
-      type:'Corrective',owner:'',due:'',opened:String(x.date||''),closed:'',verify:{},readAcross:'',
+      type:'Corrective',owner:'',due:String(x.reassess||''),opened:String(x.date||''),closed:'',verify:{},readAcross:'',
       tab:'People',qtab:'',sel:x.emp});
   });
   (DB.audits||[]).forEach(function(au){
@@ -13109,9 +13109,56 @@ function capaFromRecords(){
         tab:'Quality',qtab:'Internal audit',sel:au.id});
     });
   });
+  /* A breakdown is an occurrence, so it raises a corrective action on its own; a
+     second breakdown on the same machine is the repeat that says the first one
+     did not hold, and it says so in the row rather than in a note. */
+  try{
+    const rows=brkRows();
+    const byMach={};
+    rows.forEach(function(b){const m=String(b.machine||'').trim();if(m)byMach[m]=(byMach[m]||0)+1});
+    rows.forEach(function(b){
+      if(String(b.kind||'')!=='Breakdown')return;
+      const m=String(b.machine||'').trim();
+      const rep=m&&byMach[m]>1;
+      out.push({key:'brk:'+b.id,src:'Machine breakdown',ref:m,
+        label:'Breakdown'+(rep?' · repeat on '+m:''),
+        what:String(b.what||b.note||b.desc||('The machine stopped on '+m)).slice(0,400),
+        type:'Corrective',owner:String(b.by||''),due:String(b.targetClose||''),opened:String(b.date||''),
+        closed:String(b.state==='Closed'?(b.date||''):''),verify:{},readAcross:'',
+        tab:'Maintenance',mtab:'Breakdowns',sel:b.id});
+    });
+  }catch(e){}
+  /* A control chart whose rule has fired is a process out of control: the chart
+     already holds which rule, so the action is raised with that, not with a
+     description typed again. */
+  try{
+    chRows().forEach(function(p){
+      if(!p.rule||String(p.rule)==='None')return;
+      out.push({key:'spc:'+p.id,src:'Process out of control',ref:String(p.ch||''),
+        label:'Control chart · '+String(p.ch||''),
+        what:'The chart for '+String(p.ch||'')+' fired "'+String(p.rule)+'". Find the cause and correct it.',
+        type:'Corrective',owner:'',due:String(p.responseDue||''),opened:'',closed:'',verify:{},readAcross:'',
+        tab:'Quality',qtab:'SPC',sel:p.id});
+    });
+  }catch(e){}
   return out;
 }
-function capaAll(){return capaFromRecords().map(function(r){r.id=r.key;return r}).concat(capaList().map(function(c){
+/* An action's due date is the action's own property, not a copy of anything on
+   the record: it is the date the follow-up is measured against. Where the record
+   already carries one the action inherits it, and where the record carries none
+   the person sets it once here, on the action, so nothing arrives dateless and
+   quietly escapes the due list. */
+function capaDueSet(key,val){
+  if(!key)return;
+  DB.capaDue=DB.capaDue&&typeof DB.capaDue==='object'?DB.capaDue:{};
+  if(String(val||'').trim())DB.capaDue[key]=String(val);else delete DB.capaDue[key];
+}
+function capaAll(){return capaFromRecords().map(function(r){
+  r.id=r.key;
+  r.ownDue=String(r.due||'');
+  if(!r.ownDue)r.due=String((DB.capaDue||{})[r.key]||'');
+  r.dateFrom=r.ownDue?'the record':'set on the action';
+  return r}).concat(capaList().map(function(c){
   return {id:c.id,key:'capa:'+c.id,src:(c.source||'Raised here')+' · added here',added:true,srcBase:c.source||'',ref:c.ref||'',label:c.num||'',
     what:c.what||'',type:c.type||'Corrective',owner:c.owner||'',due:c.due||'',opened:c.opened||c.date||'',
     closed:c.closed||'',verify:c.verify||{},readAcross:c.readAcross||'',own:c};}))}
@@ -13127,7 +13174,7 @@ function capaBox(){
     <div class="kpi"><b>${waitV.length}</b><span>Verified, not yet closed</span></div>
     <div class="kpi"><b>${closed.length}</b><span>Closed</span></div></div>`;
   const cols=[{k:'ref',label:'Reference',nw:1},{k:'src',label:'Raised by'},{k:'what',label:'Action'},
-    {k:'type',label:'Kind',nw:1},{k:'owner',label:'Owner'},{k:'due',label:'Due',nw:1,html:r=>r.due?esc(fmtD(r.due)):'<span class="tag t-SHORT">no date</span>'},
+    {k:'type',label:'Kind',nw:1},{k:'owner',label:'Owner'},{k:'due',label:'Due',nw:1,html:r=>r.due?esc(fmtD(r.due)):`<input type="date" data-capadue="${esc(r.key||r.id||'')}" title="The action's own due date">`},
     {k:'late',label:'Days late',num:1,nw:1,get:r=>{const d=capaDaysLate(r.due);return (capaState(r)==='Overdue'&&d)?d:''}},
     {k:'dup',label:'',html:r=>{if(!r.added)return '';const same=rows.some(function(o){return !o.added&&String(o.ref||'').trim()&&String(o.ref).trim()===String(r.ref||'').trim()});return same?'<span class="tag t-EXPIRING">additional</span>':''}},
     {k:'st',label:'State',nw:1,html:r=>{const s=capaState(r);return `<span class="tag t-${s==='Closed'?'OK':s==='Overdue'?'SHORT':'EXPIRING'}">${esc(s)}</span>`}}];
@@ -17810,7 +17857,7 @@ function render(){
       <div class="note">No data was changed. If it happens again, send this message to your assistant.</div></div></section>`;
   }
   const __due=(function(){try{return dueList()}catch(e){return []}})();const __docDue=(function(){try{return docReviewDueList().length}catch(e){return 0}})();
-  $('#app').innerHTML=`${noticeHtml()}${permNotice()}<header class="topbar"><div class="co">${LOGO?'<img class="brand" src="'+LOGO+'" alt="">':''}<span>${esc(DB.settings.company)}</span></div><div class="title">${DB.settings.headerText?'<span>'+esc(DB.settings.headerText)+'</span>':'<span class="appname-long">'+esc(APP_NAME)+'</span><span class="appname-short">'+esc(APP_SHORT)+'</span>'}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif?notifBox():''}${v}</main></div>`;
+  $('#app').innerHTML=`${noticeHtml()}${permNotice()}<header class="topbar"><div class="co">${LOGO?'<img class="brand" src="'+LOGO+'" alt="">':''}<span>${esc(DB.settings.company)}</span></div><div class="title">${DB.settings.headerText?'<span>'+esc(DB.settings.headerText)+'</span>':'<span class="appname-long">'+esc(APP_NAME)+'</span><span class="appname-short">'+esc(APP_SHORT)+'</span>'}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif&&ui.tab==='Home'?notifBox():''}${v}</main></div>`;
   fitTitle();
   document.querySelectorAll('main .doclines,main .complaint-fit table').forEach(t=>{
     const heads=[...t.querySelectorAll('thead th')].map(h=>h.textContent.replace(/[▲▼]/g,'').trim());
@@ -17928,6 +17975,14 @@ function docReviewDueList(){
   out.sort(function(a,b){return a.due<b.due?-1:1});
   return out;
 }
+/* A line that has to be shortened is cut between words and says so with an
+   ellipsis: a word broken in half reads as a layout fault, not as a summary. */
+function dueShort(s,n){
+  const t=String(s||'').replace(/\s+/g,' ').trim();
+  if(t.length<=n)return t;
+  const cut=t.slice(0,n),sp=cut.lastIndexOf(' ');
+  return (sp>n*0.5?cut.slice(0,sp):cut).replace(/[\s,;:.]+$/,'')+'\u2026';
+}
 function dueList(){
   const out=[];
   const t=today();
@@ -17938,13 +17993,13 @@ function dueList(){
   try{capaAll().forEach(function(a){
     if(capaState(a)==='Closed')return;
     if(!String(a.due||'').trim()){
-      out.push({kind:'Action with no due date',what:(a.ref?String(a.ref)+' \u00b7 ':'')+String(a.what||'').slice(0,90),
+      out.push({kind:'Action needs a due date',what:(a.ref?String(a.ref)+' \u00b7 ':'')+dueShort(a.what,90),
         when:'',where:'Quality \u00b7 CAPA',go:{tab:'Quality',qtab:'CAPA'}});
       return;
     }
     if(capaState(a)!=='Overdue')return;
     const late=capaDaysLate(a.due);
-    out.push({kind:'Action past its due date',what:(a.ref?String(a.ref)+' \u00b7 ':'')+String(a.what||'').slice(0,90)+(late?' ('+late+' days late)':''),
+    out.push({kind:'Action past its due date',what:(a.ref?String(a.ref)+' \u00b7 ':'')+dueShort(a.what,90)+(late?' ('+late+' days late)':''),
       when:String(a.due||''),where:'Quality \u00b7 CAPA',go:{tab:'Quality',qtab:'CAPA'}});
   })}catch(e){}
   try{(DB.instruments||[]).forEach(function(i){
@@ -17968,7 +18023,7 @@ function dueList(){
     const du=String(n.due||'');
     if(!du||du>t)return;
     if(n.status==='Closed'||String(n.closed||'').trim())return;
-    out.push({kind:'Nonconformity past its due date',what:String(n.num||'')+(n.desc?' \u00b7 '+String(n.desc).slice(0,60):''),when:du,
+    out.push({kind:'Nonconformity past its due date',what:String(n.num||'')+(n.desc?' \u00b7 '+dueShort(n.desc,60):''),when:du,
       where:'Quality \u00b7 Non-conformities',go:{tab:'Quality',qtab:'Non-conformities'}});
   })}catch(e){}
   out.sort(function(a,b){return String(a.when)<String(b.when)?-1:1});
@@ -18771,6 +18826,8 @@ function onClick(e){
     if(k.indexOf('finding:')===0){ui.tab='Quality';ui.qtab='Internal audit';render();return}
     if(k.indexOf('cal:')===0){ui.tab='Quality';ui.qtab='Calibration';render();return}
     if(k.indexOf('ass:')===0){ui.tab='People';render();return}
+    if(k.indexOf('brk:')===0){ui.tab='Maintenance';ui.mtab='Breakdowns';render();return}
+    if(k.indexOf('spc:')===0){ui.tab='Quality';ui.qtab='SPC';render();return}
     const c=capaList().find(function(x){return x.id===k});
     if(c){const d=JSON.parse(JSON.stringify(c));d.vDate=(c.verify||{}).date||'';d.vBy=(c.verify||{}).by||'';d.vResult=(c.verify||{}).result||'';ui.draft.capa=d;render()}
     return}
@@ -19004,7 +19061,7 @@ function onClick(e){
   if(a==='spa-reqdel'){spaRec().req.splice(+d.i,1);save();render();return}
   if(a==='spa-save'){save();toast('Saved');render();return}
   if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='ref-clr'){ui.refCl=null;render();return}
-   if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){const hit=(ui.srchList||[])[+d.i];searchGo(hit&&hit.go);return}   if(a==='notif'){ui.notif=!ui.notif;render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
+   if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){const hit=(ui.srchList||[])[+d.i];searchGo(hit&&hit.go);return}   if(a==='notif'){ui.notif=!ui.notif;if(ui.notif)ui.tab='Home';render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
   if(a==='brk-save'){save();toast('Saved');render();return}
   if(a==='mot-add'){if(!needUser())return;motRows().push({id:uid('mo'),date:today(),kind:'Recognition'});save();render();return}
@@ -20760,6 +20817,19 @@ document.addEventListener('change',function(e){
   if(u)u.textContent=it?ucode(it.unit||''):'—';
 });
 /* A step's hours change the schedule at once, so the times under it stay true. */
+/* The due date typed on an action row is saved on the action at once, so a row
+   that arrived without one stops reading as a missing field the moment a person
+   gives it a date. */
+document.addEventListener('change',function(e){
+  const el=e.target&&e.target.closest?e.target.closest('[data-capadue]'):null;
+  if(!el)return;
+  const key=el.getAttribute('data-capadue');
+  if(!key)return;
+  capaDueSet(key,el.value);
+  save();
+  toast(el.value?'Due date saved on this action':'Due date cleared');
+  render();
+});
 document.addEventListener('change',e=>{
   if(e.target&&e.target.dataset&&e.target.dataset.rdf){if(e.target.dataset.rdf==='state')ui.rdFilter=e.target.value;else ui.rdWho=e.target.value;render();return}
   if(e.target&&e.target.dataset&&e.target.dataset.cmpstd!==undefined){ui['cmpStd_'+e.target.dataset.cmpstd]=e.target.value;render();return}
