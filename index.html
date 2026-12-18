@@ -16363,20 +16363,13 @@ function maintDash(){
   const m={};rows.forEach(function(b){const k=monthOf(b.date);if(k)m[k]=(m[k]||0)+1});
   return dashWrap([dashMonths('Breakdowns and repairs by month','dash-brk-month',m,'Press a month to see what stopped and what was done')]);
 }
-/* People: the training actions by month, from the training plan. */
+/* People: how many actions the training plan holds, and the way to it. The
+   plan's own months, due dates and evaluations belong on the plan, one press
+   away on this same screen, not repeated on the overview. */
 function trainDash(){
   const all=(DB.training||[]);
-  if(!all.length)return dashWrap(['<div class="dashcard"><div class="dasht">Training actions</div><div class="dashnote">No training action is in the plan yet. Add one on the Training plan tab and its months and its counts appear here.</div></div>']);
-  const open=all.filter(function(t){return trainStatus(t)!=='Evaluated'});
-  const over=open.filter(function(t){return trainStatus(t)==='Overdue'}).length;
-  const waitEval=all.filter(function(t){return String(t.doneOn||'').trim()&&!String(t.evalDate||'').trim()}).length;
-  const dated=all.filter(function(t){return String(t.date||'').trim()});
-  const m={};dated.forEach(function(t){const k=monthOf(t.date);if(k)m[k]=(m[k]||0)+1});
-  const cards=[];
-  if(dated.length)cards.push(dashMonths('Training actions by month','dash-tr-month',m,'Press a month to see the actions planned in it'));
-  cards.push(dashNumber('Past their due date',over,over?'training actions overdue':'nothing overdue','dash-tr-over',''));
-  cards.push(dashNumber('Waiting for the evaluation',waitEval,'done, not yet evaluated','dash-tr-wait',''));
-  return dashWrap(cards);
+  if(!all.length)return dashWrap(['<div class="dashcard"><div class="dasht">Training actions</div><div class="dashnote">No training action is in the plan yet.</div></div>']);
+  return dashWrap(['<div class="dashcard dashnum"><div class="dasht">Training actions</div><div class="dashbig">'+all.length+'</div><div class="dashnote">training action'+(all.length===1?'':'s')+' in the plan <button class="lnk" data-act="go-training">open the plan</button></div></div>']);
 }
 /* Documents: what is past its review date and what falls due in the next thirty
    days, counted from the review date each document already carries. */
@@ -18944,6 +18937,7 @@ function onClick(e){
   else if(a==='ledger-del'){const e=ui.draft.ledger;if(!e||!e.id)return;const snap=snapDB();
     ask('Delete this entry?','The '+(e.dir||'')+' entry'+(e.amount?' of '+money(num(e.amount)):'')+(e.date?' dated '+fmtD(e.date):'')+' is removed.','Delete it',
       ()=>{DB.ledger=DB.ledger.filter(x=>x.id!==e.id);ui.sel.ledger=null;ui.draft.ledger=null;save();render();undoBar('Entry deleted',snap)},{cancel:'Keep it'})}
+  else if(a==='go-training'){ui.tab='People';try{docSubSet('People','Training')}catch(e){}render();return}
   else if(a==='goto-people'){ui.tab='People';try{docSubSet('People','People')}catch(e){}ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render();return}
   else if(a==='person-new'){ui.tab='People';ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
   else if(a==='person-save'){const p=ui.draft.people;if(!p.name.trim()){toast('Name is required');return}
