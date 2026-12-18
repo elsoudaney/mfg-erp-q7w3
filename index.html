@@ -5439,6 +5439,13 @@ function lotStockState(r,it){
   if(s.state==='not-checked')return {key:'waiting',label:'Waiting for its arrival check'};
   return {key:'waiting',label:s.label};
 }
+/* A quantity is only added to another quantity of the same item and the same
+   unit. Two materials, or two units, never make one total. */
+function qtyByUnit(list,unitOf,qtyOf){
+  const by={};
+  list.forEach(function(x){const u=ucode(unitOf(x)||'');by[u]=(by[u]||0)+num(qtyOf(x))});
+  return Object.keys(by).filter(function(u){return by[u]>0}).map(function(u){return qtyFmt(by[u])+(u?(' '+u):'')}).join(' + ');
+}
 function lotRejectedQty(r){const j=lotRej(r);if(j.qty!=null&&j.qty!=='')return num(j.qty);return null}
 function lotReturnedQty(r){const j=lotRej(r);return (j.returnQty!=null&&j.returnQty!=='')?num(j.returnQty):0}
 function lotsBoardBox(){
@@ -5451,18 +5458,32 @@ function lotsBoardBox(){
     return {r:r,it:it,st:st,rej:rej,back:back,onSite:(rej!=null?Math.max(0,rej-back):null)};
   });
   const waiting=rows.filter(function(x){return x.st.key==='waiting'});
-  const good=rows.filter(function(x){return x.st.key==='good'||x.st.key==='concession'});
+  const good=rows.filter(function(x){return x.st.key==='good'});
+  const conc=rows.filter(function(x){return x.st.key==='concession'});
   const rejected=rows.filter(function(x){return x.st.key==='rejected'});
-  const sum=function(list,f){return list.reduce(function(a,x){return a+num(f(x))},0)};
-  const qtyTxt=function(list,f){const q=sum(list,f);return q?qtyFmt(q):'0'};
+  const concessionLotsOf=function(all){return all.filter(function(x){return x.st.key==='concession'})};
+  const usable=function(x){return lotRemaining(x.r)};
+  const itemsIn=function(list){const seen={};list.forEach(function(x){seen[x.it.id]=x.it});return Object.keys(seen).map(function(k){return seen[k]})};
+  const perItem=function(list,cap,qtyOf){
+    return itemsIn(list).map(function(it){
+      const mine=list.filter(function(x){return x.it.id===it.id});
+      const q=qtyByUnit(mine,function(x){return x.r.unit||it.unit},qtyOf);
+      return q?('<b>'+esc(it.name||'')+'</b>: '+esc(q)+' '+esc(cap)):'';
+    }).filter(Boolean);
+  };
+  const figLines=[].concat(
+    perItem(waiting,'waiting for a check',function(x){return x.r.qty}),
+    perItem(good,'good stock',usable),
+    perItem(concessionLotsOf(rows),'accepted under concession',usable),
+    perItem(rejected,'rejected',function(x){return x.rej}),
+    perItem(rejected,'rejected and still with us',function(x){return x.onSite})
+  );
+  const figures=figLines.length?('<div class="note" style="margin-bottom:8px">'+figLines.join(' \u00b7 ')+'</div>'):'';
   const tiles='<div class="kpis" style="margin-bottom:8px">'
     +'<div class="kpi"'+(waiting.length?' style="border-color:#a1271e"':'')+'><b>'+waiting.length+'</b><span>Waiting</span></div>'
     +'<div class="kpi"'+(rejected.length?' style="border-color:#a1271e"':'')+'><b>'+rejected.length+'</b><span>Rejected</span></div>'
     +'<div class="kpi"><b>'+good.length+'</b><span>Good stock</span></div>'
     +'</div>';
-  const figures='<div class="note" style="margin-bottom:8px">'+qtyTxt(waiting,function(x){return x.r.qty})+' waiting for a check \u00b7 '
-    +qtyTxt(good,function(x){return x.r.qty})+' good stock \u00b7 '
-    +qtyTxt(rejected,function(x){return x.rej})+' rejected, '+qtyTxt(rejected,function(x){return x.onSite})+' still with us</div>';
   const line=function(x){
     const r=x.r,j=lotRej(r);
     const stateTag=x.st.key==='good'?'<span class="tag t-OK">good stock</span>':x.st.key==='concession'?'<span class="tag t-MADE">concession</span>':x.st.key==='rejected'?'<span class="tag t-SHORT">rejected</span>':'<span class="tag t-SHORT">waiting for its check</span>';
@@ -5480,11 +5501,12 @@ function lotsBoardBox(){
   };
   const tbl=function(list,cap,empty){
     if(!list.length)return '<div class="h2">'+cap+'</div><div class="note">'+empty+'</div>';
-    return '<div class="h2">'+cap+' ('+list.length+')</div><div class="scroll"><table><thead><tr><th>Lot</th><th>Material</th><th>Supplier</th><th>State</th><th>Received</th><th>Rejected</th></tr></thead><tbody>'+list.map(line).join('')+'</tbody></table></div>';
+    return '<div class="h2">'+cap+' ('+list.length+')</div><div class="scroll"><table><thead><tr><th>Lot</th><th>Material</th><th>Supplier</th><th>State</th><th>Received</th><th>Usable</th><th>Rejected</th></tr></thead><tbody>'+list.map(line).join('')+'</tbody></table></div>';
   };
   return '<section class="panel" style="margin-bottom:10px"><div class="phead">Lots at the door and in stock</div><div class="pbody">'+tiles+figures
     +tbl(waiting,'Waiting for its arrival check','Every lot received has been checked.')
     +tbl(rejected,'Rejected','No lot is rejected.')
+    +tbl(conc,'Accepted under concession','No lot has been let through under concession.')
     +tbl(good,'Good stock','No lot has passed yet.')
     +'</div></section>';
 }
