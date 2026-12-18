@@ -5426,6 +5426,66 @@ function shipmentsBox(){
     ${form}
   </div></section>`;
 }
+/* The three states a lot can be in at the door, and the rejected quantity.
+   A lot is the thing that gets rejected and the thing that goes back, so the
+   warehouse reads per lot. Nothing here changes what a lot is: it reads the
+   arrival check already recorded and the rejection recorded against it. */
+function lotRej(r){return (r&&r.rejection)||{}}
+function lotStockState(r,it){
+  const s=lotState(r,it);
+  if(s.state==='pass')return {key:'good',label:'Good stock'};
+  if(s.state==='concession')return {key:'concession',label:'Accepted under concession'};
+  if(s.state==='fail')return {key:'rejected',label:'Rejected'};
+  if(s.state==='not-checked')return {key:'waiting',label:'Waiting for its arrival check'};
+  return {key:'waiting',label:s.label};
+}
+function lotRejectedQty(r){const j=lotRej(r);if(j.qty!=null&&j.qty!=='')return num(j.qty);return null}
+function lotReturnedQty(r){const j=lotRej(r);return (j.returnQty!=null&&j.returnQty!=='')?num(j.returnQty):0}
+function lotsBoardBox(){
+  const lots=(DB.receipts||[]).filter(function(r){return r&&r.item});
+  const rows=lots.map(function(r){
+    const it=byId(DB.items,r.item)||{};
+    const st=lotStockState(r,it);
+    const rej=lotRejectedQty(r);
+    const back=lotReturnedQty(r);
+    return {r:r,it:it,st:st,rej:rej,back:back,onSite:(rej!=null?Math.max(0,rej-back):null)};
+  });
+  const waiting=rows.filter(function(x){return x.st.key==='waiting'});
+  const good=rows.filter(function(x){return x.st.key==='good'||x.st.key==='concession'});
+  const rejected=rows.filter(function(x){return x.st.key==='rejected'});
+  const sum=function(list,f){return list.reduce(function(a,x){return a+num(f(x))},0)};
+  const qtyTxt=function(list,f){const q=sum(list,f);return q?qtyFmt(q):'0'};
+  const tiles='<div class="kpis" style="margin-bottom:8px">'
+    +'<div class="kpi"'+(waiting.length?' style="border-color:#a1271e"':'')+'><b>'+waiting.length+'</b><span>Lots waiting for their arrival check · '+qtyTxt(waiting,function(x){return x.r.qty})+' not counted as good stock</span></div>'
+    +'<div class="kpi"><b>'+good.length+'</b><span>Lots passed and in good stock · '+qtyTxt(good,function(x){return x.r.qty})+'</span></div>'
+    +'<div class="kpi"'+(rejected.length?' style="border-color:#a1271e"':'')+'><b>'+rejected.length+'</b><span>Lots rejected · '+qtyTxt(rejected,function(x){return x.rej})+' rejected</span></div>'
+    +'<div class="kpi"><b>'+qtyTxt(rejected,function(x){return x.onSite})+'</b><span>Rejected and still with us</span></div>'
+    +'</div>';
+  const line=function(x){
+    const r=x.r,j=lotRej(r);
+    const stateTag=x.st.key==='good'?'<span class="tag t-OK">good stock</span>':x.st.key==='concession'?'<span class="tag t-MADE">concession</span>':x.st.key==='rejected'?'<span class="tag t-SHORT">rejected</span>':'<span class="tag t-SHORT">waiting for its check</span>';
+    const rejTxt=x.rej==null?'':(qtyFmt(x.rej)+' rejected');
+    const backTxt=x.back?(' · '+qtyFmt(x.back)+' back to the supplier'+(j.date?(' on '+fmtD(j.date)):'')):(x.rej!=null?' · still with us':'');
+    const setQty=x.st.key==='rejected'&&x.rej==null
+      ? '<div class="mini" style="margin-top:4px"><input type="number" step="any" data-rejqty="'+esc(r.id)+'" value="'+esc(plainQty(num(r.qty)))+'" style="width:90px"><button class="btn sec" data-act="lot-rejqty" data-lot="'+esc(r.id)+'">Record the rejected quantity</button></div>'
+      : '';
+    const act=x.st.key==='rejected'&&x.onSite>0
+      ? '<div class="mini" style="margin-top:4px"><input type="date" data-retdate="'+esc(r.id)+'" value="'+(j.date||todayStr())+'" style="max-width:150px"><input type="number" step="any" data-retqty="'+esc(r.id)+'" value="'+esc(plainQty(x.onSite))+'" style="width:90px"><button class="btn sec" data-act="lot-return" data-lot="'+esc(r.id)+'">Send back to the supplier</button></div>'
+      : '';
+    return '<tr><td data-cap="Lot"><b>'+esc(r.num||'')+'</b></td><td data-cap="Material">'+esc(x.it.name||'')+'</td><td data-cap="Supplier">'+esc(supplierName(r.supplier)||'')+'</td>'
+      +'<td data-cap="State">'+stateTag+'</td><td data-cap="Received" class="num">'+esc(qtyFmt(num(r.qty)))+' '+esc(ucode(r.unit||x.it.unit||''))+'</td>'
+      +'<td data-cap="Rejected">'+esc(rejTxt||'—')+esc(backTxt)+setQty+act+'</td></tr>';
+  };
+  const tbl=function(list,cap,empty){
+    if(!list.length)return '<div class="h2">'+cap+'</div><div class="note">'+empty+'</div>';
+    return '<div class="h2">'+cap+' ('+list.length+')</div><div class="scroll"><table><thead><tr><th>Lot</th><th>Material</th><th>Supplier</th><th>State</th><th>Received</th><th>Rejected</th></tr></thead><tbody>'+list.map(line).join('')+'</tbody></table></div>';
+  };
+  return '<section class="panel" style="margin-bottom:10px"><div class="phead">Lots at the door and in stock</div><div class="pbody">'+tiles
+    +tbl(waiting,'Waiting for its arrival check','Every lot received has been checked.')
+    +tbl(rejected,'Rejected','No lot is rejected.')
+    +tbl(good,'Good stock','No lot has passed yet.')
+    +'</div></section>';
+}
 function viewStock(){
   const dsub=docSub('Stock')||'Board';
   const dtabs=`<div class="tabs">${['Board','Items','Traceability','Preservation','Customer property','Documents'].map(x=>`<button data-dsub="Stock|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
@@ -5444,7 +5504,7 @@ function viewStock(){
      in the same style. A search or a sort applies to both. */
   const mat=DB.items.filter(x=>x.type!=='Finished product');
   const fin=DB.items.filter(x=>x.type==='Finished product');
-  const left=panel('Stock Items',`<div class="pbody tight">${tableBar('stock',cols)}
+  const left=panel('Stock Items',`<div class="pbody tight">${lotsBoardBox()}${tableBar('stock',cols)}
     <div class="h2">Material</div>${table('stock',cols,mat,{nobar:true})}
     <div class="h2" style="margin-top:14px">Finished products</div>${table('stock',cols,fin,{nobar:true})}
     <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button><span class="note">${DB.items.length} items · click a row to edit</span></div></div>`);
@@ -19247,6 +19307,25 @@ function onClick(e){
     document.querySelectorAll('[data-arr]').forEach(function(el){const q=el.getAttribute('data-arr').split('|');const r=(it.arrival||[])[+q[0]];if(r)r[q[1]]=String(el.value||'').trim()});
     it.arrival=arrivalRows(it);commitStock();render();toast('The arrival specification is saved');return}
   else if(a==='lot-check'){ui.lotCheck=d.lot||null;render();return}
+  else if(a==='lot-rejqty'){
+    const r=lotById(d.lot);if(!r)return;
+    const el=document.querySelector('[data-rejqty="'+d.lot+'"]');
+    const q=el?num(el.value):0;
+    if(!(q>0))return toast('Write the quantity rejected');
+    r.rejection=Object.assign({},lotRej(r),{qty:Math.min(q,num(r.qty)),by:curUser(),at:todayStr()});
+    docLogAdd({id:r.id,code:r.num},'Rejected quantity recorded',qtyFmt(r.rejection.qty)+' of lot '+r.num);
+    save();render();toast('Recorded: '+qtyFmt(r.rejection.qty)+' of lot '+r.num+' rejected');return}
+  else if(a==='lot-return'){
+    const r=lotById(d.lot);if(!r)return;
+    const qEl=document.querySelector('[data-retqty="'+d.lot+'"]'),dEl=document.querySelector('[data-retdate="'+d.lot+'"]');
+    const q=qEl?num(qEl.value):0,dte=dEl?dEl.value:'';
+    if(!(q>0))return toast('Write the quantity going back');
+    if(!dte)return toast('Write the date it went back');
+    r.rejection=Object.assign({},lotRej(r));
+    r.rejection.returnQty=Math.min(q,(r.rejection.qty!=null?num(r.rejection.qty):num(r.qty)));
+    r.rejection.date=dte;r.rejection.by=curUser();
+    docLogAdd({id:r.id,code:r.num},'Lot returned to the supplier',qtyFmt(r.rejection.returnQty)+' on '+fmtD(dte));
+    save();render();toast('Recorded: '+qtyFmt(r.rejection.returnQty)+' of lot '+r.num+' back to the supplier on '+fmtD(dte));return}
   else if(a==='lot-close'){ui.lotCheck=null;render();return}
   else if(a==='lot-check-save'){if(!permAllows('Items','edit'))return;
     const U=needUser();if(!U)return;
