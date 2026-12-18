@@ -13492,6 +13492,11 @@ function docGenEditor(d,r,ro){
    People AD and HR, Stock ST and WH. A department with one family is not asked;
    one with several is, and the field says why. */
 const DOC_FAMILY_ORDER=['LS','QC','QA','PD','PR','MN','SA','EP','PU','HR','AD','WH','ST','IT'];
+/* The code family a department writes in when it has no document yet. Without
+   this a fresh register could not issue a procedure, a work instruction or a
+   form at all: the family is the first part of the code, and it was only ever
+   read back from documents that already existed. */
+const DOC_DEPT_FAMILY={'Top management':'LS','Quality Assurance':'QA','Quality control':'QC','Production':'PR','Products':'PD','Maintenance':'MN','Warehouse':'WH','Purchasing':'EP','Sales':'SA','HR':'HR'};
 function docFamiliesForDept(dept){
   const fam={};
   (DB.docs||[]).forEach(d=>{
@@ -13501,6 +13506,7 @@ function docFamiliesForDept(dept){
     fam[pre]=(fam[pre]||0)+1;
   });
   const list=Object.keys(fam);
+  if(!list.length){const d=DOC_DEPT_FAMILY[String(dept||'')];if(d)list.push(d)}
   list.sort((a,b)=>{const ia=DOC_FAMILY_ORDER.indexOf(a),ib=DOC_FAMILY_ORDER.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)});
   return list;
 }
