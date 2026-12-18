@@ -13165,6 +13165,36 @@ function capaFromRecords(){
         tab:'Customers',sstab:'Shipments',sel:d.id});
     });
   }catch(e){}
+  /* Material that failed its arrival check is a rejected lot: the check rows are
+     the record, so the action names the lot and the measurements that failed. */
+  try{
+    (DB.receipts||[]).forEach(function(r){
+      const c=r&&r.check;if(!c)return;
+      const bad=(c.rows||[]).filter(function(x){return String(x.result||'').toUpperCase()==='FAIL'});
+      if(!bad.length)return;
+      const it=byId(DB.items||[],r.item);
+      out.push({key:'rej:'+r.id,src:'Rejected material',ref:String(r.num||''),
+        label:'Lot '+(r.num||''),
+        what:'Lot '+String(r.num||'')+(it?' of '+String(it.name||''):'')+' failed its arrival check on '+bad.length+' measurement'+(bad.length===1?'':'s')+(bad[0]&&bad[0].param?(' ('+String(bad[0].param)+')'):'')+'.',
+        type:'Corrective',owner:String(c.checkedBy||''),due:'',opened:String(c.date||r.date||''),closed:'',verify:{},readAcross:'',
+        tab:'Warehouse',wtab:'Lots received',sel:r.id});
+    });
+  }catch(e){}
+  /* A management review that assigned an action is the output of the review: the
+     action is on the review record already, so it is read here, not retyped. */
+  try{
+    (DB.reviews||[]).forEach(function(rv){
+      (rv.actions||[]).forEach(function(a,i){
+        if(!a||String(a.done||'')==='1'||a.done===true)return;
+        if(!String(a.what||'').trim())return;
+        out.push({key:'mra:'+rv.id+':'+i,src:'Management review output',ref:String(rv.num||''),
+          label:'Review '+(rv.num||''),
+          what:String(a.what||''),type:'Corrective',owner:String(a.owner||''),due:String(a.due||''),
+          opened:String(rv.date||''),closed:'',verify:{},readAcross:'',
+          tab:'Top Management',mtab:'Management review',sel:rv.id});
+      });
+    });
+  }catch(e){}
   return out;
 }
 /* An action's due date is the action's own property, not a copy of anything on
@@ -18868,6 +18898,8 @@ function onClick(e){
     if(k.indexOf('brk:')===0){ui.tab='Maintenance';ui.mtab='Breakdowns';render();return}
     if(k.indexOf('spc:')===0){ui.tab='Quality';ui.qtab='SPC';render();return}
     if(k.indexOf('late:')===0||k.indexOf('ret:')===0){ui.tab='Customers';ui.sstab='Shipments';render();return}
+    if(k.indexOf('rej:')===0){ui.tab='Warehouse';render();return}
+    if(k.indexOf('mra:')===0){ui.tab='Top Management';render();return}
     const c=capaList().find(function(x){return x.id===k});
     if(c){const d=JSON.parse(JSON.stringify(c));d.vDate=(c.verify||{}).date||'';d.vBy=(c.verify||{}).by||'';d.vResult=(c.verify||{}).result||'';ui.draft.capa=d;render()}
     return}
