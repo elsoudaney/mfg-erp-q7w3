@@ -5537,7 +5537,7 @@ function lotsBoardBox(){
 }
 function viewStock(){
   const dsub=docSub('Stock')||'Board';
-  const dtabs=`<div class="tabs">${['Board','Items','Traceability','Preservation','Customer property','Documents'].map(x=>`<button data-dsub="Stock|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Board','Items','Traceability','Preservation','Customer property'].map(x=>`<button data-dsub="Stock|${x}" class="${dsub===x?'on':''}">${screenName('Warehouse',x)}</button>`).join('')}</div>`;
   if(dsub==='Board')return dtabs+whDash();
   if(dsub==='Documents')return dtabs+deptDocs('Stock');
   if(dsub==='Customer property')return dtabs+custPropBox();
@@ -6868,6 +6868,51 @@ function manningBox(){
     +'<div class="toolbar"><button class="btn" data-act="man-add">+ Record a line</button><button class="btn sec" data-act="man-save">Save</button></div>'
     +'</div></section>';
 }
+/* One name per screen. The keys stay as they are so every comparison and
+   stored value keeps working; only what he reads changes. */
+const SCREEN_NAMES={
+ 'Maintenance|Board':'Maintenance overview',
+ 'Admin|Risk scales':'Risk scoring scales',
+ 'Customers|Board':'Customer overview',
+ 'Customers|Customer POs':'Customer purchase orders',
+ 'Customers|Customers':'Customer register',
+ 'Customers|Order chain':'Order trail',
+ 'Customers|Order review':'Order review before acceptance',
+ 'Customers|Sales Orders':'Sales orders',
+ 'People|Board':'People overview',
+ 'People|Competence':'Competence requirements',
+ 'People|Knowledge':'Knowledge and lessons',
+ 'People|Manning':'Shift manning',
+ 'People|Motivation':'Motivation and recognition',
+ 'People|People':'People register',
+ 'People|Training plan':'Training',
+ 'Production|Board':'Production overview',
+ 'Production|Floor':'Shop floor',
+ 'Production|Orders':'Work orders',
+ 'Production|Planning':'Capacity planning',
+ 'Products|Conformance':'Product conformance',
+ 'Products|Process design':'Process route and design',
+ 'Products|Products':'Product register',
+ 'Quality|Board':'Quality overview',
+ 'Quality|Concessions':'Lots under concession',
+ 'Quality|Improvement':'Improvement, error-proofing and warranty',
+ 'Quality|Laboratory and MSA':'Laboratory and measurement studies',
+ 'Quality|Process capability':'Process capability (Cpk)',
+ 'Quality|Release':'Delivery release',
+ 'Quality|SPC':'Control charts (SPC)',
+ 'Quality|Tests':'Lab tests',
+ 'Reference|Reference':'Reference data',
+ 'Suppliers|Board':'Supplier overview',
+ 'Suppliers|Suppliers data':'Supplier register',
+ 'TopMgmt|Assumptions':'Assumptions and dependencies',
+ 'TopMgmt|Board':'Top Management overview',
+ 'TopMgmt|Context':'Context of the organisation',
+ 'TopMgmt|Scope':'Scope of the system',
+ 'Warehouse|Board':'Warehouse overview',
+ 'Warehouse|Items':'Stock',
+ 'Warehouse|Preservation':'Storage and preservation'
+};
+function screenName(mod,key){return SCREEN_NAMES[mod+'|'+key]||key}
 const PERM_SCREENS=[
   ['TopMgmt','Indicators'],
   ['TopMgmt','Responsibility'],
@@ -7015,7 +7060,7 @@ function permEditor(p){
 
 function viewPeople(){
   const dsub=docSub('People')||'Board';
-  const dtabs=`<div class="tabs">${['Board','People','Competence','Manning','Resources','Training plan','Knowledge','Motivation','Documents'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Board','People','Competence','Manning','Resources','Training plan','Knowledge','Motivation'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${screenName('People',x)}</button>`).join('')}</div>`;
   if(dsub==='Board')return dtabs+trainDash();
   if(dsub==='Knowledge')return dtabs+knowBox();
   if(dsub==='Documents')return dtabs+deptDocs('People');
@@ -8923,7 +8968,7 @@ function plantBox(){
 }
 function viewTopMgmt(){
   const dsub=docSub('TopMgmt')||'Indicators';
-  const dtabs=`<div class="tabs">${['Indicators','Responsibility','Organisation chart','Corporate responsibility','Objectives','Management review','Context','Scope','Interested parties','Communication','Risk register','Contingency plans','Planning of changes','Assumptions','Documents'].map(x=>`<button data-dsub="TopMgmt|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Indicators','Responsibility','Organisation chart','Corporate responsibility','Objectives','Management review','Context','Scope','Interested parties','Communication','Risk register','Contingency plans','Planning of changes','Assumptions','Documents'].map(x=>`<button data-dsub="TopMgmt|${x}" class="${dsub===x?'on':''}">${screenName('TopMgmt',x)}</button>`).join('')}</div>`;
   /* The People register, once for the whole tab: every field that names a person
      offers the names already in it and still takes a name that is not there yet,
      so a picker never stands in the way of a record. */
@@ -9122,7 +9167,7 @@ function pmBox(){
     +'<div class="toolbar"><button class="btn" data-act="pm-add">+ Add a planned job</button><button class="btn sec" data-act="pm-save">Save</button><span class="note">'+rows.length+' jobs</span></div>'
     +'</div></section>';
 }
-function maintTabs(){const mt=ui.mtab||'Board';return `<div class="tabs">${['Board','Machines','Breakdowns','Spares','Planned jobs','Conditions','Documents'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x}</button>`).join('')}</div>`}
+function maintTabs(){const mt=ui.mtab||'Board';return `<div class="tabs">${['Board','Machines','Breakdowns','Spares','Planned jobs','Conditions'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x}</button>`).join('')}</div>`}
 function viewMaintenance(){const mt=ui.mtab||'Board';if(mt==='Conditions')return maintTabs()+condBox()+premBox()+premisesBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintDash()+maintOverview();}
 /* The machines live here now, not in Admin: one master list, read by the work
    order's machine picker, by the essential-to-output rows and by the breakdown
@@ -10672,7 +10717,7 @@ function viewProducts(){
   /* One product table now. The yarns list and the products list were the same
      subject, so they are one table and the old tab name reads as the new one. */
   const dsub=docSub('Products')||'Products';
-  const dtabs=`<div class="tabs">${['Products','Colours','Process design','Conformance','Documents'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Products','Colours','Process design','Conformance'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${screenName('Products',x)}</button>`).join('')}</div>`;
   /* The tab is Products. The process it runs sits inside it: Process Design and
      Improvement, PD-P-01, which is what his own process list calls this work. */
   const head='';
@@ -10931,7 +10976,7 @@ function smBox(){
 }
 function viewSuppliers(){
   const tab=ui.stab||'Board';
-  const tabs=`<div class="tabs">${['Board','Suppliers data','Supplier management','Purchase orders','Documents'].map(x=>`<button data-stab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Suppliers data','Supplier management','Purchase orders'].map(x=>`<button data-stab="${x}" class="${tab===x?'on':''}">${screenName('Suppliers',x)}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Purchasing');
   if(tab==='Board')return tabs+purchDash()+viewOrderBoard('po');
   if(tab==='Purchase orders')return tabs+purchaseOrdersBox();
@@ -12625,7 +12670,7 @@ function viewQMS(){
   const isT=tab==='Tests';
   const key=isT?'qmsTests':'ncrs';
   const sel=ui.sel[key],cur=ui.draft[key];
-  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Concessions','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit','Documents'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Tests','Non-conformities','Release','Concessions','Process capability','SPC','Improvement','Audit coverage','Control plans','PFMEA','Product safety','Calibration','Laboratory and MSA','Second-party auditors','Internal audit'].map(x=>`<button data-qtab="${x}" class="${tab===x?'on':''}">${screenName('Quality',x)}</button>`).join('')}</div>`;
   if(tab==='Board')return tabs+qmsBoard();
   if(tab==='Documents')return tabs+deptDocs('QMS');
   if(tab==='Release')return tabs+releaseBox()+layoutBox()+externalBox();
@@ -14302,7 +14347,7 @@ function viewAuditors(){
 }
 function viewAudit(){
   const tab=ui.atab||'Programme';
-  const tabs=`<div class="tabs">${['Programme','Audits','Auditors'].map(x=>`<button data-atab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Programme','Audits','Auditors'].map(x=>`<button data-atab="${x}" class="${tab===x?'on':''}">${screenName('Admin',x)}</button>`).join('')}</div>`;
   const head=`<section class="panel"><div class="phead">Internal audit</div><div class="pbody"><div class="note">The programme has three categories, over a three-year cycle: every QMS process, every manufacturing process on every shift it runs, and product audits (IATF 16949 9.2.2.4). All three are planned in the table below, each target with its own reason for the frequency it is audited at, and every finding names its clause, its type, the corrective action that came out of it and the evidence that closed it. A product audit is its own category, separate from the lot testing in the Quality tab: it is planned against a finished product, run and recorded like any other audit, and the app refuses to call it a report until the report has a date and a summary.</div></div></section>`;
   if(tab==='Audits')return head+tabs+viewAudits();
   if(tab==='Auditors')return head+tabs+viewAuditors();
@@ -16022,7 +16067,7 @@ function docDash(){
 }
 function viewSales(){
   const tab=ui.sstab||'Board';
-  const tabs=`<div class="tabs">${['Board','Customers','Customer POs','Sales Orders','Shipments','Order review','Order chain','Customer requirements','Service','VOC','Documents'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Customers','Customer POs','Sales Orders','Shipments','Order review','Order chain','Customer requirements','Service','VOC'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${screenName('Customers',x)}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Sales');
   if(tab==='Board')return tabs+salesBoardDash()+viewOrderBoard('so');
   if(tab==='Customer POs')return tabs+posBox();
@@ -17094,7 +17139,7 @@ function riskScaleBox(){
 }
 function viewAdmin(){
   const dsub=docSub('Admin')||'Settings';
-  const dtabs=`<div class="tabs">${['Settings','Risk scales'].map(x=>`<button data-dsub="Admin|${x}" class="${dsub===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Settings','Risk scales'].map(x=>`<button data-dsub="Admin|${x}" class="${dsub===x?'on':''}">${screenName('Admin',x)}</button>`).join('')}</div>`;
   if(dsub==='Risk scales')return dtabs+riskScaleBox();
   const s=DB.settings;
   const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="flex:1">STARTS AT</span><span style="width:26px"></span></div>${DB.workCenters.map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input style="flex:1" type="time" data-wcst="${i}" value="${esc(w.start||'08:00')}" title="The hour this work centre opens"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button></div></div>`);
@@ -17981,7 +18026,7 @@ function tracePlanBox(){
 }
 function viewProduction(){
   const tab=ui.ptab||'Board';
-  const tabs=`<div class="tabs">${['Board','Floor','Orders','Planning','Production control','Documents'].map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${x}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Floor','Orders','Planning','Production control'].map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${screenName('Production',x)}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Production');
   if(tab==='Board')return tabs+prodDash()+'<section class="panel"><div class="phead">Pipeline</div><div class="pbody">'+pipeStrip()+'</div></section>';
   if(tab==='Orders')return tabs+viewOrders();
