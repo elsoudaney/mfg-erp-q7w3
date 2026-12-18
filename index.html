@@ -7611,7 +7611,7 @@ function mrAuto(k,period,prev){
       const late=all.filter(function(a){return capaState(a)==='Overdue'});
       const open=all.filter(function(a){return capaState(a)!=='Closed'});
       const undated=open.filter(function(a){return !String(a.due||'').trim()});
-      if(all.length)capaTxt=' \u00b7 CAPA: '+open.length+' open, '+late.length+' past their due date'+(undated.length?(', '+undated.length+' with no due date'):'')+(late.length?(' ('+late.slice(0,3).map(function(a){return (a.owner||'no owner')+' '+(capaDaysLate(a.due)||0)+' days late'}).join(', ')+(late.length>3?' and '+(late.length-3)+' more':'')+')'):'');
+      if(all.length)capaTxt=' \u00b7 CAPA: '+open.length+' open, '+late.length+' past their due date'+(undated.length?(', '+undated.length+' with no due date'):'')+(late.length?(' ('+late.slice(0,3).map(function(a){return (a.ref?String(a.ref):dueShort(a.what,26))+' '+(a.owner?String(a.owner)+' ':'')+(capaDaysLate(a.due)||0)+' days late'}).join(', ')+(late.length>3?' and '+(late.length-3)+' more':'')+')'):'');
     }catch(e){}
     return m.ncrs?(m.ncrs.value+' raised, '+m.ncrs.note+capaTxt):'';}
   if(k==='monitor'){
@@ -13230,6 +13230,25 @@ function capaFromRecords(){
         what:'Lot '+String(r.num||'')+(it?' of '+String(it.name||''):'')+' has no invoice and no purchase order behind it, so it cannot be traced to where it came from.',
         type:'Corrective',owner:'',due:'',opened:String(r.date||''),closed:'',verify:{},readAcross:'',
         tab:'Warehouse',sel:r.id});
+    });
+  }catch(e){}
+  /* A set-up that was rejected is a failed first-off: the parameters were set and
+     somebody said the result was not acceptable, which is exactly the thing an
+     auditor asks about before the step runs. */
+  try{
+    (DB.orders||[]).forEach(function(o){
+      if(o.type!=='Work Order')return;
+      const su=o.setups||{};
+      Object.keys(su).forEach(function(k){
+        const r=su[k]||{};
+        if(String(r.result||'')!=='Rejected')return;
+        const step=(o.steps||[])[+k];
+        out.push({key:'setup:'+o.id+':'+k,src:'Setup verification failed',ref:String(o.num||''),
+          label:'Order '+(o.num||''),
+          what:'The set-up for '+(step?String(step.name||''):'step '+(+k+1))+' on '+String(r.machine||'the machine')+' was rejected'+(r.firstBy?' by '+String(r.firstBy):'')+' on '+fmtD(r.firstAt||r.at)+'.',
+          type:'Corrective',owner:String(r.firstBy||r.by||''),due:'',opened:String(r.firstAt||r.at||''),closed:'',verify:{},readAcross:'',
+          tab:'Production',sel:o.id});
+      });
     });
   }catch(e){}
   /* A set-up that was rejected is a failed first-off: the parameters were set and
@@ -18956,6 +18975,7 @@ function onClick(e){
     if(k.indexOf('late:')===0||k.indexOf('ret:')===0){ui.tab='Customers';ui.sstab='Shipments';render();return}
     if(k.indexOf('rej:')===0||k.indexOf('untrace:')===0){ui.tab='Warehouse';render();return}
     if(k.indexOf('sup:')===0){ui.tab='Suppliers';render();return}
+    if(k.indexOf('setup:')===0){ui.tab='Production';render();return}
     if(k.indexOf('setup:')===0){ui.tab='Production';render();return}
     if(k.indexOf('mra:')===0){ui.tab='TopMgmt';render();return}
     const c=capaList().find(function(x){return x.id===k});
