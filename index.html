@@ -2703,7 +2703,7 @@ function deleteBlockers(it){
   if(steps.length)why.push('scheduled on '+steps.length+' work order'+(steps.length>1?'s':'')+' ('+steps.slice(0,3).map(o=>o.num).join(', ')+')');
   return why;
 }
-const ICON={Matrix:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
+const ICON={Home:'<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/>',Matrix:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
 Reference:'<path d="M5 4a2 2 0 0 1 2-2h4v18H7a2 2 0 0 1-2-2z"/><path d="M13 2h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4z"/><path d="M7 7h2M7 10h2M15 7h2M15 10h2"/>',
 Production:'<path d="M3 21V9l6 3V9l6 3V4h3l3 3v14z"/><path d="M7 17h2M12 17h2M17 17h2"/>',
 Floor:'<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -2733,12 +2733,12 @@ const SUB_TAB={Floor:'Floor',Orders:'Orders',Planning:'Planning',Pipeline:'Order
    master (which stands for Process Design and Improvement, the process he chose
    to keep as a tab), the document register and settings. Eight departments plus
    three, eleven in all, which is the count that was there before. */
-const TABS=['TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Reference','Admin'];
+const TABS=['Home','TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Reference','Admin'];
 /* The screen the app opens on. The choice is stored with the data, so it
    survives a reload and another device opening the backup; the default is what
    the app has always opened on, the Products tab. A stored screen that no
    longer exists falls back to the default instead of drawing nothing. */
-const START_DEFAULT={tab:'Products',sub:''};
+const START_DEFAULT={tab:'Home',sub:''};
 function startScreenList(){
   return (typeof PERM_SCREENS!=='undefined'?PERM_SCREENS:[]).map(function(x){return {tab:x[0],sub:x[1],label:(x[0]==='TopMgmt'?'Top Management':x[0])+' \u203a '+x[1]}});
 }
@@ -2761,12 +2761,12 @@ function applyStartScreen(){
 }
 /* The tab's record keeps the key the screens and the saved data use; the name
    on the rail is what he reads. */
-const TAB_LABEL={TopMgmt:'Top Management',Customers:'Sales',Suppliers:'Purchasing',Quality:'Quality',Warehouse:'Warehouse',Maintenance:'Maintenance',Reference:'Coverage',Matrix:'Clause Matrix'};
+const TAB_LABEL={Home:'Home',TopMgmt:'Top Management',Customers:'Sales',Suppliers:'Purchasing',Quality:'Quality',Warehouse:'Warehouse',Maintenance:'Maintenance',Reference:'Coverage',Matrix:'Clause Matrix'};
 /* An address saved before the restructure still lands on the screen it named,
    so no bookmark dead-ends. Stock is Warehouse now, QMS and Audit are Quality,
    Reports is Top Management. */
 const ROUTE_ALIAS={Stock:'Warehouse',QMS:'Quality',Audit:'Quality',Reports:'TopMgmt'};
-const ui={tab:'Products',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,ptab:null,pnext:0,keep:{}};
+const ui={tab:'Home',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,ptab:null,pnext:0,keep:{}};
 /* A form that redraws itself - the product form redraws when a pick changes -
    loses anything typed into a box that is not held anywhere else. A box marked
    data-keep holds its value here from the moment it is typed, and every redraw
@@ -5535,6 +5535,21 @@ function lotsBoardBox(){
     +tbl(good,'Good stock','No lot has passed yet.')
     +'</div></section>';
 }
+/* The home screen: the mark, the app's name, and one credit line. The credit is
+   a value on the record, empty until he says what it should say; nothing here is
+   written in the code that has to be maintained. */
+function viewHome(){
+  const s=DB.settings||{};
+  const mark=LOGO?('<img class="brand" src="'+LOGO+'" alt="" style="width:96px;height:96px">')
+    :('<div style="width:96px;height:96px;border-radius:16px;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:30px;letter-spacing:.5px">GL</div>');
+  const credit=String(s.credit||'').trim();
+  return '<div style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 12px"><section class="panel" style="width:100%;max-width:520px"><div class="pbody" style="text-align:center;padding:28px 18px">'
+    +'<div style="display:flex;justify-content:center;margin-bottom:14px">'+mark+'</div>'
+    +'<div style="font-weight:900;font-size:20px;letter-spacing:.6px">'+esc(s.company||'GLOBE')+'</div>'
+    +'<div style="font-size:13px;opacity:.8;margin-top:4px">Manufacturing ERP</div>'
+    +(credit?'<div style="margin-top:22px;font-size:12px;opacity:.75">'+esc(credit)+'</div>':'')
+    +'</div></section></div>';
+}
 function viewStock(){
   const dsub=docSub('Stock')||'Board';
   const dtabs=`<div class="tabs">${['Board','Items','Traceability','Preservation','Customer property'].map(x=>`<button data-dsub="Stock|${x}" class="${dsub===x?'on':''}">${screenName('Warehouse',x)}</button>`).join('')}</div>`;
@@ -6914,6 +6929,7 @@ const SCREEN_NAMES={
 };
 function screenName(mod,key){return SCREEN_NAMES[mod+'|'+key]||key}
 const PERM_SCREENS=[
+  ['Home','Home'],
   ['TopMgmt','Indicators'],
   ['TopMgmt','Responsibility'],
   ['TopMgmt','Organisation chart'],
@@ -17183,7 +17199,7 @@ function render(){
   if(pdx&&pdx.childElementCount&&PV_KEY===null)pvClear();
   if(PV_KEY!==null&&PV_KEY!==pvKey())pvClear();
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
-  const VIEWS={Warehouse:viewStock,Customers:viewSales,Suppliers:viewSuppliers,Quality:viewQMS,Admin:viewAdmin,People:viewPeople,Production:viewProduction,TopMgmt:viewTopMgmt,Maintenance:viewMaintenance,Products:viewProducts,Documents:viewDocuments,Matrix:viewMatrix,Reference:viewReference};
+  const VIEWS={Home:viewHome,Warehouse:viewStock,Customers:viewSales,Suppliers:viewSuppliers,Quality:viewQMS,Admin:viewAdmin,People:viewPeople,Production:viewProduction,TopMgmt:viewTopMgmt,Maintenance:viewMaintenance,Products:viewProducts,Documents:viewDocuments,Matrix:viewMatrix,Reference:viewReference};
   /* A tab saved by an older build may no longer exist (Pipeline now lives on
      the Orders screen). Fall back instead of leaving the screen dead. */
   if(ui.tab==='Recipes')ui.tab='Products';
