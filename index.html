@@ -4535,6 +4535,15 @@ function viewDocuments(){
 /* The register as it was loaded, with the defects the list itself carries shown
    instead of hidden: a code on two documents, a document whose retention is not
    written, a document sitting on several lines. */
+/* The retention rules held a working copy: the inputs used to write into the stored
+   rules and save on every keystroke, so a rule typed and walked away from was already
+   his data. Save writes the copy back; Cancel throws it away. */
+function docRulesDraft(){
+  DB.docRetention=DB.docRetention||{rules:[]};
+  if(!Array.isArray(DB.docRetention.rules))DB.docRetention.rules=[];
+  if(!ui.docRulesDraft)ui.docRulesDraft=JSON.parse(JSON.stringify(DB.docRetention.rules));
+  return ui.docRulesDraft;
+}
 function docRegisterBox(){
   const reg=DB.docRegister||{};
   const docs=DB.docs||[];
@@ -4542,7 +4551,7 @@ function docRegisterBox(){
   const dups=Object.keys(dup).filter(k=>dup[k]>1);
   const noRet=docs.filter(d=>!d.retention);
   const merged=docs.filter(d=>(d.src||[]).length>1);
-  const rules=(DB.docRetention&&DB.docRetention.rules)||[];
+  const rules=docRulesDraft();
   const names=c=>docs.filter(d=>d.code===c).map(d=>esc(d.dept)+' — '+esc(docTitle(d))).join(' / ');
   return `<section class="panel"><div class="phead">Register and retention</div><div class="pbody">
     <div class="note">Loaded from ${esc(reg.source||'the master document list')}${reg.at?' on '+esc(fmtD(reg.at)):''}: ${docs.length} documents. ${noRet.length} have no retention written in the list, ${dups.length} codes are used twice, ${merged.length} documents were built from more than one line.</div>
@@ -4560,7 +4569,7 @@ function docRegisterBox(){
         <td><input data-docrule="source|${i}" value="${esc(r.source||'')}"></td>
         <td><button class="clr" data-act="docrule-del" data-i="${i}" title="Remove this rule">✕</button></td></tr>`).join('')}
     </tbody></table></div>
-    <div class="btns"><button class="btn sec" data-act="docrule-add">+ Add a rule</button><button class="btn sec" data-act="docml-print">Print the master list</button>${(DB.docRenumber&&DB.docRenumber.map&&DB.docRenumber.map.length)?'<button class="btn sec" data-act="docmap-print">Print the old-to-new code table</button>':''}</div>
+    <div class="btns"><button class="btn sec" data-act="docrule-add">+ Add a rule</button><button class="btn sec" data-act="docml-print">Print the master list</button><button class="btn" data-act="docrule-save">Save the rules</button><button class="btn sec" data-act="docrule-cancel">Cancel</button>${(DB.docRenumber&&DB.docRenumber.map&&DB.docRenumber.map.length)?'<button class="btn sec" data-act="docmap-print">Print the old-to-new code table</button>':''}</div>
     ${rules.some(r=>r.floor)?`<div class="note"><b>IATF 16949 7.5.3.2.1, the period the clause sets, for a record that relates to the product.</b> ${esc(DOC_RET_MANDATE)}</div>
     <div class="note"><b>Company policy, the same period, for every other record that relates to the product.</b> ${esc(DOC_RET_POLICY)} A customer named in a rule below overrides it with its own contractual term.</div>
     <div class="note"><b>A record that does not relate to the product</b> keeps the period the master list gives it, and the product-life period is not applied to it.</div>
@@ -5467,8 +5476,10 @@ function docAct(a,d){
        reaches it. */
     docGenPrint(rec);return}
   if(a==='doc-print-rev'){docGenPrint(docById(d.doc),d.rev);return}
-  if(a==='docrule-add'){DB.docRetention=DB.docRetention||{rules:[]};DB.docRetention.rules.push({id:uid('rt'),floor:false,who:'',value:0,unit:'years',basis:'',source:''});save();render();return}
-  if(a==='docrule-del'){const rs=(DB.docRetention&&DB.docRetention.rules)||[];const i=+d.i;if(rs[i]){rs.splice(i,1);save();render()}return}
+  if(a==='docrule-add'){docRulesDraft().push({id:uid('rt'),floor:false,who:'',value:0,unit:'years',basis:'',source:''});render();return}
+  if(a==='docrule-del'){const rs=docRulesDraft();const i=+d.i;if(rs[i]){rs.splice(i,1);render()}return}
+  if(a==='docrule-save'){if(!needUser())return;DB.docRetention=DB.docRetention||{rules:[]};DB.docRetention.rules=JSON.parse(JSON.stringify(ui.docRulesDraft||[]));ui.docRulesDraft=null;save();render();toast('Retention rules saved');return}
+  if(a==='docrule-cancel'){ui.docRulesDraft=null;render();return}
   if(a==='docgen-new'){ui.docGen={type:'Procedure',title:'',owner:'',dept:ui.docDept||DOC_DEPTS[0]};ui.docDraft=null;ui.docOpen=null;render();return}
   if(a==='docgen-cancel'){ui.docGen=null;docDraftKeep(false);render();return}
   if(a==='docgen-create'){
@@ -8592,8 +8603,16 @@ function printScope(){
   printAndClear();
 }
 
+/* The fields on this screen that used to write into the record on every keystroke.
+   They hold a working copy now: typing changes the copy, Save writes it into the
+   record, Cancel throws it away. Nothing typed here reaches his data until Save. */
+function scopeDraft(){
+  const r=scopeRec();
+  if(!ui.scopeDraft)ui.scopeDraft={statement:String(r.statement||''),products:String(r.products||''),support:JSON.parse(JSON.stringify(r.support||[]))};
+  return ui.scopeDraft;
+}
 function scopeBox(){
-  const sc=scopeRec(),ex=sc.exclusions||[];
+  const sc=scopeRec(),sd=scopeDraft(),ex=sc.exclusions||[];
   if(typeof sc.products!=='string')sc.products='';
   sc.considered=sc.considered||{};
   if(!Array.isArray(sc.support))sc.support=[];
@@ -8612,7 +8631,7 @@ function scopeBox(){
       +'<td class="nw">'+esc(e.by||'')+'</td><td class="nw">'+(e.at?esc(fmtD(String(e.at).slice(0,10))):'')+'</td>'
       +'<td><button class="clr" data-act="scope-del" data-i="'+i+'" title="Remove this exclusion">&#10005;</button></td></tr>';
   }).join('');
-  const sup=sc.support.map(function(x,i){
+  const sup=sd.support.map(function(x,i){
     return '<tr><td><input data-sup="'+i+'|name" value="'+esc(x.name||'')+'" placeholder="design centre, head office, distribution centre, warehouse" style="min-width:260px"></td>'
       +'<td><input data-sup="'+i+'|site" value="'+esc(x.site||'')+'" placeholder="where it sits"></td>'
       +'<td><select data-sup="'+i+'|where">'+['on-site','remote'].map(function(v){return '<option value="'+v+'"'+(x.where===v?' selected':'')+'>'+v+'</option>'}).join('')+'</select></td>'
@@ -8621,9 +8640,9 @@ function scopeBox(){
   return '<section class="panel" style="margin-top:12px"><div class="phead">Scope of the quality management system \u00b7 ISO 9001 4.3, IATF 16949 4.3.1</div><div class="pbody">'
     +'<div class="note">What the system covers, what was weighed when it was set, and anything left out with the reason. IATF 16949 4.3.1 permits one exclusion only, of the product design requirements of ISO 9001 8.3, and it has to be justified and kept as documented information. Manufacturing process design may not be excluded, and it is not: it is worked in the Products tab. A clause excluded here is shown as excluded on the Coverage tab, with this reason, and is not counted as a gap.</div>'
     +'<div class="form"><div class="fld full"><label>Scope statement</label>'
-    +'<textarea data-scopestatement="1" rows="3" placeholder="what the system covers: the site, the products and the processes">'+esc(sc.statement||'')+'</textarea></div></div>'
+    +'<textarea data-scopestatement="1" rows="3" placeholder="what the system covers: the site, the products and the processes">'+esc(sd.statement||'')+'</textarea></div></div>'
     +'<div class="form" style="margin-top:8px"><div class="fld full"><label>Types of products and services covered \u00b7 4.3</label>'
-    +'<textarea data-scopeproducts="1" rows="3" placeholder="one per line: what the site makes and supplies, and for whom">'+esc(sc.products||'')+'</textarea>'
+    +'<textarea data-scopeproducts="1" rows="3" placeholder="one per line: what the site makes and supplies, and for whom">'+esc(sd.products||'')+'</textarea>'
     +'<div class="note" style="font-size:11px;margin-top:3px">4.3 requires the scope to state the types of products and services covered. One line each.</div></div></div>'
     +'<div class="h2" style="margin-top:14px">What was considered when the scope was set \u00b7 4.3 a) to c)</div>'
     +'<div class="note" style="font-size:11px">The clause names three things to weigh. Each box below is the record that it was weighed, and the count beside it shows what there was to weigh.</div>'
@@ -8636,7 +8655,7 @@ function scopeBox(){
     +'<div class="note" style="font-size:11px">Supporting functions, whether on site or remote, shall be included in the scope. Name each one here, with the site it sits at.</div>'
     +'<div class="scroll"><table><thead><tr><th style="min-width:260px">Function</th><th>Site</th><th>Where it sits</th><th></th></tr></thead>'
     +'<tbody>'+(sup||'<tr><td colspan="4" style="text-align:center;padding:12px">Nothing listed yet</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn sec" data-act="scope-support-add">+ Add a supporting function</button><span class="note">'+sc.support.length+' listed</span></div>'
+    +'<div class="toolbar"><button class="btn sec" data-act="scope-support-add">+ Add a supporting function</button><span class="note">'+sd.support.length+' listed</span><button class="btn" data-act="scope-save">Save the scope</button><button class="btn sec" data-act="scope-cancel">Cancel</button></div>'
     +'<div class="h2" style="margin-top:14px">Customer-specific requirements inside the scope \u00b7 IATF 4.3.2</div>'
     +'<div class="note" style="font-size:11px">'+csrRows().length+' recorded, '+csrRows().filter(function(r){return r.inScope==="yes"}).length+' inside the scope. '
     +'<button class="btn sec" data-act="go-csr" style="margin-left:6px">Open the register</button></div>'
@@ -17921,8 +17940,13 @@ function viewReference(){
   return covtabs+`<div class="c2">${summary}${table}</div>`;
 }
 
+/* The risk scale wording, held as a working copy for the same reason. */
+function riskScaleDraft(){
+  if(!ui.riskScaleDraft)ui.riskScaleDraft=JSON.parse(JSON.stringify(riskScales()));
+  return ui.riskScaleDraft;
+}
 function riskScaleBox(){
-  const sc=riskScales();
+  const sc=riskScaleDraft();
   const line=function(k){
     return sc[k].map(function(x,i){
       return '<div class="mini"><b style="width:18px">'+x.v+'</b><input style="flex:1" data-rs="'+k+'|'+i+'" value="'+esc(x.t)+'"></div>';
@@ -17939,7 +17963,7 @@ function riskScaleBox(){
     </div>
     <div class="mini" style="color:var(--amber);font-weight:800;margin-top:14px">BANDS</div>${bands}
     <div class="note">A band covers every score up to its own number: up to 4, up to 9, up to 15, up to 25. The numbers stay; the names are yours.</div>
-    <div class="btns"><button class="btn sec" data-act="rs-reset">Put the proposed wording back</button></div>
+    <div class="btns"><button class="btn" data-act="rs-save">Save the scales</button><button class="btn sec" data-act="rs-cancel">Cancel</button><button class="btn sec" data-act="rs-reset">Put the proposed wording back</button></div>
   </div>`);
 }
 
@@ -19378,6 +19402,9 @@ function onClick(e){
     rows.splice(i,1);ui.rrOpen=null;
     docLogAdd(null,'Risk register entry deleted',r.id||'');
     save();render();return}
+  if(a==='rs-save'){if(!needUser())return;const d=ui.riskScaleDraft;if(!d){toast('Nothing to save');return}
+    DB.riskScales=JSON.parse(JSON.stringify(d));ui.riskScaleDraft=null;save();render();toast('Risk scales saved');return}
+  if(a==='rs-cancel'){ui.riskScaleDraft=null;render();return}
   if(a==='rs-reset'){
     if(!confirm('Put the proposed likelihood, consequence and band wording back?'))return;
     DB.riskScales=null;riskScales();save();render();toast('Proposed wording restored');return}
@@ -19448,8 +19475,12 @@ function onClick(e){
     save();render();return}
   if(a==='csr-del'){if(!needUser())return;const rows=csrRows();const r=rows[+d.i];if(!r)return;rows.splice(+d.i,1);docLogAdd(null,'Customer-specific requirement removed',r.requirement||'');save();render();return}
   if(a==='csr-save'){save();toast('Customer requirements saved');return}
-  if(a==='scope-support-add'){if(!needUser())return;const r=scopeRec();r.support=Array.isArray(r.support)?r.support:[];r.support.push({name:'',site:'',where:'on-site'});save();render();return}
-  if(a==='scope-support-del'){if(!needUser())return;const r=scopeRec();r.support.splice(+d.i,1);save();render();return}
+  if(a==='scope-support-add'){if(!needUser())return;const r=scopeDraft();r.support=Array.isArray(r.support)?r.support:[];r.support.push({name:'',site:'',where:'on-site'});render();return}
+  if(a==='scope-support-del'){if(!needUser())return;const r=scopeDraft();r.support.splice(+d.i,1);render();return}
+  if(a==='scope-save'){if(!needUser())return;const sd=ui.scopeDraft,r=scopeRec();if(!sd){toast('Nothing to save');return}
+    r.statement=String(sd.statement||'');r.products=String(sd.products||'');r.support=JSON.parse(JSON.stringify(sd.support||[]));
+    ui.scopeDraft=null;save();render();toast('Scope saved');return}
+  if(a==='scope-cancel'){ui.scopeDraft=null;render();return}
   if(a==='prem-add'){
     if(!needUser())return;
     premRows().push({id:uid('pr'),date:today(),wc:(DB.workCenters[0]||{}).id||'',order:'',clean:'',repair:'',note:'',by:curUser()});
@@ -21110,13 +21141,13 @@ document.addEventListener('input',e=>{
   if(d.csp!==undefined){
     const parts=String(d.csp).split('|');const q=cspRows()[+parts[0]];if(!q)return;
     q[parts[1]]=t.value;return}
-  if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-scopestatement')){scopeRec().statement=e.target.value;save();return}
-  if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-scopeproducts')){scopeRec().products=e.target.value;save();return}
+  if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-scopestatement')){scopeDraft().statement=e.target.value;return}
+  if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-scopeproducts')){scopeDraft().products=e.target.value;return}
   if(d.scopec!==undefined){const r=scopeRec();r.considered=r.considered||{};r.considered[d.scopec]=t.value;save();return}
   if(d.sup!==undefined){
     const pp=String(d.sup).split('|');const i=+pp[0],k=pp[1];
-    const r=scopeRec();r.support=Array.isArray(r.support)?r.support:[];
-    if(!r.support[i])return;r.support[i][k]=t.value;save();return}
+    const r=scopeDraft();r.support=Array.isArray(r.support)?r.support:[];
+    if(!r.support[i])return;r.support[i][k]=t.value;return}
   if(d.ps!==undefined){
     const pp=String(d.ps).split('|');const i=+pp[0],k=pp[1];
     const rows=psRows();if(!rows[i])return;
@@ -21209,10 +21240,10 @@ document.addEventListener('input',e=>{
     return}
   if(d.rs!==undefined){
     const parts=String(d.rs).split('|');const k=parts[0],i=+parts[1];
-    const sc=riskScales();
+    const sc=riskScaleDraft();
     if(k==='bands'){if(sc.bands[i])sc.bands[i].label=t.value}
     else{if(sc[k]&&sc[k][i])sc[k][i].t=t.value}
-    save();return}
+    return}
   if(d.cx!==undefined||d.cp!==undefined){
     const parts=String(d.cx||d.cp).split('|');
     const i=+parts[0],k=parts[1];
@@ -21231,7 +21262,7 @@ document.addEventListener('input',e=>{
     arr[i][d.pf]=t.value;
     return}
   if(d.docret!==undefined){if(ui.docDraft){ui.docDraft.retention=ui.docDraft.retention||{};ui.docDraft.retention[d.docret]=t.value;ui.docDraft.retentionSource=ui.docDraft.retentionSource||'typed here'}return}
-  if(d.docrule!==undefined){const[f,i]=d.docrule.split('|');const rs=(DB.docRetention&&DB.docRetention.rules)||[];if(rs[+i]){rs[+i][f]=(f==='value')?num(t.value):t.value;save()}return}
+  if(d.docrule!==undefined){const[f,i]=d.docrule.split('|');const rs=docRulesDraft();if(rs[+i]){rs[+i][f]=(f==='value')?num(t.value):t.value}return}
   if(d.doco!==undefined){if(ui.docObsoleteForm)ui.docObsoleteForm[d.doco]=t.value;return}
   if(d.docrf!==undefined){if(ui.docReqDraft)ui.docReqDraft[d.docrf]=t.value;return}
   /* Typing in the new-colour form counts as unsaved work, so leaving it asks
@@ -21328,7 +21359,7 @@ document.addEventListener('change',e=>{
   if(d.docf!==undefined){if(ui.docDraft)ui.docDraft[d.docf]=e.target.value;return}
   if(d.docv!==undefined){if(ui.docDraft){const r=docDraftRev(ui.docDraft);if(r)r[d.docv]=e.target.value}return}
   if(d.docret!==undefined){if(ui.docDraft){ui.docDraft.retention=ui.docDraft.retention||{};ui.docDraft.retention[d.docret]=e.target.value;ui.docDraft.retentionSource=ui.docDraft.retentionSource||'typed here'}return}
-  if(d.docrule!==undefined){const[f,i]=d.docrule.split('|');const rs=(DB.docRetention&&DB.docRetention.rules)||[];if(rs[+i]){rs[+i][f]=(f==='value')?num(e.target.value):e.target.value;save()}return}
+  if(d.docrule!==undefined){const[f,i]=d.docrule.split('|');const rs=docRulesDraft();if(rs[+i]){rs[+i][f]=(f==='value')?num(e.target.value):e.target.value}return}
   if(d.doco!==undefined){if(ui.docObsoleteForm)ui.docObsoleteForm[d.doco]=e.target.value;return}
   if(d.docrf!==undefined){if(ui.docReqDraft)ui.docReqDraft[d.docrf]=e.target.value;return}
   if(d.docdept!==undefined){ui.docDept=e.target.value;render();return}
