@@ -12043,7 +12043,7 @@ function instBox(){
     {k:'next',label:'Next calibration',get:i=>{const n=calNextOf(i.id);return n?fmtD(n):''}},
     {k:'state',label:'Calibration',html:i=>calTag(i.id)}];
   const left=panel('Instruments',`<div class="pbody tight">${table('instruments',cols,list)}
-    <div class="toolbar"><button class="btn" data-act="ins-new">+ New instrument</button><span class="note">${list.length} instruments · a test that names an instrument carries its calibration state</span></div></div>`);
+    <div class="toolbar"><button class="btn" data-act="ins-new">+ New instrument</button><span class="note">${list.length} instrument${list.length===1?'':'s'} · a test that names an instrument carries its calibration state</span></div></div>`);
   const cur=ui.draft.inst;
   let body=panel('Instrument','<div class="empty">No instrument is open.</div>');
   if(cur){
@@ -18492,6 +18492,13 @@ function onClick(e){
   if(d.act==='docpv-print'){document.body.classList.add('tabprinting');window.print();setTimeout(()=>document.body.classList.remove('tabprinting'),800);return}
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
+  if(d.row&&/^pfmeas\|/.test(d.row)){const pf=byId(DB.pfmeas||[],d.row.split('|')[1]);if(pf){ui.sel.pf=pf.id;ui.draft.pf=JSON.parse(JSON.stringify(pf));render()}return}
+  if(d.row&&/^instruments\|/.test(d.row)){const i=instById(d.row.split('|')[1]);if(i){ui.sel.insts=i.id;ui.draft.inst=JSON.parse(JSON.stringify(i));ui.calDraft=null;render()}return}
+  if(d.row&&/^objs\|/.test(d.row)){const o=byId(DB.objectives||[],d.row.split('|')[1]);if(o){ui.sel.objs=o.id;ui.draft.obj=JSON.parse(JSON.stringify(o));render()}return}
+  if(d.row&&/^reviews\|/.test(d.row)){const r=byId(DB.reviews||[],d.row.split('|')[1]);if(r){ui.sel.reviews=r.id;ui.draft.review=JSON.parse(JSON.stringify(r));render()}return}
+  if(d.row&&/^compemps\|/.test(d.row)){ui.sel.compEmp=d.row.split('|')[1];ui.assessDraft=null;render();return}
+  if(d.row&&/^comps\|/.test(d.row)){const cid=d.row.split('|')[1];ui.sel.comps=cid;ui.draft.comp=JSON.parse(JSON.stringify(compById(cid)||{}));render();return}
+  if(d.row&&/^training\|/.test(d.row)){const t=byId(DB.training||[],d.row.split('|')[1]);if(t){ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()}return}
   if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(d.opendn){const dv=(DB.deliveries||[]).find(x=>x.id===d.opendn);if(dv){printOrder(Object.assign({type:'Delivery Note'},dv),false)}return}
   if(id==='cps'){guardThen(()=>{const p=(DB.controlPlans||[]).find(x=>x.id===rid);if(!p){toast('That plan is no longer in the register');return}ui.sel.cp=p.id;ui.draft.cp=JSON.parse(JSON.stringify(p));render()});return}if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
     if(id==='yarncat'){guardThen(()=>{ui.ycNew=false;ui.ycSel=+rid;render()});return}
@@ -18505,13 +18512,6 @@ function onClick(e){
     if(w)w.document.write('<title>Invoice '+(r.invoiceNo||r.num)+'</title><body style="margin:0;background:#111"><img src="'+r.img+'" style="max-width:100%"></body>');
     return}
   if(d.clr){ui.q[d.clr]='';render();return}
-  if(d.row&&/^pfmeas\|/.test(d.row)){const pf=byId(DB.pfmeas||[],d.row.split('|')[1]);if(pf){ui.sel.pf=pf.id;ui.draft.pf=JSON.parse(JSON.stringify(pf));render()}return}
-  if(d.row&&/^instruments\|/.test(d.row)){const i=instById(d.row.split('|')[1]);if(i){ui.sel.insts=i.id;ui.draft.inst=JSON.parse(JSON.stringify(i));ui.calDraft=null;render()}return}
-  if(d.row&&/^objs\|/.test(d.row)){const o=byId(DB.objectives||[],d.row.split('|')[1]);if(o){ui.sel.objs=o.id;ui.draft.obj=JSON.parse(JSON.stringify(o));render()}return}
-  if(d.row&&/^reviews\|/.test(d.row)){const r=byId(DB.reviews||[],d.row.split('|')[1]);if(r){ui.sel.reviews=r.id;ui.draft.review=JSON.parse(JSON.stringify(r));render()}return}
-  if(d.row&&/^compemps\|/.test(d.row)){ui.sel.compEmp=d.row.split('|')[1];ui.assessDraft=null;render();return}
-  if(d.row&&/^comps\|/.test(d.row)){const cid=d.row.split('|')[1];ui.sel.comps=cid;ui.draft.comp=JSON.parse(JSON.stringify(compById(cid)||{}));render();return}
-  if(d.row&&/^training\|/.test(d.row)){const t=byId(DB.training||[],d.row.split('|')[1]);if(t){ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()}return}
   if(d.row&&/^cps\|/.test(d.row)){const rid=d.row.split('|')[1];guardThen(()=>{const pl=byId(DB.controlPlans||[],rid);if(!pl)return;ui.sel.cp=rid;ui.draft.cp=JSON.parse(JSON.stringify(pl));render()});return}
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){const it=PR();if(!it)return;const b=it.bom[+d.bomdel];if(!b)return;const snap=snapDB();
