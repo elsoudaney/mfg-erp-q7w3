@@ -5814,6 +5814,10 @@ function criteriaBox(o,key,label){
 }
 function acceptanceValid(o){return !!(o&&o.acceptedBy&&o.acceptedOn&&o.acceptanceCriteria&&o.acceptedCriteria===o.acceptanceCriteria&&o.acceptanceKey===acceptanceKey(o))}
 function salesStatus(o){return o.status==='Accepted'&&!acceptanceValid(o)?'Acceptance not recorded':o.status}
+/* One production step planning more than a working week of hours on a single
+   order is almost always a wrong planned weight or wrong hours per kilogram,
+   so it is said out loud. 40 hours: five eight-hour days on one step. */
+const PLAN_STEP_HOURS=40;
 function scheduleOrder(o){
   const raw=[];
   (o.lines||[]).forEach(l=>{
@@ -9567,7 +9571,9 @@ function orderDetail(o,isNew){
           const addRow=isNew?'':`<tr class="addrow"><td data-cap=""></td><td data-cap="Work center" colspan="2"><select id="stwc" title="Work center">${wcOpts}</select></td><td data-cap=""></td><td data-cap=""></td><td data-cap="Hours" class="num"><input id="sthrs" type="number" step="any" value="1" style="width:52px" title="Hours this step takes"></td><td data-cap=""></td><td data-cap="Add" class="acts"><button class="btn" data-act="wo-step-add" title="Add this step">+</button></td></tr>`;
           const product=orderTechnical(o), yarnRoute=(product&&product.routing)||[];
           const pullBtn=(!steps.length&&yarnRoute.length&&!isNew)?`<button class="btn" data-act="wo-pull-route" title="Copy the route from the product record">Use the product route (${yarnRoute.length} steps)</button>`:'';
-          return `<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'the product already has '+yarnRoute.length+' steps. Enter the planned weight and press Schedule.':'open this product in Products > PPAP > Process flow diagram and enter its route.'}</span>${pullBtn}`}</div><div class="scroll fit-reg"><table class="stepstbl fit-grid fit-steps"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
+          const longStep=steps.filter(function(s){return num(s.hours)>PLAN_STEP_HOURS}).sort(function(a,b){return num(b.hours)-num(a.hours)})[0];
+          const longNote=longStep?`<div class="note" style="border:1px solid #a1271e;border-radius:6px;padding:6px 9px;margin:6px 0">Step \u201c${esc(longStep.name||'')}\u201d plans ${num(longStep.hours).toFixed(2)} hours, past the ${PLAN_STEP_HOURS} hours one step is expected to take on one order. Check the planned weight (${esc(qtyFmt(num(o.plannedKg)))} kg) and the route hours per kilogram.</div>`:'';
+          return longNote+`<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'the product already has '+yarnRoute.length+' steps. Enter the planned weight and press Schedule.':'open this product in Products > PPAP > Process flow diagram and enter its route.'}</span>${pullBtn}`}</div><div class="scroll fit-reg"><table class="stepstbl fit-grid fit-steps"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const su=o.setups||{};
           const need=steps.filter((x,i)=>stepNeedsSetup(o,i));
@@ -9576,7 +9582,7 @@ function orderDetail(o,isNew){
             if(!stepNeedsSetup(o,i))return '';
             const ok=setupVerified(r);
             return `<tr><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(st.name||(wc?wc.name:''))}</td>
-              <td data-cap="Machine"><select data-wsm="${i}"><option value="">—</option>${(DB.machines||[]).map(m=>`<option${String(m)===String(r.machine||setupMachineFor(o,st.name||(wc?wc.name:'')))?' selected':''}>${esc(String(m))}</option>`).join('')}</select></td>
+              <td data-cap="Machine"><select data-wsm="${i}"><option value="">—</option>${(()=>{const cur=String(r.machine||setupMachineFor(o,st.name||(wc?wc.name:'')));const list=(DB.machines||[]).map(String);if(cur&&list.indexOf(cur)<0)list.unshift(cur);return list.map(m=>`<option${String(m)===cur?' selected':''}>${esc(String(m))}</option>`).join('')})()}</select></td>
               <td data-cap="Set up by"><input data-ws="${i}|by" value="${esc(r.by||curUser())}" style="width:110px" placeholder="who set it up"></td>
               <td data-cap="Set up on"><input data-ws="${i}|at" type="date" value="${esc(r.at||todayStr())}"></td>
               <td data-cap="First off approved by"><input data-ws="${i}|firstBy" value="${esc(r.firstBy||r.by||curUser())}" style="width:110px" placeholder="who approved the first off"></td>
@@ -14454,14 +14460,22 @@ function issueCardHtml(o){
   const issued=issuesOf(o.id);
   const got={};issued.forEach(x=>{got[x.item]=(got[x.item]||0)+(x.reversal?-num(x.qty):num(x.qty))});
   const openLots=it=>lotsOf(it.id).filter(r=>lotRemaining(r)>0.0001);
-  const lotSel=(it,id)=>openLots(it).length
-    ? `<select ${id?`id="${id}"`:`data-isslot="${esc(it.id)}"`}>${openLots(it).map(r=>`<option value="${esc(r.id)}">${esc(lotLabel(r,it))}</option>`).join('')}</select>`
+  /* The picker offers a lot that can actually pass first: one whose arrival check
+     passed, then one covered by a concession, and only then the rest. A refused
+     lot at the top of the list makes a good order look unissuable. */
+  const lotRank=function(r,it){const s=lotState(r,it).state;return s==='pass'?0:(s==='concession'?1:2)};
+  const lotsSorted=function(it){return openLots(it).slice().sort(function(a,b){return lotRank(a,it)-lotRank(b,it)})};
+  const lotSel=(it,id)=>lotsSorted(it).length
+    ? `<select ${id?`id="${id}"`:`data-isslot="${esc(it.id)}"`}>${lotsSorted(it).map(r=>`<option value="${esc(r.id)}">${esc(lotLabel(r,it))}</option>`).join('')}</select>`
     : `<select ${id?`id="${id}"`:`data-isslot="${esc(it.id)}"`} disabled><option value="">no lot in stock</option></select>`;
   const needRows=needs.map(n=>{const it=n.item,g=got[it.id]||0,left=Math.max(0,n.need-g),can=openLots(it).length>0;
     return `<tr><td data-cap="Material">${esc(it.name)}</td><td data-cap="Needs" class="num">${esc(qtyFmt(n.need)+' '+ucode(stockUnitLabel(it)))}</td><td data-cap="Issued" class="num">${g?esc(qtyFmt(g)+' '+ucode(stockUnitLabel(it))):''}</td>
       <td data-cap="Still to issue" class="num">${left>0.0001?esc(qtyFmt(left)+' '+ucode(stockUnitLabel(it))):'<span class="tag t-OK">done</span>'}</td>
       <td data-cap="Take it from this lot">${lotSel(it)}</td><td data-cap="Qty" class="num"><input data-issqty="${esc(it.id)}" type="number" step="any" value="${left>0.0001?esc(plainQty(left)):''}" style="width:78px"${can?'':' disabled'}></td>
-      <td data-cap="Action" class="acts"><button class="btn" data-act="iss-issue" data-issi="${esc(it.id)}"${(can&&left>0.0001)?'':' disabled'}>Issue</button></td></tr>`}).join('');
+      <td data-cap="Action" class="acts">${left>0.0001
+        ?(can?`<button class="btn" data-act="iss-issue" data-issi="${esc(it.id)}">Issue</button>`
+              :`<span class="note">No lot of this material is in stock. Receive it in Warehouse and record its arrival check, then it can be issued here.</span>`)
+        :'<span class="tag t-OK">done</span>'}</td></tr>`}).join('');
   const withLots=(DB.items||[]).filter(it=>openLots(it).length);
   const issuedTbl=issued.length?`<div class="h2" style="margin-top:12px">Issued to this order (${issued.length})</div>
     <div class="scroll fit-reg"><table class="fit-grid fit-issue"><thead><tr><th>Issue</th><th>Date</th><th>Material</th><th>Lot</th><th>Invoice</th><th class="num">Qty</th><th></th></tr></thead><tbody>
@@ -18373,7 +18387,12 @@ function onClick(e){
     if(registeredWork(o)&&['wo-release','wo-start','wo-stepdone'].includes(a)&&(!(num(o.plannedKg)>0)||!(o.steps||[]).length)){toast('Schedule this product from its route and planned batch weight first');return}
     if(a==='wo-start'&&registeredWork(o)&&o.status!=='Released'){toast('Release the work order before starting it');return}
     if(a==='wo-stepdone'&&registeredWork(o)&&o.status!=='In progress'){toast('Start the work order before marking a step done');return}
-    if(a==='wo-schedule'){let sc;try{sc=scheduleOrder(o)}catch(e){toast(e.message);return}o.steps=sc.steps;o.due=sc.finish;if(registeredWork(o))docLogAdd({id:o.id,code:o.num},'Scheduled work order',qtyFmt(o.plannedKg)+' kg planned, '+o.steps.length+' steps from the product route') }
+    if(a==='wo-schedule'){let sc;try{sc=scheduleOrder(o)}catch(e){toast(e.message);return}o.steps=sc.steps;o.due=sc.finish;
+      const big=(o.steps||[]).filter(function(s){return num(s.hours)>PLAN_STEP_HOURS}).sort(function(a,b){return num(b.hours)-num(a.hours)})[0];
+      if(big){
+        const kg=num(o.plannedKg),per=kg>0?(num(big.hours)/kg):0;
+        popup('This plan runs long','Step \u201c'+(big.name||'a step')+'\u201d plans '+num(big.hours).toFixed(2)+' hours of work, from '+fmtD((big.days&&big.days[0]&&big.days[0].day)||o.date)+' to '+fmtD(big.endDay||o.due)+'. That is a planned weight of '+qtyFmt(kg)+' kg at '+(per?per.toFixed(3):'?')+' hours per kilogram on this step. If the weight or the route hours per kilogram are wrong, correct them and schedule again. Nothing is blocked.');
+      }if(registeredWork(o))docLogAdd({id:o.id,code:o.num},'Scheduled work order',qtyFmt(o.plannedKg)+' kg planned, '+o.steps.length+' steps from the product route') }
     else if(a==='wo-release'){if(!permAllows('Orders','full'))return;const who=needUser();if(!who)return;o.status='Released';o.releaseRecordedBy=who;docLogAdd({id:o.id,code:o.num},'Released work order','Production authorised');}
     else if(a==='wo-start'){if(!permAllows('Orders','edit'))return;if(!needUser())return;o.status='In progress';docLogAdd({id:o.id,code:o.num},'Started work order','Production started');}
     else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}if(!needUser())return;st.done=true;st.doneBy=curUser();st.doneOn=todayStr();docLogAdd({id:o.id,code:o.num},'Finished production step',st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step');if((o.steps||[]).every(s=>s.done))o.status='Done'}
