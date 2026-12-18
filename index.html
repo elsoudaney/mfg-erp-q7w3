@@ -13141,6 +13141,26 @@ function capaFromRecords(){
         tab:'Quality',qtab:'SPC',sel:p.id});
     });
   }catch(e){}
+  /* A shipment past its expected date and a delivery that came back are both
+     occurrences the sales side already records; the action reads them here. */
+  try{
+    (DB.deliveries||[]).forEach(function(d){
+      const c=byId(DB.customers,d.customer);
+      const who=c?c.name:'';
+      if(String(d.status||'')==='Returned'){
+        out.push({key:'ret:'+d.id,src:'Customer return',ref:String(d.num||''),
+          label:'Delivery '+(d.num||''),what:'The customer returned delivery '+String(d.num||'')+(who?' from '+who.replace(/[.]+$/,''):'')+'. Find why and correct it.',
+          type:'Corrective',owner:'',due:'',opened:String(d.returned||''),closed:'',verify:{},readAcross:'',
+          tab:'Customers',sstab:'Shipments',sel:d.id});
+        return;
+      }
+      if(!shipLate(d))return;
+      out.push({key:'late:'+d.id,src:'Late shipment',ref:String(d.num||''),
+        label:'Delivery '+(d.num||''),what:'Delivery '+String(d.num||'')+(who?' to '+who:'')+' is past its expected date of '+fmtD(d.etaDate)+'.',
+        type:'Corrective',owner:'',due:String(d.etaDate||''),opened:String(d.date||''),closed:'',verify:{},readAcross:'',
+        tab:'Customers',sstab:'Shipments',sel:d.id});
+    });
+  }catch(e){}
   return out;
 }
 /* An action's due date is the action's own property, not a copy of anything on
@@ -13155,9 +13175,15 @@ function capaDueSet(key,val){
 }
 function capaAll(){return capaFromRecords().map(function(r){
   r.id=r.key;
-  r.ownDue=String(r.due||'');
-  if(!r.ownDue)r.due=String((DB.capaDue||{})[r.key]||'');
-  r.dateFrom=r.ownDue?'the record':'set on the action';
+  /* The record's date is the default the action starts with, and nothing more.
+     Once a person sets the action's own date, that date stands: a later edit to
+     the record must never quietly replace a date somebody chose. Where the two
+     differ both are shown, the record's beside the action's, so nothing wins
+     without being seen. */
+  r.recordDue=String(r.due||'');
+  const own=String((DB.capaDue||{})[r.key]||'');
+  if(own){r.due=own;r.dateFrom='set on the action'}
+  else{r.dateFrom=r.recordDue?'from the record':'none'}
   return r}).concat(capaList().map(function(c){
   return {id:c.id,key:'capa:'+c.id,src:(c.source||'Raised here')+' · added here',added:true,srcBase:c.source||'',ref:c.ref||'',label:c.num||'',
     what:c.what||'',type:c.type||'Corrective',owner:c.owner||'',due:c.due||'',opened:c.opened||c.date||'',
@@ -13174,7 +13200,12 @@ function capaBox(){
     <div class="kpi"><b>${waitV.length}</b><span>Verified, not yet closed</span></div>
     <div class="kpi"><b>${closed.length}</b><span>Closed</span></div></div>`;
   const cols=[{k:'ref',label:'Reference',nw:1},{k:'src',label:'Raised by'},{k:'what',label:'Action'},
-    {k:'type',label:'Kind',nw:1},{k:'owner',label:'Owner'},{k:'due',label:'Due',nw:1,html:r=>r.due?esc(fmtD(r.due)):`<input type="date" data-capadue="${esc(r.key||r.id||'')}" title="The action's own due date">`},
+    {k:'type',label:'Kind',nw:1},{k:'owner',label:'Owner'},{k:'due',label:'Due',nw:1,html:r=>{
+      const key=esc(r.key||r.id||'');
+      const box=`<input type="date" data-capadue="${key}" value="${esc(r.dateFrom==='set on the action'?r.due:'')}" title="The action's own due date">`;
+      const shown=r.dateFrom==='set on the action'?box:(r.due?esc(fmtD(r.due))+'<div style="margin-top:2px">'+box+'</div>':box);
+      const other=(r.recordDue&&r.recordDue!==r.due)?`<div class="note" style="font-size:10px">record ${esc(fmtD(r.recordDue))}</div>`:'';
+      return shown+other}},
     {k:'late',label:'Days late',num:1,nw:1,get:r=>{const d=capaDaysLate(r.due);return (capaState(r)==='Overdue'&&d)?d:''}},
     {k:'dup',label:'',html:r=>{if(!r.added)return '';const same=rows.some(function(o){return !o.added&&String(o.ref||'').trim()&&String(o.ref).trim()===String(r.ref||'').trim()});return same?'<span class="tag t-EXPIRING">additional</span>':''}},
     {k:'st',label:'State',nw:1,html:r=>{const s=capaState(r);return `<span class="tag t-${s==='Closed'?'OK':s==='Overdue'?'SHORT':'EXPIRING'}">${esc(s)}</span>`}}];
@@ -18828,6 +18859,7 @@ function onClick(e){
     if(k.indexOf('ass:')===0){ui.tab='People';render();return}
     if(k.indexOf('brk:')===0){ui.tab='Maintenance';ui.mtab='Breakdowns';render();return}
     if(k.indexOf('spc:')===0){ui.tab='Quality';ui.qtab='SPC';render();return}
+    if(k.indexOf('late:')===0||k.indexOf('ret:')===0){ui.tab='Customers';ui.sstab='Shipments';render();return}
     const c=capaList().find(function(x){return x.id===k});
     if(c){const d=JSON.parse(JSON.stringify(c));d.vDate=(c.verify||{}).date||'';d.vBy=(c.verify||{}).by||'';d.vResult=(c.verify||{}).result||'';ui.draft.capa=d;render()}
     return}
