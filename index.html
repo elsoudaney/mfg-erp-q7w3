@@ -176,6 +176,15 @@ t   a wall of wrapped rows or text shrunk to nothing. */
    tiles go two to a row so the words have the room to do it. */
 .row2 b{overflow-wrap:normal;word-break:normal;hyphens:none}
 .kpi span{overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important}
+/* On a phone a row of six cards gives each one 62 px, which is less than a
+   label needs, so the label is cut. The cards wrap two to a row instead: the
+   number and its name stay whole, and nothing crosses the panel edge. */
+@media(max-width:430px){
+  .kpis,.kpis6,.kpis.one-row,.kpis6.one-row{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .kpi{overflow:visible!important;min-width:0}
+  .kpi b{font-size:15px!important}
+  .kpi span{font-size:9.5px!important;letter-spacing:0!important;line-height:1.3}
+}
 @media(max-width:430px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.kpi span{font-size:9.5px!important;letter-spacing:0!important}}
 .kpis.one-row,.kpis6.one-row{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow-x:auto;overflow-y:hidden}
 .kpis.one-row .kpi,.kpis6.one-row .kpi{min-width:0}
@@ -17556,8 +17565,13 @@ function fitKpiRows(){
     const n=box.children.length;
     if(!n)continue;
     box.classList.add('one-row');
-    box.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';
-    box.style.gridAutoFlow='column';
+    /* On a phone the cards wrap two to a row: six across gives each card about
+       51 px, which cuts the label. A row of cards is only worth keeping in one
+       line where the labels fit whole. */
+    const narrow=innerWidth<=430;
+    const cols=narrow?Math.min(n,2):n;
+    box.style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))';
+    box.style.gridAutoFlow=narrow?'row':'column';
     box.style.gridAutoColumns='minmax(0,1fr)';
     const b=box.querySelector('.kpi b');
     if(b){
