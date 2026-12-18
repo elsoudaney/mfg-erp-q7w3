@@ -11285,13 +11285,15 @@ function smBox(){
   const body=sups.map(function(s,i){
     const exp=String(s.smCertExp||'');
     const late=exp&&exp<today();
-    return '<tr><td style="min-width:160px"><b>'+esc(s.name||'')+'</b></td>'
-      +'<td>'+pickList('smp',s.id+'|smRisk',s.smRisk,'risk',SM_RISK)+'</td>'
-      +'<td>'+pickList('smp',s.id+'|smQms',s.smQms,'not assessed',SM_QMS)+'</td>'
-      +'<td class="nw">'+(exp?(late?'<span class="tag t-SHORT">expired</span>':'<span class="tag t-OK">in date</span>'):'')+'</td>'
-      +'<td>'+cell(s,'smConf')+'</td>'
-      +'<td>'+cell(s,'smSched')+'</td>'
-      +'<td class="nw">'+esc(s.smAuditDate?fmtD(s.smAuditDate):'\u2014')+'</td>'
+    /* Each cell names itself, so a stacked row on a phone reads as a field and not
+       as a bare value: the header row is hidden when the table stacks. */
+    return '<tr><td data-cap="Supplier" style="min-width:160px"><b>'+esc(s.name||'')+'</b></td>'
+      +'<td data-cap="Risk">'+pickList('smp',s.id+'|smRisk',s.smRisk,'risk',SM_RISK)+'</td>'
+      +'<td data-cap="Its quality management system">'+pickList('smp',s.id+'|smQms',s.smQms,'not assessed',SM_QMS)+'</td>'
+      +'<td data-cap="Certificate" class="nw">'+(exp?(late?'<span class="tag t-SHORT">expired</span>':'<span class="tag t-OK">in date</span>'):'')+'</td>'
+      +'<td data-cap="Delivered conformity, %">'+cell(s,'smConf')+'</td>'
+      +'<td data-cap="Delivery schedule, %">'+cell(s,'smSched')+'</td>'
+      +'<td data-cap="Last audit" class="nw">'+esc(s.smAuditDate?fmtD(s.smAuditDate):'\u2014')+'</td>'
       +'<td><button class="btn sec" data-act="sm-open" data-i="'+i+'">'+(ui.smOpen===i?'Editing':'Open')+'</button></td></tr>';
   }).join('');
   const detail=cur?('<section class="panel" style="margin-top:10px"><div class="phead">'+esc(cur.name||'Supplier')+'</div><div class="pbody"><div class="form">'
