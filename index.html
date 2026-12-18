@@ -1887,11 +1887,16 @@ function woParamPanels(o){
       return Object.assign({},p,{result:paramResult(p.measured||'',p.lo,p.hi),runResult:paramResult(p.runMeasured||'',p.lo,p.hi)});
     });
     out+='<div class="h2" style="margin-top:12px">Step '+(i+1)+' \u00b7 '+esc(sname)+(rec.machine?' \u00b7 '+esc(rec.machine):' \u00b7 no machine yet')+' \u00b7 '+esc(prodLabel(prod)||'no product')+'</div>'
-      +'<div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Min</th><th>Max</th><th>Reference</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
+      +'<div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Min</th><th>Max</th><th>Reference</th><th>Recorded when</th><th>Measured at set-up</th><th>Result at set-up</th><th>Measured during the run</th><th>Result during the run</th></tr></thead><tbody>'
       +rows.map(function(r){
-        return '<tr class="'+(!paramHasLimit(r.lo,r.hi)?'pnolim':'')+'"><td data-cap="Parameter">'+esc(r.name||'')+'</td><td data-cap="Unit">'+esc(r.unit||'')+'</td><td data-cap="Nominal" class="num">'+esc(r.nominal||'\u2014')+'</td><td data-cap="Min">'+esc(paramHasLimit(r.lo,r.hi)?(paramRaw(r.lo)||'none'):'none')+'</td><td data-cap="Max">'+esc(paramHasLimit(r.lo,r.hi)?(paramRaw(r.hi)||'none'):'none')+'</td><td data-cap="Reference">'+esc(r.ref||'')+'</td><td data-cap="Recorded">'+esc(paramWhenText(r.when))+'</td>'
-          +(r.when==='run'?'<td></td><td></td>':'<td data-cap="At set-up"><input data-wp="'+i+'|'+esc(r.id)+'|setup" value="'+esc(r.measured||'')+'" style="max-width:90px"></td><td data-cap="Result at set-up">'+paramTag(paramHasLimit(r.lo,r.hi)?r.result:'UNASSESSED')+'</td>')
-          +(r.when==='setup'?'<td></td><td></td>':'<td data-cap="During the run"><input data-wp="'+i+'|'+esc(r.id)+'|run" value="'+esc(r.runMeasured||'')+'" style="max-width:90px"></td><td data-cap="Result during the run">'+paramTag(paramHasLimit(r.lo,r.hi)?r.runResult:'UNASSESSED')+'</td>')
+        /* Stacked on a phone, a cell is read on its own, so its label carries the
+           parameter it belongs to and the moment it was taken: "Shade strength ·
+           Measured at set-up" says which number this box is for. A header is never
+           split into a label and a value slot. */
+        const cap=function(h){return 'data-cap="'+esc((r.name?String(r.name)+' \u00b7 ':'')+h)+'"'};
+        return '<tr class="'+(!paramHasLimit(r.lo,r.hi)?'pnolim':'')+'"><td '+cap('Parameter')+'>'+esc(r.name||'')+'</td><td '+cap('Unit')+'>'+esc(r.unit||'')+'</td><td '+cap('Nominal')+' class="num">'+esc(r.nominal||'\u2014')+'</td><td '+cap('Minimum')+'>'+esc(paramHasLimit(r.lo,r.hi)?(paramRaw(r.lo)||'none'):'none')+'</td><td '+cap('Maximum')+'>'+esc(paramHasLimit(r.lo,r.hi)?(paramRaw(r.hi)||'none'):'none')+'</td><td '+cap('Reference')+'>'+esc(r.ref||'')+'</td><td '+cap('Recorded when')+'>'+esc(paramWhenText(r.when))+'</td>'
+          +(r.when==='run'?'<td></td><td></td>':'<td '+cap('Measured at set-up')+'><input data-wp="'+i+'|'+esc(r.id)+'|setup" value="'+esc(r.measured||'')+'" style="max-width:90px" aria-label="'+esc(String(r.name||'')+' measured at set-up')+'"></td><td '+cap('Result at set-up')+'>'+paramTag(paramHasLimit(r.lo,r.hi)?r.result:'UNASSESSED')+'</td>')
+          +(r.when==='setup'?'<td></td><td></td>':'<td '+cap('Measured during the run')+'><input data-wp="'+i+'|'+esc(r.id)+'|run" value="'+esc(r.runMeasured||'')+'" style="max-width:90px" aria-label="'+esc(String(r.name||'')+' measured during the run')+'"></td><td '+cap('Result during the run')+'>'+paramTag(paramHasLimit(r.lo,r.hi)?r.runResult:'UNASSESSED')+'</td>')
           +'</tr>'}).join('')
       +'</tbody></table></div>';
     const bad=paramFails(o,i);
