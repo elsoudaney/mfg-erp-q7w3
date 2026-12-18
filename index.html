@@ -7107,7 +7107,7 @@ function viewPeople(){
     {k:'comp',label:'Competence',html:e=>{const g=empGaps(e).length;return g?`<span class="tag t-SHORT">${g} to close</span>`:'<span class="tag t-OK">complete</span>'}},
     {k:'start',label:'Start Date',fmt:fmtD},
     ];
-  const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${DB.employees.length} people · click a row to edit</span></div></div>`);
+  const left=panel('Employees',`<div class="pbody tight">${table('people',cols,DB.employees)}<div class="toolbar"><button class="btn" data-act="person-new">+ New Employee</button><span class="note">${DB.employees.length} people</span></div></div>`);
   const mid=cur?`<section class="panel"><div class="phead">Employee Details</div>
     <div class="toolbar"><button class="btn" data-act="person-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="person-del">Delete</button>'}</div>
     <div class="pbody"><div class="form">
@@ -10267,7 +10267,7 @@ function yarnsBox(){
 
     ${table('preg',cols,rows,{empty:'No product registered yet. Press + New Product to register the first one.'})}
     <div class="note">This is the product master every other screen reads: a sales order takes the yarn and the colour from it, production runs it, and quality inspects against the specification held on the product. Its process is Process Design and Improvement, PD-P-01: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
-    <div class="toolbar"><button class="btn" data-act="prod-new">+ New Product</button><span class="note">${rows.length} product${rows.length===1?'':'s'} · click a row to edit</span></div>
+    <div class="toolbar"><button class="btn" data-act="prod-new">+ New Product</button><span class="note">${rows.length} product${rows.length===1?'':'s'}</span></div>
     ${unreg.length?`<div class="note">Customers with shipments this year but no product registered on them: ${esc(unreg.join(', '))}. Register their products on this tab, so each one carries the customer and his code.</div>`:''}
     ${(DB.yarnMapReport&&DB.yarnMapReport.length)?`<div class="note" style="color:#ffd7d7">These products still point at a yarn that is not a raw yarn in the Warehouse: ${esc(DB.yarnMapReport.join(', '))}. Open each one and pick its raw yarn.</div>`:''}</div>
     ${(picked||isNew)?pdtabs+pdtBody:(inf?`<div class="pbody">${form}</div>`:'')}`);
@@ -10604,12 +10604,14 @@ function coloursBox(){
     <div class="note">Save the colour first. Its dyes and chemicals are entered on it afterwards, in the recipe.</div>
     <div class="btns"><button class="btn" data-act="colour-create">Save</button><button class="btn sec" data-act="colour-cancel">Cancel</button></div>`
     :'';
-  const nameField=shade?`<div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn" data-act="colour-save">Save</button><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div>`:'';
+  /* The colour's name lives on the colour, not in a box above it. Rename and
+     Delete sit on the record they act on. */
+  const nameField=shade?`<div class="form" style="margin-top:8px"><div class="fld full"><label>Colour name</label><div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div></div></div>`:'';
   const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):(isNew?'':'<div class="note">Press + New Colour, then its recipe opens here.</div>');
   return panel('Colours',`<div class="pbody tight">
     <div class="note">A colour carries its own code and its own dye recipe. Press a colour to open it, then enter the dyes and chemicals it takes.</div>
     ${table('colours',cols,rows)}
-    <div class="toolbar"><button class="btn" data-act="colour-new">+ New Colour</button><span class="note">${list.length} colour${list.length===1?'':'s'} · click a row to edit</span></div></div>
+    <div class="toolbar"><button class="btn" data-act="colour-new">+ New Colour</button><span class="note">${list.length} colour${list.length===1?'':'s'}</span></div></div>
     ${(cur>=0||isNew)?`<div class="pbody">${newForm}${nameField}${recipe}</div>`:''}`);
 }
 /* ---------- Product conformance · IATF 16949 4.4.1.1 ----------
@@ -10842,6 +10844,7 @@ function colourRecipeHtml(it){
       <div class="fld"><label title="IATF 16949 8.3.3.3 with SI 6: the colour itself can be a special characteristic - shade against the approved standard is the usual one in a dyehouse.">Special characteristic</label><select data-crsc="1">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></div>
       <div class="fld"><label>Customer symbol</label><input data-crscsym="1" value="${esc(r.scSym||'')}" placeholder="the customer's own symbol"></div>
       <div class="fld"><label>Quantities are per 1</label><select data-crunit="1">${(function(){const list=['kg'];const cu=ucode(r.unit||'kg');if(list.indexOf(cu)<0)list.push(cu);return list})().map(u=>`<option value="${u}"${u===ucode(r.unit||'kg')?' selected':''}>${esc(u)}</option>`).join('')}</select></div></div>
+    <div class="btns" style="margin:8px 0 2px"><button class="btn" data-act="colour-save">Save the colour</button></div>
     ${tbl('Dye','Dye','Dyes')}
     ${tbl('Chemical','Chemical','Chemicals')}
     ${recipeSupplyHtml(r)}
@@ -11019,7 +11022,7 @@ function viewSuppliers(){
     {k:'appr',label:'Approval',html:s=>supTag(s),nosearch:1},
     {k:'leadDays',label:'Lead days',num:1},
     {k:'open',label:'Open POs',num:1,get:s=>DB.orders.filter(o=>o.type==='Purchase Order'&&o.supplier===s.id&&o.status!=='Received').length}];
-  const left=panel('Suppliers',`<div class="pbody tight">${table('suppliers',cols,DB.suppliers)}<div class="toolbar"><button class="btn" data-act="party-new">+ New Supplier</button><span class="note">${DB.suppliers.length} suppliers · click a row to edit</span></div></div>`);
+  const left=panel('Suppliers',`<div class="pbody tight">${table('suppliers',cols,DB.suppliers)}<div class="toolbar"><button class="btn" data-act="party-new">+ New Supplier</button><span class="note">${DB.suppliers.length} suppliers</span></div></div>`);
   const items=DB.items.filter(i=>i.type!=='Finished product'&&(!cur||i.supplier===cur.id));
   const itemRows=items.map(i=>{
     const last=DB.orders.filter(o=>o.type==='Purchase Order'&&(o.lines||[]).some(l=>l.item===i.id)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
@@ -14354,7 +14357,7 @@ function viewAuditors(){
   const cols=[{k:'name',label:'Auditor'},{k:'type',label:'Qualified as'},{k:'comp',label:'Competences',get:a=>audCompCount(a)+' of '+audCompList(a.type).length},{k:'expires',label:'Certificate expires',fmt:fmtD},
     {k:'y',label:'Audits this year',num:1,get:x=>auditsThisYear(x.name)}];
   const left=panel('Auditor register',`<div class="pbody tight">${table('auditors',cols,DB.auditors||[])}
-    <div class="toolbar"><button class="btn" data-act="auditor-new">+ New auditor</button><span class="note">${(DB.auditors||[]).length} auditors · click a row to edit</span></div></div>`);
+    <div class="toolbar"><button class="btn" data-act="auditor-new">+ New auditor</button><span class="note">${(DB.auditors||[]).length} auditors</span></div></div>`);
   const thisYear=cur?auditsThisYear(cur.name):0;
   const right=cur?`<section class="panel"><div class="phead">${cur.id?esc(cur.name):'New auditor'}</div>
     <div class="toolbar"><button class="btn" data-act="auditor-save">Save</button>${cur.id?'<button class="btn del" data-act="auditor-del">Delete</button>':''}</div>
@@ -19189,6 +19192,11 @@ function onClick(e){
   else if(a==='colour-save'){
     const d=ui.draft.colour;
     if(!d){toast('Nothing to save');return}
+    /* What is on the screen is what he is saving: the boxes are read here so a
+       field that never reached the draft cannot be silently left behind. */
+    const live=function(sel){const e=document.querySelector(sel);return e?e.value:undefined};
+    const pairs=[['[data-crcode]','code'],['[data-crcust]','customer'],['[data-crcustcode]','custCode'],['[data-crsc]','sc'],['[data-crscsym]','scSym'],['[data-crunit]','unit']];
+    pairs.forEach(function(p){const v=live(p[0]);if(v!==undefined)d[p[1]]=v});
     const stored=colourRecipe(d.shade,true);
     if(!stored){toast('That colour is not in the list');return}
     ['code','customer','custCode','unit','notes','sc','scSym'].forEach(k=>{stored[k]=d[k]});
