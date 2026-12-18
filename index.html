@@ -9555,7 +9555,7 @@ function orderDetail(o,isNew){
           const pr=orderTechnical(o);const sp=(pr&&pr.specRows)||[];
           const insp=o.inspection||{};const got=insp.rows||[];
           const cp=cpFor(yc0.y,yc0.c);
-          const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'<p class="field-hint" style="margin:4px 0 8px;color:#395f82">No control plan is linked to this work order. Check Quality &gt; Control plans.</p>';
+          const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'';
           if(!sp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">No customer specification is attached to this order’s product. Open its product record in Products > PPAP > Design records to add the customer’s requirements.</div>`;
           return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th><th>Measured</th><th>Result</th><th>Samples</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td data-cap="Property">${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td data-cap="Min">${r.lo==null?'<span class="tag t-SHORT">none</span>':esc(r.lo)}</td><td data-cap="Max">${r.hi==null?'<span class="tag t-SHORT">none</span>':esc(r.hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td><td data-cap="Measured"><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td data-cap="Result">${insCell(r,g)}</td><td data-cap="Samples"><input data-inssamp="${i}" type="number" step="1" min="0" inputmode="numeric" value="${esc(g.samples!=null?g.samples:'')}" style="width:64px" placeholder="n"></td></tr>`}).join('')}</tbody></table></div>
           <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
@@ -10918,7 +10918,7 @@ function actorNames(){
   return [...set].sort();
 }
 function empPick(extra){
-  const opts=actorNames().map(function(n){return [n,n+(personByName(n)?'':' · not a person yet')]});
+  const opts=actorNames().map(function(n){return [n,n]});
   return Object.assign({opts:opts,blank:1,add:'<button type="button" class="addbtn" data-act="goto-people" title="Add this person in People">+</button>'},extra||{});
 }
 
