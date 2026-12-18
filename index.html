@@ -7787,10 +7787,11 @@ function tabContentClone(root){
      holds nothing: the document's own letterhead and the report header would
      print the company twice, a hint that says "type" or "press" is not a value,
      and a column with no heading and no content is not part of the document. */
-  /* A line that states the record's own condition is a value, not a hint: an
-     order that carries no limits, or a reading taken on an instrument that was
-     out of calibration, must reach the paper. Explanations still come off. */
-  c.querySelectorAll('.dochead,.fldnote,.note,.hint,.help,.mini,.btns,.toolbar,.noprint').forEach(function(el){if(isLiveNote(el))return;el.remove()});
+  /* A line that states the record's own condition is a value, not a hint, and it
+     belongs on the sheet: a state line is marked with an id that starts "state-".
+     A refusal is the app answering a press, and paper is read after the press, so
+     refusals, hints and explanations all still come off. */
+  c.querySelectorAll('.dochead,.fldnote,.note,.hint,.help,.mini,.btns,.toolbar,.noprint').forEach(function(el){if(/^state-/.test(el.id||''))return;el.remove()});
   c.querySelectorAll('input,select,textarea').forEach(el=>{
     let v='';
     if(el.tagName==='SELECT'){const o=el.selectedOptions&&el.selectedOptions[0];v=o?o.textContent.trim():''}
@@ -10021,7 +10022,7 @@ function orderDetail(o,isNew){
                 <div class="btns"><button class="btn" data-act="wo-carry-do">Write these limits into this order</button><button class="btn sec" data-act="wo-carry-cancel">Cancel</button></div>`;
             }
             return `<div class="h2">Inspection against the specification</div>${cpLine}
-              <div class="note" style="color:var(--amber);font-weight:800">This order carries no inspection limits of its own. The product has ${liveSp.length} limit${liveSp.length===1?'':'s'} that ${liveSp.length===1?'was':'were'} never carried in, so nothing can be inspected until ${liveSp.length===1?'it is':'they are'}.</div>
+              <div class="note" id="state-wo-missing" style="color:var(--amber);font-weight:800">This order carries no inspection limits of its own. The product has ${liveSp.length} limit${liveSp.length===1?'':'s'} that ${liveSp.length===1?'was':'were'} never carried in, so nothing can be inspected until ${liveSp.length===1?'it is':'they are'}.</div>
               <div class="btns"><button class="btn" data-act="wo-carry">Show the limits and carry them in</button></div>`;
           }
           return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th><th>Method used</th><th>Measured</th><th>Result</th><th>Samples</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td data-cap="Property">${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td data-cap="Min">${r.lo==null?'<span class="tag t-SHORT">none</span>':esc(r.lo)}</td><td data-cap="Max">${r.hi==null?'<span class="tag t-SHORT">none</span>':esc(r.hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td><td data-cap="Method used">${(()=>{const t=labTestFor(r.property);return t?('<span style="text-transform:none;letter-spacing:0">'+esc(String(t.method||'no method written'))+'</span>'):'<span class="tag t-SHORT">no test in the lab</span>'})()}</td><td data-cap="Measured"><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td data-cap="Result">${insCell(r,g)}</td><td data-cap="Samples"><input data-inssamp="${i}" type="number" step="1" min="0" inputmode="numeric" value="${esc(g.samples!=null?g.samples:'')}" style="width:64px" placeholder="n"></td></tr>`}).join('')}</tbody></table></div>
