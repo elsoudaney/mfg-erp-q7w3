@@ -6451,7 +6451,7 @@ function printOrder(o,skip){
     const wyc=woYarnColour(o);const wy=orderTechnical(o);
     const wsp=((wy&&wy.specRows)||[]).filter(x=>x.sc);
     const wcp=cpFor(wyc.y,wyc.c||o.shade||'');
-    if(wcp)meta.push(['Control plan',wcp.num+' rev '+String(wcp.rev||1)+' · '+(wcp.status||'Draft')]);
+    if(wcp)meta.push(['Control plan',wcp.num]);
     meta.push(['Special characteristics',wsp.length?wsp.map(x=>x.sc+' '+x.property).join(', '):'none marked'])}
   else if(isDN){meta.push(['Delivery note',o.num],['Date',fmtD(o.date)],['Against order',o.against||''],['Status','Delivered'],
     ['Released by',o.releasedBy||'—'],['Released on',o.releasedOn?fmtD(o.releasedOn):'—'],['Acceptance criteria',o.criteria||'—'])}
@@ -9994,8 +9994,8 @@ function orderDetail(o,isNew){
           const sp=(plan.length&&String(insp.planFrom||'')===curId)?plan:[];
           const liveSp=(pr&&pr.specRows)||[];
           const cp=cpFor(yc0.y,yc0.c);
-          const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'';
-          if(!sp.length&&!liveSp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">No customer specification is attached to this order’s product. Open its product record in Products > PPAP > Design records to add the customer’s requirements.</div>`;
+          const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> <button class="lnk" data-act="cp-open" data-cp="${esc(cp.id)}">open</button></div>`:'';
+          if(!sp.length&&!liveSp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">This order carries no inspection limits of its own, and the product has none either, so there is nothing to carry in.</div>`;
           if(!sp.length){
             const c=(ui.woCarry&&ui.woCarry.doc===o.id)?ui.woCarry:null;
             if(c){
@@ -10005,7 +10005,7 @@ function orderDetail(o,isNew){
                 <div class="btns"><button class="btn" data-act="wo-carry-do">Write these limits into this order</button><button class="btn sec" data-act="wo-carry-cancel">Cancel</button></div>`;
             }
             return `<div class="h2">Inspection against the specification</div>${cpLine}
-              <div class="note" style="color:var(--amber);font-weight:800">This order carries no inspection limits of its own. ${esc(pr.name||pr.code||'Its product')} carries ${liveSp.length} limit${liveSp.length===1?'':'s'} that ${liveSp.length===1?'was':'were'} never carried into this order, so nothing can be inspected against ${liveSp.length===1?'it':'them'} until they are.</div>
+              <div class="note" style="color:var(--amber);font-weight:800">This order carries no inspection limits of its own. The product has ${liveSp.length} limit${liveSp.length===1?'':'s'} that ${liveSp.length===1?'was':'were'} never carried in, so nothing can be inspected until ${liveSp.length===1?'it is':'they are'}.</div>
               <div class="btns"><button class="btn" data-act="wo-carry">Show the limits and carry them in</button></div>`;
           }
           return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th><th>Method used</th><th>Measured</th><th>Result</th><th>Samples</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td data-cap="Property">${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td data-cap="Min">${r.lo==null?'<span class="tag t-SHORT">none</span>':esc(r.lo)}</td><td data-cap="Max">${r.hi==null?'<span class="tag t-SHORT">none</span>':esc(r.hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td><td data-cap="Method used">${(()=>{const t=labTestFor(r.property);return t?('<span style="text-transform:none;letter-spacing:0">'+esc(String(t.method||'no method written'))+'</span>'):'<span class="tag t-SHORT">no test in the lab</span>'})()}</td><td data-cap="Measured"><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td data-cap="Result">${insCell(r,g)}</td><td data-cap="Samples"><input data-inssamp="${i}" type="number" step="1" min="0" inputmode="numeric" value="${esc(g.samples!=null?g.samples:'')}" style="width:64px" placeholder="n"></td></tr>`}).join('')}</tbody></table></div>
@@ -11528,9 +11528,8 @@ function testEvidenceBlock(t){
   if(!t)return '';
   const rows=t.measurements||[];
   const ins=t.instrument?instById(t.instrument):null;
-  const st=ins?calState(ins.id):null;
   const insLine=ins
-    ? `<div class="note">Instrument: <b>${esc(ins.code+' · '+ins.name)}</b> · ${calTag(ins.id)}${st&&st.next?' (next '+esc(fmtD(st.next))+')':''}${st&&st.state==='overdue'?' · <b>a measurement taken on it now cannot be relied on until it is calibrated</b>':''}</div>`
+    ? `<div class="note">Instrument: <b>${esc(ins.name)}</b> <button class="lnk" data-act="inst-open" data-inst="${esc(ins.id)}">open</button></div>`
     : `<div class="note">No instrument named. A measurement without its instrument is a number without evidence.</div>`;
   const calc=testResultOf(t);
   return `<div class="h2" style="margin-top:12px">Measurements (${rows.length})${rows.length?' · result '+esc(calc):''}</div>
@@ -20157,6 +20156,8 @@ function onClick(e){
   else if(a==='tm-add'){const t=ui.draft.qmsTests;if(!t)return;t.measurements=t.measurements||[];t.measurements.push({property:'',measured:'',lower:'',upper:'',unit:''});markDirty();render()}
   else if(a==='tm-del'){const t=ui.draft.qmsTests;if(!t||!t.measurements||!t.measurements[+d.i])return;t.measurements.splice(+d.i,1);markDirty();render()}
   else if(a==='cp-new'){ui.sel.cp='new';const c=cpBlank();c.rows=cpBuildRows(c.yarn,c.colour);ui.draft.cp=c;render()}
+  else if(a==='cp-open'){const p=byId(DB.controlPlans||[],d.cp);if(!p){toast('That plan is no longer in the register');return}ui.tab='Quality';ui.qtab='Control plans';ui.sel.cp=p.id;ui.draft.cp=JSON.parse(JSON.stringify(p));render()}
+  else if(a==='inst-open'){const i=instById(d.inst);if(!i){toast('That instrument is no longer in the register');return}ui.tab='Quality';ui.qtab='Calibration';ui.sel.insts=i.id;ui.draft.inst=JSON.parse(JSON.stringify(i));ui.calDraft=null;render()}
   else if(a==='cp-rebuild'){const c=ui.draft.cp;if(!c)return;
     ask('Build the rows again?','The rows are replaced by a fresh set built from the route, the customer specifications and the colour recipe. Anything typed into the rows now is lost; the header stays.','Build them',()=>{
       c.rows=cpBuildRows(c.yarn,c.colour);
