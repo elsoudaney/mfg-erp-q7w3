@@ -10781,6 +10781,14 @@ function viewProducts(){
    the carton are the product's own components. */
 const DYE_TYPES=['Dye','Chemical'];
 function dyeItems(){return (DB.items||[]).filter(x=>DYE_TYPES.includes(x.type)).sort((a,b)=>a.name.localeCompare(b.name))}
+/* A code is written as one token, so it has no place to break. This gives it
+   seams at its own joints - after a slash and where letters meet figures - and
+   leaves every word whole. Each piece is escaped on its own, so nothing in the
+   text can be cut in half. */
+function codeBreaks(s){
+  const parts=String(s==null?'':s).split(/(\d+)/).filter(function(p){return p!==''});
+  return parts.map(function(p){return esc(p)}).join('<wbr>');
+}
 function productsInColour(shade){return (DB.items||[]).filter(it=>it.type==='Finished product'&&rkey(it.shade)===rkey(shade))}
 
 /* Where every dye and chemical in this recipe comes from: the supplier on the
@@ -10850,7 +10858,7 @@ function colourRecipeHtml(it){
     ${tbl('Chemical','Chemical','Chemicals')}
     ${recipeSupplyHtml(r)}
     ${per!==1?`<div class="note">One ${esc(pu)} of this product takes ${esc(qtyFmt(per))} ${esc(r.unit||'kg')} of yarn, so its dye line is the recipe × ${esc(qtyFmt(per))} (last column).</div>`:''}
-    <div class="h2">Products in this colour</div>${used.length?used.map(x=>`<div class="row2"><span>${esc(x.name)}</span><b>${esc(x.code||'').replace(/\//g,'/<wbr>')}</b></div>`).join(''):'<div class="note">No product uses this colour yet.</div>'}
+    <div class="h2">Products in this colour</div>${used.length?used.map(x=>`<div class="row2"><span>${esc(x.name)}</span><b>${codeBreaks(x.code||'')}</b></div>`).join(''):'<div class="note">No product uses this colour yet.</div>'}
     <div class="note" style="margin-top:12px">The colour carries the recipe. Every product dyed <b style="color:var(--acc-t)">${esc(r.shade)}</b> takes these quantities whichever yarn it is made from: change it once here and all ${used.length} product${used.length===1?'':'s'} in this colour follow. Only dyes and chemicals go in a recipe; the yarn, cones and boxes are the product's own components, above.</div>`;
 }
 const recipeBlockHtml=it=>colourRecipeHtml(it);
