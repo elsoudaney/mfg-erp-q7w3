@@ -938,6 +938,9 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 <div id="app"></div>
 <style>#printdoc .paramtbl th{white-space:nowrap;letter-spacing:0}#printdoc .paramtbl td{overflow-wrap:normal;word-break:normal;hyphens:none}
 #printdoc .paramtbl th,#printdoc .paramtbl td{white-space:nowrap}
+#printdoc th,#printdoc td{white-space:nowrap}
+#printdoc th{font-size:8.6px!important;letter-spacing:0!important;padding:3px 3px!important}
+#printdoc .plines td:nth-child(2){white-space:normal}
 #printdoc .paramtbl td:nth-child(2){white-space:normal}
 #printdoc .paramtbl td:first-child{min-width:30mm;white-space:normal}
 @media screen and (max-width:560px){
@@ -1695,17 +1698,18 @@ function paramsPrinted(o){
         const m=String(p.measured||'').trim(),rn=String(p.runMeasured||'').trim();
         const nl=!paramHasLimit(p.lo,p.hi);
         const res=function(v){return nl?'not assessed':paramResult(v,p.lo,p.hi)};
-        if(m===''&&rn===''){g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'\u2014','not recorded',(nl?'not assessed':'not measured'),rec.by||'',rec.at||'',p.ref||''],n:nl});return}
-        if(m!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'set-up',m,res(m),rec.by||'',rec.at||'',p.ref||''],n:nl});
-        if(rn!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',lim,'during the run',rn,res(rn),rec.runBy||rec.by||'',rec.runAt||rec.at||'',p.ref||''],n:nl});
+        const LO=(p.lo==null||paramRaw(p.lo)==='')?'none':paramRaw(p.lo), HI=(p.hi==null||paramRaw(p.hi)==='')?'none':paramRaw(p.hi);
+        if(m===''&&rn===''){g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',LO,HI,'\u2014','not recorded',(nl?'not assessed':'not measured'),rec.by||'',rec.at||'',p.ref||''],n:nl});return}
+        if(m!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',LO,HI,'set-up',m,res(m),rec.by||'',rec.at||'',p.ref||''],n:nl});
+        if(rn!=='')g.rows.push({c:[p.name||'',p.unit||'',p.nominal||'',LO,HI,'during the run',rn,res(rn),rec.runBy||rec.by||'',rec.runAt||rec.at||'',p.ref||''],n:nl});
       });
     });
   });
   const ovHtml=overs.length?('<div class="pnote"><b>Overrides.</b> '+overs.map(function(x){return esc(x[0])+': '+esc(x[1].by||'')+' on '+esc(fmtD(x[1].at||''))+' \u2014 '+esc(x[1].reason)}).join(' \u00b7 ')+'</div>'):'';
   if(!groups.length)return '<div class="psec">Machine set-up and process parameters</div><div class="pnote">No parameter is recorded for this order: none is set on its product, or none was entered at set-up.</div>'+ovHtml;
   return groups.map(function(g){
-    return '<div class="psec">Machine set-up and process parameters \u00b7 '+esc(g.key)+'</div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th class="num">Nominal</th><th>Limits</th><th>When</th><th class="num">Measured</th><th>Result</th><th>By</th><th>Date</th><th>Reference</th></tr></thead><tbody>'
-      +g.rows.map(function(r){return '<tr'+(r.n?' class="pnolim"':'')+'>'+r.c.map(function(c,k){return '<td'+(k===2||k===5?' class="num"':'')+'>'+esc(String(c==null?'':c))+'</td>'}).join('')+'</tr>'}).join('')
+    return '<div class="psec">Machine set-up and process parameters \u00b7 '+esc(g.key)+'</div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th class="num">Nominal</th><th class="num">Min</th><th class="num">Max</th><th>When</th><th class="num">Measured</th><th>Result</th><th>By</th><th>Date</th><th>Reference</th></tr></thead><tbody>'
+      +g.rows.map(function(r){return '<tr'+(r.n?' class="pnolim"':'')+'>'+r.c.map(function(c,k){return '<td'+(k===2||k===3||k===4||k===6?' class="num"':'')+'>'+esc(String(c==null?'':c))+'</td>'}).join('')+'</tr>'}).join('')
       +'</tbody></table>';
   }).join('')+ovHtml;
 }
@@ -1726,9 +1730,9 @@ function woParamPanels(o){
       return Object.assign({},p,{result:paramResult(p.measured||'',p.lo,p.hi),runResult:paramResult(p.runMeasured||'',p.lo,p.hi)});
     });
     out+='<div class="h2" style="margin-top:12px">Step '+(i+1)+' \u00b7 '+esc(sname)+(rec.machine?' \u00b7 '+esc(rec.machine):' \u00b7 no machine yet')+' \u00b7 '+esc(prodLabel(prod)||'no product')+'</div>'
-      +'<div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Limits</th><th>Reference</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
+      +'<div><table class="paramtbl"><thead><tr><th>Parameter</th><th>Unit</th><th>Nominal</th><th>Min</th><th>Max</th><th>Reference</th><th>Recorded</th><th>At set-up</th><th>Result</th><th>During the run</th><th>Result</th></tr></thead><tbody>'
       +rows.map(function(r){
-        return '<tr class="'+(!paramHasLimit(r.lo,r.hi)?'pnolim':'')+'"><td data-cap="Parameter">'+esc(r.name||'')+'</td><td data-cap="Unit">'+esc(r.unit||'')+'</td><td data-cap="Nominal" class="num">'+esc(r.nominal||'\u2014')+'</td><td data-cap="Limits"><span style="text-transform:none;letter-spacing:0">'+esc(paramLimitText(r.lo,r.hi))+'</span></td><td data-cap="Reference">'+esc(r.ref||'')+'</td><td data-cap="Recorded">'+esc(paramWhenText(r.when))+'</td>'
+        return '<tr class="'+(!paramHasLimit(r.lo,r.hi)?'pnolim':'')+'"><td data-cap="Parameter">'+esc(r.name||'')+'</td><td data-cap="Unit">'+esc(r.unit||'')+'</td><td data-cap="Nominal" class="num">'+esc(r.nominal||'\u2014')+'</td><td data-cap="Min">'+esc(paramHasLimit(r.lo,r.hi)?(paramRaw(r.lo)||'none'):'none')+'</td><td data-cap="Max">'+esc(paramHasLimit(r.lo,r.hi)?(paramRaw(r.hi)||'none'):'none')+'</td><td data-cap="Reference">'+esc(r.ref||'')+'</td><td data-cap="Recorded">'+esc(paramWhenText(r.when))+'</td>'
           +(r.when==='run'?'<td></td><td></td>':'<td data-cap="At set-up"><input data-wp="'+i+'|'+esc(r.id)+'|setup" value="'+esc(r.measured||'')+'" style="max-width:90px"></td><td data-cap="Result at set-up">'+paramTag(paramHasLimit(r.lo,r.hi)?r.result:'UNASSESSED')+'</td>')
           +(r.when==='setup'?'<td></td><td></td>':'<td data-cap="During the run"><input data-wp="'+i+'|'+esc(r.id)+'|run" value="'+esc(r.runMeasured||'')+'" style="max-width:90px"></td><td data-cap="Result during the run">'+paramTag(paramHasLimit(r.lo,r.hi)?r.runResult:'UNASSESSED')+'</td>')
           +'</tr>'}).join('')
@@ -5545,14 +5549,15 @@ function lotCheckBox(it,lots){
     const got=(c&&(c.rows||[])[i])||{};
     const v=got.measured!=null?got.measured:'';
     return '<tr><td data-cap="Property">'+esc(s.property||'')+'</td><td data-cap="Unit">'+esc(s.unit||'')+'</td>'
-      +'<td data-cap="Limits"><span style="text-transform:none;letter-spacing:0">'+esc(arrivalText(s))+'</span></td>'
+      +'<td data-cap="Min">'+((String(s.lo==null?'':s.lo).trim()==='')?'none':esc(String(s.lo).trim()))+'</td>'
+      +'<td data-cap="Max">'+((String(s.hi==null?'':s.hi).trim()==='')?'none':esc(String(s.hi).trim()))+'</td>'
       +'<td data-cap="Reference">'+(String(s.ref||'').trim()?esc(s.ref):'<span class="note">no reference written</span>')+'</td>'
       +'<td data-cap="Measured"><input data-lc="'+i+'" value="'+esc(v)+'"></td>'
       +'<td data-cap="Result">'+paramTag(arrivalResult(s,v))+'</td></tr>';
   }).join('');
   const st=lotState(r,it);
   const done=c&&(c.rows||[]).length?'<div class="note" style="margin-top:6px">Checked by <b>'+esc(c.by||'')+'</b> on '+esc(fmtD(c.at||''))+' \u2014 '+esc(st.text)+'.'+(c.concession?(' Accepted under concession by '+esc(c.concession.by||'')+' on '+esc(fmtD(c.concession.at||''))+': '+esc(c.concession.reason||'')):'')+'</div>':'';
-  return head+'<div class="scroll"><table class="paramtbl"><thead><tr><th>Property</th><th>Unit</th><th>Limits</th><th>Reference</th><th>Measured</th><th>Result</th></tr></thead><tbody>'+body+'</tbody></table></div>'+done
+  return head+'<div class="scroll"><table class="paramtbl"><thead><tr><th>Property</th><th>Unit</th><th>Min</th><th>Max</th><th>Reference</th><th>Measured</th><th>Result</th></tr></thead><tbody>'+body+'</tbody></table></div>'+done
     +'<div class="btns" style="margin-top:6px"><button class="btn" data-act="lot-check-save" data-lot="'+esc(r.id)+'">Record the arrival check</button>'
     +(st.state==='pass'?'':'<button class="btn sec" data-act="lot-concession" data-lot="'+esc(r.id)+'">Accept this lot under concession</button>')
     +'<button class="btn sec" data-act="lot-close">Close</button></div>';
@@ -5909,7 +5914,7 @@ function printOrderReport(so,skip){
     :empty('No work order or no steps','no work order with steps is linked to this order.')));
 
   /* 4. every inspection against the specification it was measured to */
-  const insRows=[];
+  const insRows=[],insNotes=[];
   wos.forEach(w=>{
     const runs=[...(w.inspectionHistory||[]),...(w.inspection?[w.inspection]:[])];
     runs.forEach((run,j)=>{
@@ -5918,12 +5923,14 @@ function printOrderReport(so,skip){
         const limits=r.limits||(specRow?specLimitsText(specRow):'')||(String(r.required||'').trim()?String(r.required).trim()+' (written, not numeric)':'');
         const lo=(specRow&&specRow.lo!=null)?specRow.lo:((r.lo!=null)?r.lo:null);
         const hi=(specRow&&specRow.hi!=null)?specRow.hi:((r.hi!=null)?r.hi:null);
-        insRows.push(['Test '+(j+1),fmtD(run.date)+' · '+(run.by?actorCell(run.by,'Orders'):'not recorded'),r.property||'',r.unit||'',lo==null?'none':lo,hi==null?'none':hi,(r.measNum!=null?r.measNum:(r.measured||'')),String(r.result||'not computed').toUpperCase(),(r.samples!=null&&r.samples!=='')?r.samples:'not recorded',j>0?('retest after Test '+j):'first run','work order '+w.num+' inspection '+(j+1)+((limits)?' · '+(specRow?('product spec '+(specRow.sid||'row')):'spec row not stored')+' · '+limits:'')]);
+        insRows.push(['Test '+(j+1),fmtD(run.date)+' · '+(run.by?actorCell(run.by,'Orders'):'not recorded'),r.property||'',r.unit||'',lo==null?'none':lo,hi==null?'none':hi,(r.measNum!=null?r.measNum:(r.measured||'')),String(r.result||'not computed').toUpperCase(),(r.samples!=null&&r.samples!=='')?r.samples:'not recorded',j>0?('retest after Test '+j):'first run']);
+        insNotes.push('Test '+(j+1)+' \u2014 work order '+w.num+', inspection '+(j+1)+', '+(specRow?('product specification row '+(specRow.sid||'unnumbered')):'no specification row stored')+(limits?('; limits as written: '+limits):''));
       });
     });
   });
   parts.push(sec('4. Inspection against the specification',insRows.length
-    ?tbl(['Run','Date · inspector','Property','Unit','Min','Max','Measured','Result','Samples','Follows','Source'],insRows)
+    ?(tbl(['Run','Date · inspector','Property','Unit','Min','Max','Measured','Result','Samples','Follows'],insRows)
+      +'<div class="pnote"><b>Source.</b> '+insNotes.map(function(x){return esc(x)}).join(' \u00b7 ')+'</div>')
     :empty('No inspection recorded','no inspection is stored against the work order.')));
 
   /* 5. set-up and first-off. Only the steps that have a set-up, and for each one
