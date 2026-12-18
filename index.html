@@ -5495,6 +5495,51 @@ function lotState(r,it){
   if(bad.length)return c.concession?{state:'concession',label:'concession',text:'out of specification, accepted under concession',bad:bad}:{state:'fail',label:'fail',text:'out of specification',bad:bad};
   return {state:'pass',label:'pass',text:'inside the specification'};
 }
+/* What this supplier's lots actually did at arrival. Read from the lots and the
+   checks already stored against them: no second record, and each lot counted
+   once. A lot let through under concession counts as a failure on arrival,
+   because that is what happened, and it says so. */
+function lotWhen(r){return String((r&&(r.date||r.invoiceDate||r.at))||'')}
+function supArrivalHistory(sup){
+  const out={received:0,pass:0,fail:0,concession:0,notChecked:0,noSpec:0,noLimit:0,lastFail:null};
+  if(!sup)return out;
+  (DB.receipts||[]).filter(function(r){return String(r.supplier)===String(sup.id)}).forEach(function(r){
+    out.received++;
+    const it=byId(DB.items,r.item);
+    const st=lotState(r,it);
+    if(st.state==='pass'){out.pass++;return}
+    if(st.state==='not-checked'){out.notChecked++;return}
+    if(st.state==='no-spec'){out.noSpec++;return}
+    if(st.state==='no-limit'){out.noLimit++;return}
+    if(st.state==='concession')out.concession++;else out.fail++;
+    const when=lotWhen(r);
+    if(!out.lastFail||when>out.lastFail.when)out.lastFail={when:when,lot:r,it:it,bad:(st.bad||[]),conc:(st.state==='concession')};
+  });
+  return out;
+}
+function supArrivalBlock(sup){
+  if(!sup||!sup.id)return '';
+  const h=supArrivalHistory(sup);
+  const failed=h.fail+h.concession;
+  const lf=h.lastFail;
+  const one=lf&&lf.bad&&lf.bad.length?lf.bad[0]:null;
+  let detail='no failure on record';
+  if(lf){
+    const one2=one||{};
+    const prop=one2.property||'';
+    const meas=String(one2.measured==null?'':one2.measured);
+    const spec=((lf.it&&lf.it.arrival)||[]).filter(function(x){return String(x.property)===String(prop)})[0]||{};
+    detail='last failure: '+prop+' measured '+meas+' against '+paramLimitText(spec.lo,spec.hi)+' on '+(lf.when?fmtD(lf.when):'no date')+' ('+(lf.lot?lf.lot.num:'a lot')+')'+(lf.conc?', accepted under concession':'');
+  }
+  return '<div class="h2">Arrivals: what the checks said</div>'
+    +'<div class="kpis" style="margin-bottom:8px">'
+    +'<div class="kpi"><b>'+h.received+'</b><span>Lots received</span></div>'
+    +'<div class="kpi"><b>'+h.pass+'</b><span>Passed their arrival check</span></div>'
+    +'<div class="kpi"'+(failed?' style="border-color:#a1271e"':'')+'><b>'+failed+'</b><span>Failed on arrival'+(h.concession?(' ('+h.concession+' under concession)'):'')+'</span></div>'
+    +'<div class="kpi"'+(h.notChecked?' style="border-color:#a1271e"':'')+'><b>'+h.notChecked+'</b><span>Not checked yet</span></div>'
+    +'</div>'
+    +'<div class="note">'+detail+'. Counted from the lots recorded against this supplier and the arrival check on each one; a lot is counted once, and a lot accepted under concession counts as a failure on arrival.</div>';
+}
 function lotTag(r,it){
   const s=lotState(r,it);
   if(s.state==='pass')return '<span class="tag t-OK">pass</span>';
@@ -10701,6 +10746,7 @@ function viewSuppliers(){
       <div class="kpi"${sc.late?' style="border-color:#a1271e"':''}><b>${sc.late}</b><span>Received past the due date</span></div>
       <div class="kpi"${sc.ncrs?' style="border-color:#a1271e"':''}><b>${sc.ncrs}</b><span>Nonconformities raised against them</span></div>
     </div>
+    ${supArrivalBlock(cur)}
     <div class="note">Read from their purchase orders and the nonconformities that name them${sc.lastRecv?(', the last delivery arriving on '+esc(fmtD(sc.lastRecv))):''}. A nonconformity names its supplier on the record itself, Quality &gt; Non-conformities, when the material came in from them.</div>`:'';
   const kpis=`<div class="kpis" style="margin-bottom:8px">
     <div class="kpi"><b>${itsPOs.filter(o=>o.status!=='Received').length}</b><span>Open purchase orders</span></div>
