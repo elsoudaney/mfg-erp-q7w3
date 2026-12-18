@@ -5561,7 +5561,7 @@ function serviceBox(){
     +'<section class="panel" style="margin-top:10px"><div class="phead">The service agreement \u00b7 IATF 16949 8.5.5.2</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">Where there is a service agreement: the service centre checked against the requirements, its tools and measuring equipment verified, and its people trained.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:180px">Service centre</th><th style="min-width:260px">Tools and equipment</th><th style="min-width:220px">Trained</th><th style="width:120px">Checked on</th><th style="min-width:150px">By</th><th></th></tr></thead>'
-    +'<tbody>'+(agrBody||'<tr><td colspan="6" class="note">No service agreement recorded. Where none exists, this stays empty and that is a fact.</td></tr>')+'</tbody></table></div>'
+    +'<tbody>'+(agrBody||'<tr><td colspan="6" class="note">No service agreement recorded</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="agr-add">+ Record a check</button><button class="btn sec" data-act="agr-save">Save</button></div>'
     +'</div></section>';
 }
@@ -5581,7 +5581,7 @@ function altBox(){
   return '<section class="panel" style="margin-top:10px"><div class="phead">Alternate process controls \u00b7 IATF 16949 8.5.6.1.1</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">The primary control and its approved alternate, the severity and risk that allow the swap, who approved it, whether the customer had to approve, whether the alternate is reviewed daily, the restart verification, and the date the line went back to the standard control. The control plan is what these lines belong to.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:170px">Primary control</th><th style="min-width:170px">The alternate</th><th style="min-width:220px">Why it is allowed</th><th style="min-width:140px">Approved by</th><th style="width:130px">Customer</th><th style="width:90px">Daily</th><th style="min-width:200px">Restart verified</th><th style="width:130px">Back to standard</th><th></th></tr></thead>'
-    +'<tbody>'+(body||'<tr><td colspan="9" class="note">No alternate control recorded. If none is ever used, this stays empty and that is a fact.</td></tr>')+'</tbody></table></div>'
+    +'<tbody>'+(body||'<tr><td colspan="9" class="note">No alternate control recorded</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="alt-add">+ Record an alternate control</button><button class="btn sec" data-act="alt-save">Save</button><span class="note">'+rows.length+' recorded</span></div>'
     +'</div></section>';
 }
@@ -10140,7 +10140,7 @@ function orderDetail(o,isNew){
           return `<div class="h2" style="margin-top:12px">Set-up verification and first-off (${need.filter((x,i)=>setupVerified(su[steps.indexOf(x)])).length} of ${need.length} steps that need one)</div>
             <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Machine</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>Result</th><th>State</th></tr></thead><tbody>
             ${rows||'<tr><td colspan="9" style="text-align:center;padding:10px">No step in this order needs a set-up</td></tr>'}</tbody></table></div>
-            ${skip.length?`<div class="note">No set-up applies to: ${esc(skip.join(', '))} — those steps have no machine or no parameters, so a set-up is not required and does not block them.</div>`:''}
+            ${skip.length?`<div class="note">No set-up required: ${esc(skip.join(', '))}</div>`:''}
             ${woParamPanels(o)}
             <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="wo-setup-save">Save the set-up records</button></div>
             <div class="note">Set up by and the two dates are filled with the current user and today, and the machine with the one this product's parameters are set on: change any of them where somebody else did it or it ran another day. IATF 16949 8.5.1.3: the set-up is verified and the first-off is approved before the step runs. A step cannot be marked done until its set-up and its first-off are both recorded here.</div>`})():''}
@@ -12916,7 +12916,7 @@ function wrBox(){
   return '<section class="panel" style="margin-top:10px"><div class="phead">Warranty, returns and field failures \u00b7 IATF 16949 10.2.5, 10.2.6</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">Where warranty applies: the claims for the month, the no trouble found analysis, the returned part and the field failure it shows, and what was sent back to the customer. A field failure raises problem solving in Quality \u00b7 Non-conformities, which is where the corrective action and its effectiveness check live.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:130px">Month</th><th style="min-width:170px">Product</th><th style="min-width:230px">Claims</th><th style="min-width:230px">No trouble found</th><th style="min-width:240px">Returned part and field failure</th><th style="min-width:220px">Sent to the customer</th><th style="min-width:140px">Analysed by</th><th></th></tr></thead>'
-    +'<tbody>'+(body||'<tr><td colspan="8" class="note">No warranty recorded. Where warranty does not apply to his product, this stays empty and that is a fact.</td></tr>')+'</tbody></table></div>'
+    +'<tbody>'+(body||'<tr><td colspan="8" class="note">No warranty recorded</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="wr-add">+ Record a month</button><button class="btn sec" data-act="wr-save">Save</button></div>'
     +'</div></section>';
 }
@@ -15538,8 +15538,8 @@ function issueCardHtml(o){
     <div class="note">Material leaves stock here and nowhere else, and every issue names the lot it came out of. That is the link that later takes you from a cone at the customer back to the supplier's invoice.</div>
     <div class="h2" style="margin-top:10px">What this order needs</div>
     <div class="scroll fit-reg"><table class="fit-grid fit-issue"><thead><tr><th>Material</th><th class="num">Needs</th><th class="num">Issued</th><th class="num">Still to issue</th><th>Take it from this lot</th><th class="num">Qty</th><th></th></tr></thead><tbody>
-      ${needRows||'<tr><td colspan="7" style="text-align:center;padding:12px">This order has no product line, or its product has no bill of materials and no colour recipe yet</td></tr>'}
-      ${withLots.length?`<tr class="addrow"><td data-cap="Extra material" colspan="4" class="note" style="text-transform:none;letter-spacing:0;font-weight:600">Anything else this order takes, from any lot in stock</td><td data-cap="Take it from this lot"><select id="isslotx"><option value=""></option>${withLots.map(it=>openLots(it).map(r=>`<option value="${esc(r.id)}">${esc(it.name)} · ${esc(lotLabel(r,it))}</option>`).join('')).join('')}</select></td><td data-cap="Qty" class="num"><input id="issqtyx" type="number" step="any" value="" style="width:78px"></td><td data-cap="Action" class="acts"><button class="btn" data-act="iss-issue" title="Issue this material to the order">Issue</button></td></tr>`:''}
+      ${needRows||'<tr><td colspan="7" style="text-align:center;padding:12px">No material list for this order</td></tr>'}
+      ${withLots.length?`<tr class="addrow"><td data-cap="Extra material" colspan="4" class="note" style="text-transform:none;letter-spacing:0;font-weight:600">Extra material, any lot in stock</td><td data-cap="Take it from this lot"><select id="isslotx"><option value=""></option>${withLots.map(it=>openLots(it).map(r=>`<option value="${esc(r.id)}">${esc(it.name)} · ${esc(lotLabel(r,it))}</option>`).join('')).join('')}</select></td><td data-cap="Qty" class="num"><input id="issqtyx" type="number" step="any" value="" style="width:78px"></td><td data-cap="Action" class="acts"><button class="btn" data-act="iss-issue" title="Issue this material to the order">Issue</button></td></tr>`:''}
     </tbody></table></div>
     ${issuedTbl}
     ${dyeEvidenceHtml(o)}
@@ -16046,7 +16046,7 @@ function csrBox(){
     +'<div class="note" style="padding:8px 10px 0">The customer\u2019s own requirements on the system, not the engineering specification of a product. 4.3.2 asks that each one is evaluated and included in the scope, so every row carries who evaluated it, when, and whether it is inside the scope. A row with no evaluation date counts as not evaluated yet, and the scope screen shows that count.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr>'
     +'<th style="min-width:130px">Customer</th><th style="min-width:260px">The requirement</th><th>Source document</th><th>Rev</th><th>Evaluated by</th><th>On</th><th>In the scope</th><th>Carried out in</th><th></th>'
-    +'</tr></thead><tbody>'+(body||'<tr><td colspan="9" class="note">No requirement recorded yet. The customer\u2019s own requirements manual, if one is issued, is the place to start.</td></tr>')+'</tbody></table></div>'
+    +'</tr></thead><tbody>'+(body||'<tr><td colspan="9" class="note">No requirement recorded yet</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="csr-add">+ Add a customer requirement</button>'
     +'<button class="btn sec" data-act="csr-save">Save the list</button>'
     +'<span class="note">'+rows.length+' recorded \u00b7 the scope screen reads how many are inside it</span></div>'
