@@ -555,6 +555,10 @@ main{padding:10px}
 main table{width:100%;table-layout:auto}
 /* A header wraps between its words, never inside one: "Customer" is a word, not
    "Custom er". A word too long for its column spills instead of breaking. */
+/* A date box in a register row is the width of the value it stands in for, so it
+   reads as that field rather than as a control dropped into the row. */
+main table td input.capadue{width:100%;max-width:118px;box-sizing:border-box;font-size:10.5px;padding:2px 3px}
+#printdoc .capadue,#tabpv .capadue{display:none}
 main table th,main table td{white-space:normal!important;word-break:normal!important;
   overflow-wrap:normal!important;hyphens:none;padding:4px 3px;font-size:10.5px}
 main table th{font-size:9.5px;letter-spacing:0}
@@ -13201,11 +13205,15 @@ function capaBox(){
     <div class="kpi"><b>${closed.length}</b><span>Closed</span></div></div>`;
   const cols=[{k:'ref',label:'Reference',nw:1},{k:'src',label:'Raised by'},{k:'what',label:'Action'},
     {k:'type',label:'Kind',nw:1},{k:'owner',label:'Owner'},{k:'due',label:'Due',nw:1,html:r=>{
-      const key=esc(r.key||r.id||'');
-      const box=`<input type="date" data-capadue="${key}" value="${esc(r.dateFrom==='set on the action'?r.due:'')}" title="The action's own due date">`;
-      const shown=r.dateFrom==='set on the action'?box:(r.due?esc(fmtD(r.due))+'<div style="margin-top:2px">'+box+'</div>':box);
-      const other=(r.recordDue&&r.recordDue!==r.due)?`<div class="note" style="font-size:10px">record ${esc(fmtD(r.recordDue))}</div>`:'';
-      return shown+other}},
+      /* A date box stands in for a value that is missing, and nothing else: a row
+         that already shows a due date has nothing to fill in, and a closed action
+         has nothing left to change. */
+      if(r.due){
+        const other=(r.recordDue&&r.recordDue!==r.due)?`<div class="note" style="font-size:10px">record ${esc(fmtD(r.recordDue))}</div>`:'';
+        return esc(fmtD(r.due))+other;
+      }
+      if(capaState(r)==='Closed')return '<span class="note">\u2014</span>';
+      return `<input type="date" class="capadue" data-capadue="${esc(r.key||r.id||'')}" title="Set the due date on this action">`}},
     {k:'late',label:'Days late',num:1,nw:1,get:r=>{const d=capaDaysLate(r.due);return (capaState(r)==='Overdue'&&d)?d:''}},
     {k:'dup',label:'',html:r=>{if(!r.added)return '';const same=rows.some(function(o){return !o.added&&String(o.ref||'').trim()&&String(o.ref).trim()===String(r.ref||'').trim()});return same?'<span class="tag t-EXPIRING">additional</span>':''}},
     {k:'st',label:'State',nw:1,html:r=>{const s=capaState(r);return `<span class="tag t-${s==='Closed'?'OK':s==='Overdue'?'SHORT':'EXPIRING'}">${esc(s)}</span>`}}];
