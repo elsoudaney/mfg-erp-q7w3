@@ -3566,12 +3566,11 @@ function deptDocs(dept){
   const old=all.filter(d=>docStatus(d)!=='Approved');
   const reqs=docReqsOpen(dept);
   const drafting=ui.docReqDraft&&ui.docReqDraft.dept===dept;
-  const cell=d=>{
-    const r=docCurRev(d),st=docStatus(d);
-    return `<div class="doccell" data-act="doc-open" data-doc="${d.id}" title="${esc((d.code||'')+' · '+docTitle(d))}">
-      ${st!=='Approved'?`<div class="docflag">${esc(st==='Obsolete'?'OBSOLETE':'NOT APPROVED')}</div>`:''}
-      <div class="dcap">${esc(d.code||'')} · ${esc(docTitle(d))}<span>Rev ${esc(r?r.n:'')}${r&&r.effective?' · '+esc(fmtD(r.effective)):''}${docDerived(d).reviewDue?' · review '+esc(fmtD(docDerived(d).reviewDue)):''}</span></div></div>`;
-  };
+  /* A card carries the document's name and the way to it. The two grids on this
+     screen already say which documents are in circulation and which are not, so
+     the card does not repeat the record's code, revision, dates or state. */
+  const cell=d=>`<div class="doccell" data-act="doc-open" data-doc="${d.id}" title="${esc(docTitle(d))}">
+      <div class="dcap">${esc(docTitle(d))}</div></div>`;
   const head=`<div class="toolbar" style="border:0;padding:0;background:transparent">
       <button class="btn" data-act="docreq-new" data-dept="${esc(dept)}">+ Request a new document</button>
       <span class="note">${live.length} document${live.length===1?'':'s'} in circulation${reqs.length?' · '+reqs.length+' requested':''} · press a document to print it</span></div>`;
@@ -5119,9 +5118,12 @@ function readersBox(){
   const vis=rows.filter(x=>(f==='All'||x.s===f)&&(!who||x.h.name===who));
   const names=Array.from(new Set(rows.map(x=>x.h.name).filter(Boolean))).sort();
   const noReaders=docs.filter(d=>!rdList(d).length&&rdCurRev(d)).length;
-  const body=vis.map(x=>`<tr><td>${esc(x.h.name||'')}</td><td>${esc(x.h.dept||'')}</td><td>${esc(x.d.code||'')}</td><td>${esc(docTitle(x.d))}</td>
+  /* The document's name, the revision this reader is acknowledging, and the way to
+     the document. Its code and its state are the record's own and stay in the
+     register; the Show filter above already says which lines are outstanding. */
+  const body=vis.map(x=>`<tr><td>${esc(x.h.name||'')}</td><td>${esc(x.h.dept||'')}</td>
+    <td>${esc(docTitle(x.d))} <button class="clr" data-act="doc-open" data-doc="${esc(x.d.id)}" title="Open it in the register">open</button></td>
     <td>${(rdCurRev(x.d)||{}).n!==undefined?'Rev '+esc(rdCurRev(x.d).n):'\u2014'}</td>
-    <td><span class="tag ${x.s==='Read'?'t-OK':(x.s==='Outstanding'?'t-SHORT':'')}">${esc(x.s)}</span></td>
     <td>${x.s==='Outstanding'&&rdSince(x.d)!==''?rdSince(x.d)+' d':''}</td>
     <td>${x.h.ack&&x.s==='Read'?esc(fmtD(x.h.ack.on)):''}</td>
     <td>${x.s==='Outstanding'?`<button class="btn sec" data-act="docrd-read" data-doc="${x.d.id}" data-i="${x.i}">Mark as read</button>`:''}</td></tr>`).join('');
@@ -5132,8 +5134,8 @@ function readersBox(){
       <div class="toolbar"><span class="lbl">Show</span><select data-rdf="state">${['Outstanding','Read','All'].map(o=>`<option${f===o?' selected':''}>${o}</option>`).join('')}</select>
         <span class="lbl">Person</span><select data-rdf="who"><option value="">All</option>${names.map(n=>`<option value="${esc(n)}"${who===n?' selected':''}>${esc(n)}</option>`).join('')}</select>
         <span class="note">${vis.length} line${vis.length===1?'':'s'}</span></div>
-      <div class="scroll"><table class="regtab"><thead><tr><th>Reader</th><th>Department</th><th>Code</th><th>Document</th><th>In force</th><th>State</th><th>Outstanding</th><th>Read on</th><th></th></tr></thead>
-      <tbody>${body||'<tr><td colspan="9" style="text-align:center;padding:12px">Nothing to show</td></tr>'}</tbody></table></div>
+      <div class="scroll"><table class="regtab"><thead><tr><th>Reader</th><th>Department</th><th>Document</th><th>In force</th><th>Outstanding</th><th>Read on</th><th></th></tr></thead>
+      <tbody>${body||'<tr><td colspan="7" style="text-align:center;padding:12px">Nothing to show</td></tr>'}</tbody></table></div>
     </div></section>`;
 }
 function docRequestsBox(){
@@ -8132,12 +8134,13 @@ function closeTabPrint(){
    manual are read out of the document register instead of being copied here. */
 function tmDocs(){
   const list=(DB.docs||[]).filter(d=>d.type==='Policy'||d.type==='Quality manual');
-  const rows=list.map(d=>{const r=docCurRev(d),st=docStatus(d);
-    return `<tr><td>${esc(d.code||'')}</td><td>${esc(docTitle(d))}</td><td>${esc(d.type||'')}</td><td>Rev ${esc(r?r.n:'')}</td>
-      <td><span class="tag t-${st==='Approved'?'OK':'EXPIRING'}">${esc(st)}</span></td>
+  /* The register is where a document lives, so this screen prints its name and the
+     way to it, and nothing of the record itself. */
+  const rows=list.map(d=>{
+    return `<tr><td>${esc(docTitle(d))}</td>
       <td class="acts"><button class="clr" data-act="doc-open" data-doc="${esc(d.id)}" title="Open it in the register">open</button></td></tr>`}).join('');
   return `<section class="panel"><div class="phead">Quality policy and quality manual</div><div class="pbody">
-    ${list.length?`<div class="scroll"><table><thead><tr><th>Code</th><th>Document</th><th>Type</th><th>Revision</th><th>State</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${list.length?`<div class="scroll"><table><thead><tr><th>Document</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
       :'<div class="empty">No policy and no quality manual in the register yet. A document of either type lands here as soon as one is written.</div>'}
     <div class="note">The policy top management sets and the manual that describes the system are written, approved and revised in the register under Documents. This tab reads them there rather than keeping a second copy that could fall out of step.</div></div></section>`+commBox();
 }
@@ -9574,14 +9577,14 @@ function manualListBox(){
     const rev=(d.revs||[])[0]||{};
     const auto=(d.process?('Covers the process '+d.process+'. '):'')+(d.dept?('Held by '+d.dept+'. '):'')+(d.type?('A '+String(d.type).toLowerCase()+'.'):'');
     const cur=manualCovers()[d.id];
-    return '<tr><td class="nw">'+esc(d.code||'')+'</td><td>'+esc(d.title||'')+'</td><td class="nw">'+esc(d.type||'')+'</td><td class="nw">'+esc(rev.n||'')+'</td>'
+    return '<tr><td>'+esc(d.title||'')+' <button class="clr" data-act="doc-open" data-doc="'+esc(d.id)+'" title="Open it in the register">open</button></td>'
       +'<td><textarea data-mc="'+esc(d.id)+'" rows="2" style="width:100%;font-family:inherit;font-size:12px">'+esc(cur!==undefined?cur:auto)+'</textarea></td>'
       +'<td class="nw">'+(cur===undefined?'<span class="tag t-MADE">ASSUMED</span>':'<span class="tag t-EXPIRING">written</span>')+'</td></tr>';
   }).join('');
   return '<section class="panel"><div class="phead">The quality manual list \u00b7 ISO 9001 7.5.1.1, as assumed</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0"><span class="tag t-MADE">ASSUMED</span> '+esc(assumedText('manual'))+'</div>'
-    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Code</th><th style="min-width:220px">Document</th><th style="width:130px">Type</th><th style="width:70px">Rev</th><th style="min-width:380px">What it covers</th><th style="width:110px">State</th></tr></thead>'
-    +'<tbody>'+(rows||'<tr><td colspan="6" class="note">The register holds no documents yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:240px">Document</th><th style="min-width:380px">What it covers</th><th style="width:110px">State</th></tr></thead>'
+    +'<tbody>'+(rows||'<tr><td colspan="3" class="note">The register holds no documents yet.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn sec" data-act="mc-save">Save the covering notes</button><span class="note">'+docs.length+' documents in the list</span></div>'
     +'</div></section>';
 }
