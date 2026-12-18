@@ -1961,7 +1961,7 @@ function productPpapBox(p){
   const attN=ppapAttCount(p), attUsed=ppapAttUsed();
   return '<div class="h2">PPAP</div>'
     +'<div class="note">Every element of the package, read from what the app already holds for this product. A green Present means the record behind it exists for this product; Missing names what is not there. The '+ppapAttSlots()+' elements the app keeps no record for carry the document itself, attached here: a photo or a PDF, up to '+ppapAttLimit()+' a file. Every other element is made on the screen named beside it.</div>'
-    +'<div class="note" style="margin-top:6px"><b>'+rows.length+' elements \u00b7 '+present+' present \u00b7 '+missing+' missing'+(excludedN?' \u00b7 '+excludedN+' excluded':'')+'</b> \u2014 press an element to open it.</div>'
+    +'<div class="note" style="margin-top:6px"><b>'+rows.length+' elements \u00b7 '+present+' present \u00b7 '+missing+' missing'+(excludedN?' \u00b7 '+excludedN+' excluded':'')+'</b></div>'
     +'<div class="tabs ppaptabs" style="margin-top:8px;border-radius:6px">'+tabs+'</div>'
     +'<div style="padding:12px 2px 2px">'
     +'<div class="h2">'+esc((cur+1)+'. '+at.name)+'</div>'
@@ -3608,7 +3608,7 @@ function docReqForm(){
       <div class="fld full"><label>Notes</label><textarea data-docrf="notes">${esc(r.notes||'')}</textarea></div>
     </div>
     <div class="btns"><button class="btn" data-act="docreq-save">Save the request</button><button class="btn sec" data-act="docreq-cancel">Cancel</button></div>
-    <div class="note">The request sits in Document requests on the Documents tab, with a slip you can print and hand to whoever keeps the paper. Nothing leaves the app on its own.</div>
+    <div class="note">The request sits in Document requests on the Documents tab. Nothing leaves the app on its own.</div>
   </div></div>`;
 }
 /* ---- printing: the paper as it is, stamped with its revision and whether it
@@ -16308,7 +16308,7 @@ function prodDash(){
   const bars=Object.keys(byMach).sort(function(a,b){return byMach[b]-byMach[a]}).slice(0,6).map(function(n){return {key:n,label:n,value:byMach[n]}});
   return dashWrap([
     dashMonths('Work orders by month','dash-wo-month',m,''),
-    bars.length?dashChart('Work orders by machine','dash-wo-machine',bars,'Press a machine to see its work orders'):null
+    bars.length?dashChart('Work orders by machine','dash-wo-machine',bars,''):null
   ]);
 }
 /* Warehouse: what sits at or under the reorder point set on the item, and how
@@ -17461,52 +17461,56 @@ function riskScaleBox(){
   </div>`);
 }
 
-/* One home for the lines that used to stand on the screens telling the reader
-   what to press. They are kept, in the order the screens appear, so nothing is
-   lost and no screen carries an instruction. A new line belongs here, not on a
-   panel. */
-const HELP_LINES=[
-  ['Home','A line under a chart that said to press a month has been removed: every column of a chart is pressable and opens its records.'],
-  ['Top Management › Responsibility','"Nobody named yet. Press the button below to add the first."'],
-  ['Top Management › Organisation chart','"Add people there and they appear here."'],
-  ['Products › Product register','"Press + New Product to add the first one." · "No product registered yet. Press + New Product to register the first one." · "Press a name to open it and change it there."'],
-  ['Products › Yarns','"Press + New yarn to add the first one." · "click a row to open it" · "Press to open the PPAP package" · "Press a name to open that yarn."'],
-  ['Products › Colours','"Press a colour to open it, then enter the dyes and chemicals it takes."'],
-  ['Products › Turtle diagram','"Choose the product above and they appear here."'],
-  ['Products › PPAP','"Press an element to open it."'],
-  ['Sales › Board','"Press a month to see its orders" · "Press a month to see its POs" · "Press a month to see its delivery notes" · "Click a bar to see the sales order below · drag a bar to move it, or drag its right end to change only the due date"'],
-  ['Purchasing › Board','"Press a month to see its purchase orders" · "Record one and its months, the open orders and the late ones appear here."'],
-  ['Purchasing › Purchase orders','"click a row to open it"'],
-  ['Production › Board','"Press a month to see its work orders" · "Press a machine to see its work orders" · "Record one and its months, the open ones and the machines appear here."'],
-  ['Production › Work orders','"click a row to open it"'],
-  ['Production › Shop floor','"Click a bar to see its work order here · drag it to another day or work center to move it · Open Work Order shows it on Production › Orders"'],
-  ['Production › pipeline','"Press a stage to open the work orders at that stage on the Orders tab"'],
-  ['Quality › Board','"Press a month to see its non-conformities" · "Record one and its months and the open ones appear here."'],
-  ['Quality › Control plans','"click a row to open it"'],
-  ['Quality › Internal audit','"click a row to open it"'],
-  ['Quality › Voice of the customer','"click a row to open it"'],
-  ['Quality › Documents','"press a document to print it"'],
-  ['Warehouse › Items','"Add it in Warehouse, Items, and its counts appear here." · "Add the first item and the ones below the reorder point and the items holding stock appear here."'],
-  ['Maintenance › Maintenance overview','"Press a month to see what stopped and what was done" · "Record one on the Breakdowns tab and its months appear here."'],
-  ['People › People','"Pick the person below, or add this name to People, so permissions can be checked against them." · "press a row to see every competence and record an assessment"'],
-  ['People › Manning','"Add them in Admin and they appear here."'],
-  ['Documents › Documents','"Press New document to write the first one, or File a paper if it already exists on paper." · "Press New document and choose its picture." · "Press Print to print this document on its sheet." · "File one and the ones past their review date and the reviews falling due appear here."'],
-  ['Coverage › Matrix','"Click a ✔ to open the document behind it." · "Hovering a clause number gives that clause\'s summary."'],
-  ['Admin › Settings','"Pick one to read it." (the work standards)']
+/* What each screen is for, in the app's own voice: what it holds, the actions
+   that matter, and where its records come from and go. Written for a first-time
+   reader. A screen with nothing useful to say is not listed. */
+const HELP_PAGES=[
+  ['Top Management › Responsibility','Who answers for what, one row per responsibility, with the person who holds it and the authority they carry. A row with nobody named is a gap in the system, not a blank field: name the holder and the row stops being a gap.'],
+  ['Top Management › Organisation chart','The reporting lines between people. People are added on People › People first; the chart only draws who reports to whom. A person who is not on the chart still exists in the app, they simply have no line.'],
+  ['Products › Product register','Every finished product the factory makes, one row each, with its customer, its code and its PPAP status. Open a product by its name to change it. A product is the record a work order reads its inspection limits from.'],
+  ['Products › Yarns','Every yarn the factory works with, one row each, with its counts, its tests and its PPAP package. Add one with + New yarn. Open a yarn by its name; its PPAP package opens from the yarn row.'],
+  ['Products › Colours','Every colour with its own code and its own dye recipe. Open a colour to enter the dyes and chemicals it takes; the recipe is what the dyehouse issues against.'],
+  ['Products › Turtle diagram','The turtle diagram and the risk evaluation for one product, drawn from that product\'s route. It fills itself once the product is chosen; with no route there is nothing to draw.'],
+  ['Products › PPAP','The production part approval package for a product: the elements the standard asks for, which are present and which are missing. Each element opens on its own.'],
+  ['Sales › Board','The month by month picture of sales: orders, the customer purchase orders behind them and the shipments made against them. Every column is pressable and opens the records in that month.'],
+  ['Sales › Orders','Every sales order, with its customer, its lines, its due date and its stage. Open an order by its row; a work order made from it stays linked to it, and the customer is changed on the sales order only, so the two can never disagree.'],
+  ['Purchasing › Board','The month by month picture of purchasing: what was ordered, what is still open and what is late. Every column is pressable.'],
+  ['Purchasing › Purchase orders','Every purchase order to a supplier, with what it covers, when it is due and whether it has been received. Open one by its row.'],
+  ['Production › Board','The month by month picture of production: work orders, the ones still open and the machines they run on, with the floor\'s on-time figure. Every column is pressable.'],
+  ['Production › Work orders','Every work order, with its customer, its product, its route and its stage. Open one by its row. A work order carries its own copy of the product\'s inspection limits, taken when it was created, so a later change to the product does not rewrite a record already measured.'],
+  ['Production › Shop floor','The work orders on a time line, by day and by work center. A bar opens its work order; dragging a bar moves it to another day or work center.'],
+  ['Production › Production control','The work orders at each stage of the route, and how many sit at each one. A stage opens the work orders standing at it.'],
+  ['Quality › Board','The quality picture: non-conformities by month and the ones still open, and the clause coverage behind them. Every column is pressable.'],
+  ['Quality › Control plans','The control plans, one per yarn and colour, with the revision, the date it was approved, what is due for revision and whether any characteristic is missing. A work order points at the plan for its yarn and colour.'],
+  ['Quality › Lab tests','Every test with its date, what was checked, its measurements and its result. A reading records the instrument it was taken on; if that instrument was out of calibration on the day, the test says so.'],
+  ['Quality › Calibration','The instruments and their calibration history: when each was calibrated, when it falls due and by whom. A test that names an instrument reads its state from here.'],
+  ['Quality › Internal audit','The audit programme, each audit with its scope, its auditor, its findings and its close-out. Open an audit by its row.'],
+  ['Quality › Voice of the customer','Complaints and feedback from customers, each with its source, its severity and what was done. Open one by its row; a complaint can raise a non-conformity and the link is kept on both records.'],
+  ['Quality › Documents','The quality documents that belong to this department, with their codes, their revisions and their review dates. A document opens on its own sheet and can be printed from there.'],
+  ['Warehouse › Items','Every item held, with its unit, its reorder point and its counts. Raw yarn is registered here; a product\'s yarn counts are read from this list.'],
+  ['Warehouse › Stock','What is in stock now, by item and by lot, with the quantity and the expiry where one applies. The lots nearest their expiry are listed first.'],
+  ['Warehouse › Traceability','The chain of stages a product passes through, and the trace itself: a delivery note, a sales order or a customer name followed back through the batch and the material issued, to the supplier\'s invoice.'],
+  ['Maintenance › Maintenance overview','The maintenance picture: breakdowns and repairs by month, and the machines that stop most. Every column is pressable.'],
+  ['People › People','Every person in the app, with their role, their work center and their competences, and the screens they may use and at what level. A person is added here first; permissions are set on their record.'],
+  ['People › Manning','How many people each work center needs on each shift, and who is available to fill it. Work centers are created in Admin.'],
+  ['People › Training plan','The training actions: what each one covers, who takes it, when it is due and whether it has been evaluated. A finished action that has not been evaluated stays visible as outstanding.'],
+  ['Documents › Documents','The controlled documents of the whole company, their codes, revisions and review dates, with the manual list, the register and the clause matrix beside them. A document opens on its own sheet and prints from there.'],
+  ['Documents › Document requests','Requests for a new document or a change to one, who asked, and where each request stands. A request is answered on the Documents tab; nothing leaves the app on its own.'],
+  ['Coverage › Matrix','Which clause of ISO 9001 and IATF 16949 each part of the app answers, and which document is cited for it. A tick opens the document behind the clause; a clause number carries its own summary.'],
+  ['Admin › Settings','The company record the whole app reads: its name, its address, its mark, the current user and the work standards loaded for reference.']
 ];
 function helpBox(){
   const groups=[];
-  HELP_LINES.forEach(function(h){
+  HELP_PAGES.forEach(function(h){
     let g=groups[groups.length-1];
     if(!g||g.screen!==h[0]){g={screen:h[0],lines:[]};groups.push(g)}
     g.lines.push(h[1]);
   });
   return '<section class="panel"><div class="phead">Screen help</div><div class="pbody">'
-    +'<div class="note">The lines that used to stand on the screens, telling the reader what to press, are kept here in the order the screens appear. The screens themselves carry the facts, not the instructions.</div>'
+    +'<div class="mini" style="text-transform:none;letter-spacing:0;line-height:1.5">What each screen is for, what it holds and what can be done on it, in the order the screens appear.</div>'
     +groups.map(function(g){
-      return '<div class="h2" style="margin-top:14px">'+esc(g.screen)+'</div><div class="scroll"><table><tbody>'
-        +g.lines.map(function(t){return '<tr><td style="text-transform:none;letter-spacing:0">'+esc(t)+'</td></tr>'}).join('')
-        +'</tbody></table></div>';
+      return '<div class="h2" style="margin-top:14px">'+esc(g.screen)+'</div>'
+        +'<div class="helptext" style="text-transform:none;letter-spacing:0;line-height:1.55;margin:2px 0 0">'+esc(g.lines.join(' '))+'</div>';
     }).join('')
     +'</div></section>';
 }
