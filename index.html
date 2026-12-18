@@ -6321,10 +6321,20 @@ function printOrderReport(so,skip){
       });
     });
   });
+  const wpr=orderTechnical(w);
+  const wplan=(w.inspection&&w.inspection.plan)||[];
+  const wcopy=(wplan.length&&String((w.inspection||{}).planFrom||'')===String(wpr&&wpr.id||''))?wplan:[];
+  const wlive=(wpr&&wpr.specRows)||[];
+  const wcp=cpFor(((woYarnColour(w)||{}).y),((woYarnColour(w)||{}).c));
+  const inspSay=(!wcopy.length&&!wlive.length)
+    ? empty('Inspection against the specification','This order carries no inspection limits of its own, and the product has none either, so there is nothing to carry in.')
+    : (!wcopy.length
+      ? empty('Inspection against the specification','This order carries no inspection limits of its own. The product has '+wlive.length+' limit'+(wlive.length===1?'':'s')+' that '+(wlive.length===1?'was':'were')+' never carried in, so nothing can be inspected until '+(wlive.length===1?'it is':'they are')+'.')
+      : empty('No inspection recorded','no inspection is stored against the work order.'));
   parts.push(sec('4. Inspection against the specification',insRows.length
     ?(tbl(['Run','Date','Property','Unit','Min','Max','Method','Measured','Result','Samples'],insRows)
       +'<div class="pnote"><b>Source.</b> '+insNotes.map(function(x){return esc(x)}).join(' \u00b7 ')+'</div>')
-    :empty('No inspection recorded','no inspection is stored against the work order.')));
+    :inspSay+(wcp?('<div class="pnote"><b>Control plan.</b> '+esc(wcp.num)+'</div>'):'')));
 
   /* 5. set-up and first-off. Only the steps that have a set-up, and for each one
      what the set-up was: the machine, every parameter with its value, its limits
@@ -9983,7 +9993,7 @@ function orderDetail(o,isNew){
 
         ${o.type==='Sales Order'?(()=>{const dvs=(DB.deliveries||[]).filter(d=>d.soId===o.id);
           return dvs.length?`<div class="h2">Deliveries (${dvs.length})</div><div class="scroll"><table><thead><tr><th>Note</th><th>Date</th><th class="num">Qty (cones)</th><th>Batches</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr data-opendn="${esc(d.id)}" title="Print this delivery note"><td><b>${esc(d.num)}</b></td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(((d.lines||[]).map(l=>l.batch).filter((v,i,a)=>v&&a.indexOf(v)===i).join(', '))||'no batch behind it')}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table></div>`:''})():''}
-        ${o.type==='Work Order'?(()=>{
+        ${o.type==='Work Order'?`<div style="margin-bottom:18px">${(()=>{
           const yc0=woYarnColour(o);
           const pr=orderTechnical(o);
           const insp=o.inspection||{};const got=insp.rows||[];
@@ -9995,7 +10005,10 @@ function orderDetail(o,isNew){
           const liveSp=(pr&&pr.specRows)||[];
           const cp=cpFor(yc0.y,yc0.c);
           const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> <button class="lnk" data-act="cp-open" data-cp="${esc(cp.id)}">open</button></div>`:'';
-          if(!sp.length&&!liveSp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">This order carries no inspection limits of its own, and the product has none either, so there is nothing to carry in.</div>`;
+          /* Neither the order nor the product has a limit: the section still
+             draws, with the sentence, so a blank block can never be mistaken
+             for one that failed to load. */
+          if(!sp.length&&!liveSp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note" data-wo-none="1">This order carries no inspection limits of its own, and the product has none either, so there is nothing to carry in.</div>`;
           if(!sp.length){
             const c=(ui.woCarry&&ui.woCarry.doc===o.id)?ui.woCarry:null;
             if(c){
@@ -10009,7 +10022,7 @@ function orderDetail(o,isNew){
               <div class="btns"><button class="btn" data-act="wo-carry">Show the limits and carry them in</button></div>`;
           }
           return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th><th>Method used</th><th>Measured</th><th>Result</th><th>Samples</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td data-cap="Property">${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td data-cap="Min">${r.lo==null?'<span class="tag t-SHORT">none</span>':esc(r.lo)}</td><td data-cap="Max">${r.hi==null?'<span class="tag t-SHORT">none</span>':esc(r.hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td><td data-cap="Method used">${(()=>{const t=labTestFor(r.property);return t?('<span style="text-transform:none;letter-spacing:0">'+esc(String(t.method||'no method written'))+'</span>'):'<span class="tag t-SHORT">no test in the lab</span>'})()}</td><td data-cap="Measured"><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td data-cap="Result">${insCell(r,g)}</td><td data-cap="Samples"><input data-inssamp="${i}" type="number" step="1" min="0" inputmode="numeric" value="${esc(g.samples!=null?g.samples:'')}" style="width:64px" placeholder="n"></td></tr>`}).join('')}</tbody></table></div>
-          <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
+          <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})()}</div>`:''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const T=stepTimes(o);
           const wcOpts=(DB.workCenters||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
@@ -11531,6 +11544,10 @@ function testEvidenceBlock(t){
   const insLine=ins
     ? `<div class="note">Instrument: <b>${esc(ins.name)}</b> <button class="lnk" data-act="inst-open" data-inst="${esc(ins.id)}">open</button></div>`
     : `<div class="note">No instrument named. A measurement without its instrument is a number without evidence.</div>`;
+  /* What that one reading is worth, not what the instrument is. */
+  const calLine=(ins&&calOutOn(ins.id,t.date))
+    ? `<div class="note">This reading was taken on an instrument that was out of calibration on ${esc(fmtD(t.date))}. See Calibration.</div>`
+    : '';
   const calc=testResultOf(t);
   return `<div class="h2" style="margin-top:12px">Measurements (${rows.length})${rows.length?' · result '+esc(calc):''}</div>
     <div class="scroll"><table><thead><tr><th>Property</th><th>Measured</th><th>Lower limit</th><th>Upper limit</th><th>Unit</th><th>Result</th><th></th></tr></thead><tbody>
@@ -11543,7 +11560,7 @@ function testEvidenceBlock(t){
       <td class="acts"><button class="clr" data-act="tm-del" data-i="${i}">✕</button></td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;padding:10px">No measurement yet. Add one for each property the test checks, and the result is computed instead of chosen.</td></tr>'}
     </tbody></table></div>
     <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="tm-add">+ Measurement</button></div>
-    ${insLine}`;
+    ${insLine}${calLine}`;
 }
 /* The link back to the test a non-conformity came from, and the one press that
    raises it when a test fails. */
@@ -11918,6 +11935,19 @@ function calNextOf(inst){
   const m=num(i&&i.intervalMonths);
   if(!base||!m)return '';
   const d=new Date(String(base)+'T00:00:00');d.setMonth(d.getMonth()+m);return ymd(d);
+}
+/* Was this instrument out of calibration on the day a reading was taken? Only
+   the calibration in force on that date counts: a lapse afterwards does not make
+   an old reading bad, and a line that shows on every reading stops being read. */
+function calOutOn(inst,date){
+  const d=String(date||'');if(!d)return false;
+  const recs=calRecords(inst).filter(c=>String(c.date||'')&&String(c.date)<=d);
+  if(!recs.length)return false;
+  const last=recs[0];
+  let due=String(last.nextDue||'').trim();
+  if(!due){const i=instById(inst);const m=num(i&&i.intervalMonths);if(m){const x=new Date(String(last.date)+'T00:00:00');x.setMonth(x.getMonth()+m);due=ymd(x)}}
+  if(!due)return false;
+  return String(due)<d;
 }
 function calState(inst){
   const next=calNextOf(inst);
