@@ -5556,7 +5556,7 @@ function chainRec(){
   return DB.trace;
 }
 function chainBox(){
-  const T=chainRec();
+  const T=editDraft('trace',chainRec);
   const body=T.stages.map(function(s,i){
     return '<tr><td class="nw" style="width:40px">'+(i+1)+'</td>'
       +'<td><input data-chn="'+i+'|stage" value="'+esc(s.stage||'')+'" placeholder="the stage"></td>'
@@ -5567,7 +5567,7 @@ function chainBox(){
     +'<div class="note" style="padding:8px 10px 0"><b style="color:var(--amber)">This chain is an assumption.</b> He did not name the stages, so it is written from how the plant runs today and marked as assumed. Change a stage or what carries through it and the chain becomes his. Traceability itself is worked out of the warehouse movements below, not from this list: the list says what the chain is meant to be.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th></th><th style="min-width:220px">Stage</th><th style="min-width:320px">What carries through it</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="4" class="note">No stage named yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="chn-add">+ Add a stage</button><button class="btn sec" data-act="chn-save">Save the chain</button><span class="note">Marked as assumed'+(T.at?' since '+fmtD(T.at):'')+'</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="chn-add">+ Add a stage</button><button class="btn" data-act="chn-save">Save the chain</button><button class="btn sec" data-act="chn-cancel">Cancel</button><span class="note">Marked as assumed'+(T.at?' since '+fmtD(T.at):'')+'</span></div>'
     +'</div></section>';
 }
 /* ---------- Preservation, service and alternate controls · IATF 8.5.4.1, 8.5.5, 8.5.6.1.1 ----------
@@ -7161,7 +7161,7 @@ function manningBox(){
     +'<div class="note" style="padding:8px 10px 0">The people each work centre and shift needs, and the people in place, with the reason the requirement is what it is and what is done about a gap. '+short+' line'+(short===1?'':'s')+' short.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:170px">Work centre</th><th style="width:130px">Shift</th><th style="width:100px">Needed</th><th style="width:100px">In place</th><th style="width:90px">Gap</th><th style="min-width:280px">Why, and what is done about a gap</th><th style="min-width:150px">Confirmed by</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="8" class="note">No manning recorded yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="man-add">+ Record a line</button><button class="btn sec" data-act="man-save">Save</button></div>'
+    +'<div class="toolbar"><button class="btn" data-act="man-add">+ Record a line</button><button class="btn" data-act="man-save">Save</button><button class="btn sec" data-act="man-cancel">Cancel</button></div>'
     +'</div></section>';
 }
 /* One name per screen. The keys stay as they are so every comparison and
@@ -8606,7 +8606,22 @@ function printScope(){
 /* The fields on this screen that used to write into the record on every keystroke.
    They hold a working copy now: typing changes the copy, Save writes it into the
    record, Cancel throws it away. Nothing typed here reaches his data until Save. */
+/* A screen that edits stored records keeps a working copy while it is open: typing
+   changes the copy, Save writes it back, Cancel throws it away, and leaving the
+   screen drops it. */
+function editDraft(key,make){
+  if(!ui.edit)ui.edit={};
+  if(!ui.edit[key])ui.edit[key]=JSON.parse(JSON.stringify(make()==null?null:make()));
+  return ui.edit[key];
+}
+function editDrop(key){if(ui.edit)delete ui.edit[key]}
 function dropOffscreenDrafts(){
+  if(!(ui.tab==='Warehouse'&&(docSub('Stock')||'Board')==='Traceability'))editDrop('trace');
+  if(!(ui.tab==='Maintenance'&&(ui.mtab||'Board')==='Breakdowns'))editDrop('brk');
+  if(!(ui.tab==='Quality'&&ui.qtab==='SPC'))editDrop('spc');
+  if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Assumptions'))editDrop('asm');
+  if(!(ui.tab==='Quality'&&ui.qtab==='Laboratory and MSA'))editDrop('lab');
+  if(!(ui.tab==='People'&&(docSub('People')||'Board')==='Manning'))editDrop('man');
   if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Scope'))ui.scopeDraft=null;
   if(!(ui.tab==='Admin'&&(docSub('Admin')||'Settings')==='Risk scales'))ui.riskScaleDraft=null;
   if(!(ui.tab==='Documents'&&ui.docTab==='Register'))ui.docRulesDraft=null;
@@ -9321,8 +9336,9 @@ const ASSUMED=[
 ];
 function assumedText(k){const a=ASSUMED.find(x=>x.k===k);DB.assumed=DB.assumed||{};return DB.assumed[k]!==undefined?DB.assumed[k]:(a?a.def:'')}
 function assumedBox(){
+  const A=editDraft('asm',function(){const o={};ASSUMED.forEach(function(a){o[a.k]=assumedText(a.k)});return o});
   const rows=ASSUMED.map(function(a,i){
-    const cur=assumedText(a.k);
+    const cur=A[a.k]!==undefined?A[a.k]:assumedText(a.k);
     const changed=String(cur)!==String(a.def);
     return '<tr><td class="nw"><b>'+esc(a.label)+'</b><div class="note" style="font-size:10px">'+esc(a.governs)+'</div></td>'
       +'<td><textarea data-asm="'+a.k+'" rows="3" style="width:100%;font-family:inherit;font-size:12px">'+esc(cur)+'</textarea></td>'
@@ -9332,7 +9348,7 @@ function assumedBox(){
   return '<section class="panel"><div class="phead">What is assumed, and where it is used</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">He answered <b>assume all</b> to the open questions. Each line below is what the app now assumes, what it governs, and the words it uses. Every line is editable here and nowhere else: change it and the app uses the new words everywhere it is named. Nothing here claims to be his own wording, and a line he changes stops being marked as assumed.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:230px">What is assumed</th><th style="min-width:420px">The words the app uses</th><th style="width:110px">State</th><th style="width:60px"></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn sec" data-act="asm-save">Save</button><span class="note">'+ASSUMED.length+' assumptions</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="asm-save">Save</button><button class="btn sec" data-act="asm-cancel">Cancel</button><span class="note">'+ASSUMED.length+' assumptions</span></div>'
     +'</div></section>';
 }
 function satisfactionBox(){
@@ -9440,7 +9456,7 @@ const BRK_KINDS=['Breakdown','Repair','Preventive','Calibration stop','Changeove
 const BRK_STATES=['Open','In hand','Closed'];
 function brkRows(){DB.brk=Array.isArray(DB.brk)?DB.brk:[];DB.brk.forEach(function(b){if(!b.id)b.id=uid('bk')});return DB.brk}
 function brkBox(){
-  const rows=brkRows();
+  const rows=editDraft('brk',brkRows);
   const open=rows.filter(function(b){return b.state!=='Closed'}).length;
   const down=rows.reduce(function(a,b){return a+(parseFloat(b.hours)||0)},0);
   const byMach={};rows.forEach(function(b){const m=String(b.machine||'').trim();if(m)byMach[m]=(byMach[m]||0)+1});
@@ -9465,7 +9481,7 @@ function brkBox(){
     +'<div class="note" style="padding:8px 10px 0">Every stop and every repair, kept per machine. The machine is picked from the master list beside this tab and the person from People, so a history is read per machine without anybody typing a name twice. Hours down is what the maintenance measure on the Overview is built from.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Date</th><th style="min-width:150px">Machine</th><th style="width:120px">Kind</th><th style="min-width:260px">What failed, or what was done</th><th style="width:90px">Hours down</th><th style="min-width:140px">Done by</th><th style="width:120px">Order</th><th style="width:100px">State</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="9" class="note">No breakdown or repair recorded yet. The first entry is the one that shows the history is being kept.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="brk-add">+ Record a breakdown or a repair</button><button class="btn sec" data-act="brk-save">Save</button><span class="note">'+(perMachine||'no machine has a history yet')+'</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="brk-add">+ Record a breakdown or a repair</button><button class="btn" data-act="brk-save">Save</button><button class="btn sec" data-act="brk-cancel">Cancel</button><span class="note">'+(perMachine||'no machine has a history yet')+'</span></div>'
     +'</div></section>';
 }
 /* ---------- Spare parts and planned maintenance jobs ----------
@@ -12629,7 +12645,7 @@ function psBox(){
 function labRec(){DB.lab=DB.lab||{};return DB.lab}
 function msaRows(){DB.msa=Array.isArray(DB.msa)?DB.msa:[];DB.msa.forEach(function(m){if(!m.id)m.id=uid('ms')});return DB.msa}
 function labBox(){
-  const L=labRec(),rows=msaRows();
+  const L=editDraft('lab',labRec),rows=msaRows();
   const F=function(k,label,hint){return '<div class="fld full"><label>'+esc(label)+'</label><textarea data-lab="'+k+'" rows="2" placeholder="'+esc(hint||'')+'">'+esc(L[k]||'')+'</textarea></div>'};
   const msaBody=rows.map(function(m,i){
     return '<tr><td class="nw">'+esc(fmtD(m.date||''))+'</td>'
@@ -12657,12 +12673,12 @@ function labBox(){
     +'<div class="form">'+F('procs','a) The technical procedures','the procedures it works to, by code')+F('people','b) Competence of the laboratory personnel','who is qualified, and the evidence')+'</div>'
     +'<div class="form">'+F('product','c) Testing of the product','what product tests it performs, and on what')+F('cust','e) Customer requirements','what a customer asks of it, where one does')+'</div>'
     +'<div class="form">'+F('review','f) Review of the related records','who reviews the results, and how often')+'</div>'
-    +'<div class="toolbar"><button class="btn" data-act="lab-save">Save the scope</button><span class="note">'+(L.scope?'scope written':'scope not written yet')+'</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="lab-save">Save the scope</button><button class="btn sec" data-act="lab-cancel">Cancel</button><span class="note">'+(L.scope?'scope written':'scope not written yet')+'</span></div>'
     +'</div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">Measurement systems analysis \u00b7 IATF 16949 7.1.5.1.1</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">Every type of inspection, measurement and test equipment named on a control plan needs a statistical study of the variation it carries, by a method from the measurement systems analysis manual, with its acceptance criterion. Where another method is used, the customer approval is recorded on the same line.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Date</th><th style="min-width:150px">Instrument</th><th style="min-width:170px">Characteristic</th><th>Method</th><th>Result</th><th>Acceptance</th><th style="width:90px">Appraisers</th><th style="width:80px">Trials</th><th style="width:70px">Parts</th><th style="width:90px">Categories</th><th style="min-width:170px">Discrimination</th><th>Conclusion</th><th></th></tr></thead><tbody>'+(msaBody||'<tr><td colspan="13" class="note">No study recorded yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="msa-add">+ Record a study</button><button class="btn sec" data-act="lab-save">Save</button><span class="note">'+rows.length+' studies</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="msa-add">+ Record a study</button><button class="btn" data-act="lab-save">Save</button><button class="btn sec" data-act="lab-cancel">Cancel</button><span class="note">'+rows.length+' studies</span></div>'
     +'</div></section>';
 }
 /* ---------- Organizational knowledge · ISO 9001 7.1.6 ---------- */
@@ -12724,7 +12740,7 @@ function manRec(){
 }
 function manHave(wcId){return (DB.employees||[]).filter(function(e){return e.wc===wcId}).length}
 function manBox(){
-  const M=manRec();
+  const M=editDraft('man',manRec);
   let short=0,over=0;
   const body=M.rows.map(function(r,i){
     const w=byId(DB.workCenters,r.wc)||{};
@@ -12746,7 +12762,7 @@ function manBox(){
     +'<div class="note" style="padding:8px 10px 0"><b style="color:var(--amber)">The requirement column is an assumption.</b> He did not name manning levels, so each work centre starts at the number of people it has today, which makes the first reading level by definition. Change a number and the comparison becomes real. The headcount is read from People every time this is drawn: nobody types a name or a count here.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Work centre</th><th style="width:70px">Have</th><th style="width:90px">Required</th><th style="min-width:240px">Competence the work needs</th><th style="min-width:200px">Why this number</th><th style="width:110px">Against it</th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="6" class="note">No work centres yet. Work centres are created in Admin.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="man-save">Save the requirement</button><span class="note">Marked as assumed'+(M.at?' since '+fmtD(M.at):'')+'. It stays an assumption until he replaces it.</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="man-save">Save the requirement</button><button class="btn sec" data-act="man-cancel">Cancel</button><span class="note">Marked as assumed'+(M.at?' since '+fmtD(M.at):'')+'. It stays an assumption until he replaces it.</span></div>'
     +'</div></section>';
 }
 function knowRows(){DB.know=Array.isArray(DB.know)?DB.know:[];DB.know.forEach(function(k){if(!k.id)k.id=uid('kn')});return DB.know}
@@ -13020,7 +13036,7 @@ function wrBox(){
 function chRows(){DB.charts=Array.isArray(DB.charts)?DB.charts:[];DB.charts.forEach(function(p){if(!p.id)p.id=uid('ch')});return DB.charts}
 function cpbRows(){DB.capSt=Array.isArray(DB.capSt)?DB.capSt:[];DB.capSt.forEach(function(p){if(!p.id)p.id=uid('cs')});return DB.capSt}
 function spcBox(){
-  const rows=chRows();
+  const rows=editDraft('spc',chRows);
   const CH=['Xbar and R','Xbar and s','Individuals and moving range','p','np','c','u','Run chart'];
   const RULES=['One point beyond a limit','Seven points one side','Six points trending','Two of three beyond two sigma','None'];
   const body=rows.map(function(p,i){
@@ -13052,7 +13068,7 @@ function spcBox(){
     +'<div class="note" style="padding:8px 10px 0">One line per characteristic: the chart used, the subgroup and how often it is taken, the limits and how they were set, whether the process is in control, which rule fired, and what was done about it. '+ooc+' line'+(ooc===1?'':'s')+' are out of control. A chart that is out of control is the point of the chart, not a failure of it.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:180px">Characteristic</th><th style="min-width:200px">Chart</th><th style="min-width:180px">Subgroup</th><th style="min-width:220px">Limits</th><th style="width:140px">State</th><th style="min-width:220px">Rule that fired</th><th style="min-width:220px">What was done</th><th style="width:120px">Date</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="9" class="note">No control chart recorded yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="ch-add">+ Record a chart</button><button class="btn sec" data-act="ch-save">Save</button><span class="note">'+rows.length+' charts</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="ch-add">+ Record a chart</button><button class="btn" data-act="ch-save">Save</button><button class="btn sec" data-act="ch-cancel">Cancel</button><span class="note">'+rows.length+' charts</span></div>'
     +'</div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">Capability studies \u00b7 AIAG SPC 2nd edition, chapter I and II</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">The indices are only worth reading once the process is stable, so the study states stability first: the readings and the period, then Cp, Cpk and Ppk, then what the figures led to. '+unstable+' stud'+(unstable===1?'y':'ies')+' report the process as not stable, and their indices are marked as unreliable by that fact.</div>'
@@ -19241,7 +19257,9 @@ function onClick(e){
     docLogAdd(null,'Compliance cleared',d.proc+' \u00b7 '+n+' clauses removed');
     save();render();toast(n+' clause'+(n===1?'':'s')+' cleared');return}
   if(a==='mx-std'){ui.mxStd=d.std||'All';render();return}
-  if(a==='lab-save'){save();toast('Saved');render();return}
+  if(a==='lab-save'){if(!needUser())return;const d=ui.edit&&ui.edit.lab;if(!d){toast('Nothing to save');return}
+    const L=labRec();Object.keys(d).forEach(function(k){L[k]=d[k]});editDrop('lab');save();render();toast('Saved');return}
+  if(a==='lab-cancel'){editDrop('lab');render();return}
   if(a==='msa-add'){if(!needUser())return;msaRows().push({id:uid('ms'),date:today(),method:'GR&R'});save();render();return}
   if(a==='msa-del'){if(!needUser())return;if(!confirm('Delete this study?'))return;msaRows().splice(+d.i,1);save();render();return}
   if(a==='res-add'){if(!needUser())return;resRows().push({id:uid('rs'),date:today(),kind:'People',decision:'Granted'});save();render();return}
@@ -19297,14 +19315,18 @@ function onClick(e){
   if(a==='wr-save'){save();toast('Saved');render();return}
   if(a==='ch-add'){if(!needUser())return;chRows().push({id:uid('ch'),type:'Xbar and R',state:'In control',rule:'None',date:today()});save();render();return}
   if(a==='ch-del'){if(!needUser())return;chRows().splice(+d.i,1);save();render();return}
-  if(a==='ch-save'){save();toast('Saved');render();return}
+  if(a==='ch-save'){if(!needUser())return;const d=ui.edit&&ui.edit.spc;if(!d){toast('Nothing to save');return}
+    DB.charts=JSON.parse(JSON.stringify(d));editDrop('spc');save();render();toast('Saved');return}
+  if(a==='ch-cancel'){editDrop('spc');render();return}
   if(a==='cs-add'){if(!needUser())return;cpbRows().push({id:uid('cs'),stable:'Stable',date:today()});save();render();return}
   if(a==='cs-del'){if(!needUser())return;cpbRows().splice(+d.i,1);save();render();return}
   if(a==='cs-save'){save();toast('Saved');render();return}
   if(a==='av-add'){if(!needUser())return;acovRows().push({id:uid('av'),type:'QMS process',date:today()});save();render();return}
   if(a==='av-del'){if(!needUser())return;acovRows().splice(+d.i,1);save();render();return}
   if(a==='av-save'){save();toast('Saved');render();return}
-  if(a==='asm-save'){save();toast('Saved');render();return}
+  if(a==='asm-save'){if(!needUser())return;const d=ui.edit&&ui.edit.asm;if(!d){toast('Nothing to save');return}
+    DB.assumed=DB.assumed||{};Object.keys(d).forEach(function(k){DB.assumed[k]=d[k]});editDrop('asm');save();render();toast('Saved');return}
+  if(a==='asm-cancel'){editDrop('asm');render();return}
   if(a==='asm-reset'){const a2=ASSUMED[+d.i];if(a2){DB.assumed=DB.assumed||{};delete DB.assumed[a2.k];save();render();toast('Back to the assumed wording')}return}
   if(a==='plant-save'){save();toast('Saved');render();return}
   if(a==='mc-save'){if(!needUser())return;const d=ui.manualCoversDraft;if(!d){toast('Nothing to save');return}
@@ -19318,7 +19340,10 @@ function onClick(e){
   if(a==='res-save'){save();toast('Saved');render();return}
   if(a==='man-add'){if(!needUser())return;manRows().push({id:uid('mn'),shift:'Day',required:'',actual:''});save();render();return}
   if(a==='man-del'){if(!needUser())return;manRows().splice(+d.i,1);save();render();return}
-  if(a==='man-save'){save();toast('Saved');render();return}
+  if(a==='man-save'){if(!needUser())return;const d=ui.edit&&ui.edit.man;if(!d){toast('Nothing to save');return}
+    const R=manRec();R.rows=JSON.parse(JSON.stringify(d.rows||[]));if(d.at!==undefined)R.at=d.at;
+    editDrop('man');save();render();toast('Saved');return}
+  if(a==='man-cancel'){editDrop('man');render();return}
   if(a==='sd-add'){if(!needUser())return;sdRows().push({id:uid('sd'),date:today(),kind:'Planned',result:'Product released'});save();render();return}
   if(a==='sd-del'){if(!needUser())return;sdRows().splice(+d.i,1);save();render();return}
   if(a==='sd-save'){save();toast('Saved');render();return}
@@ -19360,7 +19385,9 @@ function onClick(e){
   if(a==='man-save'){save();toast('Requirement saved, still marked as assumed');render();return}
   if(a==='chn-add'){chainRec().stages.push({stage:'',carries:''});save();render();return}
   if(a==='chn-del'){chainRec().stages.splice(+d.i,1);save();render();return}
-  if(a==='chn-save'){save();toast('Chain saved, still marked as assumed');render();return}
+  if(a==='chn-save'){if(!needUser())return;const d=ui.edit&&ui.edit.trace;if(!d){toast('Nothing to save');return}
+    DB.trace=JSON.parse(JSON.stringify(d));editDrop('trace');save();render();toast('Chain saved, still marked as assumed');return}
+  if(a==='chn-cancel'){editDrop('trace');render();return}
   if(a==='spa-add'){spaRec().rows.push({who:'',scope:'',comp:'',on:today(),due:''});save();render();return}
   if(a==='spa-del'){spaRec().rows.splice(+d.i,1);save();render();return}
   if(a==='spa-reqadd'){spaRec().req.push('');save();render();return}
@@ -19369,7 +19396,9 @@ function onClick(e){
   if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='ref-clr'){ui.refCl=null;render();return}
    if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){const hit=(ui.srchList||[])[+d.i];searchGo(hit&&hit.go);return}   if(a==='notif'){ui.notif=!ui.notif;if(ui.notif)tabGo('Home');render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
-  if(a==='brk-save'){save();toast('Saved');render();return}
+  if(a==='brk-save'){if(!needUser())return;const d=ui.edit&&ui.edit.brk;if(!d){toast('Nothing to save');return}
+    DB.brk=JSON.parse(JSON.stringify(d));editDrop('brk');save();render();toast('Saved');return}
+  if(a==='brk-cancel'){editDrop('brk');render();return}
   if(a==='mot-add'){if(!needUser())return;motRows().push({id:uid('mo'),date:today(),kind:'Recognition'});save();render();return}
   if(a==='mot-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;motRows().splice(+d.i,1);save();render();return}
   if(a==='mot-save'){save();toast('Saved');render();return}
@@ -21204,18 +21233,18 @@ document.addEventListener('input',e=>{
     const r=orgOf(pp[0]);
     if(pp[1]==='to'&&t.value&&orgCycle(pp[0],t.value,DB.employees||[])){toast('That would make the person report to themselves, directly or through the chain');render();return}
     r[pp[1]]=t.value;markDirty();return}
-  if(d.lab!==undefined){const L=labRec();L[d.lab]=t.value;markDirty();return}
+  if(d.lab!==undefined){const L=editDraft('lab',labRec);L[d.lab]=t.value;return}
   if(d.msa!==undefined){const pp=String(d.msa).split('|');const r=msaRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.kn!==undefined){const pp=String(d.kn).split('|');const r=knowRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.brk!==undefined){const pp=String(d.brk).split('|');const r=brkRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}   if(d.sp!==undefined){const pp=String(d.sp).split('|');const r=spRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const tag=tr.querySelector('.tag');const st=spState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Out'?'t-SHORT':st==='Below minimum'?'t-EXPIRING':st==='In stock'?'t-OK':'')}}return}   if(t&&t.id==='sq'){ui.sq=t.value;ui.srchAll=null;const box=document.getElementById('sres');if(box)box.innerHTML=searchResultsHtml(t.value);return}
+  if(d.brk!==undefined){const pp=String(d.brk).split('|');const r=editDraft('brk',brkRows)[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}   if(d.sp!==undefined){const pp=String(d.sp).split('|');const r=spRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const tag=tr.querySelector('.tag');const st=spState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Out'?'t-SHORT':st==='Below minimum'?'t-EXPIRING':st==='In stock'?'t-OK':'')}}return}   if(t&&t.id==='sq'){ui.sq=t.value;ui.srchAll=null;const box=document.getElementById('sres');if(box)box.innerHTML=searchResultsHtml(t.value);return}
    if(d.chainso!==undefined){ui.chainSo=t.value;render();return}
    if(d.pm!==undefined){const pp=String(d.pm).split('|');const r=pmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const nx=pmNext(r);const rd=tr.querySelector('input[readonly]');if(rd)rd.value=nx?fmtD(nx):'';const tag=tr.querySelector('.tag');const st=pmState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Overdue'?'t-SHORT':st==='Due today'?'t-EXPIRING':st==='Scheduled'?'t-OK':'')}}return}
   if(d.mot!==undefined){const pp=String(d.mot).split('|');const r=motRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.man!==undefined){const pp=String(d.man).split('|');const f=pp[1];
     const isReq=(f==='need'||f==='comp'||f==='note');
-    const r=isReq?manRec().rows[+pp[0]]:manRows()[+pp[0]];
-    if(!r)return;r[f]=t.value;markDirty();return}
-  if(d.chn!==undefined){const pp=String(d.chn).split('|');const r=chainRec().stages[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+    const r=isReq?editDraft('man',manRec).rows[+pp[0]]:manRows()[+pp[0]];
+    if(!r)return;r[f]=t.value;return}
+  if(d.chn!==undefined){const pp=String(d.chn).split('|');const r=editDraft('trace',chainRec).stages[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}
   if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.prem!==undefined){const pp=String(d.prem).split('|');const r=premRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.xl!==undefined){const pp=String(d.xl).split('|');const r=xlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
@@ -21567,18 +21596,18 @@ document.addEventListener('input',e=>{
   if(d.imp!==undefined){const pp=String(d.imp).split('|');const r=impRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.ep!==undefined){const pp=String(d.ep).split('|');const r=epRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.wr!==undefined){const pp=String(d.wr).split('|');const r=wrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.ch!==undefined){const pp=String(d.ch).split('|');const r=chRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.ch!==undefined){const pp=String(d.ch).split('|');const r=editDraft('spc',chRows)[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}
   if(d.cs!==undefined){const pp=String(d.cs).split('|');const r=cpbRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.av!==undefined){const pp=String(d.av).split('|');const r=acovRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.asm!==undefined){DB.assumed=DB.assumed||{};DB.assumed[d.asm]=t.value;markDirty();return}
+  if(d.asm!==undefined){editDraft('asm',function(){const o={};ASSUMED.forEach(function(a){o[a.k]=assumedText(a.k)});return o})[d.asm]=t.value;return}
   if(d.plant!==undefined){const pp=String(d.plant).split('|');DB.plant=Array.isArray(DB.plant)?DB.plant:[];DB.plant[+pp[0]]=DB.plant[+pp[0]]||{};DB.plant[+pp[0]][pp[1]]=t.value;markDirty();return}
   if(d.mc!==undefined){manualCoversDraft()[d.mc]=t.value;return}
   if(d.instr!==undefined){const pp=String(d.instr).split('|');const r=instrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.man!==undefined){const pp=String(d.man).split('|');const f=pp[1];
     const isReq=(f==='need'||f==='comp'||f==='note');
-    const r=isReq?manRec().rows[+pp[0]]:manRows()[+pp[0]];
-    if(!r)return;r[f]=t.value;markDirty();return}
+    const r=isReq?editDraft('man',manRec).rows[+pp[0]]:manRows()[+pp[0]];
+    if(!r)return;r[f]=t.value;return}
   if(d.sd!==undefined){const pp=String(d.sd).split('|');const r=sdRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
