@@ -696,6 +696,11 @@ main table input,main table select,main table textarea{min-width:0;max-width:100
 .gs-tab{width:100%;border-collapse:collapse;direction:rtl;margin:0 0 2mm}
 .gs-tab th{background:#1f3864;color:#fff;font-weight:800;font-size:8.5px;padding:1.6mm 1.4mm;border:.6pt solid #1f3864;text-align:right;line-height:1.2}
 .gs-tab td{border:.6pt solid #1f3864;padding:1.3mm 1.4mm;font-size:9px;text-align:right;line-height:1.35;background:#fff}
+/* An English table on the sheet reads left to right, in the order its columns
+   were written. The direction comes from the document's language setting, and
+   this rule is what lets that setting win over the sheet's Arabic default. */
+.gs-tab[dir="ltr"]{direction:ltr}
+.gs-tab[dir="ltr"] th,.gs-tab[dir="ltr"] td{text-align:left}
 .gs-tab tbody tr:nth-child(even) td{background:#eaf0f8}
 .gs-tab td.en{direction:ltr;text-align:left} /* A document table is read on paper, so a cell is never cut with an ellipsis. The screen table rule (nowrap, 220px, ellipsis) stops at the sheet: every cell wraps, and the column widths the sheet already computes decide the break. */ #printdoc .gs-tab td,#printdoc .gs-tab th{white-space:normal;overflow:visible;text-overflow:clip;max-width:none;word-break:break-word}
 /* A cell that holds a picture contains it in both directions: capped by the cell width and by
@@ -3289,6 +3294,11 @@ function docWord(key,d){
   if(l==='both')return w.en+' / '+w.ar;
   return w.en;
 }
+/* The column order is part of the language, not just the words. English reads
+   left to right, so an English table lays its columns out that way; Arabic keeps
+   the sheet's right-to-left order, and 'both' keeps the Arabic order with the two
+   wordings in each cell. */
+const docTableDir=d=>docLangOf(d)==='en'?'ltr':'rtl';
 
 /* His decided English name for every document. The Arabic name stays on the record as the
    original; the English one is the document's name from now on. */
@@ -13691,11 +13701,12 @@ function docA4Fill(d,r,blocks){
   const cellHtml=v=>(v&&typeof v==='object'&&v.img&&DOCIMG[v.img])
     ?`<img src="${esc(DOCIMG[v.img])}" alt="">`
     :cell(v);
-  const putTable=(cols,rows)=>{
+  const putTable=(cols,rows,w,wr,pair,dir)=>{
     if(!rows||!rows.length)return;
     let i=0,guard=0;
     while(i<rows.length&&guard++<400){
       const t=document.createElement('table');t.className='gtab';
+      if(dir)t.setAttribute('dir',dir);
       t.innerHTML=`<thead><tr>${(cols||[]).map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody></tbody>`;
       page.body.appendChild(t);
       const tb=t.querySelector('tbody');
@@ -13717,7 +13728,7 @@ function docA4Fill(d,r,blocks){
     }
   };
   blocks.forEach(b=>{
-    if(b.table){putTable(b.table.cols,b.table.rows,b.table.w,b.table.wr,b.table.pair);return}
+    if(b.table){putTable(b.table.cols,b.table.rows,b.table.w,b.table.wr,b.table.pair,b.table.dir);return}
     const node=document.createElement('div');
     if(b.sec){node.className='gsec';node.textContent=b.sec}
     else{node.className='gblock';node.innerHTML=b.html}
@@ -13783,7 +13794,7 @@ function docGenBlocks(d,r){
     }
   });
   out.push({sec:docWord('revHistory',d)});
-  out.push({table:{cols:docWord('revCols',d),
+  out.push({table:{cols:docWord('revCols',d),dir:docTableDir(d),
     rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',x.status])}});
   const e=docRetEffective(d);
   const recs=e&&e.kind==='none'?(e.records||[]):[];
@@ -14193,7 +14204,7 @@ function gsBlocks(d,r){
     else if(out.length===before&&g.label){/* nothing printed: no bar */}
   });
   out.push({sec:docWord('revHistory',d)});
-  out.push({table:{cols:docWord('revCols',d),
+  out.push({table:{cols:docWord('revCols',d),dir:docTableDir(d),
     rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',x.status])}});
   const e=docRetEffective(d);
   const retTxt=!e?'':(e.kind==='none'
@@ -14222,7 +14233,7 @@ function gsFill(d,r,blocks){
   const over=()=>page.body.scrollHeight>page.body.clientHeight+1;
   const newPage=()=>{page=gsPage(d,r,false);pd.appendChild(page.el)};
   const fits=node=>{page.body.appendChild(node);if(!over())return true;page.body.removeChild(node);return false};
-  const putTable=(cols,rows,w,wr,pair)=>{
+  const putTable=(cols,rows,w,wr,pair,dir)=>{
     if(!rows||!rows.length)return;
     const group=Math.max(1,parseInt(pair,10)||1);
     const n=Math.max(1,(cols||[]).length);
@@ -14236,6 +14247,7 @@ function gsFill(d,r,blocks){
     let i=0,guard=0;
     while(i<rows.length&&guard++<400){
       const t=document.createElement('table');t.className='gs-tab';
+      if(dir)t.setAttribute('dir',dir);
       if(ww)t.style.tableLayout='fixed';
       t.innerHTML=`<thead><tr>${(cols||[]).map((c,ci)=>`<th style="width:${widthOf(ci)}%">${esc(c)}</th>`).join('')}</tr></thead><tbody></tbody>`;
       page.body.appendChild(t);
@@ -14257,7 +14269,7 @@ function gsFill(d,r,blocks){
     }
   };
   blocks.forEach(b=>{
-    if(b.table){putTable(b.table.cols,b.table.rows,b.table.w,b.table.wr,b.table.pair);return}
+    if(b.table){putTable(b.table.cols,b.table.rows,b.table.w,b.table.wr,b.table.pair,b.table.dir);return}
     const node=document.createElement('div');
     if(b.sec){const ar=GS_SEC_AR[b.sec]||'';node.className='gs-h2';node.innerHTML=`<span class="en">${esc(b.sec)}</span><span class="ar">${esc(ar)}</span>`}
     else{node.className='gs-blk';node.innerHTML=b.html}
