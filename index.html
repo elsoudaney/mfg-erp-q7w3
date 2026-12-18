@@ -18363,7 +18363,18 @@ function DP(){
   if(['Stock','Warehouse','Products'].includes(ui.tab))return ui.draft.stock;
   if(ui.tab==='Customers'){const st=ui.sstab||'Customers';
     return st==='Sales Orders'?ui.draft.orders:(st==='VOC'?ui.draft.voc:ui.draft[ui.tab.toLowerCase()])}
-  if(ui.tab==='QMS')return (ui.qtab||'Tests')==='Tests'?ui.draft.qmsTests:ui.draft.ncrs;
+  /* The Quality tab was called QMS once. Both names are answered here, and the
+     sub-tab picks the draft: a field that is typed into must land in the record
+     that is open, never in settings under a made-up key. */
+  if(ui.tab==='QMS'||ui.tab==='Quality'){
+    const byQ={'Tests':'qmsTests','Lab tests':'qmsTests','Non-conformities':'ncrs','PFMEA':'pf',
+      'Control plans':'cp','Internal audit':'audits','Second-party auditors':'auditors'};
+    const k=byQ[ui.qtab||'Tests'];
+    if(k&&ui.draft[k])return ui.draft[k];
+    const order=['qmsTests','ncrs','pf','cp','audits','auditors'];
+    for(let i=0;i<order.length;i++)if(ui.draft[order[i]])return ui.draft[order[i]];
+    return null;
+  }
   if(ui.tab==='Audit')return (ui.atab||'Programme')==='Auditors'?ui.draft.auditors:ui.draft.audits;
   if(ui.tab==='Suppliers'&&ui.stab==='Purchase orders')return ui.draft.orders;
   if(ui.tab==='Production'&&(ui.ptab||'Floor')==='Orders')return ui.draft.orders;
@@ -20632,8 +20643,11 @@ document.addEventListener('input',e=>{
   if(d.copq!==undefined){const r=ui.draft.review;if(r){r.copq=r.copq||{};r.copq[d.copq]=t.value}markDirty();return}
   if(d.ncf!==undefined){const r=ncrDraft();if(r){const f=String(d.ncf).split('.');if(f[1]){r[f[0]]=r[f[0]]||{};r[f[0]][f[1]]=t.value}else r[f[0]]=t.value}markDirty();return}
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
-  if(d.f){const o=d.f.startsWith('s:')?null:((ui.tab==='Warehouse'||ui.tab==='Stock')?D():DP());
-    if(!o){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save();return}
+  if(d.f){const isSet=d.f.startsWith('s:');
+    const o=isSet?null:((ui.tab==='Warehouse'||ui.tab==='Stock')?D():DP());
+    if(!o){if(isSet){DB.settings[d.f.slice(2)]=t.type==='number'?num(t.value):t.value;save()}
+      else{console.error('No draft is open for field',d.f,'on',ui.tab,'/',ui.qtab);toast('This field has nowhere to go on this screen: nothing was kept')}
+      return}
     o[d.f]=t.value}
   else if(d.rmonth!==undefined){ui.rmonth=t.value;render();return}
   else if(d.olq!==undefined){ui.draft.orders.lines[+d.olq].qty=num(t.value);return}
