@@ -939,6 +939,9 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 <style>#printdoc .paramtbl th{white-space:nowrap;letter-spacing:0}#printdoc .paramtbl td{overflow-wrap:normal;word-break:normal;hyphens:none}
 #printdoc .paramtbl th,#printdoc .paramtbl td{white-space:nowrap}
 #printdoc th,#printdoc td{white-space:nowrap}
+.plines th{white-space:nowrap!important;letter-spacing:0!important;font-size:8.6px!important;padding:3px 3px!important}
+.plines td:nth-child(2){white-space:normal}
+.a4sheet th,.sheet th{white-space:nowrap!important;letter-spacing:0!important}
 #printdoc th{font-size:8.6px!important;letter-spacing:0!important;padding:3px 3px!important}
 #printdoc .plines td:nth-child(2){white-space:normal}
 #printdoc .paramtbl td:nth-child(2){white-space:normal}
@@ -5526,6 +5529,28 @@ function finishedBody(it){
    "probably fine": it is unassessed, and a lot of it cannot be issued to a work
    order until somebody has written the specification and measured the lot
    against it. A property with no numeric limit gets no pass or fail. */
+/* Test methods are registered once and then chosen, never typed free on a row:
+   the same method spelled three ways is the same method, and the report has to
+   be able to say which one was used. ISO 2062, 2060 and 105 are seeded because
+   they are the ones this plant works to; he can add the rest. */
+/* The lab's register of tests. A test carries the property it measures, its type,
+   its method and its unit, and it is written here once. Nothing else in the app
+   types a method: the specification picks a registered test, the inspection reads
+   it, and a property with no test says so instead of quietly passing. */
+function labTests(){DB.labTests=Array.isArray(DB.labTests)?DB.labTests:[];return DB.labTests}
+function labKey(s){return String(s==null?'':s).trim().toLowerCase()}
+function labTestFor(prop){const k=labKey(prop);if(!k)return null;return labTests().filter(function(t){return labKey(t.property)===k})[0]||null}
+function labTestById(id){return labTests().filter(function(t){return String(t.id)===String(id)})[0]||null}
+function labMethodOf(prop){const t=labTestFor(prop);return t?String(t.method||''):''}
+function labTestLabel(t){return t?((t.method||'no method written')+(t.type?(' \u00b7 '+t.type):'')+(t.unit?(' \u00b7 '+t.unit):'')):''}
+function labTestSelect(attrs,prop,cur){
+  const list=labTests();
+  return '<select '+attrs+'>'
+    +'<option value="">'+(labTestFor(prop)?'no test in the lab':'no test in the lab')+'</option>'
+    +list.map(function(t){return '<option value="'+esc(t.id)+'"'+(String(t.id)===String(cur)?' selected':'')+'>'+esc(labTestLabel(t))+'</option>'}).join('')
+    +'</select>';
+}
+function methodLabel(id){const t=labTestById(id);return t?String(t.method||''):''}
 function arrivalRows(it){return ((it&&it.arrival)||[]).filter(function(r){return r&&(String(r.property||'').trim()||String(r.lo||'').trim()||String(r.hi||'').trim())})}
 function arrivalLimited(it){return arrivalRows(it).filter(function(r){return String(r.lo||'').trim()!==''||String(r.hi||'').trim()!==''})}
 function arrivalText(r){
@@ -6026,13 +6051,13 @@ function printOrderReport(so,skip){
         const limits=r.limits||(specRow?specLimitsText(specRow):'')||(String(r.required||'').trim()?String(r.required).trim()+' (written, not numeric)':'');
         const lo=(specRow&&specRow.lo!=null)?specRow.lo:((r.lo!=null)?r.lo:null);
         const hi=(specRow&&specRow.hi!=null)?specRow.hi:((r.hi!=null)?r.hi:null);
-        insRows.push(['Test '+(j+1),fmtD(run.date)+' · '+(run.by?actorCell(run.by,'Orders'):'not recorded'),r.property||'',r.unit||'',lo==null?'none':lo,hi==null?'none':hi,(r.measNum!=null?r.measNum:(r.measured||'')),String(r.result||'not computed').toUpperCase(),(r.samples!=null&&r.samples!=='')?r.samples:'not recorded',j>0?('retest after Test '+j):'first run']);
-        insNotes.push('Test '+(j+1)+' \u2014 work order '+w.num+', inspection '+(j+1)+', '+(specRow?('product specification row '+(specRow.sid||'unnumbered')):'no specification row stored')+(limits?('; limits as written: '+limits):''));
+        insRows.push(['Test '+(j+1),fmtD(run.date)+' · '+(run.by?actorCell(run.by,'Orders'):'not recorded'),r.property||'',r.unit||'',lo==null?'none':lo,hi==null?'none':hi,(r.method||'no test in the lab'),(r.measNum!=null?r.measNum:(r.measured||'')),String(r.result||'not computed').toUpperCase(),(r.samples!=null&&r.samples!=='')?r.samples:'not recorded']);
+        insNotes.push('Test '+(j+1)+(j>0?(' (retest after Test '+j+')'):'')+' \u2014 work order '+w.num+', inspection '+(j+1)+', '+(specRow?('product specification row '+(specRow.sid||'unnumbered')):'no specification row stored')+(limits?('; limits as written: '+limits):''));
       });
     });
   });
   parts.push(sec('4. Inspection against the specification',insRows.length
-    ?(tbl(['Run','Date · inspector','Property','Unit','Min','Max','Measured','Result','Samples','Follows'],insRows)
+    ?(tbl(['Run','Date','Property','Unit','Min','Max','Method','Measured','Result','Samples'],insRows)
       +'<div class="pnote"><b>Source.</b> '+insNotes.map(function(x){return esc(x)}).join(' \u00b7 ')+'</div>')
     :empty('No inspection recorded','no inspection is stored against the work order.')));
 
@@ -9561,7 +9586,7 @@ function orderDetail(o,isNew){
           const cp=cpFor(yc0.y,yc0.c);
           const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'';
           if(!sp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">No customer specification is attached to this order’s product. Open its product record in Products > PPAP > Design records to add the customer’s requirements.</div>`;
-          return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th><th>Measured</th><th>Result</th><th>Samples</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td data-cap="Property">${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td data-cap="Min">${r.lo==null?'<span class="tag t-SHORT">none</span>':esc(r.lo)}</td><td data-cap="Max">${r.hi==null?'<span class="tag t-SHORT">none</span>':esc(r.hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td><td data-cap="Measured"><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td data-cap="Result">${insCell(r,g)}</td><td data-cap="Samples"><input data-inssamp="${i}" type="number" step="1" min="0" inputmode="numeric" value="${esc(g.samples!=null?g.samples:'')}" style="width:64px" placeholder="n"></td></tr>`}).join('')}</tbody></table></div>
+          return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th><th>Method used</th><th>Measured</th><th>Result</th><th>Samples</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td data-cap="Property">${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td data-cap="Min">${r.lo==null?'<span class="tag t-SHORT">none</span>':esc(r.lo)}</td><td data-cap="Max">${r.hi==null?'<span class="tag t-SHORT">none</span>':esc(r.hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td><td data-cap="Method used">${(()=>{const t=labTestFor(r.property);return t?('<span style="text-transform:none;letter-spacing:0">'+esc(String(t.method||'no method written'))+'</span>'):'<span class="tag t-SHORT">no test in the lab</span>'})()}</td><td data-cap="Measured"><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td data-cap="Result">${insCell(r,g)}</td><td data-cap="Samples"><input data-inssamp="${i}" type="number" step="1" min="0" inputmode="numeric" value="${esc(g.samples!=null?g.samples:'')}" style="width:64px" placeholder="n"></td></tr>`}).join('')}</tbody></table></div>
           <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const T=stepTimes(o);
@@ -9946,8 +9971,9 @@ function yarnsBox(){
       ${prodTech?'':`<div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
       <div class="fld"><label>Count or size</label>${gradeField(inf.grade,recName)}</div>`}
       ${(inf.specSource&&inf.specSource.provisional)?`<div class="note" style="padding:7px 9px;border:1px solid #c9a227;border-radius:6px">Specifications copied from <b>${esc(inf.specSource.from)}</b> on ${esc(fmtD(inf.specSource.at))}. They are starting values for this customer until someone here checks them and presses Save on this record.<button class="btn sec" style="margin-left:8px" data-act="spec-confirm">I have checked them</button></div>`:''}
-      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table style="min-width:560px"><thead><tr><th>Property</th><th>Written value</th><th>Min</th><th>Max</th><th>Unit</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td data-cap="Property"><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td data-cap="Written value"><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td data-cap="Min"><input data-speclo="${i}" type="number" step="any" inputmode="decimal" value="${r.lo==null?'':r.lo}" placeholder="min" style="width:70px" title="Minimum the inspection is compared against"></td><td data-cap="Max"><input data-spechi="${i}" type="number" step="any" inputmode="decimal" value="${r.hi==null?'':r.hi}" placeholder="max" style="width:70px" title="Maximum the inspection is compared against">${r.vunparsed?'<span class="tag t-SHORT" title="The written value could not be read as numbers. Set min and max so an inspection can be compared.">not numeric</span>':''}</td><td data-cap="Unit"><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
-      <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px"><input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>`})()}</div>
+      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table style="min-width:560px"><thead><tr><th>Property</th><th>Written value</th><th>Min</th><th>Max</th><th>Unit</th><th>Method</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td data-cap="Property"><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td data-cap="Written value"><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td data-cap="Min"><input data-speclo="${i}" type="number" step="any" inputmode="decimal" value="${r.lo==null?'':r.lo}" placeholder="min" style="width:70px" title="Minimum the inspection is compared against"></td><td data-cap="Max"><input data-spechi="${i}" type="number" step="any" inputmode="decimal" value="${r.hi==null?'':r.hi}" placeholder="max" style="width:70px" title="Maximum the inspection is compared against">${r.vunparsed?'<span class="tag t-SHORT" title="The written value could not be read as numbers. Set min and max so an inspection can be compared.">not numeric</span>':''}</td><td data-cap="Unit"><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td data-cap="Test in the lab">${labTestSelect('data-specm="'+i+'" style="min-width:150px"',r.property,(r.test||((labTestFor(r.property)||{}).id)||''))}</td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
+      <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px">${labTestSelect('id="specm" style="flex:1;min-width:140px"','','')}<input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>
+      <div class="note" style="margin-top:6px">A property with no test in the lab cannot be inspected: register the test first, under Quality &gt; Tests.</div>`})()}</div>
     </div>
     ${isNew?'':(()=>{
       const mats=DB.items.filter(x=>x.type!=='Finished product');
@@ -12370,6 +12396,18 @@ function audCovBox(){
     +'<div class="toolbar"><button class="btn" data-act="av-add">+ Record an audit</button><button class="btn sec" data-act="av-save">Save</button><span class="note">'+rows.length+' lines</span></div>'
     +'</div></section>';
 }
+/* The lab's register, on the Tests tab: the test, the property it measures, its
+   type, its method and its unit. This is the one place a method is written. */
+function labTestRegisterBox(){
+  const rows=labTests();
+  const body=rows.length?rows.map(function(t){
+    return '<tr><td data-cap="Property">'+esc(t.property||'')+'</td><td data-cap="Test type">'+esc(t.type||'')+'</td><td data-cap="Method">'+esc(t.method||'')+'</td><td data-cap="Unit">'+esc(t.unit||'')+'</td><td data-cap="Remove"><button class="clr" data-act="labtest-del" data-labtestdel="'+esc(t.id)+'" title="Remove this test from the register">\u2715</button></td></tr>'}).join('')
+    :'<tr><td colspan="5" style="text-align:center;padding:10px">No test is registered in the lab yet. Until a test is registered here, no property can be inspected against it.</td></tr>';
+  return '<div class="h2">Tests registered in the lab ('+rows.length+')</div>'
+    +'<div class="scroll"><table><thead><tr><th>Property</th><th>Test type</th><th>Method</th><th>Unit</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    +'<div class="mini" style="margin-top:6px"><input id="ltp" placeholder="Property, e.g. Tenacity" style="flex:1"><input id="ltt" placeholder="Test type, e.g. tensile" style="flex:1"><input id="ltm" placeholder="Method, e.g. ISO 2062" style="flex:1"><input id="ltu" placeholder="Unit" style="max-width:80px"><button class="btn" data-act="labtest-add">Register the test</button></div>'
+    +'<div class="note" style="margin-top:6px">A method is written here once. The specification picks the registered test and the inspection reads it, so the same method cannot be spelled two ways.</div>';
+}
 function viewQMS(){
   const tab=ui.qtab||'Board';
   const isT=tab==='Tests';
@@ -12402,7 +12440,9 @@ function viewQMS(){
        {k:'ref',label:'Reference'},{k:'severity',label:'Severity'},
        {k:'status',label:'Status',html:x=>`<span class="tag t-${x.status==='Closed'?'OK':'EXPIRING'}">${esc(x.status||'')}</span>${ncrLate(x)?' <span class="tag t-SHORT">late</span>':''}`},
        {k:'owner',label:'Owner',get:x=>x.owner||x.by||''},{k:'due',label:'Action due',fmt:fmtD}];
-  const left=panel(isT?'Quality tests':'Non-conformities',`<div class="pbody tight">${table(key,cols,DB[key]||[])}
+  if(isT&&ui.qtab==='Tests'&&!ui.sel.qmsTests)ui.labReg=ui.labReg!==false;
+  const labReg=isT?labTestRegisterBox():'';
+  const left=panel(isT?'Quality tests':'Non-conformities',`<div class="pbody tight">${labReg}${table(key,cols,DB[key]||[])}
     <div class="toolbar"><button class="btn" data-act="qms-new">+ New ${isT?'test':'non-conformity'}</button><span class="note">${(DB[key]||[]).length} records</span></div></div>`);
   let body;
   if(isT){
@@ -18482,9 +18522,11 @@ function onClick(e){
     const rows=sp.map((r,i)=>{const el=document.querySelector('[data-insmeas="'+i+'"]');const m=el?el.value.trim():'';
       const n=(m!==''&&/^[+-]?\d+(?:[.,]\d+)?$/.test(m))?Number(m.replace(',','.')):null;
       const v=specRowVerdict(r,m);
+      const lt=labTestFor(r.property);
+      const method=lt?String(lt.method||''):'';
       const se=document.querySelector('[data-inssamp="'+i+'"]');
       const smp=se?String(se.value||'').trim():'';
-      return {property:r.property||'',required:r.value||'',unit:r.unit||'',notes:r.notes||'',sc:r.sc||'',sid:r.sid||'',measured:m,measNum:n,result:v.result,limits:specLimitsText(r),unresolved:(v.why||''),samples:(smp!==''?Number(smp):null),lo:(r.lo==null?null:r.lo),hi:(r.hi==null?null:r.hi)}});
+      return {property:r.property||'',required:r.value||'',unit:r.unit||'',notes:r.notes||'',sc:r.sc||'',sid:r.sid||'',method:method,measured:m,measNum:n,result:v.result,limits:specLimitsText(r),unresolved:(v.why||''),samples:(smp!==''?Number(smp):null),lo:(r.lo==null?null:r.lo),hi:(r.hi==null?null:r.hi)}});
     const bad=rows.filter(r=>r.result==='fail').length;
     if(o.inspection){o.inspectionHistory=o.inspectionHistory||[];o.inspectionHistory.push(o.inspection)}
     o.inspection={date:ymd(new Date()),by:who,rows};
@@ -18837,8 +18879,18 @@ function onClick(e){
     const prop=(($('#specp')||{}).value||'').trim();
     if(!prop){toast('Type the property first');return}
     p.specRows=p.specRows||[];
-    const row={property:prop,value:(($('#specv')||{}).value||'').trim(),unit:(($('#specu')||{}).value||'').trim(),notes:(($('#specn')||{}).value||'').trim(),sc:''};const lim=specParseLimits(row);row.sid='sp'+(p.specRows.length+1);row.lo=lim.lo;row.hi=lim.hi;if(lim.unparsed)row.vunparsed=1;p.specRows.push(row);
+    const row={property:prop,value:(($('#specv')||{}).value||'').trim(),unit:(($('#specu')||{}).value||'').trim(),notes:(($('#specn')||{}).value||'').trim(),test:(($('#specm')||{}).value||''),sc:''};const lim=specParseLimits(row);row.sid='sp'+(p.specRows.length+1);row.lo=lim.lo;row.hi=lim.hi;if(lim.unparsed)row.vunparsed=1;p.specRows.push(row);
     save();render();toast('Specification added')}
+  else if(a==='labtest-add'){
+    const p=($('#ltp')||{}).value||'',t=($('#ltt')||{}).value||'',mth=($('#ltm')||{}).value||'',u=($('#ltu')||{}).value||'';
+    if(!String(p).trim())return toast('Write the property this test measures');
+    if(!String(mth).trim())return toast('Write the method, for example ISO 2062');
+    if(labTestFor(p))return toast('A test for '+String(p).trim()+' is already registered in the lab');
+    labTests().push({id:uid('lt'),property:String(p).trim(),type:String(t).trim(),method:String(mth).trim(),unit:String(u).trim()});
+    save();render();toast('Registered in the lab: '+String(p).trim()+' to '+String(mth).trim());return}
+  else if(a==='labtest-del'){
+    const id=d.labtestdel;const arr=labTests();const i=arr.findIndex(function(x){return String(x.id)===String(id)});
+    if(i>=0){arr.splice(i,1);save();render()}return}
   else if(d.specdel!==undefined){const p=PR();if(!p||!p.specRows||!p.specRows[+d.specdel])return;
     p.specRows.splice(+d.specdel,1);save();render()}
   else if(a==='colour-save'){
@@ -19939,6 +19991,10 @@ document.addEventListener('change',e=>{
     p.specRows[i][k]=e.target.value;
     if(k==='value'){const lim=specParseLimits(p.specRows[i]);p.specRows[i].lo=lim.lo;p.specRows[i].hi=lim.hi;if(lim.unparsed)p.specRows[i].vunparsed=1;else delete p.specRows[i].vunparsed}
     save();return}
+  if(d.specm!==undefined){
+    const p=PR();if(!p||!p.specRows||!p.specRows[+d.specm])return;
+    p.specRows[+d.specm].test=e.target.value||'';
+    save();render();return}
   if(d.speclo!==undefined||d.spechi!==undefined){
     const p=PR();if(!p)return;
     const i=+(d.speclo!==undefined?d.speclo:d.spechi);
