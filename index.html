@@ -12552,8 +12552,31 @@ function spcBox(){
    the type, the cycle year, the shifts it covered and, for a product audit, the
    stage and the customer's own approach. */
 function acovRows(){DB.acov=Array.isArray(DB.acov)?DB.acov:[];DB.acov.forEach(function(p){if(!p.id)p.id=uid('av')});return DB.acov}
+/* What the audits on file actually cover, worked out from the audits
+   themselves. A claimed cycle with no audit behind it is listed underneath
+   rather than hidden, because that is the gap an auditor looks for. */
+function auditCoverageComputed(){
+  const out={};
+  (DB.audits||[]).forEach(function(a){
+    const what=String(a.targetName||auditTargetName(a.target)||'').trim()||'(no process named)';
+    const type=String(a.type||'').trim()||'(no type)';
+    const year=String(a.date||'').slice(0,4)||'(no date)';
+    const k=what+'|'+type+'|'+year;
+    const r=out[k]||(out[k]={what:what,type:type,year:year,audits:0,last:'',findings:0,open:0});
+    r.audits++;
+    if(String(a.date||'')>r.last)r.last=String(a.date||'');
+    const f=(a.findings||[]);
+    r.findings+=f.length;
+    r.open+=f.filter(function(x){return !x.closed}).length;
+  });
+  return Object.keys(out).map(function(k){return out[k]}).sort(function(x,y){return String(y.year+y.what).localeCompare(String(x.year+x.what))});
+}
 function audCovBox(){
   const rows=acovRows();
+  const computed=auditCoverageComputed();
+  const unsupported=rows.filter(function(p){
+    return !computed.some(function(c){return c.what===String(p.what||'').trim()&&c.year===String(p.year||'').slice(0,4)});
+  });
   const TYPES=['QMS process','Manufacturing process','Product'];
   const body=rows.map(function(p,i){
     return '<tr><td><input data-av="'+i+'|what" value="'+esc(p.what||'')+'" placeholder="the process or the product"></td>'
@@ -12568,7 +12591,17 @@ function audCovBox(){
   }).join('');
   const byType=function(t){return rows.filter(function(p){return p.type===t}).length};
   const noShift=rows.filter(function(p){return !String(p.shifts||'').trim()}).length;
+  const computedTbl=computed.length
+    ? '<div class="scroll"><table><thead><tr><th>Process or product</th><th>Type</th><th>Year</th><th class="num">Audits</th><th>Last</th><th class="num">Findings</th><th class="num">Open</th></tr></thead><tbody>'
+      +computed.map(function(c){return '<tr><td>'+esc(c.what)+'</td><td>'+esc(c.type)+'</td><td>'+esc(c.year)+'</td><td class="num">'+c.audits+'</td><td>'+esc(c.last?fmtD(c.last):'')+'</td><td class="num">'+c.findings+'</td><td class="num">'+c.open+'</td></tr>'}).join('')
+      +'</tbody></table></div>'
+    : '<div class="note">No audit is on file yet, so nothing is covered.</div>';
+  const unsupportedTbl=unsupported.length
+    ? '<div class="h2" style="margin-top:10px">Claimed coverage with no audit behind it ('+unsupported.length+')</div><div class="note">'+unsupported.map(function(p){return esc(String(p.what||'')+' \u00b7 '+String(p.type||'')+' \u00b7 '+String(p.year||''))}).join(' \u00b7 ')+'</div>'
+    : '';
   return '<section class="panel"><div class="phead">Audit coverage over the cycle \u00b7 IATF 16949 9.2.2.2, 9.2.2.4</div><div class="pbody tight">'
+    +'<div class="h2">What the audits on file cover ('+computed.length+')</div>'+computedTbl+unsupportedTbl
+    +'<div class="h2" style="margin-top:12px">The coverage register</div>'
     +'<div class="note" style="padding:8px 10px 0">The clause counts coverage, not audits held. Every QMS process and every manufacturing process is audited over each three-year calendar period, each manufacturing process on all the shifts where it runs including the handover, with the customer-specific requirements sampled inside those audits. A product audit names the stage of production or delivery it was taken at and the customer\u2019s own approach where one is named. '+byType('QMS process')+' QMS, '+byType('Manufacturing process')+' process and '+byType('Product')+' product lines recorded. '+noShift+' line'+(noShift===1?'':'s')+' do not say which shifts were covered.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:190px">Process or product</th><th style="width:170px">Type</th><th style="width:110px">Cycle year</th><th style="min-width:200px">Shifts covered</th><th style="min-width:220px">Customer-specific requirements</th><th style="min-width:200px">Product audit stage</th><th style="min-width:220px">Approach used</th><th style="width:120px">Date</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="9" class="note">No audit coverage recorded yet. Internal audit holds the programme and the findings; this register is where the three-year coverage is counted.</td></tr>')+'</tbody></table></div>'
