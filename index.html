@@ -1570,6 +1570,59 @@ function stepMachine(w,i){
   const rec=((w.setups||{})[i])||{};
   return String(rec.machine||st.machine||w.machine||'').trim();
 }
+
+/* ---------------- values the app already knows ----------------
+   One product is entered once. Everything after it is picked, carried forward or
+   computed from what is already stored, and the screen says which of the three
+   it was, so the origin of every figure is visible. Nothing here fills a reading
+   or a decision: a measurement is typed, and a verdict is computed from it. */
+function lineDenier(o,l){
+  const pr=orderTechnical(o)||{};
+  const row=((pr.specRows)||[]).find(function(r){return /linear density|denier/i.test(String(r.property||''))});
+  if(row){const cand=[row.nominal,row.value,row.lo,row.hi];for(const c of cand){const v=parseFloat(c);if(!isNaN(v)&&v>0)return v}}
+  const m=/(\d{2,4})\s*\/\s*\d+/.exec(String((l&&l.yarn)||o.yarn||''));
+  return m?parseFloat(m[1]):0;
+}
+/* The batch weight in kg from the order line itself: cones × metres per cone ×
+   the yarn's denier. It is offered, not imposed: the field stays editable. */
+function computedPlannedKg(o){
+  const l=(o&&o.lines||[])[0];if(!l)return null;
+  const cones=num(l.qty),len=num(l.length||l.cone),den=lineDenier(o,l);
+  if(!(cones>0)||!(len>0)||!(den>0))return null;
+  const kg=cones*len*den/9000000;
+  return Math.round(kg*10)/10;
+}
+function plannedKgNote(o){
+  const l=(o&&o.lines||[])[0];if(!l)return '';
+  const cones=num(l.qty),len=num(l.length||l.cone),den=lineDenier(o,l),kg=computedPlannedKg(o);
+  if(kg==null)return 'Type the planned net batch weight. It cannot be computed here because the order line carries no length per cone or no denier.';
+  return 'Computed from the order line: '+qtyFmt(cones)+' cones × '+qtyFmt(len)+' m × '+qtyFmt(den)+' denier = '+qtyFmt(kg)+' kg. Type over it if the batch is different.';
+}
+/* The set-up machine a product's parameters are set on, when its parameter list
+   names one. Picking it is not a decision: the list already says where the
+   numbers apply. */
+function setupMachineFor(o,stepName){
+  const pr=orderTechnical(o)||{};
+  const hit=(DB.paramSpecs||[]).filter(function(s){return s.product===pr.id&&String(s.step||'')===String(stepName||'')&&String(s.machine||'').trim()})[0];
+  return hit?String(hit.machine):'';
+}
+/* The acceptance criteria this customer agreed last time, so the same words are
+   not typed again on every order. */
+function lastAcceptanceCriteria(o){
+  const prev=(DB.orders||[]).filter(function(x){return x.type==='Sales Order'&&x.id!==(o&&o.id)&&x.customer===(o&&o.customer)&&String(x.acceptedCriteria||'').trim()})
+    .sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))})[0];
+  return prev?String(prev.acceptedCriteria):'';
+}
+
+/* The machine this product is set up on, taken from its parameter list: one
+   pick on the work order instead of one per step. */
+function defaultMachineFor(o){
+  const pr=orderTechnical(o)||{};
+  const names=(DB.paramSpecs||[]).filter(function(s){return s.product===pr.id&&String(s.machine||'').trim()}).map(function(s){return String(s.machine)});
+  if(!names.length)return '';
+  const count={};names.forEach(function(n){count[n]=(count[n]||0)+1});
+  return Object.keys(count).sort(function(a,b){return count[b]-count[a]})[0];
+}
 function stepNeedsSetup(w,i){
   const st=((w.steps||[])[i])||{};
   const m=stepMachine(w,i);
@@ -9473,15 +9526,15 @@ function orderDetail(o,isNew){
               <div class="fld"><label>Actual end date</label><input value="${esc(actualEnd(o)?fmtD(actualEnd(o)):'not finished')}" readonly tabindex="-1" style="background:var(--bg2);cursor:default" title="The last day an operation was marked done"></div>
               `
                 : `${fld('Date','date',o.date,{type:'date'})}${isPO?fld('Due','due',o.due,{type:'date'}):''}`}
-              ${isPO?'':`${o.type==='Sales Order'?'':`${fld('Machine','machine',o.machine,{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}
+              ${isPO?'':`${o.type==='Sales Order'?'':`${fld('Machine','machine',o.machine||defaultMachineFor(o),{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}
               <div class="fld"><label>Sales order</label><input value="${soSrc?esc(soSrc.num)+(o.lineGone?' \u00b7 line removed':(o.fromLine?' \u00b7 line '+o.fromLine:'')):'—'}" readonly tabindex="-1" ${soSrc?`data-openso="${esc(o.fromSales)}" title="Open the sales order"`:'title="This work order is not linked to a sales order"'} style="background:var(--bg2);${soSrc?'cursor:pointer;color:var(--acc-t);font-weight:800':'cursor:default'}"></div>`}
 `}
             ${o.type==='Sales Order'?`${fld('Accepted by','acceptedBy',acceptanceValid(o)?o.acceptedBy:'Not recorded',{ro:1})}
               ${fld('Accepted on','acceptedOn',acceptanceValid(o)?fmtD(o.acceptedOn):'',{ro:1})}
-              ${fld('Order acceptance criteria','acceptanceCriteria',o.acceptanceCriteria,{area:1,full:1})}
+              ${fld('Order acceptance criteria','acceptanceCriteria',o.acceptanceCriteria||lastAcceptanceCriteria(o),{area:1,full:1})}
               ${criteriaBox(o,'acceptanceRows','Acceptance criteria as rows')}
-              ${fld('Released by (delivery)','releaseBy',o.releaseBy,empPick())}${fld('Release criteria (delivery)','releaseCriteria',o.releaseCriteria)}${criteriaBox(o,'releaseRows','Release criteria as rows')}`:''}
-            ${registeredWork(o)?`<div class="fld full"><label>Planned net batch weight (kg)</label><input id="wo-planned-kg" type="number" min="0" step="any" value="${esc(o.plannedKg||'')}"${['In progress','Done'].includes(o.status)?' readonly':''}><div class="fldnote">Used for the product's hours and materials per kg. The order quantity remains in cones. ${orderTechnical(o)?`Product: ${esc(orderTechnical(o).code||orderTechnical(o).name||'')}.`:''} Press Schedule to apply.</div></div>`:''}
+              ${fld('Released by (delivery)','releaseBy',o.releaseBy||curUser(),empPick())}${fld('Release criteria (delivery)','releaseCriteria',o.releaseCriteria||DEFAULT_CRITERIA)}${criteriaBox(o,'releaseRows','Release criteria as rows')}`:''}
+            ${registeredWork(o)?`<div class="fld full"><label>Planned net batch weight (kg)</label><input id="wo-planned-kg" type="number" min="0" step="any" value="${esc(o.plannedKg||(computedPlannedKg(o)==null?'':computedPlannedKg(o)))}"${['In progress','Done'].includes(o.status)?' readonly':''}><div class="fldnote">${esc(plannedKgNote(o))} ${orderTechnical(o)?`Product: ${esc(orderTechnical(o).code||orderTechnical(o).name||'')}.`:''} Press Schedule to apply.</div></div>`:''}
             </div>`}
           </div>
           ${(o.type==='Sales Order'||o.type==='Work Order')?'':`          <div class="docmeta">
@@ -9523,11 +9576,11 @@ function orderDetail(o,isNew){
             if(!stepNeedsSetup(o,i))return '';
             const ok=setupVerified(r);
             return `<tr><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(st.name||(wc?wc.name:''))}</td>
-              <td data-cap="Machine"><select data-wsm="${i}"><option value="">—</option>${(DB.machines||[]).map(m=>`<option${String(m)===String(r.machine||'')?' selected':''}>${esc(String(m))}</option>`).join('')}</select></td>
-              <td data-cap="Set up by"><input data-ws="${i}|by" value="${esc(r.by||'')}" style="width:110px" placeholder="who set it up"></td>
-              <td data-cap="Set up on"><input data-ws="${i}|at" type="date" value="${esc(r.at||'')}"></td>
-              <td data-cap="First off approved by"><input data-ws="${i}|firstBy" value="${esc(r.firstBy||'')}" style="width:110px" placeholder="who approved the first off"></td>
-              <td data-cap="Approved on"><input data-ws="${i}|firstAt" type="date" value="${esc(r.firstAt||'')}"></td>
+              <td data-cap="Machine"><select data-wsm="${i}"><option value="">—</option>${(DB.machines||[]).map(m=>`<option${String(m)===String(r.machine||setupMachineFor(o,st.name||(wc?wc.name:'')))?' selected':''}>${esc(String(m))}</option>`).join('')}</select></td>
+              <td data-cap="Set up by"><input data-ws="${i}|by" value="${esc(r.by||curUser())}" style="width:110px" placeholder="who set it up"></td>
+              <td data-cap="Set up on"><input data-ws="${i}|at" type="date" value="${esc(r.at||todayStr())}"></td>
+              <td data-cap="First off approved by"><input data-ws="${i}|firstBy" value="${esc(r.firstBy||r.by||curUser())}" style="width:110px" placeholder="who approved the first off"></td>
+              <td data-cap="Approved on"><input data-ws="${i}|firstAt" type="date" value="${esc(r.firstAt||r.at||todayStr())}"></td>
               <td data-cap="State">${ok?'<span class="tag t-OK">verified</span>':'<span class="tag t-SHORT">not verified</span>'}</td></tr>`}).join('');
           return `<div class="h2" style="margin-top:12px">Set-up verification and first-off (${need.filter((x,i)=>setupVerified(su[steps.indexOf(x)])).length} of ${need.length} steps that need one)</div>
             <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Machine</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>State</th></tr></thead><tbody>
@@ -9535,7 +9588,7 @@ function orderDetail(o,isNew){
             ${skip.length?`<div class="note">No set-up applies to: ${esc(skip.join(', '))} — those steps have no machine or no parameters, so a set-up is not required and does not block them.</div>`:''}
             ${woParamPanels(o)}
             <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="wo-setup-save">Save the set-up records</button></div>
-            <div class="note">IATF 16949 8.5.1.3: the set-up is verified and the first-off is approved before the step runs. A step cannot be marked done until its set-up and its first-off are both recorded here.</div>`})():''}
+            <div class="note">Set up by and the two dates are filled with the current user and today, and the machine with the one this product's parameters are set on: change any of them where somebody else did it or it ran another day. IATF 16949 8.5.1.3: the set-up is verified and the first-off is approved before the step runs. A step cannot be marked done until its set-up and its first-off are both recorded here.</div>`})():''}
         ${issueCardHtml(o)}
         <div class="docfoot">
           <div class="docnotes"><div class="h2">Notes</div><textarea data-f="notes" placeholder="Notes">${esc(o.notes||'')}</textarea></div>
