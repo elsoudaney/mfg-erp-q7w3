@@ -14057,6 +14057,7 @@ function concessionFails(r){
   return (c.rows||[]).filter(function(x){return x.result==='FAIL'||x.result==='NOT A NUMBER'||x.result==='NOT MEASURED'});
 }
 function concessionsBox(){
+  const DASH=function(v){const s=String(v==null?'':v).trim();return s||'—'};
   const rows=concessionLots().map(function(r){
     const it=byId(DB.items,r.item)||{};
     const c=r.check.concession||{};
@@ -14064,10 +14065,10 @@ function concessionsBox(){
     const first=bad[0]||{};
     const spec=((it.arrival)||[]).filter(function(x){return String(x.property)===String(first.property)})[0]||{};
     const use=concessionUse(r);
-    return {id:r.id,lot:r.num||'',material:it.name||'',supplier:supplierName(r.supplier)||'',
-      property:first.property||'',measured:(first.measured==null?'':first.measured),lo:(spec.lo==null?'':spec.lo),hi:(spec.hi==null?'':spec.hi),
-      by:c.by||'',at:c.at||'',why:c.reason||'',
-      wos:use.wos.join(', '),custs:use.custs.join(', '),open:use.open,remaining:use.remaining,issued:use.issued};
+    return {id:r.id,lot:DASH(r.num),material:DASH(it.name),supplier:DASH(supplierName(r.supplier)),
+      property:DASH(first.property),measured:DASH(first.measured),lo:DASH(spec.lo),hi:DASH(spec.hi),
+      by:DASH(c.by),at:(c.at?fmtD(c.at):'—'),why:DASH(c.reason),
+      wos:DASH(use.wos.join(', ')),custs:DASH(use.custs.join(', ')),open:use.open,remaining:use.remaining,issued:use.issued};
   });
   const cols=[
     {k:'lot',label:'Lot'},
@@ -14078,7 +14079,7 @@ function concessionsBox(){
     {k:'lo',label:'Min'},
     {k:'hi',label:'Max'},
     {k:'by',label:'Accepted by'},
-    {k:'at',label:'Date',fmt:function(v){return v?fmtD(v):''}},
+    {k:'at',label:'Date'},
     {k:'why',label:'Why'},
     {k:'wos',label:'Work orders'},
     {k:'custs',label:'Customers'},
