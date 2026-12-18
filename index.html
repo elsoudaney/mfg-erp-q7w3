@@ -4695,13 +4695,17 @@ function docTreeBox(){
    list, the flat table and a search result — calls this and nothing else, so no
    route can set half the state and leave the panel empty. A fifth route added
    later gets the same behaviour without having to know what the state is. */
-function docOpenId(id,pane){
+function docOpenId(id,pane,stay){
   const rec=docById(id);
   if(!rec)return false;
   ui.sel=ui.sel||{};ui.sel.docs=rec.id;
   ui.docOpen=rec.id;
   ui.docDraft=JSON.parse(JSON.stringify(rec));
   if(pane)ui.docPane=pane;
+  /* The panel only exists on one screen, so opening a document puts that screen up:
+     otherwise a route can set the record and leave the person on a list with no
+     document on it. A history restore passes stay=true and keeps the tab it saved. */
+  if(!stay){ui.tab='Documents';ui.docTab='Documents'}
   return true;
 }
 function docManagerBox(){
@@ -5296,14 +5300,7 @@ function docAct(a,d){
      table: the record is selected and a working copy is put in the panel, so the
      document screen is the same screen however it was reached. */
   if(a==='doc-tree-open'){if(docOpenId(d.doc,d.pane||'Details')){render();navPush()}return}
-  if(a==='doc-open2'){const rec=docById(d.doc);if(!rec)return;ui.docOpen=rec.id;
-    const dep=rec.dept;
-    if(dep==='Sales'){ui.tab='Customers';ui.sstab='Documents'}
-    else if(dep==='Purchasing'){ui.tab='Suppliers';ui.stab='Documents'}
-    else if(dep==='Production'){ui.tab='Production';ui.ptab='Documents'}
-    else if(dep==='QMS'){ui.tab='QMS';ui.qtab='Documents'}
-    else{ui.tab=dep;docSubSet(dep,'Documents')}
-    render();return}
+  if(a==='doc-open2'){if(!docOpenId(d.doc))return;render();navPush();return}
   if(a==='doc-close'){
     if(draft&&draft.__new&&!(DB.docs||[]).some(x=>x.id===draft.id)){
       docRevList(draft).forEach(r=>{if(r.imgKey){docImgDel(r.imgKey);delete DOCIMG[r.imgKey]}});
@@ -8147,7 +8144,7 @@ function navApply(s){
   NAV_GUARD=true;
   try{
     ui.tab=s.tab||ui.tab;ui.ptab=s.ptab||ui.ptab;ui.docTab=s.docTab||'Documents';
-    if((s.docOpen||'')!==(ui.docOpen||'')){ui.docOpen=s.docOpen||null;ui.docDraft=ui.docOpen?docById(ui.docOpen):null;}
+    if((s.docOpen||'')!==(ui.docOpen||'')){if(s.docOpen){if(!docOpenId(s.docOpen,null,true)){ui.docOpen=null;ui.docDraft=null}}else{ui.docOpen=null;ui.docDraft=null}}
     ui.docPane=s.docPane||'Details';
     render();
   }finally{NAV_GUARD=false}
@@ -18979,7 +18976,7 @@ function onClick(e){
   if(d.bkpick){guardThen(()=>restoreFromServer(d.bkpick));return}
   if(d.bkrepo!==undefined){DB.settings.bkRepo=String(d.bkrepo||'');save();return}
   if(d.row&&/^preg\|/.test(d.row)){productDraftClear();ui.sel.preg=d.row.split('|')[1];ui.pnew=false;render();return}
-  if(d.row&&/^docs\|/.test(d.row)){const rid=d.row.split('|')[1];const rec=docById(rid);if(rec){ui.docDraft=Object.assign({},rec,{__open:true,__img:''});ui.sel.docs=rid;ui.docOpen=null}render();return}
+  if(d.row&&/^docs\|/.test(d.row)){docOpenId(d.row.split('|')[1]);render();return}
   if(d.row&&/^docreqs\|/.test(d.row))return;
   if(d.ptab){guardThen(()=>{ui.ptab=d.ptab;render()});return}
   /* The stage strip sits on the Board now, so a press cannot filter a list that
@@ -21744,7 +21741,7 @@ function docOpenFromHash(){
   const id=decodeURIComponent(m[1]);
   const rec=docById(id);
   if(!rec){toast('That document is not in this browser');return false}
-  ui.tab='Documents';ui.docOpen=rec.id;ui.docDraft=JSON.parse(JSON.stringify(rec));ui.docPane='Details';
+  ui.tab='Documents';docOpenId(rec.id,'Details');
   if(typeof docSubSet==='function')docSubSet('Documents','Documents');
   render();
   return true;
