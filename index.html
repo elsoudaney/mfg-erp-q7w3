@@ -43,6 +43,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-s
 main{flex:1;min-width:0;padding:14px;display:flex;flex-direction:column;gap:12px}
 .panel{container-type:inline-size;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .phead{background:var(--acc-d);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:7px 10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A panel's title is a whole header, never a cut one: on a phone it wraps
+   between its words rather than losing the end of the sentence. */
+@media(max-width:860px){.phead{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;word-break:normal;hyphens:none;line-height:1.4;font-size:11px}}
 .pbody{padding:10px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .pbody.tight{padding:0;gap:0}
 .cols{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
@@ -17251,6 +17254,23 @@ function render(){
     const heads=[...t.querySelectorAll('thead th')].map(h=>h.textContent.replace(/[▲▼]/g,'').trim());
     t.querySelectorAll('tbody tr').forEach(tr=>[...tr.cells].forEach((td,i)=>{if(heads[i])td.dataset.sheetLabel=heads[i]}));
   });
+  /* A table on a phone stacks into label and value. The label is the column
+     head, so every cell that does not already carry one takes its own column's
+     name here. A cell marked data-cap="" says it needs no label and keeps none. */
+  try{
+    document.querySelectorAll('main table').forEach(t=>{
+      const heads=[...t.querySelectorAll('thead th')].map(h=>h.textContent.replace(/[\u25b2\u25bc]/g,'').trim());
+      if(!heads.length)return;
+      t.querySelectorAll('tbody tr').forEach(tr=>{
+        let ci=0;
+        [...tr.cells].forEach(td=>{
+          const span=td.colSpan||1;
+          if(!td.hasAttribute('data-cap')){const lb=heads[ci]||'';if(lb)td.setAttribute('data-cap',lb)}
+          ci+=span;
+        });
+      });
+    });
+  }catch(e){}
   try{foldPanelNotes()}catch(e){}
   try{foldTitleRefs()}catch(e){}
   try{fitKpiRows()}catch(e){}
