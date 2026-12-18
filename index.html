@@ -13045,7 +13045,7 @@ const CAPA_KINDS=['Corrective','Preventive'];
    return, a process out of control, a failed setup check, and the preventive side
    that has no occurrence behind it - a risk, an FMEA line, a trend, a near miss. */
 const CAPA_SOURCES=['Non-conformity','Customer complaint','Audit finding','Supplier performance',
-  'Rejected material','Machine breakdown','Out-of-tolerance instrument','Failed competence',
+  'Rejected material','Untraceable lot','Machine breakdown','Out-of-tolerance instrument','Failed competence',
   'Late shipment','Customer return','Process out of control','Setup verification failed',
   'Risk','FMEA line','Trend','Near miss','Management review output','Raised here'];
 function nextCapaNum(){
@@ -13191,8 +13191,37 @@ function capaFromRecords(){
           label:'Review '+(rv.num||''),
           what:String(a.what||''),type:'Corrective',owner:String(a.owner||''),due:String(a.due||''),
           opened:String(rv.date||''),closed:'',verify:{},readAcross:'',
-          tab:'Top Management',mtab:'Management review',sel:rv.id});
+          tab:'TopMgmt',sel:rv.id});
       });
+    });
+  }catch(e){}
+  /* A supplier carrying an open development action already has an action on its
+     own record, with the date it is due: the register reads that pair instead of
+     asking for a verdict nobody recorded. */
+  try{
+    (DB.suppliers||[]).forEach(function(s){
+      if(!String(s.smDev||'').trim())return;
+      if(String(s.smDevDone||'').trim())return;
+      out.push({key:'sup:'+s.id,src:'Supplier performance',ref:String(s.code||''),
+        label:String(s.name||'Supplier'),
+        what:'The development action open on '+String(s.name||'the supplier')+': '+String(s.smDev).slice(0,300),
+        type:'Corrective',owner:String(s.smDecidedBy||''),due:String(s.smDevDue||''),
+        opened:String(s.smAuditDate||''),closed:'',verify:{},readAcross:'',
+        tab:'Suppliers',sel:s.id});
+    });
+  }catch(e){}
+  /* A lot with neither an invoice nor a purchase order behind it cannot be traced
+     back to where it came from, which is the thing traceability is for. */
+  try{
+    (DB.receipts||[]).forEach(function(r){
+      if(!r||!String(r.num||'').trim())return;
+      if(String(r.invoiceNo||'').trim()||String(r.po||'').trim())return;
+      const it=byId(DB.items||[],r.item);
+      out.push({key:'untrace:'+r.id,src:'Untraceable lot',ref:String(r.num||''),
+        label:'Lot '+(r.num||''),
+        what:'Lot '+String(r.num||'')+(it?' of '+String(it.name||''):'')+' has no invoice and no purchase order behind it, so it cannot be traced to where it came from.',
+        type:'Corrective',owner:'',due:'',opened:String(r.date||''),closed:'',verify:{},readAcross:'',
+        tab:'Warehouse',sel:r.id});
     });
   }catch(e){}
   return out;
@@ -18898,8 +18927,9 @@ function onClick(e){
     if(k.indexOf('brk:')===0){ui.tab='Maintenance';ui.mtab='Breakdowns';render();return}
     if(k.indexOf('spc:')===0){ui.tab='Quality';ui.qtab='SPC';render();return}
     if(k.indexOf('late:')===0||k.indexOf('ret:')===0){ui.tab='Customers';ui.sstab='Shipments';render();return}
-    if(k.indexOf('rej:')===0){ui.tab='Warehouse';render();return}
-    if(k.indexOf('mra:')===0){ui.tab='Top Management';render();return}
+    if(k.indexOf('rej:')===0||k.indexOf('untrace:')===0){ui.tab='Warehouse';render();return}
+    if(k.indexOf('sup:')===0){ui.tab='Suppliers';render();return}
+    if(k.indexOf('mra:')===0){ui.tab='TopMgmt';render();return}
     const c=capaList().find(function(x){return x.id===k});
     if(c){const d=JSON.parse(JSON.stringify(c));d.vDate=(c.verify||{}).date||'';d.vBy=(c.verify||{}).by||'';d.vResult=(c.verify||{}).result||'';ui.draft.capa=d;render()}
     return}
