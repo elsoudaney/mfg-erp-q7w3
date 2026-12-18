@@ -9985,11 +9985,29 @@ function orderDetail(o,isNew){
           return dvs.length?`<div class="h2">Deliveries (${dvs.length})</div><div class="scroll"><table><thead><tr><th>Note</th><th>Date</th><th class="num">Qty (cones)</th><th>Batches</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr data-opendn="${esc(d.id)}" title="Print this delivery note"><td><b>${esc(d.num)}</b></td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(((d.lines||[]).map(l=>l.batch).filter((v,i,a)=>v&&a.indexOf(v)===i).join(', '))||'no batch behind it')}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table></div>`:''})():''}
         ${o.type==='Work Order'?(()=>{
           const yc0=woYarnColour(o);
-          const pr=orderTechnical(o);const sp=(pr&&pr.specRows)||[];
+          const pr=orderTechnical(o);
           const insp=o.inspection||{};const got=insp.rows||[];
+          /* The order answers to the copy of the limits it carries, not to the
+             product's list as it stands today. */
+          const curId=pr?String(pr.id||''):'';
+          const plan=insp.plan||[];
+          const sp=(plan.length&&String(insp.planFrom||'')===curId)?plan:[];
+          const liveSp=(pr&&pr.specRows)||[];
           const cp=cpFor(yc0.y,yc0.c);
           const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> rev ${esc(String(cp.rev||1))} · ${esc(cp.status||'Draft')}${cp.approvedOn?' · approved '+esc(fmtD(cp.approvedOn)):''}${cpSpecials(cp).length?' · special: '+esc(cpSpecials(cp).map(x=>x.sc+' '+x.charName).join(', ')):''}</div>`:'';
-          if(!sp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">No customer specification is attached to this order’s product. Open its product record in Products > PPAP > Design records to add the customer’s requirements.</div>`;
+          if(!sp.length&&!liveSp.length)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note">No customer specification is attached to this order’s product. Open its product record in Products > PPAP > Design records to add the customer’s requirements.</div>`;
+          if(!sp.length){
+            const c=(ui.woCarry&&ui.woCarry.doc===o.id)?ui.woCarry:null;
+            if(c){
+              return `<div class="h2">The limits about to be written into this order (${liveSp.length})</div>${cpLine}
+                <div class="note">These are ${esc(pr.name||pr.code||'the product')}’s limits as they stand today. Written into the order they become the order’s own copy: after that the order keeps them, and a later change to the product does not reach it.</div>
+                <div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th></tr></thead><tbody>${liveSp.map(r=>`<tr><td data-cap="Property">${esc(r.property||'')}</td><td data-cap="Min">${r.lo==null||r.lo===''?'<span class="tag t-SHORT">none</span>':esc(r.lo)}</td><td data-cap="Max">${r.hi==null||r.hi===''?'<span class="tag t-SHORT">none</span>':esc(r.hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td></tr>`).join('')}</tbody></table></div>
+                <div class="btns"><button class="btn" data-act="wo-carry-do">Write these limits into this order</button><button class="btn sec" data-act="wo-carry-cancel">Cancel</button></div>`;
+            }
+            return `<div class="h2">Inspection against the specification</div>${cpLine}
+              <div class="note" style="color:var(--amber);font-weight:800">This order carries no inspection limits of its own. ${esc(pr.name||pr.code||'Its product')} carries ${liveSp.length} limit${liveSp.length===1?'':'s'} that ${liveSp.length===1?'was':'were'} never carried into this order, so nothing can be inspected against ${liveSp.length===1?'it':'them'} until they are.</div>
+              <div class="btns"><button class="btn" data-act="wo-carry">Show the limits and carry them in</button></div>`;
+          }
           return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th><th>Method used</th><th>Measured</th><th>Result</th><th>Samples</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td data-cap="Property">${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td data-cap="Min">${r.lo==null?'<span class="tag t-SHORT">none</span>':esc(r.lo)}</td><td data-cap="Max">${r.hi==null?'<span class="tag t-SHORT">none</span>':esc(r.hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td><td data-cap="Method used">${(()=>{const t=labTestFor(r.property);return t?('<span style="text-transform:none;letter-spacing:0">'+esc(String(t.method||'no method written'))+'</span>'):'<span class="tag t-SHORT">no test in the lab</span>'})()}</td><td data-cap="Measured"><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td data-cap="Result">${insCell(r,g)}</td><td data-cap="Samples"><input data-inssamp="${i}" type="number" step="1" min="0" inputmode="numeric" value="${esc(g.samples!=null?g.samples:'')}" style="width:64px" placeholder="n"></td></tr>`}).join('')}</tbody></table></div>
           <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})():''}
         ${o.type==='Work Order'?(()=>{
@@ -19087,6 +19105,23 @@ function onClick(e){
     printOrder(Object.assign({type:'Delivery Note'},dv),true);
     toast('Delivery '+dv.num+' recorded; finished goods taken out of stock')}
   else if(a==='ppw-save'){if(!permAllows('PPAP','full'))return;saveProductWarrant()}
+  else if(a==='wo-carry'){const o=ui.draft.orders;if(!o||!o.id){toast('Save the work order first');return}
+    ui.woCarry={doc:o.id};render();return}
+  else if(a==='wo-carry-cancel'){ui.woCarry=null;render();return}
+  else if(a==='wo-carry-do'){if(!permAllows('Orders','edit'))return;const o=ui.draft.orders;
+    if(!o||!o.id){toast('Save the work order first');return}
+    const who=needUser();if(!who)return;
+    const tpr=orderTechnical(o),tid=tpr?String(tpr.id||''):'';
+    const sp=(tpr&&tpr.specRows)||[];
+    if(!tid||!sp.length){toast('The product carries no limits to carry in');return}
+    o.inspection=o.inspection||{};
+    o.inspection.plan=sp.map(r=>({property:r.property||'',lo:(r.lo==null?null:r.lo),hi:(r.hi==null?null:r.hi),unit:r.unit||'',method:r.method||'',sc:r.sc||''}));
+    o.inspection.planFrom=tid;o.inspection.planAt=today();
+    ui.woCarry=null;
+    const k=DB.orders.findIndex(x=>x.id===o.id);if(k>=0)DB.orders[k]=o;
+    docLogAdd({id:o.id,code:o.num},'Carried the limits into the order',sp.length+' limit'+(sp.length===1?'':'s')+' from '+(tpr.name||tpr.code||'the product'));
+    ui.draft.orders=JSON.parse(JSON.stringify(o));
+    save();render();toast('The limits are now this order’s own');return}
   else if(a==='wo-inspect'){if(!permAllows('Orders','edit'))return;const o=ui.draft.orders;
     if(!o.id){toast('Save the work order first');return}
     const who=needUser();if(!who)return;
@@ -19606,6 +19641,18 @@ function onClick(e){
       if(o.type==='Work Order'){o.shade=orderShade(o);if(!o.received)o.received=o.date||today()} 
       const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
       if(o.type==='Work Order'){const src=o.fromSales?byId(DB.orders,o.fromSales):null;if(src&&src.customer)o.customer=src.customer;if(!registeredWork(o)){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(o.status==='Done')(o.steps||[]).forEach(st=>st.done=true)}}
+      /* A work order's inspection limits are its own copy, taken from the product
+         at the moment the order is created. From then on the order answers to the
+         copy it carries, so a later change to the product cannot rewrite a record
+         that has already been measured against it. */
+      if(o.type==='Work Order'){
+        o.inspection=o.inspection||{};
+        const tpr=orderTechnical(o),tid=tpr?String(tpr.id||''):'';
+        if(tid&&(!(o.inspection.plan||[]).length||o.inspection.planFrom!==tid)){
+          const tsp=(tpr&&tpr.specRows)||[];
+          if(tsp.length){o.inspection.plan=tsp.map(r=>({property:r.property||'',lo:(r.lo==null?null:r.lo),hi:(r.hi==null?null:r.hi),unit:r.unit||'',method:r.method||'',sc:r.sc||''}));o.inspection.planFrom=tid;o.inspection.planAt=today();}
+        }
+      }
       if(ui.sel.orders==='new'){o.id=uid('o');DB.orders.push(o);ui.sel.orders=o.id}else DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
       if(o.type==='Sales Order'){const mv=syncFromSales(o);save();ui.draft.orders=JSON.parse(JSON.stringify(o));clearDirty();render();toast(mv?('Saved, and carried into '+mv+' work order'+(mv===1?'':'s')):'Saved');return}
       ui.draft.orders=JSON.parse(JSON.stringify(o));save();clearDirty();render();toast('Saved');
