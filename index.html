@@ -6877,7 +6877,12 @@ function trainBox(){
    is stated against a requirement per work centre and shift, so a gap is a
    figure rather than an opinion. */
 function resRows(){DB.resDec=Array.isArray(DB.resDec)?DB.resDec:[];DB.resDec.forEach(function(p){if(!p.id)p.id=uid('rd')});return DB.resDec}
-function manRows(){DB.manning=Array.isArray(DB.manning)?DB.manning:[];DB.manning.forEach(function(p){if(!p.id)p.id=uid('mn')});return DB.manning}
+function manRows(){
+  if(DB.manning&&!Array.isArray(DB.manning)){
+    if(!DB.manReq&&Array.isArray(DB.manning.rows))DB.manReq=DB.manning;
+    DB.manning=[];
+  }
+  DB.manning=Array.isArray(DB.manning)?DB.manning:[];DB.manning.forEach(function(p){if(!p.id)p.id=uid('mn')});return DB.manning}
 function resourceBox(){
   const rows=resRows();
   const body=rows.map(function(p,i){
@@ -12305,16 +12310,24 @@ function motBox(){
    something he supplied. The headcount beside it is read from People, so only the
    requirement is ever typed. */
 function manRec(){
-  DB.manning=DB.manning&&typeof DB.manning==='object'?DB.manning:{assumed:true,at:null,rows:[]};
-  DB.manning.rows=Array.isArray(DB.manning.rows)?DB.manning.rows:[];
-  if(!DB.manning.rows.length&&(DB.workCenters||[]).length){
-    DB.manning.rows=(DB.workCenters||[]).map(function(w){
+  /* The requirement and the shift manning are two different records and never
+     share a key: DB.manReq is the requirement per work centre, DB.manning is the
+     shifts. They used to collide on DB.manning, which is why a number typed on
+     one screen was thrown away by the other. */
+  if(DB.manning&&!Array.isArray(DB.manning)){
+    if(!DB.manReq&&Array.isArray(DB.manning.rows))DB.manReq=DB.manning;
+    DB.manning=[];
+  }
+  DB.manReq=DB.manReq&&typeof DB.manReq==='object'?DB.manReq:{assumed:true,at:null,rows:[]};
+  DB.manReq.rows=Array.isArray(DB.manReq.rows)?DB.manReq.rows:[];
+  if(!DB.manReq.rows.length&&(DB.workCenters||[]).length){
+    DB.manReq.rows=(DB.workCenters||[]).map(function(w){
       const have=(DB.employees||[]).filter(function(e){return e.wc===w.id}).length;
       return {wc:w.id,need:have||1,comp:'',note:'',assumed:true};
     });
-    DB.manning.at=today();
+    DB.manReq.at=today();
   }
-  return DB.manning;
+  return DB.manReq;
 }
 function manHave(wcId){return (DB.employees||[]).filter(function(e){return e.wc===wcId}).length}
 function manBox(){
@@ -20157,7 +20170,10 @@ document.addEventListener('input',e=>{
    if(d.chainso!==undefined){ui.chainSo=t.value;render();return}
    if(d.pm!==undefined){const pp=String(d.pm).split('|');const r=pmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const nx=pmNext(r);const rd=tr.querySelector('input[readonly]');if(rd)rd.value=nx?fmtD(nx):'';const tag=tr.querySelector('.tag');const st=pmState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Overdue'?'t-SHORT':st==='Due today'?'t-EXPIRING':st==='Scheduled'?'t-OK':'')}}return}
   if(d.mot!==undefined){const pp=String(d.mot).split('|');const r=motRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.man!==undefined){const pp=String(d.man).split('|');const r=manRec().rows[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.man!==undefined){const pp=String(d.man).split('|');const f=pp[1];
+    const isReq=(f==='need'||f==='comp'||f==='note');
+    const r=isReq?manRec().rows[+pp[0]]:manRows()[+pp[0]];
+    if(!r)return;r[f]=t.value;markDirty();return}
   if(d.chn!==undefined){const pp=String(d.chn).split('|');const r=chainRec().stages[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.prem!==undefined){const pp=String(d.prem).split('|');const r=premRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
@@ -20495,7 +20511,10 @@ document.addEventListener('input',e=>{
   if(d.mc!==undefined){manualCovers()[d.mc]=t.value;markDirty();return}
   if(d.instr!==undefined){const pp=String(d.instr).split('|');const r=instrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.man!==undefined){const pp=String(d.man).split('|');const r=manRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.man!==undefined){const pp=String(d.man).split('|');const f=pp[1];
+    const isReq=(f==='need'||f==='comp'||f==='note');
+    const r=isReq?manRec().rows[+pp[0]]:manRows()[+pp[0]];
+    if(!r)return;r[f]=t.value;markDirty();return}
   if(d.sd!==undefined){const pp=String(d.sd).split('|');const r=sdRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
