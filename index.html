@@ -7220,7 +7220,7 @@ function permEditor(p){
     const list=PERM_SCREENS.filter(function(x){return x[0]===mod});
     return list.map(function(x,i){
       const scr=x[1],cur=PERM_LEVELS.indexOf(perms[scr])>=0?perms[scr]:'none';
-      return `<tr><td>${i===0?'<b>'+esc(mod)+'</b>':''}</td><td>${esc(scr)}</td><td><select data-perm="${esc(scr)}">${PERM_LEVELS.map(function(l){return `<option value="${l}"${l===cur?' selected':''}>${l}</option>`}).join('')}</select></td></tr>`;
+      return `<tr><td>${i===0?'<b>'+esc(TAB_LABEL[mod]||mod)+'</b>':''}</td><td>${esc(screenName(mod,scr))}</td><td><select data-perm="${esc(scr)}">${PERM_LEVELS.map(function(l){return `<option value="${l}"${l===cur?' selected':''}>${l}</option>`}).join('')}</select></td></tr>`;
     }).join('');
   }).join('');
   return `<div class="fld full"><label>What this person may do, screen by screen</label>
@@ -7791,7 +7791,7 @@ function tabContentClone(root){
      belongs on the sheet: a state line is marked with an id that starts "state-".
      A refusal is the app answering a press, and paper is read after the press, so
      refusals, hints and explanations all still come off. */
-  c.querySelectorAll('.dochead,.fldnote,.note,.hint,.help,.mini,.btns,.toolbar,.noprint').forEach(function(el){if(/^state-/.test(el.id||''))return;el.remove()});
+  c.querySelectorAll('.dochead,.fldnote,.note,.hint,.help,.mini,.btns,.toolbar,.noprint').forEach(function(el){if(isStateNote(el))return;el.remove()});
   c.querySelectorAll('input,select,textarea').forEach(el=>{
     let v='';
     if(el.tagName==='SELECT'){const o=el.selectedOptions&&el.selectedOptions[0];v=o?o.textContent.trim():''}
@@ -8080,6 +8080,11 @@ function pvClear(){
   document.body.classList.remove('tabprinting');
   PV_KEY=null;
 }
+/* The lines that state the record's own condition, and so belong on its sheet.
+   A state line is marked with one of these ids; the print strip keeps those and
+   removes everything else. Adding a state line means adding its id here. */
+const STATE_NOTE_IDS=['state-wo-insp','state-wo-missing','state-cal'];
+function isStateNote(el){return !!el&&STATE_NOTE_IDS.indexOf(String(el.id||''))>=0}
 function printTab(rootOverride,titleOverride,subOverride){
   const s=DB.settings;
   const clone=tabContentClone(rootOverride);
@@ -9400,7 +9405,7 @@ function pmBox(){
     +'<div class="toolbar"><button class="btn" data-act="pm-add">+ Add a planned job</button><button class="btn sec" data-act="pm-save">Save</button><span class="note">'+rows.length+' jobs</span></div>'
     +'</div></section>';
 }
-function maintTabs(){const mt=ui.mtab||'Board';return `<div class="tabs">${['Board','Machines','Breakdowns','Spares','Planned jobs','Conditions'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x}</button>`).join('')}</div>`}
+function maintTabs(){const mt=ui.mtab||'Board';return `<div class="tabs">${['Board','Machines','Breakdowns','Spares','Planned jobs','Conditions'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x==='Board'?'Maintenance overview':x}</button>`).join('')}</div>`}
 function viewMaintenance(){const mt=ui.mtab||'Board';if(mt==='Conditions')return maintTabs()+condBox()+premBox()+premisesBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintDash()+maintOverview();}
 /* The machines live here now, not in Admin: one master list, read by the work
    order's machine picker, by the essential-to-output rows and by the breakdown
@@ -16265,19 +16270,19 @@ function salesBoardDash(){
   const cards=[];
   if(sos.length){
     const m={};sos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
-    cards.push(dashMonths('Orders by month','dash-so-month',m,'Press a month to see its orders'));
+    cards.push(dashMonths('Orders by month','dash-so-month',m,''));
   }
   if(pos.length){
     const m2={};pos.forEach(function(p){const k=monthOf(p.date);if(k)m2[k]=(m2[k]||0)+1});
     const withDl=pos.filter(function(p){return poDeadline(p)});
     const onTime=withDl.filter(function(p){const dl=poDeadline(p);const done=(DB.deliveries||[]).filter(function(d){return d.poId===p.id||(d.soId&&byId(DB.orders,d.soId)&&byId(DB.orders,d.soId).poId===p.id)});return !dl||done.some(function(d){return String(d.date||'')<=dl})});
     const pct=withDl.length?Math.round(onTime.length/withDl.length*100)+'%':'\u2014';
-    cards.push(dashMonths('Customer POs by month','dash-po-month',m2,'Press a month to see its POs'));
+    cards.push(dashMonths('Customer POs by month','dash-po-month',m2,''));
     cards.push(dashNumber('On time against the PO deadline',pct,withDl.length?(onTime.length+' of '+withDl.length+' POs with a deadline delivered in time'):'no PO carries a deadline yet','dash-po-late',''));
   }
   if(dns.length){
     const m3={};dns.forEach(function(d){const k=monthOf(d.date);if(k)m3[k]=(m3[k]||0)+1});
-    cards.push(dashMonths('Shipments by month','dash-dn-month',m3,'Press a month to see its delivery notes'));
+    cards.push(dashMonths('Shipments by month','dash-dn-month',m3,''));
     cards.push(dashNumber('Shipments this year',thisYear.length,'delivery notes dated '+y,'dash-dn-year',''));
     cards.push(dashNumber('Cones supplied this year',qtyFmt(thisYear.reduce(function(a,d){return a+qty(d)},0)),'counted from the lines of those notes','dash-dn-year',''));
     cards.push(dashNumber('Still on the way',dns.filter(function(d){return shipState(d)!=='Delivered'&&shipState(d)!=='Returned'}).length,'not delivered yet','dash-dn-open',''));
@@ -16290,7 +16295,7 @@ function purchDash(){
   const pos=(DB.orders||[]).filter(function(o){return o.type==='Purchase Order'});
   if(!pos.length)return dashWrap(['<div class="dashcard"><div class="dasht">Purchasing</div><div class="dashnote">No purchase order is recorded yet. Record one and its months, the open orders and the late ones appear here.</div></div>']);
   const m={};pos.forEach(function(o){const k=monthOf(o.date);if(k)m[k]=(m[k]||0)+1});
-  return dashWrap([dashMonths('Purchase orders by month','dash-pur-month',m,'Press a month to see its purchase orders')]);
+  return dashWrap([dashMonths('Purchase orders by month','dash-pur-month',m,'')]);
 }
 /* Production: the work orders by month, the ones still open, and which machine
    they sit on. */
@@ -16302,7 +16307,7 @@ function prodDash(){
   const byMach={};wos.forEach(function(o){const n=o.machine?String(o.machine):'no machine';byMach[n]=(byMach[n]||0)+1});
   const bars=Object.keys(byMach).sort(function(a,b){return byMach[b]-byMach[a]}).slice(0,6).map(function(n){return {key:n,label:n,value:byMach[n]}});
   return dashWrap([
-    dashMonths('Work orders by month','dash-wo-month',m,'Press a month to see its work orders'),
+    dashMonths('Work orders by month','dash-wo-month',m,''),
     bars.length?dashChart('Work orders by machine','dash-wo-machine',bars,'Press a machine to see its work orders'):null
   ]);
 }
@@ -16352,7 +16357,7 @@ function ncrDash(){
   const ncrs=(DB.ncrs||[]);
   if(!ncrs.length)return dashWrap(['<div class="dashcard"><div class="dasht">Non-conformities</div><div class="dashnote">No non-conformity is recorded yet. Record one and its months and the open ones appear here.</div></div>']);
   const m={};ncrs.forEach(function(n){const k=monthOf(n.date);if(k)m[k]=(m[k]||0)+1});
-  return dashWrap([dashMonths('Non-conformities by month','dash-ncr-month',m,'Press a month to see its non-conformities')]);
+  return dashWrap([dashMonths('Non-conformities by month','dash-ncr-month',m,'')]);
 }
 /* Maintenance: the breakdowns and repairs by month. The counts of open jobs and
    overdue planned jobs are already on the overview, so this adds the trend, not
@@ -16361,7 +16366,7 @@ function maintDash(){
   const rows=brkRows().filter(function(b){return String(b.date||'').trim()});
   if(!rows.length)return dashWrap(['<div class="dashcard"><div class="dasht">Breakdowns and repairs</div><div class="dashnote">No breakdown or repair is recorded with a date yet. Record one on the Breakdowns tab and its months appear here.</div></div>']);
   const m={};rows.forEach(function(b){const k=monthOf(b.date);if(k)m[k]=(m[k]||0)+1});
-  return dashWrap([dashMonths('Breakdowns and repairs by month','dash-brk-month',m,'Press a month to see what stopped and what was done')]);
+  return dashWrap([dashMonths('Breakdowns and repairs by month','dash-brk-month',m,'')]);
 }
 /* People: how many actions the training plan holds, and the way to it. The
    plan's own months, due dates and evaluations belong on the plan, one press
