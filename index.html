@@ -914,6 +914,9 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 .doc .scroll>table,.sheet-fit .scroll>table,.tabpv .a4sheet table{table-layout:fixed;width:100%;min-width:0}
 .doc .scroll :is(th,td),.sheet-fit .scroll :is(th,td),.tabpv .a4sheet :is(th,td){white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;min-width:0;vertical-align:top}
 .tabpv .a4sheet td{overflow-wrap:anywhere!important}
+/* A tag on the sheet wraps between its words instead of running out of its column
+   and being cut at the page edge: "Not released" is two words, not one long one. */
+.tabpv .a4sheet .tag{white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important}
 .tabpv .a4sheet th{text-align:center!important}
 /* The preview wrapper repeats the sheet's own rule: one rule on the page. */
 #docpv .phead2,#printdoc .phead2{border-bottom:0!important}
@@ -5616,13 +5619,16 @@ function shipmentsBox(){
   const qty=d=>(d.lines||[]).reduce(function(a,l){return a+num(l.qty)},0);
   const open=ui.shipOpen?list.find(function(d){return d.id===ui.shipOpen}):null;
   if(ui.shipOpen&&!open)ui.shipOpen=null;
-  const cols=[{k:'num',label:'Shipment'},{k:'date',label:'Date',html:d=>esc(fmtD(d.date))},
+  /* A shipment sheet is read on paper: the date, the expected date, the state and
+     the release are one short token each, so their columns are never broken
+     mid-value and the sheet widens them to fit. */
+  const cols=[{k:'num',label:'Shipment'},{k:'date',label:'Date',nw:1,html:d=>esc(fmtD(d.date))},
     {k:'cust',label:'Customer',get:d=>{const c=byId(DB.customers,d.customer);return c?c.name:''}},
     {k:'against',label:'Against',get:d=>String(d.against||'')},
     {k:'qty',label:'Quantity',num:1,get:qty,html:d=>esc(qtyFmt(qty(d)))},
     {k:'method',label:'Way of shipping',get:d=>String(d.method||'')},
     {k:'trackNo',label:'Tracking',get:d=>String(d.trackNo||'')},
-    {k:'eta',label:'Expected',html:d=>esc(d.etaDate?fmtD(d.etaDate):'—')},
+    {k:'eta',label:'Expected',nw:1,html:d=>esc(d.etaDate?fmtD(d.etaDate):'—')},
     {k:'st',label:'State',get:shipState,html:d=>'<span class="tag '+(shipLate(d)?'t-SHORT':(shipState(d)==='Delivered'?'t-OK':'t-EXPIRING'))+'">'+esc(shipState(d))+(shipLate(d)?' · late':'')+'</span>'},
     {k:'rel',label:'Released',get:shipReleased,html:d=>shipReleased(d)==='Released'?'<span class="tag t-OK">Released</span>':'<span class="tag t-SHORT">Not released</span>'}];
   const form=open?`<section class="panel" style="margin-top:10px"><div class="phead">Follow-up · ${esc(open.num)}</div><div class="pbody"><div class="form">
