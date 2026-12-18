@@ -17595,6 +17595,7 @@ function panelInfoFor(sec){
   if(!head)return null;
   let btn=head.querySelector('.infoi'),pop=null;
   document.querySelectorAll('body > .infopop').forEach(function(p){if(p.__owner===sec)pop=p});
+  if(!pop){for(let i=0;i<sec.children.length;i++){if(sec.children[i].classList&&sec.children[i].classList.contains('infopop')){pop=sec.children[i];break}}}
   if(!btn){
     btn=document.createElement('button');
     btn.type='button';btn.className='infoi noprint';btn.textContent='!';
@@ -17611,12 +17612,12 @@ function panelInfoFor(sec){
     btn.addEventListener('click',function(e){
       e.stopPropagation();
       if(pop.classList.contains('on')){pop.classList.remove('on');return}
-      const r=btn.getBoundingClientRect();
-      pop.style.position='fixed';
-      pop.style.top=Math.round(r.bottom+6)+'px';
-      pop.style.left=Math.round(Math.max(8,Math.min(r.left-8,window.innerWidth-Math.min(520,window.innerWidth-24)-12)))+'px';
-      pop.style.right='auto';
-      pop.style.width=Math.min(520,window.innerWidth-24)+'px';
+      /* Opened inside the panel, under its title, so the explanation pushes the
+         panel down instead of covering the cards underneath it. */
+      if(pop.parentNode!==sec)sec.insertBefore(pop,head.nextSibling);
+      pop.style.position='static';
+      pop.style.top='auto';pop.style.left='auto';pop.style.right='auto';
+      pop.style.width='auto';pop.style.maxHeight='none';pop.style.margin='0 0 0';
       pop.classList.add('on');
     });
     pop.addEventListener('click',function(e){e.stopPropagation()});
