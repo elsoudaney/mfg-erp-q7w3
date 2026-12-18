@@ -8624,6 +8624,7 @@ function dropOffscreenDrafts(){
   if(!(ui.tab==='People'&&(docSub('People')||'Board')==='Manning'))editDrop('man');
   if(!(ui.tab==='Quality'&&ui.qtab==='Second-party auditors'))editDrop('spa');
   if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Contingency plans'))editDrop('ess');
+  if(!(ui.tab==='Products'&&(docSub('Products')||'Products')==='Process design'))editDrop('pd');
   if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Scope'))ui.scopeDraft=null;
   if(!(ui.tab==='Admin'&&(docSub('Admin')||'Settings')==='Risk scales'))ui.riskScaleDraft=null;
   if(!(ui.tab==='Documents'&&ui.docTab==='Register'))ui.docRulesDraft=null;
@@ -11130,7 +11131,7 @@ const PD_CHG=[
 ];
 function pdRows(){DB.pdes=Array.isArray(DB.pdes)?DB.pdes:[];DB.pdes.forEach(function(p){if(!p.id)p.id=uid('pd');p.f=p.f&&typeof p.f==='object'?p.f:{}});return DB.pdes}
 function pdBox(){
-  const rows=pdRows();
+  const rows=editDraft('pd',pdRows);
   const all=PD_IN.length+PD_OUT.length+PD_CTL.length+PD_CHG.length;
   const filled=function(r){return Object.keys(r.f||{}).filter(function(k){return String(r.f[k]||'').trim()}).length};
   const body=rows.map(function(r,i){
@@ -11150,7 +11151,7 @@ function pdBox(){
     +'<div class="h2">The outputs it produces \u00b7 IATF 8.3.5.2, ISO 8.3.5</div>'+PD_OUT.map(function(x){return T('out',x[0],x[1])}).join('')
     +'<div class="h2">The controls along the way \u00b7 ISO 8.3.2, 8.3.4, IATF 8.3.4.1</div>'+PD_CTL.map(function(x){return T('ctl',x[0],x[1])}).join('')
     +'<div class="h2">Changes after approval \u00b7 IATF 8.3.6.1</div>'+PD_CHG.map(function(x){return T('chg',x[0],x[1])}).join('')
-    +'<div class="btns" style="margin-top:8px"><button class="btn" data-act="pd-save">Save the design record</button><button class="btn sec" data-act="pd-close">Close</button></div>'
+    +'<div class="btns" style="margin-top:8px"><button class="btn" data-act="pd-save">Save the design record</button><button class="btn sec" data-act="pd-cancel">Cancel</button><button class="btn sec" data-act="pd-close">Close</button></div>'
     +'</div></section>'):'';
   const total=rows.reduce(function(a,r){return a+filled(r)},0);
   return '<div class="kpis" style="margin-bottom:8px">'
@@ -19364,11 +19365,13 @@ function onClick(e){
   if(a==='outs-add'){if(!needUser())return;outsRows().push({id:uid('os')});save();render();return}
   if(a==='outs-del'){if(!needUser())return;outsRows().splice(+d.i,1);save();render();return}
   if(a==='outs-save'){save();toast('Saved');render();return}
-  if(a==='pd-add'){if(!needUser())return;pdRows().push({id:uid('pd'),name:'',f:{}});ui.pdOpen=pdRows().length-1;save();render();return}
+  if(a==='pd-add'){if(!needUser())return;const r=editDraft('pd',pdRows);r.push({id:uid('pd'),name:'',f:{}});ui.pdOpen=r.length-1;render();return}
   if(a==='pd-open'){ui.pdOpen=+d.i;render();return}
   if(a==='pd-close'){ui.pdOpen=null;render();return}
   if(a==='pd-del'){if(!needUser())return;if(!confirm('Delete this design record?'))return;pdRows().splice(+d.i,1);ui.pdOpen=null;save();render();return}
-  if(a==='pd-save'){save();toast('Saved');render();return}
+  if(a==='pd-save'){if(!needUser())return;const d=ui.edit&&ui.edit.pd;if(!d){toast('Nothing to save');return}
+    DB.pdes=JSON.parse(JSON.stringify(d));editDrop('pd');save();render();toast('Saved');return}
+  if(a==='pd-cancel'){editDrop('pd');render();return}
   if(a==='orev-add'){
     if(!needUser())return;
     const used={};orevRows().forEach(function(r){used[r.order]=1});
@@ -21621,8 +21624,8 @@ document.addEventListener('input',e=>{
   if(d.tpl!==undefined){const pp=String(d.tpl).split('|');const r=tpRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.smp!==undefined){const pp=String(d.smp).split('|');const s=(DB.suppliers||[]).find(function(x){return x.id===pp[0]});if(!s)return;s[pp[1]]=t.value;markDirty();return}
   if(d.outs!==undefined){const pp=String(d.outs).split('|');const r=outsRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.pdh!==undefined){const pp=String(d.pdh).split('|');const r=pdRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.pdv!==undefined){const pp=String(d.pdv).split('|');const r=pdRows()[+pp[0]];if(!r)return;r.f=r.f||{};r.f[pp[1]+'|'+pp[2]]=t.value;markDirty();return}
+  if(d.pdh!==undefined){const pp=String(d.pdh).split('|');const r=editDraft('pd',pdRows)[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}
+  if(d.pdv!==undefined){const pp=String(d.pdv).split('|');const r=editDraft('pd',pdRows)[+pp[0]];if(!r)return;r.f=r.f||{};r.f[pp[1]+'|'+pp[2]]=t.value;return}
   if(d.orev!==undefined){const pp=String(d.orev).split('|');const r=orevRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.refq!==undefined){ui.refQ=t.value;const keep=t.value;render();const n=document.querySelector('[data-refq]');if(n){n.focus();try{n.setSelectionRange(keep.length,keep.length)}catch(e2){}}return}
   if(d.docrev!==undefined){ui.docReviseForm=ui.docReviseForm||{};ui.docReviseForm[d.docrev]=t.value;return}
