@@ -10834,7 +10834,7 @@ function coloursBox(){
   /* The colour's name lives on the colour, not in a box above it. Rename and
      Delete sit on the record they act on. */
   const nameField=shade?`<div class="form" style="margin-top:8px"><div class="fld full"><label>Colour name</label><div class="mini"><input id="rename-colour" value="${esc(shade)}" aria-label="Colour name"><button class="btn sec" data-act="colour-rename">Rename</button><button class="btn del" data-act="colour-del">Delete</button></div></div></div>`:'';
-  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):(isNew?'':'<div class="note">A colour's recipe is entered on the colour's own record.</div>');
+  const recipe=shade?colourRecipeHtml({shade,unit:'kg',ptype:''}):(isNew?'':'<div class="note">The recipe is entered on the record for that colour.</div>');
   return panel('Colours',`<div class="pbody tight">
     <div class="note">A colour carries its own code and its own dye recipe.</div>
     ${table('colours',cols,rows)}
