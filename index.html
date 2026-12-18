@@ -3262,6 +3262,34 @@ const docRevList=d=>(d&&Array.isArray(d.revs))?d.revs:[];
 const docCurRev=d=>{const a=docRevList(d).filter(r=>r.status==='Approved');return a.length?a[a.length-1]:(docRevList(d).slice(-1)[0]||null)};
 const docDraftRev=d=>{const l=docRevList(d);const r=l[l.length-1];return r&&r.status==='Draft'?r:null};
 const docStatus=d=>!d?'':(d.obsolete?'Obsolete':(docRevList(d).some(r=>r.status==='Approved')?'Approved':'Draft'));
+/* ---- the words the sheet writes itself ----
+   The sheet's own headings were settled in Arabic, but the rest of the page is
+   English, so one small table was carrying two languages at once. What the app
+   prints is now chosen by one setting per document (d.lang), with the company
+   setting as the default, so asking for Arabic or for both is a value, not a
+   rewrite. Only the revision-history table has both wordings in the app today;
+   anything else falls back to English until he gives the Arabic. */
+const DOC_WORDS={
+  revHistory:{en:'Revision history',ar:'Revision history'},
+  revCols:{en:['Rev','Date','What changed','Prepared','Approved','Approval date','Status'],
+           ar:['\u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629','\u0627\u0644\u062a\u0627\u0631\u064a\u062e','\u0645\u0627 \u062a\u063a\u064a\u0631','\u0623\u0639\u062f\u0647','\u0627\u0639\u062a\u0645\u062f\u0647','\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f','\u0627\u0644\u062d\u0627\u0644\u0629']}
+};
+const docLangOf=d=>{
+  const l=String((d&&d.lang)||((DB.settings||{}).docLang)||'en').toLowerCase();
+  return ['en','ar','both'].indexOf(l)<0?'en':l;
+};
+function docWord(key,d){
+  const w=DOC_WORDS[key],l=docLangOf(d);
+  if(Array.isArray(w.en)){
+    if(l==='ar')return w.ar.slice();
+    if(l==='both')return w.en.map((x,i)=>x+' / '+(w.ar[i]||''));
+    return w.en.slice();
+  }
+  if(l==='ar')return w.ar;
+  if(l==='both')return w.en+' / '+w.ar;
+  return w.en;
+}
+
 /* His decided English name for every document. The Arabic name stays on the record as the
    original; the English one is the document's name from now on. */
 const DOC_EN_TITLES={"EP-F-01": "Purchase Requisition (Goods / Service)", "EP-F-02": "Supply Order", "EP-F-03": "Incoming Goods Performance Monitoring Form", "EP-F-04": "Supplier Risk Analysis Form", "EP-F-05": "Supplier Assessment Field Audit Record", "EP-F-06": "Periodic Supplier Evaluation Report", "EP-F-07": "Approved Suppliers Register", "EP-F-08": "Supplier Field Visit Plan", "EP-F-09": "Supplier Corrective Action Request", "EP-P-01": "External Purchasing Process", "HR-F-01": "Skills Matrix", "HR-F-02": "Internal Trainers Database", "HR-F-03": "Organisational Knowledge", "HR-F-04": "Training Plan", "HR-F-05": "Training Programme Evaluation", "HR-F-06": "Training Card", "HR-F-07": "Trainer's Assessment of Trainee", "HR-F-08": "Periodic Employee Appraisal Form", "HR-F-09": "Employee Motivation Form", "HR-F-10": "Training Needs Request", "HR-P-01": "Administrative Affairs and Training Process", "LS-F-01": "Contingency Plans", "LS-F-02": "Management Review Agenda", "LS-F-03": "Decisions Follow-up Form", "LS-F-04": "Objectives, Implementation and Follow-up Record", "LS-F-05": "Change Plan", "LS-F-06": "Management Review Meeting Minutes and Decisions", "LS-P-01": "Leadership Process", "MN-F-01": "Equipment and Machinery Inventory List", "MN-F-02": "Preventive and Predictive Maintenance Plan", "MN-F-03": "Machine and Equipment Life Card", "MN-F-04": "Corrective Maintenance Form", "MN-F-05": "Maintenance Tools Inventory List", "MN-F-06": "Annual Infrastructure Inspection Plan", "MN-F-07": "Periodic Infrastructure Inspection Report", "MN-P-01": "Maintenance Process", "PD-F-01": "Manufacturing Process Design Plan", "PD-F-02": "Process Flow Chart", "PD-F-03": "FMEA Worksheet", "PD-F-04": "Control Plan", "PD-F-05": "Process Sheets (PS)", "PD-F-06": "Component Process Sheets", "PD-F-07": "Technical and Engineering Specifications Control Record", "PD-F-08": "By-pass List", "PD-F-09": "Alternative Manufacturing Processes Follow-up Form", "PD-P-01": "Manufacturing Process Design Process", "PD-P-02": "Risk Management Process", "PR-F-01": "Task Order", "PR-F-02": "Production Plan", "PR-F-03": "Production Report", "PR-P-01": "Planning and Production Process", "QC-F-01": "Repair Report", "QC-F-02": "Rejected Items Committee Report", "QC-F-03": "Scrap Review and Disposal Committee Report", "QC-F-04": "Log Sheet", "QC-F-05": "Incoming Inspection Report", "QC-F-06": "Defects of Imported Items - Suppliers", "QC-F-07": "Purchased Goods Quality Defect Notification", "QC-F-08": "Final Product Inspection", "QC-F-09": "Colour Matching Review", "QC-F-10": "Returned Goods Report", "QC-P-01": "Quality Control Process", "SA-F-01": "Customer Satisfaction Survey", "SA-F-02": "Customer Satisfaction Evaluation", "SA-F-03": "Review of Company Capability to Meet Customer Requirements", "SA-F-04": "Customer Complaint", "SA-P-01": "Contracting and Sales Process", "WH-F-01": "Warehouse Inspection Form (Every 3 Months)", "WH-F-02": "Goods Inspection and Receipt Report", "WH-F-03": "Stores Addition Voucher", "WH-F-04": "Stores Issue Voucher", "WH-F-05": "Item Card", "WH-F-06": "Goods Return Voucher", "WH-P-01": "Stores Process"};
@@ -13754,8 +13782,8 @@ function docGenBlocks(d,r){
       out.push({table:{cols:cols1,w:tw1?tw1.w:null,wr:tw1?tw1.wr:null,rows:rows1}});
     }
   });
-  out.push({sec:'Revision history'});
-  out.push({table:{cols:['Rev','Date','What changed','Prepared','Approved','Approval date','Status'],
+  out.push({sec:docWord('revHistory',d)});
+  out.push({table:{cols:docWord('revCols',d),
     rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',x.status])}});
   const e=docRetEffective(d);
   const recs=e&&e.kind==='none'?(e.records||[]):[];
@@ -14164,8 +14192,8 @@ function gsBlocks(d,r){
     if(out.length>before&&g.label)out.splice(before,0,{sec:g.label});
     else if(out.length===before&&g.label){/* nothing printed: no bar */}
   });
-  out.push({sec:'Revision history'});
-  out.push({table:{cols:['\u0627\u0644\u0645\u0631\u0627\u062c\u0639\u0629','\u0627\u0644\u062a\u0627\u0631\u064a\u062e','\u0645\u0627 \u062a\u063a\u064a\u0631','\u0623\u0639\u062f\u0647','\u0627\u0639\u062a\u0645\u062f\u0647','\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f','\u0627\u0644\u062d\u0627\u0644\u0629'],
+  out.push({sec:docWord('revHistory',d)});
+  out.push({table:{cols:docWord('revCols',d),
     rows:docRevList(d).slice().reverse().map(x=>[x.n,x.date?fmtD(x.date):'',x.change||'',x.preparedBy||'',x.approvedBy||'',x.approvalDate?fmtD(x.approvalDate):'',x.status])}});
   const e=docRetEffective(d);
   const retTxt=!e?'':(e.kind==='none'
