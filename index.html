@@ -8083,7 +8083,7 @@ function pvClear(){
 /* The lines that state the record's own condition, and so belong on its sheet.
    A state line is marked with one of these ids; the print strip keeps those and
    removes everything else. Adding a state line means adding its id here. */
-const STATE_NOTE_IDS=['state-wo-insp','state-wo-missing','state-cal'];
+const STATE_NOTE_IDS=['state-wo-insp','state-wo-missing','state-wo-noprod','state-cal'];
 function isStateNote(el){return !!el&&STATE_NOTE_IDS.indexOf(String(el.id||''))>=0}
 function printTab(rootOverride,titleOverride,subOverride){
   const s=DB.settings;
@@ -10014,6 +10014,10 @@ function orderDetail(o,isNew){
           const liveSp=(pr&&pr.specRows)||[];
           const cp=cpFor(yc0.y,yc0.c);
           const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> <button class="lnk" data-act="cp-open" data-cp="${esc(cp.id)}">open</button></div>`:'';
+          /* An order with no finished product on its line has no product to
+             carry limits from: that is a third state, and it says so. */
+          const hasProduct=!!(pr&&(pr.id||pr.code||pr.name));
+          if(!hasProduct)return `<div class="h2">Inspection against the specification</div>${cpLine}<div class="note" id="state-wo-noprod">This order has no finished product on its line yet, so there is nothing to inspect against.</div>`;
           /* Neither the order nor the product has a limit: the section still
              draws, with the sentence, so a blank block can never be mistaken
              for one that failed to load. */
