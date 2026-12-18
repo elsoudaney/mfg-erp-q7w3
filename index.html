@@ -12340,7 +12340,7 @@ function manBox(){
     return '<tr><td style="min-width:170px">'+esc(w.name||'(work centre removed)')+'</td>'
       +'<td class="nw" style="text-align:center"><b>'+have+'</b></td>'
       +'<td><input data-man="'+i+'|need" value="'+esc(r.need==null?'':r.need)+'" style="width:70px" placeholder="how many"></td>'
-      +'<td><input data-man="'+i+'|comp" value="'+esc(r.comp||'')+'" placeholder="the competence the work needs"></td>'
+      +'<td><input data-man="'+i+'|comp" value="'+esc(r.comp||'')+'" placeholder="competence needed"></td>'
       +'<td><input data-man="'+i+'|note" value="'+esc(r.note||'')+'" placeholder="why this number"></td>'
       +'<td class="nw">'+(have<need?'<span class="tag t-SHORT">short by '+(need-have)+'</span>':have>need?'<span class="tag t-EXPIRING">'+(have-need)+' over</span>':'<span class="tag t-OK">level</span>')+'</td></tr>';
   }).join('');
@@ -12348,7 +12348,7 @@ function manBox(){
     +'<div class="kpi"><b>'+M.rows.length+'</b><span>Work centres with a requirement</span></div>'
     +'<div class="kpi"'+(short?' style="border-color:#a1271e"':'')+'><b>'+short+'</b><span>Short of the requirement</span></div>'
     +'<div class="kpi"><b>'+over+'</b><span>Above it</span></div>'
-    +'<div class="kpi"><b>ASSUMED</b><span>The requirement, not a figure he gave</span></div></div>'
+    +'<div class="kpi"><b>'+M.rows.filter(function(r){return r.assumed}).length+'</b><span>Still an assumption</span></div></div>'
     +'<section class="panel"><div class="phead">Manning \u00b7 ISO 9001 7.1.2</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0"><b style="color:var(--amber)">The requirement column is an assumption.</b> He did not name manning levels, so each work centre starts at the number of people it has today, which makes the first reading level by definition. Change a number and the comparison becomes real. The headcount is read from People every time this is drawn: nobody types a name or a count here.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Work centre</th><th style="width:70px">Have</th><th style="width:90px">Required</th><th style="min-width:240px">Competence the work needs</th><th style="min-width:200px">Why this number</th><th style="width:110px">Against it</th></tr></thead>'
