@@ -198,6 +198,7 @@ t   a wall of wrapped rows or text shrunk to nothing. */
 .pic{height:110px;border:1px dashed var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;overflow:hidden;background:#0f1824}
 .pic img{max-width:100%;max-height:100%}
 .note{color:var(--muted);font-size:12px;line-height:1.5}
+.minilbl{display:inline-flex;flex-direction:column;gap:2px;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-right:8px}
 .idetail{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
 .idetail .dcol{flex:1 1 330px;min-width:0}
 .idetail .scol{flex:0 1 290px;min-width:230px}
@@ -864,7 +865,21 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 /* Document lines fit the paper panel, even when the register is beside it. */
 .doc,.sheet-fit{min-width:0;max-width:100%;box-sizing:border-box}
 .doc .scroll>table,.sheet-fit .scroll>table,.tabpv .a4sheet table{table-layout:fixed;width:100%;min-width:0}
-.doc .scroll :is(th,td),.sheet-fit .scroll :is(th,td),.tabpv .a4sheet :is(th,td){white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;min-width:0;vertical-align:top}
+.doc .scroll :is(th,td),.sheet-fit .scroll :is(th,td),.tabpv .a4sheet :is(th,td){white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;min-width:0;vertical-align:top}
+.tabpv .a4sheet td{overflow-wrap:anywhere!important}
+
+/* A phone shows the sheet 366 px wide, and a six-column table cannot hold a
+   header word whole in that width. The sheet stacks each row into its label and
+   its value instead, the way the screen does at the same width, so no header is
+   ever printed cut and no table runs past the sheet edge. */
+@media(max-width:520px){
+  .tabpv .a4sheet table{display:block;width:100%!important;table-layout:auto!important}
+  .tabpv .a4sheet table thead{display:none}
+  .tabpv .a4sheet table tbody,.tabpv .a4sheet table tfoot{display:block}
+  .tabpv .a4sheet table tr{display:block;border-bottom:1px solid #d5d5d5;padding:5px 0}
+  .tabpv .a4sheet table td,.tabpv .a4sheet table th{display:block;border:0!important;padding:1px 0;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere!important;width:auto!important;min-width:0!important}
+  .tabpv .a4sheet table td[data-cap]:before{content:attr(data-cap) ': ';font-weight:800;font-size:9px;letter-spacing:.04em;text-transform:uppercase;color:#555}
+}
 .doc .scroll :is(input,select,textarea),.sheet-fit .scroll :is(input,select,textarea){min-width:0!important;max-width:100%!important;box-sizing:border-box}
 .doc table.doclines :is(input,select,textarea){width:100%!important;max-width:100%;min-width:0;font-size:inherit}
 .doc table.doclines.po #olqty{width:55%!important}
@@ -5537,7 +5552,8 @@ function lotsBoardBox(){
     }).filter(Boolean);
   };
   const figLines=[].concat(
-    perItem(waiting,'waiting for a check',function(x){return x.r.qty}),
+    (function(){const out=[],by={};waiting.forEach(function(x){by[x.st.label]=by[x.st.label]||[];by[x.st.label].push(x)});
+      Object.keys(by).forEach(function(k){out.push.apply(out,perItem(by[k],k.toLowerCase(),function(x){return x.r.qty}))});return out})(),
     perItem(good,'good stock',usable),
     perItem(concessionLotsOf(rows),'accepted under concession',usable),
     perItem(rejected,'rejected',function(x){return x.rej}),
@@ -5555,10 +5571,10 @@ function lotsBoardBox(){
     const rejTxt=x.rej==null?'':(qtyFmt(x.rej)+' rejected');
     const backTxt=x.back?(' · '+qtyFmt(x.back)+' back to the supplier'+(j.date?(' on '+fmtD(j.date)):'')):(x.rej!=null?' · still with us':'');
     const setQty=x.st.key==='rejected'&&x.rej==null
-      ? '<div class="mini" style="margin-top:4px"><input type="number" step="any" data-rejqty="'+esc(r.id)+'" value="'+esc(plainQty(num(r.qty)))+'" style="width:90px"><button class="btn sec" data-act="lot-rejqty" data-lot="'+esc(r.id)+'">Record the rejected quantity</button></div>'
+      ? '<div class="mini" style="margin-top:4px"><label class="minilbl">Rejected quantity <input type="number" step="any" data-rejqty="'+esc(r.id)+'" value="'+esc(plainQty(num(r.qty)))+'" style="width:90px"></label><button class="btn sec" data-act="lot-rejqty" data-lot="'+esc(r.id)+'">Record the rejected quantity</button></div>'
       : '';
     const act=x.st.key==='rejected'&&x.onSite>0
-      ? '<div class="mini" style="margin-top:4px"><input type="date" data-retdate="'+esc(r.id)+'" value="'+(j.date||todayStr())+'" style="max-width:150px"><input type="number" step="any" data-retqty="'+esc(r.id)+'" value="'+esc(plainQty(x.onSite))+'" style="width:90px"><button class="btn sec" data-act="lot-return" data-lot="'+esc(r.id)+'">Send back to the supplier</button></div>'
+      ? '<div class="mini" style="margin-top:4px"><label class="minilbl">Returned on <input type="date" data-retdate="'+esc(r.id)+'" value="'+(j.date||todayStr())+'" style="max-width:150px"></label><label class="minilbl">Quantity sent back <input type="number" step="any" data-retqty="'+esc(r.id)+'" value="'+esc(plainQty(x.onSite))+'" style="width:90px"></label><button class="btn sec" data-act="lot-return" data-lot="'+esc(r.id)+'">Send back to the supplier</button></div>'
       : '';
     return '<tr><td data-cap="Lot"><b>'+esc(r.num||'')+'</b></td><td data-cap="Material">'+esc(x.it.name||'')+'</td><td data-cap="Supplier">'+esc(supplierName(r.supplier)||'')+'</td>'
       +'<td data-cap="State">'+stateTag+'</td><td data-cap="Received" class="num">'+esc(qtyFmt(num(r.qty)))+' '+esc(ucode(r.unit||x.it.unit||''))+'</td>'
@@ -7676,6 +7692,11 @@ function tabContentClone(root){
   if(!main)return null;
   const c=main.cloneNode(true);
   c.querySelectorAll('input[type="hidden"]').forEach(el=>el.remove());
+  /* On paper a sheet carries one letterhead, values only, and no column that
+     holds nothing: the document's own letterhead and the report header would
+     print the company twice, a hint that says "type" or "press" is not a value,
+     and a column with no heading and no content is not part of the document. */
+  c.querySelectorAll('.dochead,.fldnote,.note,.hint,.help,.mini,.btns,.toolbar,.noprint').forEach(function(el){el.remove()});
   c.querySelectorAll('input,select,textarea').forEach(el=>{
     let v='';
     if(el.tagName==='SELECT'){const o=el.selectedOptions&&el.selectedOptions[0];v=o?o.textContent.trim():''}
@@ -7701,6 +7722,25 @@ function tabContentClone(root){
      he hands over, so it is the one drawing that stays on paper. */
   c.querySelectorAll('svg').forEach(el=>{if(!(el.closest&&el.closest('.flowchart')))el.remove()});
   c.querySelectorAll('[class*="scroll"]').forEach(el=>{el.style.overflow='visible';el.style.maxHeight='none'});
+  /* A table that carries a column with no heading and nothing in it loses that
+     column, and every table is held inside the sheet instead of running past
+     its right edge. */
+  c.querySelectorAll('table').forEach(function(t){
+    const hdr=t.querySelector('thead tr');
+    if(hdr){
+      let cut=0;
+      for(let i=hdr.children.length-1;i>=0;i--){
+        if(String(hdr.children[i].textContent||'').trim()!=='')break;
+        const empty=[...t.querySelectorAll('tbody tr')].every(function(tr){
+          const cell=tr.children[i];
+          return !cell||(String(cell.textContent||'').trim()===''&&!cell.querySelector('input,select,img'));
+        });
+        if(!empty)break;cut++;
+      }
+      if(cut){t.querySelectorAll('tr').forEach(function(tr){for(let k=0;k<cut;k++){const last=tr.lastElementChild;if(last)last.remove()}}) }
+    }
+    t.style.width='100%';t.style.minWidth='0';t.style.maxWidth='100%';t.style.tableLayout='fixed';
+  });
   return c;
 }
 function tabAtomize(root){
