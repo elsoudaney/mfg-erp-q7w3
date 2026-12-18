@@ -654,6 +654,24 @@ main table input,main table select,main table textarea{min-width:0;max-width:100
 .gs-id{display:grid;grid-template-columns:auto auto auto;column-gap:1.4mm;justify-content:end;align-items:baseline;direction:ltr;text-align:left;line-height:1.45;font-size:9.5px;font-weight:700;color:#1f3864;white-space:nowrap}
 .gs-id .k{text-align:left}.gs-id .c{text-align:center}.gs-id .v{text-align:left}
 .gs-toprow{display:flex;align-items:flex-start;gap:3mm}
+@media(max-width:520px){
+  #docpv .phead2,#printdoc .phead2{flex-wrap:wrap;gap:6px}
+  #docpv .phead2 .pleft,#printdoc .phead2 .pleft{max-width:100%}
+  #docpv .phead2 .pright,#printdoc .phead2 .pright{text-align:left;max-width:100%}
+}
+/* The same sheet is looked at on a phone 366 px wide. Three columns of a cover
+   header do not fit there: the company name was squeezed into a strip and ran
+   over the title, so on a narrow sheet the box stacks, each part on its own
+   line, and the code square sits under it. */
+@media(max-width:520px){
+  .gs-box{grid-template-columns:minmax(0,1fr)!important;gap:1.5mm!important}
+  .gs-zl,.gs-zc,.gs-zr{text-align:left!important}
+  .gs-zr .gs-id{justify-content:flex-start!important}
+  .gs-brand{font-size:11px!important;line-height:1.2!important}
+  .gs-toprow{flex-direction:column!important}
+  .gs-toprow .gs-box{width:100%!important}
+  .gs-qrrow{align-self:flex-start!important}
+}
 .gs-toprow .gs-box{flex:1 1 auto;min-width:0}
 .gs-qrrow{flex:0 0 auto;margin:0}
 .gs-ctrl .gs-cc{flex:1 1 0;padding:1.4mm 2mm;border-left:.6pt solid #1f3864;min-width:0}
@@ -7742,6 +7760,21 @@ function tabContentClone(root){
           });
         });
       }
+    }
+    /* A body row with more cells than the header makes the browser invent an
+       anonymous column: a bordered box with no heading and nothing in it. The
+       row is trimmed to the header it belongs to. */
+    const headRow=t.querySelector('thead tr');
+    if(headRow){
+      const H=headRow.children.length;
+      [...t.querySelectorAll('tbody tr,tfoot tr')].forEach(function(tr){
+        while(tr.children.length>H){
+          const last=tr.lastElementChild;
+          if(!last)break;
+          if(String(last.textContent||'').trim()!==''||last.querySelector('input,select,img'))break;
+          last.remove();
+        }
+      });
     }
     /* Columns are sized by what they carry: an even split leaves a wide empty box
        that reads as a column of nothing, and row rules that stop short of the edge. */
