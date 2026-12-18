@@ -717,6 +717,14 @@ main table input,main table select,main table textarea{min-width:0;max-width:100
 .gs-ul li{margin:0 0 .8mm}
 .gs-foot{display:flex;justify-content:space-between;align-items:center;gap:4mm;border-top:.8pt solid #1f3864;padding-top:1.4mm;margin-top:2mm;font-size:7px;color:#1f3864;font-weight:700}
 .gs-foot .gs-pageno{direction:ltr;white-space:nowrap}
+/* On a phone sheet the footer's left cell wraps to a second line and the sheet's
+   bottom edge cuts it. It stays one line, shortened, and the page number never
+   wraps. */
+@media(max-width:520px){
+  .gs-foot{font-size:6.6px;gap:2mm;align-items:center}
+  .gs-foot>span:first-child{display:none}
+  .gs-foot .gs-pageno{white-space:nowrap}
+}
 .gs-foot .bad{color:#a1271e}
 .gs-foot .ok{color:#17633a}
 .gs-cover{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 4mm}
@@ -740,6 +748,8 @@ main table input,main table select,main table textarea{min-width:0;max-width:100
 #genbar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:center;padding:8px 8px 0;pointer-events:none}
 /* The bar sits over the top of the sheet, so the sheet starts below it. Screen only: a printed page has no bar. */
 @media screen{body.pv #printdoc{padding-top:54px}}
+/* At a phone width the preview bar takes two rows, so the sheet starts below both of them. */
+@media screen and (max-width:520px){body.pv #printdoc{padding-top:104px}}
 #genbar .pvbar{pointer-events:auto;margin:0;width:100%;max-width:210mm;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 @media print{.a4sheet{margin:0;box-shadow:none;page-break-after:always;break-after:page}#genbar{display:none !important}@page{size:A4;margin:0}}
 
@@ -13771,10 +13781,10 @@ function docGenPrint(d,revN){
 /* One preview bar for everything the app prints. A tab report, a record and a
    generated document all show the same bar: what is about to print and how many
    pages, who is printing it, and the same two buttons in the same places. */
-function genBar(title,num){
+function genBar(title,num,totalIn){
   const by=curUser();
   const pd=document.getElementById('printdoc');
-  const total=Math.max(1,(pd?pd.querySelectorAll('.a4sheet').length:0));
+  const total=Math.max(1,totalIn||(pd?pd.querySelectorAll('.a4sheet:not(.gscover)').length:0));
   let bar=document.getElementById('genbar');
   if(!bar){bar=document.createElement('div');bar.id='genbar';document.body.appendChild(bar)}
   bar.innerHTML=`<div class="pvbar"><span class="lbl">Print preview \u00b7 ${esc(title||'')}${num?' \u00b7 '+esc(num):''} \u00b7 ${total} page${total===1?'':'s'}</span>`
@@ -13784,6 +13794,7 @@ function genBar(title,num){
 }
 function docGenPreview(d,revN){
   if(!d)return;
+  const stale=document.getElementById('docpv');if(stale)stale.remove();
   if(gsSheetType(d))return gsRender(d,revN,false);
   const r=revN?docRevList(d).find(x=>x.n===revN):docCurRev(d);
   if(!docA4Fill(d,r,docGenBlocks(d,r)))return toast('Nothing to print');
@@ -14226,29 +14237,51 @@ function gsFill(d,r,blocks){
     if(page.body.childElementCount>0){newPage();if(fits(node))return}
     page.body.appendChild(node);
   });
-  const pages=[].slice.call(pd.querySelectorAll('.a4sheet'));
+  /* The footer's total is the number of sheets that carry something. A body page
+     left blank (a document whose content is still empty, or a section that ended
+     the page) is not a page the reader can turn to, so it is dropped before the
+     count is written and never sends anyone looking for a second sheet. */
+  const all=[].slice.call(pd.querySelectorAll('.a4sheet'));
+  /* A content page that received nothing is not a page the reader can turn to. */
+  for(let i=all.length-1;i>0;i--){
+    const b=all[i].querySelector('.gs-body');
+    const has=b&&(b.textContent.trim().length>0||b.querySelector('table,img,svg'));
+    if(!has)all[i].remove();else break;
+  }
+  /* The cover is the front sheet, not a numbered page: the count is the pages the
+     document's own content fills, so a one-page document reads "Pg. 1 of 1" and the
+     footer's total is the same number the preview bar shows. */
+  const covers=[].slice.call(pd.querySelectorAll('.a4sheet.gscover'));
+  const pages=[].slice.call(pd.querySelectorAll('.a4sheet')).filter(p=>!p.classList.contains('gscover'));
   pages.forEach((p,i)=>{
-    const n=p.querySelectorAll('.gs-pageno');
-    n.forEach(el=>{el.textContent='Pg. '+(i+1)+' of '+pages.length});
+    p.querySelectorAll('.gs-pageno').forEach(el=>{el.textContent='Pg. '+(i+1)+' of '+pages.length});
   });
+  covers.forEach(c=>{c.querySelectorAll('.gs-pageno').forEach(el=>{el.textContent=''})});
   pd.className='genout';
   return pages.length;
 }
 function gsRender(d,revN,print){
   if(!d)return;
+  /* One preview at a time: a sheet left by the last thing previewed is not this
+     document's page and must not sit above it. */
+  const stale=document.getElementById('docpv');if(stale)stale.remove();
   const r=revN?docRevList(d).find(x=>x.n===revN):docCurRev(d);
   /* A picture has to be decoded before the pages are measured, or the sheet
      would reserve no room for it and the page count would be wrong. */
   const urls=docBlocks(d,r).filter(b=>b.imgKey&&DOCIMG[b.imgKey]).map(b=>DOCIMG[b.imgKey]);
   const ready=urls.length?Promise.all(urls.map(u=>new Promise(res=>{const im=new Image();im.onload=()=>res();im.onerror=()=>res();im.src=u}))):Promise.resolve();
   return ready.then(()=>{
-    if(!gsFill(d,r,gsBlocks(d,r)))return toast('Nothing to print');
+    const pg=gsFill(d,r,gsBlocks(d,r));
+    if(!pg)return toast('Nothing to print');
     /* A printed sheet is left in #printdoc by the browser. It is stamped with the screen
        that made it, exactly like a preview, so leaving that screen removes it instead of
        leaving the sheet under another module. */
-    if(print){PV_KEY=pvKey();return printAndClear();}
+    /* The sheet is on the company's own paper already: it goes to the printer as
+       it is, and never through the tab-report preview, which would put a second,
+       unrelated page in front of it. */
+    if(print){PV_KEY=pvKey();try{window.print()}finally{pvClear()}return}
     document.body.classList.add('pv');
-    genBar(docTitle(d),d.code||'');
+    genBar(docTitle(d),d.code||'',pg);
     PV_KEY=pvKey();
   });
 }
