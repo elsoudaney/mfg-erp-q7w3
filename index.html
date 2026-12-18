@@ -5540,7 +5540,11 @@ function lotsBoardBox(){
    written in the code that has to be maintained. */
 function viewHome(){
   const s=DB.settings||{};
-  const mark=LOGO?('<img class="brand" src="'+LOGO+'" alt="" style="width:96px;height:96px">')
+  /* The company mark is one asset, the one the documents already print: the
+     logo on the company record. Home and the documents read the same value, so
+     a later change cannot leave them looking different. */
+  const src=String((DB.settings||{}).logo||LOGO||'').trim();
+  const mark=src?('<img class="brand" src="'+src+'" alt="" style="width:96px;height:96px;object-fit:contain">')
     :('<div style="width:96px;height:96px;border-radius:16px;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:30px;letter-spacing:.5px">GL</div>');
   const credit=String(s.credit||'').trim();
   return '<div style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 12px"><section class="panel" style="width:100%;max-width:520px"><div class="pbody" style="text-align:center;padding:28px 18px">'
