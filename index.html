@@ -18343,7 +18343,7 @@ function searchGo(g){
   ui.search=false;
   if(g.order)orderOpen(g.order);
   if(g.doc)docOpenId(g.doc,'Details');
-  if(g.ncr)pick('ncrs',g.ncr);
+  if(g.ncr)ncrOpen(g.ncr);
   if(g.supplier)pick('suppliers',g.supplier);
   if(g.customer)pick('customers',g.customer);
   if(g.item)pick('stock',g.item);
@@ -18569,6 +18569,29 @@ function pick(id,rid){
    record, puts a working copy in the panel and lands on the screen that holds it.
    The dashboard pop-ups built that themselves and sent sales orders to a tab called
    Sales, which is not a screen, so the order never appeared. */
+/* One way into a non-conformity, the same shape as the document and the order: the
+   record, a working copy, and the screen that holds it. A complaint, a failed test,
+   an audit finding and a search result all come through here. */
+/* One way into an audit: the record, a working copy, and the screen that holds it.
+   Without this the audits list was a list you could read and not open, and the CAPA
+   row that names an audit finding landed on the screen with no audit on it. */
+function auditOpen(id){
+  const a=byId(DB.audits||[],id);
+  if(!a)return false;
+  ui.sel.audits=a.id;
+  ui.draft.audits=JSON.parse(JSON.stringify(a));
+  ui.atab='Audits';
+  tabGo('Quality');ui.qtab='Internal audit';
+  return true;
+}
+function ncrOpen(id){
+  const n=byId(DB.ncrs||[],id);
+  if(!n)return false;
+  pick('ncrs',n.id);
+  ui.qtab='Non-conformities';
+  tabGo('Quality');
+  return true;
+}
 function orderOpen(id){
   const o=byId(DB.orders,id);
   if(!o)return false;
@@ -19057,10 +19080,11 @@ function onClick(e){
   if(d.pstageClear!==undefined){ui.pstage=null;render();return}
   if(d.sort){const[id,k]=d.sort.split('|');const s=ui.sort[id];ui.sort[id]=s&&s.k===k?{k,d:-s.d}:{k,d:1};render();return}
   if(d.row&&/^pfmeas\|/.test(d.row)){const pf=byId(DB.pfmeas||[],d.row.split('|')[1]);if(pf){ui.sel.pf=pf.id;ui.draft.pf=JSON.parse(JSON.stringify(pf));render()}return}
+  if(d.row&&/^audits\|/.test(d.row)){if(auditOpen(d.row.split('|')[1]))render();return}
   if(d.row&&/^capa\|/.test(d.row)){const k=d.row.split('|')[1];
     if(k.indexOf('ncr:')===0){const id=k.slice(4);const rec=byId(DB.ncrs||[],id);
-      if(rec){tabGo('Quality');ui.qtab='Non-conformities';ui.sel.ncrs=id;ui.draft.ncrs=JSON.parse(JSON.stringify(rec));render()}return}
-    if(k.indexOf('finding:')===0){tabGo('Quality');ui.qtab='Internal audit';render();return}
+      if(ncrOpen(id))render();return}
+    if(k.indexOf('finding:')===0){if(auditOpen(k.split(':')[1]))render();return}
     if(k.indexOf('cal:')===0){tabGo('Quality');ui.qtab='Calibration';render();return}
     if(k.indexOf('ass:')===0){tabGo('People');render();return}
     if(k.indexOf('brk:')===0){tabGo('Maintenance');ui.mtab='Breakdowns';render();return}
@@ -19574,14 +19598,10 @@ function onClick(e){
     }
     applyRestorePlan(mode);return}
   if(a==='restore-cancel'){ui.restorePlan=null;render();return}
-  if(a==='ledger-new'){tabGo('Ledger');ui.sel.ledger='new';ui.draft.ledger={id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:0,notes:''};render()}
-  else if(a==='ledger-save'){const e=ui.draft.ledger;e.amount=num(e.amount);if(!e.amount){toast('Enter an amount');return}
-    if(!e.id){e.id=uid('l');(DB.ledger=DB.ledger||[]).push(e);ui.sel.ledger=e.id}
-    else DB.ledger[DB.ledger.findIndex(x=>x.id===e.id)]=e;
-    ui.draft.ledger=JSON.parse(JSON.stringify(e));save();render();toast('Saved')}
-  else if(a==='ledger-del'){const e=ui.draft.ledger;if(!e||!e.id)return;const snap=snapDB();
-    ask('Delete this entry?','The '+(e.dir||'')+' entry'+(e.amount?' of '+money(num(e.amount)):'')+(e.date?' dated '+fmtD(e.date):'')+' is removed.','Delete it',
-      ()=>{DB.ledger=DB.ledger.filter(x=>x.id!==e.id);ui.sel.ledger=null;ui.draft.ledger=null;save();render();undoBar('Entry deleted',snap)},{cancel:'Keep it'})}
+  /* The ledger had three handlers and no control that reached them: money was taken
+     off every screen on Dec 8, and these were the leftovers. Removed rather than
+     given a screen, because a ledger entry form is money back on a screen. The
+     stored entries themselves are untouched: backup and restore still carry them. */
   else if(a==='go-training'){tabGo('People');try{docSubSet('People','Training')}catch(e){}render();return}
   else if(a==='goto-people'){tabGo('People');try{docSubSet('People','People')}catch(e){}ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render();return}
   else if(a==='person-new'){tabGo('People');ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
@@ -19904,12 +19924,12 @@ function onClick(e){
     }
     if(kind==='dash-ncr-month'){
       const rows=(DB.ncrs||[]).filter(function(n){return monthOf(n.date)===key});
-      popupActs('Non-conformities in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 '+n.status,function(){tabGo('Quality');ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
+      popupActs('Non-conformities in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 '+n.status,function(){ncrOpen(n.id);render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-ncr-open'){
       const rows=(DB.ncrs||[]).filter(function(n){return n.status!=='Closed'});
-      popupActs('Open non-conformities',rows.length+' record'+(rows.length===1?'':'s')+' not closed yet.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 due '+fmtD(n.due),function(){tabGo('Quality');ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
+      popupActs('Open non-conformities',rows.length+' record'+(rows.length===1?'':'s')+' not closed yet.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 due '+fmtD(n.due),function(){ncrOpen(n.id);render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-st-short'){
@@ -20905,12 +20925,11 @@ function onClick(e){
       n.desc='Test failed: '+(t.checks||'the checks on the record')+' ('+(t.kind||'test')+(t.shade?' on '+t.shade:'')+')';
       n.raisedFrom={kind:'test',id:t.id};
       DB.ncrs.push(n);save();
-      ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));
+      ncrOpen(n.id);
       ui.sel.qmsTests=null;ui.draft.qmsTests=null;render();
       toast('Non-conformity '+n.num+' raised from the failed test')})}
   else if(a==='ncr-open'){if(!permAllows('Non-conformities','full'))return;const n=byId(DB.ncrs||[],d.nid);if(!n)return;
-    guardThen(()=>{tabGo('QMS');ui.qtab='Non-conformities';ui.sel.ncrs=n.id;
-      ui.draft.ncrs=JSON.parse(JSON.stringify(n));ui.sel.qmsTests=null;ui.draft.qmsTests=null;render()})}
+    guardThen(()=>{ncrOpen(n.id);ui.sel.qmsTests=null;ui.draft.qmsTests=null;render()})}
   else if(a==='voc-sim-mark'){
     const r=ncrDraft(),source=vocTrialOrder(r);if(!source||r.status==='Closed'){toast('A saved, matching trial delivery is required before marking an open complaint');return}
     if([r.recv?.date,r.ack?.date,r.custComm?.date].some(Boolean)){toast('Customer contact is already recorded; do not convert it to a simulation');return}
