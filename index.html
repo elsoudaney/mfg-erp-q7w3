@@ -17185,7 +17185,7 @@ function viewAdmin(){
      a supplier's terms fall back on. */
   const sfCo=[['Company Name','company'],['Header text','headerText'],['Company Address','address'],['Company Contact','phone'],['Company Email','email']];
   const sfPlan=[['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number']];
-  const startSel='<div class="fld"><label>Screen the app opens on</label><select data-startscr="1"><option value="">Default (Products)</option>'
+  const startSel='<div class="fld"><label>Screen the app opens on</label><select data-startscr="1"><option value="">Default (Home)</option>'
     +startScreenList().map(function(x){const cur=(s.startScreen||{});const on=(cur.tab===x.tab&&cur.sub===x.sub);return '<option value="'+esc(x.tab+'|'+x.sub)+'"'+(on?' selected':'')+'>'+esc(x.label)+'</option>'}).join('')
     +'</select></div>';
   const set=panel('Company',`<div class="pbody"><div class="form">${sfCo.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}${startSel}</div><div class="btns"><button class="btn sec" data-act="logo-add">Browse logo</button><button class="btn sec" data-act="logo-del">Remove logo</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`);
