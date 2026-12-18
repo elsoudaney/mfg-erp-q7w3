@@ -5456,11 +5456,13 @@ function lotsBoardBox(){
   const sum=function(list,f){return list.reduce(function(a,x){return a+num(f(x))},0)};
   const qtyTxt=function(list,f){const q=sum(list,f);return q?qtyFmt(q):'0'};
   const tiles='<div class="kpis" style="margin-bottom:8px">'
-    +'<div class="kpi"'+(waiting.length?' style="border-color:#a1271e"':'')+'><b>'+waiting.length+'</b><span>Lots waiting for their arrival check · '+qtyTxt(waiting,function(x){return x.r.qty})+' not counted as good stock</span></div>'
-    +'<div class="kpi"><b>'+good.length+'</b><span>Lots passed and in good stock · '+qtyTxt(good,function(x){return x.r.qty})+'</span></div>'
-    +'<div class="kpi"'+(rejected.length?' style="border-color:#a1271e"':'')+'><b>'+rejected.length+'</b><span>Lots rejected · '+qtyTxt(rejected,function(x){return x.rej})+' rejected</span></div>'
-    +'<div class="kpi"><b>'+qtyTxt(rejected,function(x){return x.onSite})+'</b><span>Rejected and still with us</span></div>'
+    +'<div class="kpi"'+(waiting.length?' style="border-color:#a1271e"':'')+'><b>'+waiting.length+'</b><span>Waiting</span></div>'
+    +'<div class="kpi"'+(rejected.length?' style="border-color:#a1271e"':'')+'><b>'+rejected.length+'</b><span>Rejected</span></div>'
+    +'<div class="kpi"><b>'+good.length+'</b><span>Good stock</span></div>'
     +'</div>';
+  const figures='<div class="note" style="margin-bottom:8px">'+qtyTxt(waiting,function(x){return x.r.qty})+' waiting for a check \u00b7 '
+    +qtyTxt(good,function(x){return x.r.qty})+' good stock \u00b7 '
+    +qtyTxt(rejected,function(x){return x.rej})+' rejected, '+qtyTxt(rejected,function(x){return x.onSite})+' still with us</div>';
   const line=function(x){
     const r=x.r,j=lotRej(r);
     const stateTag=x.st.key==='good'?'<span class="tag t-OK">good stock</span>':x.st.key==='concession'?'<span class="tag t-MADE">concession</span>':x.st.key==='rejected'?'<span class="tag t-SHORT">rejected</span>':'<span class="tag t-SHORT">waiting for its check</span>';
@@ -5480,7 +5482,7 @@ function lotsBoardBox(){
     if(!list.length)return '<div class="h2">'+cap+'</div><div class="note">'+empty+'</div>';
     return '<div class="h2">'+cap+' ('+list.length+')</div><div class="scroll"><table><thead><tr><th>Lot</th><th>Material</th><th>Supplier</th><th>State</th><th>Received</th><th>Rejected</th></tr></thead><tbody>'+list.map(line).join('')+'</tbody></table></div>';
   };
-  return '<section class="panel" style="margin-bottom:10px"><div class="phead">Lots at the door and in stock</div><div class="pbody">'+tiles
+  return '<section class="panel" style="margin-bottom:10px"><div class="phead">Lots at the door and in stock</div><div class="pbody">'+tiles+figures
     +tbl(waiting,'Waiting for its arrival check','Every lot received has been checked.')
     +tbl(rejected,'Rejected','No lot is rejected.')
     +tbl(good,'Good stock','No lot has passed yet.')
