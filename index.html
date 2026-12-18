@@ -2738,7 +2738,7 @@ document.addEventListener('click',e=>{
    colour already filled in, and saving it there puts it in every recipe list. */
 function openAddRecipe(target){
   const d=(ui.draft&&ui.draft.orders)||{};
-  ui.tab='Recipes';ui.sel.recipes='new';
+  tabGo('Recipes');ui.sel.recipes='new';
   ui.draft.recipes={id:'',code:'',ptype:'',shade:d.shade||'',unit:'kg',lines:[],notes:''};
   render();toast('Fill the recipe, then Save');
 }
@@ -2850,7 +2850,46 @@ const SUB_TAB={Floor:'Floor',Orders:'Orders',Planning:'Planning',Pipeline:'Order
    master (which stands for Process Design and Improvement, the process he chose
    to keep as a tab), the document register and settings. Eight departments plus
    three, eleven in all, which is the count that was there before. */
-const TABS=['Home','TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Reference','Admin'];
+/* One registry for the app's screens: the id the data and the code use, the name on
+   the rail, and every older name an address or an older build may still carry.
+   Everything that names a screen reads from here, so a screen cannot be called one
+   thing in the code and another on the rail, and an old name lands on the screen it
+   named instead of somewhere that merely exists. */
+const TABREG=[
+  {id:'Home',label:'Home'},
+  {id:'TopMgmt',label:'Top Management',aliases:['Top Management','Management','Reports']},
+  {id:'Products',label:'Products',aliases:['Recipes','Product master']},
+  {id:'Customers',label:'Sales',aliases:['Sales','Customer']},
+  {id:'Suppliers',label:'Purchasing',aliases:['Purchasing','Purchases','Supplier']},
+  {id:'Production',label:'Production'},
+  {id:'Quality',label:'Quality',aliases:['QMS','Audit','Quality Assurance']},
+  {id:'Warehouse',label:'Warehouse',aliases:['Stock','Inventory']},
+  {id:'Maintenance',label:'Maintenance'},
+  {id:'People',label:'People',aliases:['HR','Human resources']},
+  {id:'Documents',label:'Documents',aliases:['Document control']},
+  {id:'Reference',label:'Coverage',aliases:['Coverage','Standards']},
+  {id:'Admin',label:'Settings',aliases:['Settings']}
+];
+const TABS=TABREG.map(function(t){return t.id});
+/* The name the app gives a screen. Null when nothing is called that: the caller
+   decides, and a route that names a screen nobody has is refused out loud. */
+function tabId(name){
+  const s=String(name||'').trim(); if(!s)return null;
+  if(TABS.indexOf(s)>=0)return s;
+  const low=s.toLowerCase();
+  const hit=TABREG.filter(function(t){return String(t.label).toLowerCase()===low||(t.aliases||[]).some(function(a){return String(a).toLowerCase()===low})})[0];
+  return hit?hit.id:null;
+}
+/* Going to a screen. An unknown name is refused out loud and the screen he is on
+   stays: a silent fallback is how a pop-up took him to Production without anyone
+   noticing, three times in one night. */
+function tabGo(name){
+  const t=tabId(name);
+  if(!t){toast('There is no screen called '+String(name||'that'));return false}
+  ui.tab=t;
+  try{localStorage.setItem('mfgerp.tab',t)}catch(e){}
+  return true;
+}
 /* The screen the app opens on. The choice is stored with the data, so it
    survives a reload and another device opening the backup; the default is what
    the app has always opened on, the Products tab. A stored screen that no
@@ -2878,11 +2917,11 @@ function applyStartScreen(){
 }
 /* The tab's record keeps the key the screens and the saved data use; the name
    on the rail is what he reads. */
-const TAB_LABEL={Home:'Home',TopMgmt:'Top Management',Customers:'Sales',Suppliers:'Purchasing',Quality:'Quality',Warehouse:'Warehouse',Maintenance:'Maintenance',Reference:'Coverage',Matrix:'Clause Matrix'};
+const TAB_LABEL={};TABREG.forEach(function(t){TAB_LABEL[t.id]=t.label});TAB_LABEL.Matrix='Clause Matrix';
 /* An address saved before the restructure still lands on the screen it named,
    so no bookmark dead-ends. Stock is Warehouse now, QMS and Audit are Quality,
    Reports is Top Management. */
-const ROUTE_ALIAS={Stock:'Warehouse',QMS:'Quality',Audit:'Quality',Reports:'TopMgmt'};
+const ROUTE_ALIAS={};TABREG.forEach(function(t){(t.aliases||[]).forEach(function(a){ROUTE_ALIAS[a]=t.id})});
 const ui={tab:'Home',sel:{},sort:{},q:{},qf:{},itab:'Details',draft:{},pstage:null,ptab:null,pnext:0,keep:{}};
 /* A form that redraws itself - the product form redraws when a pick changes -
    loses anything typed into a box that is not held anywhere else. A box marked
@@ -4705,7 +4744,7 @@ function docOpenId(id,pane,stay){
   /* The panel only exists on one screen, so opening a document puts that screen up:
      otherwise a route can set the record and leave the person on a list with no
      document on it. A history restore passes stay=true and keeps the tab it saved. */
-  if(!stay){ui.tab='Documents';ui.docTab='Documents'}
+  if(!stay){tabGo('Documents');ui.docTab='Documents'}
   return true;
 }
 function docManagerBox(){
@@ -5281,7 +5320,7 @@ function docAct(a,d){
       retentionYears:3,reviewDue:'',added:today(),
       revs:[{n:'00',date:today(),title:'',notes:'',change:'First issue',preparedBy:'',reviewedBy:'',approvedBy:'',
         approvalDate:'',effective:'',imgKey:'',status:'Draft'}]};
-    docSubSet('Documents','Documents');ui.tab='Documents';render();return}
+    docSubSet('Documents','Documents');tabGo('Documents');render();return}
   if(a==='doc-pane'){ui.docPane=d.pane;render();return}
   /* Opening a document from the manual list or a register cell is the same act as
      opening it from the tree: the record is selected and a working copy goes into
@@ -5480,7 +5519,7 @@ function docAct(a,d){
     ui.docOpen=null;
     ui.docGen={type:'Procedure',process:docGenProcesses()[0]||'QA-P-01',title:r.title,owner:'',dept:r.dept||DOC_DEPTS[0],__req:r.id};
     ui.docDraft=null;
-    docSubSet('Documents','Documents');ui.tab='Documents';render();return}
+    docSubSet('Documents','Documents');tabGo('Documents');render();return}
 }
 
 
@@ -5831,7 +5870,7 @@ document.addEventListener('click',function(e){
   if(!b)return;
   e.preventDefault();e.stopPropagation();
   ui.supReturn={tab:ui.tab,dsub:(ui.dsub||{}).Stock||'Items'};
-  ui.tab='Suppliers';ui.stab='Suppliers data';ui.sel.suppliers='new';
+  tabGo('Suppliers');ui.stab='Suppliers data';ui.sel.suppliers='new';
   ui.draft.suppliers={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:(DB.payTerms||[])[0]||'',delivTerms:'',delivDays:'',notes:''};
   render();toast('Fill the supplier in, then Save. The item is waiting where you left it.');
 },true);
@@ -18014,12 +18053,23 @@ function render(){
   if(PV_KEY!==null&&PV_KEY!==pvKey())pvClear();
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.q,pos=ae&&ae.selectionStart;
   const VIEWS={Home:viewHome,Warehouse:viewStock,Customers:viewSales,Suppliers:viewSuppliers,Quality:viewQMS,Admin:viewAdmin,People:viewPeople,Production:viewProduction,TopMgmt:viewTopMgmt,Maintenance:viewMaintenance,Products:viewProducts,Documents:viewDocuments,Matrix:viewMatrix,Reference:viewReference};
-  /* A tab saved by an older build may no longer exist (Pipeline now lives on
-     the Orders screen). Fall back instead of leaving the screen dead. */
-  if(ui.tab==='Recipes')ui.tab='Products';
-  if(ROUTE_ALIAS[ui.tab])ui.tab=ROUTE_ALIAS[ui.tab];
-  if(SUB_TAB[ui.tab]){ui.ptab=SUB_TAB[ui.tab];ui.tab='Production';try{localStorage.setItem('mfgerp.tab','Production')}catch(e){}}
-  if(!VIEWS[ui.tab]){ui.tab='Production';ui.ptab=ui.ptab||'Floor';try{localStorage.setItem('mfgerp.tab','Production')}catch(e){}}
+  /* A screen named by an older build or an older address is resolved through the
+     registry. A name nobody has is refused out loud and Home is drawn, because a
+     silent fallback to Production is a wrong screen that looks like a right one. */
+  if(SUB_TAB[ui.tab]){const sub=SUB_TAB[ui.tab];ui.ptab=sub;tabGo('Production');try{localStorage.setItem('mfgerp.tab','Production')}catch(e){}}
+  else{
+    const named=String(ui.tab||'');
+    const hit=tabId(named);
+    if(!hit){
+      tabGo('Home');
+      try{localStorage.setItem('mfgerp.tab','Home')}catch(e){}
+      if(named)toast('There is no screen called '+named+'. Home is open.');
+    }else if(hit!==named){
+      ui.tab=hit;
+      try{localStorage.setItem('mfgerp.tab',hit)}catch(e){}
+    }
+  }
+  if(!VIEWS[ui.tab]){tabGo('Home')}
   let v;
   try{v=VIEWS[ui.tab]();}
   catch(err){
@@ -18523,9 +18573,9 @@ function orderOpen(id){
   const o=byId(DB.orders,id);
   if(!o)return false;
   pick('orders',o.id);
-  if(o.type==='Sales Order'){ui.tab='Customers';ui.sstab='Sales Orders'}
-  else if(o.type==='Purchase Order'){ui.tab='Suppliers';ui.stab='Purchase orders'}
-  else{ui.tab='Production';ui.ptab='Orders'}
+  if(o.type==='Sales Order'){tabGo('Customers');ui.sstab='Sales Orders'}
+  else if(o.type==='Purchase Order'){tabGo('Suppliers');ui.stab='Purchase orders'}
+  else{tabGo('Production');ui.ptab='Orders'}
   return true;
 }
 /* Stock and Products edit the same record, so both tabs type into the same
@@ -19009,18 +19059,18 @@ function onClick(e){
   if(d.row&&/^pfmeas\|/.test(d.row)){const pf=byId(DB.pfmeas||[],d.row.split('|')[1]);if(pf){ui.sel.pf=pf.id;ui.draft.pf=JSON.parse(JSON.stringify(pf));render()}return}
   if(d.row&&/^capa\|/.test(d.row)){const k=d.row.split('|')[1];
     if(k.indexOf('ncr:')===0){const id=k.slice(4);const rec=byId(DB.ncrs||[],id);
-      if(rec){ui.tab='Quality';ui.qtab='Non-conformities';ui.sel.ncrs=id;ui.draft.ncrs=JSON.parse(JSON.stringify(rec));render()}return}
-    if(k.indexOf('finding:')===0){ui.tab='Quality';ui.qtab='Internal audit';render();return}
-    if(k.indexOf('cal:')===0){ui.tab='Quality';ui.qtab='Calibration';render();return}
-    if(k.indexOf('ass:')===0){ui.tab='People';render();return}
-    if(k.indexOf('brk:')===0){ui.tab='Maintenance';ui.mtab='Breakdowns';render();return}
-    if(k.indexOf('spc:')===0){ui.tab='Quality';ui.qtab='SPC';render();return}
-    if(k.indexOf('late:')===0||k.indexOf('ret:')===0){ui.tab='Customers';ui.sstab='Shipments';render();return}
-    if(k.indexOf('rej:')===0||k.indexOf('untrace:')===0){ui.tab='Warehouse';render();return}
-    if(k.indexOf('sup:')===0){ui.tab='Suppliers';render();return}
-    if(k.indexOf('setup:')===0){ui.tab='Production';render();return}
-    if(k.indexOf('setup:')===0){ui.tab='Production';render();return}
-    if(k.indexOf('mra:')===0){ui.tab='TopMgmt';render();return}
+      if(rec){tabGo('Quality');ui.qtab='Non-conformities';ui.sel.ncrs=id;ui.draft.ncrs=JSON.parse(JSON.stringify(rec));render()}return}
+    if(k.indexOf('finding:')===0){tabGo('Quality');ui.qtab='Internal audit';render();return}
+    if(k.indexOf('cal:')===0){tabGo('Quality');ui.qtab='Calibration';render();return}
+    if(k.indexOf('ass:')===0){tabGo('People');render();return}
+    if(k.indexOf('brk:')===0){tabGo('Maintenance');ui.mtab='Breakdowns';render();return}
+    if(k.indexOf('spc:')===0){tabGo('Quality');ui.qtab='SPC';render();return}
+    if(k.indexOf('late:')===0||k.indexOf('ret:')===0){tabGo('Customers');ui.sstab='Shipments';render();return}
+    if(k.indexOf('rej:')===0||k.indexOf('untrace:')===0){tabGo('Warehouse');render();return}
+    if(k.indexOf('sup:')===0){tabGo('Suppliers');render();return}
+    if(k.indexOf('setup:')===0){tabGo('Production');render();return}
+    if(k.indexOf('setup:')===0){tabGo('Production');render();return}
+    if(k.indexOf('mra:')===0){tabGo('TopMgmt');render();return}
     const c=capaList().find(function(x){return x.id===k});
     if(c){const d=JSON.parse(JSON.stringify(c));d.vDate=(c.verify||{}).date||'';d.vBy=(c.verify||{}).by||'';d.vResult=(c.verify||{}).result||'';ui.draft.capa=d;render()}
     return}
@@ -19077,8 +19127,8 @@ function onClick(e){
   if(d.qtab){guardThen(()=>{ui.qtab=d.qtab;ui.sel.qmsTests=null;ui.sel.ncrs=null;ui.draft.qmsTests=null;ui.draft.ncrs=null;render()});return}
   if(d.sstab){guardThen(()=>{ui.sstab=d.sstab;render()});return}
   if(d.newo){guardThen(()=>{ui.sel.orders='new';ui.draft.orders=blankOrder(d.newo);
-    if(d.newo==='Sales Order'){ui.tab='Customers';ui.sstab='Sales Orders'}
-    else{ui.tab='Production';ui.ptab='Orders'}
+    if(d.newo==='Sales Order'){tabGo('Customers');ui.sstab='Sales Orders'}
+    else{tabGo('Production');ui.ptab='Orders'}
     render()});return}
   if(d.week!==undefined){const w=Number(d.week);ui.weekOff=w===0?0:(ui.weekOff||0)+w;render();return}
   if(d.bweek!==undefined){const k=d.bk||'so',w=Number(d.bweek);ui.bweek=ui.bweek||{so:0,po:0};ui.bweek[k]=w===0?0:(ui.bweek[k]||0)+w;render();return}
@@ -19254,7 +19304,7 @@ function onClick(e){
   if(a==='spa-reqdel'){spaRec().req.splice(+d.i,1);save();render();return}
   if(a==='spa-save'){save();toast('Saved');render();return}
   if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='ref-clr'){ui.refCl=null;render();return}
-   if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){const hit=(ui.srchList||[])[+d.i];searchGo(hit&&hit.go);return}   if(a==='notif'){ui.notif=!ui.notif;if(ui.notif)ui.tab='Home';render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
+   if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){const hit=(ui.srchList||[])[+d.i];searchGo(hit&&hit.go);return}   if(a==='notif'){ui.notif=!ui.notif;if(ui.notif)tabGo('Home');render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
   if(a==='brk-save'){save();toast('Saved');render();return}
   if(a==='mot-add'){if(!needUser())return;motRows().push({id:uid('mo'),date:today(),kind:'Recognition'});save();render();return}
@@ -19341,7 +19391,7 @@ function onClick(e){
         (rec.count||'This count')+' is on '+holders.length+' yarn record'+(holders.length===1?'':'s')+' in the product table, so it stays on the list until those change. ',
         holders.slice(0,8).map(function(n){return {label:n,go:function(){
           const i=(DB.productTypes||[]).indexOf(n);
-          if(i>=0){ui.ynew=false;ui.ysel=i;ui.tab='Products';ui.dsub={Products:'Products'};render()}}}}));
+          if(i>=0){ui.ynew=false;ui.ysel=i;tabGo('Products');ui.dsub={Products:'Products'};render()}}}}));
       return}
     const snap=snapDB();
     rows.splice(ui.ycSel,1);ui.ycSel=undefined;
@@ -19362,7 +19412,7 @@ function onClick(e){
     save();render();return}
   if(a==='scope-del'){if(!needUser())return;scopeRec().exclusions.splice(+d.i,1);save();render();return}
   if(a==='scope-print'){if(!needUser())return;printScope();return}
-  if(a==='go-csr'){ui.tab='Customers';ui.sstab='Customer requirements';localStorage.setItem('mfgerp.tab','Customers');render();return}
+  if(a==='go-csr'){tabGo('Customers');ui.sstab='Customer requirements';localStorage.setItem('mfgerp.tab','Customers');render();return}
   if(a==='ps-add'){if(!needUser())return;const rows=psRows();rows.push({product:'',owner:'',elements:{}});ui.psOpen=rows.length-1;save();render();return}
   if(a==='ps-open'){ui.psOpen=+d.i;render();return}
   if(a==='ps-close'){ui.psOpen=null;render();return}
@@ -19524,7 +19574,7 @@ function onClick(e){
     }
     applyRestorePlan(mode);return}
   if(a==='restore-cancel'){ui.restorePlan=null;render();return}
-  if(a==='ledger-new'){ui.tab='Ledger';ui.sel.ledger='new';ui.draft.ledger={id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:0,notes:''};render()}
+  if(a==='ledger-new'){tabGo('Ledger');ui.sel.ledger='new';ui.draft.ledger={id:'',date:today(),dir:'In',cat:DB.moneyCats[0],method:DB.payMethods[0],customer:'',supplierName:'',ref:'',amount:0,notes:''};render()}
   else if(a==='ledger-save'){const e=ui.draft.ledger;e.amount=num(e.amount);if(!e.amount){toast('Enter an amount');return}
     if(!e.id){e.id=uid('l');(DB.ledger=DB.ledger||[]).push(e);ui.sel.ledger=e.id}
     else DB.ledger[DB.ledger.findIndex(x=>x.id===e.id)]=e;
@@ -19532,9 +19582,9 @@ function onClick(e){
   else if(a==='ledger-del'){const e=ui.draft.ledger;if(!e||!e.id)return;const snap=snapDB();
     ask('Delete this entry?','The '+(e.dir||'')+' entry'+(e.amount?' of '+money(num(e.amount)):'')+(e.date?' dated '+fmtD(e.date):'')+' is removed.','Delete it',
       ()=>{DB.ledger=DB.ledger.filter(x=>x.id!==e.id);ui.sel.ledger=null;ui.draft.ledger=null;save();render();undoBar('Entry deleted',snap)},{cancel:'Keep it'})}
-  else if(a==='go-training'){ui.tab='People';try{docSubSet('People','Training')}catch(e){}render();return}
-  else if(a==='goto-people'){ui.tab='People';try{docSubSet('People','People')}catch(e){}ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render();return}
-  else if(a==='person-new'){ui.tab='People';ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
+  else if(a==='go-training'){tabGo('People');try{docSubSet('People','Training')}catch(e){}render();return}
+  else if(a==='goto-people'){tabGo('People');try{docSubSet('People','People')}catch(e){}ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render();return}
+  else if(a==='person-new'){tabGo('People');ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
   else if(a==='person-save'){const p=ui.draft.people;if(!p.name.trim()){toast('Name is required');return}
     const dup=(DB.employees||[]).find(x=>x.id!==p.id&&String(x.name||'').trim().toLowerCase()===p.name.trim().toLowerCase());
     if(dup){toast('There is already a person named '+dup.name+'. Open that record instead of entering a second one.');return}
@@ -19691,7 +19741,7 @@ function onClick(e){
        passed, and the person who authorises the release is on the record. */
     const ppapBad=ppapGate(outLines,allocation.scope);
     if(ppapBad.length&&lines.some(l=>l.product)){
-      popupActs('PPAP gate: not yet','The registered product needs a signed, approved warrant before shipment. '+ppapBad.join(' · '),[{label:'Open Quality > PPAP',go:()=>{ui.tab='Quality';ui.qtab='PPAP';ui.ppwProduct=lines.find(l=>l.product)?.product||'';ui.ppwWork='';render()}}]);return;
+      popupActs('PPAP gate: not yet','The registered product needs a signed, approved warrant before shipment. '+ppapBad.join(' · '),[{label:'Open Quality > PPAP',go:()=>{tabGo('Quality');ui.qtab='PPAP';ui.ppwProduct=lines.find(l=>l.product)?.product||'';ui.ppwWork='';render()}}]);return;
     }
     if(ppapBad.length&&ui.ppapOk!==stored.id){
       askReason('PPAP gate: not yet',
@@ -19796,7 +19846,7 @@ function onClick(e){
       const rows=expiringLots();
       popupActs('Deliveries near their expiry',rows.length?(rows.length+' lot'+(rows.length===1?'':'s')+' still in stock, soonest first.'):'Nothing in stock is near its expiry.',rows.map(function(x){
         const left=x.days<0?(Math.abs(x.days)+' days past it'):(x.days===0?'expires today':x.days+' day'+(x.days===1?'':'s')+' left');
-        return btn(x.it.name+' · '+x.r.num+' · '+fmtD(x.r.expiry)+' · '+left,function(){ui.tab='Warehouse';docSubSet('Stock','Items');ui.sel.stock=x.it.id;ui.draft.stock=JSON.parse(JSON.stringify(x.it));render()});
+        return btn(x.it.name+' · '+x.r.num+' · '+fmtD(x.r.expiry)+' · '+left,function(){tabGo('Warehouse');docSubSet('Stock','Items');ui.sel.stock=x.it.id;ui.draft.stock=JSON.parse(JSON.stringify(x.it));render()});
       }),{noOk:false});
       return;
     }
@@ -19814,17 +19864,17 @@ function onClick(e){
     }
     if(kind==='dash-po-month'){
       const rows=(DB.customerPOs||[]).filter(function(p){return monthOf(p.date)===key});
-      popupActs('Customer POs in '+monthLabel(key),rows.length+' PO'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(p){return btn((p.num||'no number')+' \u00b7 '+fmtD(p.date),function(){ui.tab='Sales';ui.sstab='Customer POs';ui.poOpen=p.id;render()})}),{noOk:false});
+      popupActs('Customer POs in '+monthLabel(key),rows.length+' PO'+(rows.length===1?'':'s')+' recorded in that month.',rows.slice(0,8).map(function(p){return btn((p.num||'no number')+' \u00b7 '+fmtD(p.date),function(){tabGo('Sales');ui.sstab='Customer POs';ui.poOpen=p.id;render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-dn-month'){
       const rows=(DB.deliveries||[]).filter(function(d){return monthOf(d.date)===key});
-      popupActs('Delivery notes in '+monthLabel(key),rows.length+' note'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date),function(){ui.tab='Sales';ui.sstab='Shipments';render()})}),{noOk:false});
+      popupActs('Delivery notes in '+monthLabel(key),rows.length+' note'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date),function(){tabGo('Sales');ui.sstab='Shipments';render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-po-late'){
       const pos=(DB.customerPOs||[]).filter(function(p){return poDeadline(p)});
-      popupActs('POs with a deadline',pos.length+' PO'+(pos.length===1?'':'s')+' carry a deadline from the customer\u2019s days allowed for delivery.',pos.slice(0,8).map(function(p){return btn((p.num||'no number')+' \u00b7 deadline '+fmtD(poDeadline(p)),function(){ui.tab='Sales';ui.sstab='Customer POs';ui.poOpen=p.id;render()})}),{noOk:false});
+      popupActs('POs with a deadline',pos.length+' PO'+(pos.length===1?'':'s')+' carry a deadline from the customer\u2019s days allowed for delivery.',pos.slice(0,8).map(function(p){return btn((p.num||'no number')+' \u00b7 deadline '+fmtD(poDeadline(p)),function(){tabGo('Sales');ui.sstab='Customer POs';ui.poOpen=p.id;render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-pur-month'){
@@ -19854,55 +19904,55 @@ function onClick(e){
     }
     if(kind==='dash-ncr-month'){
       const rows=(DB.ncrs||[]).filter(function(n){return monthOf(n.date)===key});
-      popupActs('Non-conformities in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 '+n.status,function(){ui.tab='Quality';ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
+      popupActs('Non-conformities in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 '+n.status,function(){tabGo('Quality');ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-ncr-open'){
       const rows=(DB.ncrs||[]).filter(function(n){return n.status!=='Closed'});
-      popupActs('Open non-conformities',rows.length+' record'+(rows.length===1?'':'s')+' not closed yet.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 due '+fmtD(n.due),function(){ui.tab='Quality';ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
+      popupActs('Open non-conformities',rows.length+' record'+(rows.length===1?'':'s')+' not closed yet.',rows.slice(0,8).map(function(n){return btn((n.num||'no number')+' \u00b7 '+(n.source||'')+' \u00b7 due '+fmtD(n.due),function(){tabGo('Quality');ui.qtab='Non-conformities';ui.sel.ncrs=n.id;ui.draft.ncrs=JSON.parse(JSON.stringify(n));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-st-short'){
       const rows=(DB.items||[]).filter(function(i){return num(i.open)<num(i.reorder)});
-      popupActs('Below the reorder point',rows.length?'These items are at or under the level set on the item.':'No item is below its reorder point.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open))+' \u00b7 reorder at '+qtyFmt(num(i.reorder)),function(){ui.tab='Warehouse';docSubSet('Stock','Items');ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
+      popupActs('Below the reorder point',rows.length?'These items are at or under the level set on the item.':'No item is below its reorder point.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open))+' \u00b7 reorder at '+qtyFmt(num(i.reorder)),function(){tabGo('Warehouse');docSubSet('Stock','Items');ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-st-held'){
       const rows=(DB.items||[]).filter(function(i){return num(i.open)>0});
-      popupActs('Items holding stock',rows.length+' item'+(rows.length===1?'':'s')+' hold stock.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open)),function(){ui.tab='Warehouse';docSubSet('Stock','Items');ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
+      popupActs('Items holding stock',rows.length+' item'+(rows.length===1?'':'s')+' hold stock.',rows.slice(0,8).map(function(i){return btn(i.name+' \u00b7 on hand '+qtyFmt(num(i.open)),function(){tabGo('Warehouse');docSubSet('Stock','Items');ui.sel.stock=i.id;ui.draft.stock=JSON.parse(JSON.stringify(i));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-brk-month'){
       const rows=brkRows().filter(function(b){return monthOf(b.date)===key});
-      popupActs('Breakdowns and repairs in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(b){return btn(fmtD(b.date)+' \u00b7 '+(b.machine||'no machine')+' \u00b7 '+(b.what||b.kind||'')+' \u00b7 '+(b.hours||'0')+' h',function(){ui.tab='Maintenance';ui.mtab='Breakdowns';ui.sel.brk=b.id;ui.draft.brk=JSON.parse(JSON.stringify(b));render()})}),{noOk:false});
+      popupActs('Breakdowns and repairs in '+monthLabel(key),rows.length+' record'+(rows.length===1?'':'s')+' in that month.',rows.slice(0,8).map(function(b){return btn(fmtD(b.date)+' \u00b7 '+(b.machine||'no machine')+' \u00b7 '+(b.what||b.kind||'')+' \u00b7 '+(b.hours||'0')+' h',function(){tabGo('Maintenance');ui.mtab='Breakdowns';ui.sel.brk=b.id;ui.draft.brk=JSON.parse(JSON.stringify(b));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-tr-month'){
       const rows=(DB.training||[]).filter(function(t){return monthOf(t.date)===key});
-      popupActs('Training actions in '+monthLabel(key),rows.length+' action'+(rows.length===1?'':'s')+' planned in that month.',rows.slice(0,8).map(function(t){return btn((t.num||'no number')+' \u00b7 '+(t.need||'')+' \u00b7 '+(t.emp?((byId(DB.employees,t.emp)||{}).name||''):(t.role||'')),function(){ui.tab='People';docSubSet('People','Training plan');ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()})}),{noOk:false});
+      popupActs('Training actions in '+monthLabel(key),rows.length+' action'+(rows.length===1?'':'s')+' planned in that month.',rows.slice(0,8).map(function(t){return btn((t.num||'no number')+' \u00b7 '+(t.need||'')+' \u00b7 '+(t.emp?((byId(DB.employees,t.emp)||{}).name||''):(t.role||'')),function(){tabGo('People');docSubSet('People','Training plan');ui.sel.training=t.id;ui.draft.training=JSON.parse(JSON.stringify(t));render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-doc-overdue'||kind==='dash-doc-due'){
       const want=kind==='dash-doc-overdue'?'overdue':'due';
       const rows=(DB.docs||[]).filter(function(d){return docReviewState(d)===want});
-      popupActs(want==='overdue'?'Documents past their review date':'Reviews due in the next 30 days',rows.length+' document'+(rows.length===1?'':'s')+(want==='overdue'?' whose review date has gone by.':' coming up for review.'),rows.slice(0,8).map(function(d){return btn((d.code||'no code')+' \u00b7 '+docTitle(d),function(){ui.tab='Documents';ui.docTab='Documents';ui.docDraft=JSON.parse(JSON.stringify(d));ui.sel.docs=d.id;render()})}),{noOk:false});
+      popupActs(want==='overdue'?'Documents past their review date':'Reviews due in the next 30 days',rows.length+' document'+(rows.length===1?'':'s')+(want==='overdue'?' whose review date has gone by.':' coming up for review.'),rows.slice(0,8).map(function(d){return btn((d.code||'no code')+' \u00b7 '+docTitle(d),function(){tabGo('Documents');ui.docTab='Documents';ui.docDraft=JSON.parse(JSON.stringify(d));ui.sel.docs=d.id;render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-dn-year'){
       const y=String(new Date().getFullYear());
       const rows=(DB.deliveries||[]).filter(function(d){return String(d.date||'').slice(0,4)===y});
       const q=function(d){return (d.lines||[]).reduce(function(a,l){return a+num(l.qty)},0)};
-      popupActs('Delivery notes in '+y,rows.length+' note'+(rows.length===1?'':'s')+' dated this year, '+qtyFmt(rows.reduce(function(a,d){return a+q(d)},0))+' cones in all.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date)+' \u00b7 '+qtyFmt(q(d))+' cones',function(){ui.tab='Sales';ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
+      popupActs('Delivery notes in '+y,rows.length+' note'+(rows.length===1?'':'s')+' dated this year, '+qtyFmt(rows.reduce(function(a,d){return a+q(d)},0))+' cones in all.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date)+' \u00b7 '+qtyFmt(q(d))+' cones',function(){tabGo('Sales');ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-dn-open'){
       const rows=(DB.deliveries||[]).filter(function(d){return shipState(d)!=='Delivered'&&shipState(d)!=='Returned'});
-      popupActs('Still on the way',rows.length+' note'+(rows.length===1?'':'s')+' not delivered yet.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date)+' \u00b7 '+shipState(d),function(){ui.tab='Sales';ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
+      popupActs('Still on the way',rows.length+' note'+(rows.length===1?'':'s')+' not delivered yet.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 '+fmtD(d.date)+' \u00b7 '+shipState(d),function(){tabGo('Sales');ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
       return;
     }
     if(kind==='dash-dn-late'){
       const rows=(DB.deliveries||[]).filter(shipLate);
-      popupActs('Past the expected date',rows.length+' note'+(rows.length===1?'':'s')+' later than the expected date on the note.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 expected '+fmtD(d.etaDate)+' \u00b7 '+shipState(d),function(){ui.tab='Sales';ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
+      popupActs('Past the expected date',rows.length+' note'+(rows.length===1?'':'s')+' later than the expected date on the note.',rows.slice(0,8).map(function(d){return btn((d.num||'no number')+' \u00b7 expected '+fmtD(d.etaDate)+' \u00b7 '+shipState(d),function(){tabGo('Sales');ui.sstab='Shipments';ui.shipOpen=d.id;render()})}),{noOk:false});
       return;
     }
     return}
@@ -20059,7 +20109,7 @@ function onClick(e){
     const orders=(DB.orders||[]).filter(o=>o.yarn&&rkey(o.yarn)===rkey(name));
     if(busy.length||orders.length){
       const acts=busy.map(function(it){return {label:(it.name||it.code||'stock line'),
-        go:function(){ui.tab='Stock';ui.itab='Details';pick('stock',it.id);render()}}})
+        go:function(){tabGo('Stock');ui.itab='Details';pick('stock',it.id);render()}}})
         .concat(orders.slice(0,4).map(function(o){return {label:'Order '+String(o.num||''),
         go:function(){orderOpen(o.id);render()}}}));
       const why=busy.map(function(it){
@@ -20808,8 +20858,8 @@ function onClick(e){
   else if(a==='tm-add'){const t=ui.draft.qmsTests;if(!t)return;t.measurements=t.measurements||[];t.measurements.push({property:'',measured:'',lower:'',upper:'',unit:''});markDirty();render()}
   else if(a==='tm-del'){const t=ui.draft.qmsTests;if(!t||!t.measurements||!t.measurements[+d.i])return;t.measurements.splice(+d.i,1);markDirty();render()}
   else if(a==='cp-new'){ui.sel.cp='new';const c=cpBlank();c.rows=cpBuildRows(c.yarn,c.colour);ui.draft.cp=c;render()}
-  else if(a==='cp-open'){const p=byId(DB.controlPlans||[],d.cp);if(!p){toast('That plan is no longer in the register');return}ui.tab='Quality';ui.qtab='Control plans';ui.sel.cp=p.id;ui.draft.cp=JSON.parse(JSON.stringify(p));render()}
-  else if(a==='inst-open'){const i=instById(d.inst);if(!i){toast('That instrument is no longer in the register');return}ui.tab='Quality';ui.qtab='Calibration';ui.sel.insts=i.id;ui.draft.inst=JSON.parse(JSON.stringify(i));ui.calDraft=null;render()}
+  else if(a==='cp-open'){const p=byId(DB.controlPlans||[],d.cp);if(!p){toast('That plan is no longer in the register');return}tabGo('Quality');ui.qtab='Control plans';ui.sel.cp=p.id;ui.draft.cp=JSON.parse(JSON.stringify(p));render()}
+  else if(a==='inst-open'){const i=instById(d.inst);if(!i){toast('That instrument is no longer in the register');return}tabGo('Quality');ui.qtab='Calibration';ui.sel.insts=i.id;ui.draft.inst=JSON.parse(JSON.stringify(i));ui.calDraft=null;render()}
   else if(a==='cp-rebuild'){const c=ui.draft.cp;if(!c)return;
     ask('Build the rows again?','The rows are replaced by a fresh set built from the route, the customer specifications and the colour recipe. Anything typed into the rows now is lost; the header stays.','Build them',()=>{
       c.rows=cpBuildRows(c.yarn,c.colour);
@@ -20859,7 +20909,7 @@ function onClick(e){
       ui.sel.qmsTests=null;ui.draft.qmsTests=null;render();
       toast('Non-conformity '+n.num+' raised from the failed test')})}
   else if(a==='ncr-open'){if(!permAllows('Non-conformities','full'))return;const n=byId(DB.ncrs||[],d.nid);if(!n)return;
-    guardThen(()=>{ui.tab='QMS';ui.qtab='Non-conformities';ui.sel.ncrs=n.id;
+    guardThen(()=>{tabGo('QMS');ui.qtab='Non-conformities';ui.sel.ncrs=n.id;
       ui.draft.ncrs=JSON.parse(JSON.stringify(n));ui.sel.qmsTests=null;ui.draft.qmsTests=null;render()})}
   else if(a==='voc-sim-mark'){
     const r=ncrDraft(),source=vocTrialOrder(r);if(!source||r.status==='Closed'){toast('A saved, matching trial delivery is required before marking an open complaint');return}
@@ -20904,7 +20954,7 @@ function onClick(e){
     const r=poRead({date:todayStr(),supplier:s.id},s);
     o.due=r.due;o.terms=r.terms;o.buyer=r.buyer;o.deliveryPlace=poPlaces(o,s)[0]||'';
     o.notes='Raised from the supplier record';
-    ui.sel.orders='new';ui.draft.orders=o;ui.tab='Suppliers';ui.stab='Purchase orders';
+    ui.sel.orders='new';ui.draft.orders=o;tabGo('Suppliers');ui.stab='Purchase orders';
     render();toast('Fill the order, then Save')}
   else if(a==='po-new'){const o=blankOrder('Purchase Order');o.status='On order';
     const r=poRead(o,null);o.due=r.due;o.terms=r.terms;o.buyer=r.buyer;
@@ -21749,7 +21799,7 @@ function docOpenFromHash(){
   const id=decodeURIComponent(m[1]);
   const rec=docById(id);
   if(!rec){toast('That document is not in this browser');return false}
-  ui.tab='Documents';docOpenId(rec.id,'Details');
+  tabGo('Documents');docOpenId(rec.id,'Details');
   if(typeof docSubSet==='function')docSubSet('Documents','Documents');
   render();
   return true;
