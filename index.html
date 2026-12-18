@@ -1010,7 +1010,10 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
  main table{display:block;width:100%!important;min-width:0!important;max-width:100%!important}
  main table thead{display:none!important}
  main table tbody{display:block}
- main table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;padding:8px 9px;border-bottom:1px solid #ccd7e3}
+ main table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;padding:8px 9px;border-bottom:1px solid #ccd7e3;align-items:start}
+ /* A cell holding a sentence takes the whole width, so a short label beside it
+    does not leave a dead gap under itself. */
+ main table td[data-cap="Action"],main table td[data-cap="What failed, or what was done"]{grid-column:1/-1}
  main table td{display:block;min-width:0!important;max-width:100%;white-space:normal!important;text-align:left!important;border:0;padding:0;overflow-wrap:anywhere;word-break:normal}
  main table td:before{content:attr(data-cap);display:block;color:#214767;font-size:9px;font-weight:700;margin-bottom:1px;letter-spacing:0;text-transform:uppercase}
  main table td:empty{display:none}
@@ -1024,7 +1027,8 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 </head>
 <body>
 <div id="app"></div>
-<style>#printdoc .paramtbl th{white-space:nowrap;letter-spacing:0}#printdoc .paramtbl td{overflow-wrap:normal;word-break:normal;hyphens:none}
+<style>#printdoc .nw,#tabpv .nw{white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;hyphens:none} /* A short value on the sheet is never cut mid-word: a kind, a date or a state is one token and the column widens to hold it. */
+#printdoc .paramtbl th{white-space:nowrap;letter-spacing:0}#printdoc .paramtbl td{overflow-wrap:normal;word-break:normal;hyphens:none}
 #printdoc .paramtbl th,#printdoc .paramtbl td{white-space:nowrap}
 #printdoc th,#printdoc td{white-space:nowrap}
 .plines th{white-space:nowrap!important;letter-spacing:0!important;font-size:8.6px!important;padding:3px 3px!important}
@@ -2888,9 +2892,11 @@ function table(id,cols,rows,opts={}){
   const s=ui.sort[id];
   if(s){const c=cols.find(c=>c.k===s.k);const g=x=>c.get?c.get(x):x[c.k];r=r.slice().sort((a,b)=>{let A=g(a),B=g(b);const d=c.num?num(A)-num(B):String(A).localeCompare(String(B));return s.d*d})}
   const tb=opts.nobar?'':tableBar(id,cols);
-  const th=cols.map(c=>`<th class="${c.num?'num':''}${s&&s.k===c.k?' sorted':''}" data-sort="${id}|${c.k}">${esc(c.label)}<span class="ar">${s&&s.k===c.k?(s.d>0?'▲':'▼'):'▲▼'}</span></th>`).join('');
+  /* A column with no heading is a mark, not a list: it is not a sort target, so it
+     shows no arrows and never becomes the one thing a reader can click by mistake. */
+  const th=cols.map(c=>c.label?`<th class="${c.num?'num ':''}${c.nw?'nw ':''}${s&&s.k===c.k?'sorted':''}" data-sort="${id}|${c.k}">${esc(c.label)}<span class="ar">${s&&s.k===c.k?(s.d>0?'▲':'▼'):'▲▼'}</span></th>`:`<th class="${c.num?'num ':''}${c.nw?'nw ':''}"></th>`).join('');
   const emptyMsg=rows.length?'No matches':(opts.empty||'No matches');
-  const body=r.map(x=>`<tr data-row="${id}|${x.id}" class="${ui.sel[id]===x.id?'sel':''}">${cols.map(c=>{const v=c.get?c.get(x):x[c.k];return `<td class="${c.num?'num':''}" data-cap="${esc(c.label)}">${c.html?c.html(x):esc(c.fmt?c.fmt(v):v)}</td>`}).join('')}</tr>`).join('');
+  const body=r.map(x=>`<tr data-row="${id}|${x.id}" class="${ui.sel[id]===x.id?'sel':''}">${cols.map(c=>{const v=c.get?c.get(x):x[c.k];return `<td class="${c.num?'num ':''}${c.nw?'nw':''}" data-cap="${esc(c.label)}">${c.html?c.html(x):esc(c.fmt?c.fmt(v):v)}</td>`}).join('')}</tr>`).join('');
   return `${tb}<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length}" style="text-align:center;padding:16px">${esc(emptyMsg)}</td></tr>`}</tbody></table></div>`;
 }
 /* What an empty list says. A dropdown with nothing in it reads as a broken
@@ -7587,7 +7593,16 @@ function mrAuto(k,period,prev){
     if(!first)return '';
     return (first===last?('tests this month '+m.tests.value):('tests from '+first.v+' in '+monthLabel(first.p)+' to '+last.v+' in '+monthLabel(last.p)))+(miss.length?(', with no test recorded in '+missLabel(miss)):'')+' · '+m.tests.note;
   }
-  if(k==='ncr')return m.ncrs?(m.ncrs.value+' raised, '+m.ncrs.note):'';
+  if(k==='ncr'){
+    let capaTxt='';
+    try{
+      const all=capaAll();
+      const late=all.filter(function(a){return capaState(a)==='Overdue'});
+      const open=all.filter(function(a){return capaState(a)!=='Closed'});
+      const undated=open.filter(function(a){return !String(a.due||'').trim()});
+      if(all.length)capaTxt=' \u00b7 CAPA: '+open.length+' open, '+late.length+' past their due date'+(undated.length?(', '+undated.length+' with no due date'):'')+(late.length?(' ('+late.slice(0,3).map(function(a){return (a.owner||'no owner')+' '+(capaDaysLate(a.due)||0)+' days late'}).join(', ')+(late.length>3?' and '+(late.length-3)+' more':'')+')'):'');
+    }catch(e){}
+    return m.ncrs?(m.ncrs.value+' raised, '+m.ncrs.note+capaTxt):'';}
   if(k==='monitor'){
     const ser=trendSeries('otd',trendPeriods(12));
     const first=ser.find(x=>x.v!==null),last=[].concat(ser).reverse().find(x=>x.v!==null);
@@ -13034,13 +13049,17 @@ function nextCapaNum(){
   return 'CAP-'+String((nums.length?Math.max.apply(null,nums):0)+1).padStart(4,'0');
 }
 function capaList(){DB.capas=Array.isArray(DB.capas)?DB.capas:[];return DB.capas}
+const CAPA_PREVENTIVE=['Risk','FMEA line','Trend','Near miss'];
+function capaTypeFor(src){return CAPA_PREVENTIVE.indexOf(String(src||''))>=0?'Preventive':'Corrective'}
 function capaDaysLate(due){if(!due)return null;const d=Math.floor((new Date(today()+'T00:00:00')-new Date(String(due)+'T00:00:00'))/86400000);return d>0?d:0}
 function capaState(a){
   if(String(a.closed||'').trim())return 'Closed';
   if(a.verify&&String(a.verify.result||'').trim())return 'Awaiting close';
   const late=capaDaysLate(a.due);
-  if(late===null)return 'No due date';
-  return late>0?'Overdue':'Open';
+  /* A missing due date is a missing field, not a stage of the action: the DUE
+     column says so, and the state stays Open so nothing is hidden behind a label
+     that reads like a status. */
+  return (late!==null&&late>0)?'Overdue':'Open';
 }
 /* The actions the records already hold. Nothing is copied: each row reads its
    record, so a change made there shows here at once. */
@@ -13053,6 +13072,32 @@ function capaFromRecords(){
       what:String(n.action||''),type:'Corrective',owner:String(c.owner||''),due:String(c.due||''),
       opened:String(n.date||''),closed:String(n.closed||''),
       verify:n.verify||{},readAcross:String(c.readAcross||''),tab:'Quality',qtab:'Non-conformities',sel:n.id});
+  });
+  /* A calibration that did not pass is a corrective action by itself: every reading
+     taken on that instrument since its last good calibration has to be assessed. */
+  (DB.calibrations||[]).forEach(function(c){
+    if(!String(c.date||'').trim())return;
+    const res=String(c.result||'').trim();
+    if(!res||res==='Pass')return;
+    const i=instById(c.inst);
+    const label=i?((i.code||'')+' '+(i.name||'')).trim():'an instrument';
+    out.push({key:'cal:'+c.inst+':'+c.date,src:'Out-of-tolerance instrument',ref:i?(i.code||''):'',
+      label:'Calibration '+(c.date?fmtD(c.date):''),
+      what:'The calibration of '+label+' came back '+res+'. Assess every reading taken on it since the last good calibration.',
+      type:'Corrective',owner:'',due:String(c.nextDue||''),opened:String(c.date||''),closed:'',verify:{},readAcross:'',
+      tab:'Quality',qtab:'Calibration',sel:c.inst});
+  });
+  /* An assessment that found someone not yet competent carries the training need
+     with it, so it is an action rather than a note in a file. */
+  (DB.assess||[]).forEach(function(x){
+    if(String(x.result||'').trim()!=='Not yet competent')return;
+    const emp=(DB.employees||[]).find(function(e){return e.id===x.emp});
+    const comp=(DB.competences||[]).find(function(c){return c.id===x.comp});
+    out.push({key:'ass:'+x.id,src:'Failed competence',ref:comp?(comp.code||''):'',
+      label:'Assessment '+(x.date?fmtD(x.date):''),
+      what:'The assessment found '+(emp?emp.name:'a person')+' not yet competent in '+(comp?(comp.name||''):'the competence')+'. Plan the training and assess again.',
+      type:'Corrective',owner:'',due:'',opened:String(x.date||''),closed:'',verify:{},readAcross:'',
+      tab:'People',qtab:'',sel:x.emp});
   });
   (DB.audits||[]).forEach(function(au){
     (au.findings||[]).forEach(function(f){
@@ -13067,7 +13112,7 @@ function capaFromRecords(){
   return out;
 }
 function capaAll(){return capaFromRecords().map(function(r){r.id=r.key;return r}).concat(capaList().map(function(c){
-  return {id:c.id,key:'capa:'+c.id,src:c.source||'Raised here',ref:c.ref||'',label:c.num||'',
+  return {id:c.id,key:'capa:'+c.id,src:(c.source||'Raised here')+' · added here',added:true,srcBase:c.source||'',ref:c.ref||'',label:c.num||'',
     what:c.what||'',type:c.type||'Corrective',owner:c.owner||'',due:c.due||'',opened:c.opened||c.date||'',
     closed:c.closed||'',verify:c.verify||{},readAcross:c.readAcross||'',own:c};}))}
 function capaBox(){
@@ -13081,19 +13126,23 @@ function capaBox(){
     <div class="kpi"${late.length?' style="border-color:#a1271e"':''}><b>${late.length}</b><span>Past their due date</span></div>
     <div class="kpi"><b>${waitV.length}</b><span>Verified, not yet closed</span></div>
     <div class="kpi"><b>${closed.length}</b><span>Closed</span></div></div>`;
-  const cols=[{k:'ref',label:'Reference'},{k:'src',label:'Raised by'},{k:'what',label:'Action'},
-    {k:'type',label:'Kind'},{k:'owner',label:'Owner'},{k:'due',label:'Due',get:r=>r.due?fmtD(r.due):'—'},
-    {k:'late',label:'Days late',num:1,get:r=>{const d=capaDaysLate(r.due);return (capaState(r)==='Overdue'&&d)?d:''}},
-    {k:'st',label:'State',html:r=>{const s=capaState(r);return `<span class="tag t-${s==='Closed'?'OK':s==='Overdue'?'SHORT':'EXPIRING'}">${esc(s)}</span>`}}];
+  const cols=[{k:'ref',label:'Reference',nw:1},{k:'src',label:'Raised by'},{k:'what',label:'Action'},
+    {k:'type',label:'Kind',nw:1},{k:'owner',label:'Owner'},{k:'due',label:'Due',nw:1,html:r=>r.due?esc(fmtD(r.due)):'<span class="tag t-SHORT">no date</span>'},
+    {k:'late',label:'Days late',num:1,nw:1,get:r=>{const d=capaDaysLate(r.due);return (capaState(r)==='Overdue'&&d)?d:''}},
+    {k:'dup',label:'',html:r=>{if(!r.added)return '';const same=rows.some(function(o){return !o.added&&String(o.ref||'').trim()&&String(o.ref).trim()===String(r.ref||'').trim()});return same?'<span class="tag t-EXPIRING">additional</span>':''}},
+    {k:'st',label:'State',nw:1,html:r=>{const s=capaState(r);return `<span class="tag t-${s==='Closed'?'OK':s==='Overdue'?'SHORT':'EXPIRING'}">${esc(s)}</span>`}}];
   const list=panel('Corrective and preventive actions',`<div class="pbody tight">${table('capa',cols,rows)}
-    <div class="toolbar"><button class="btn" data-act="capa-new">+ Raise an action</button><span class="note">${rows.length} action${rows.length===1?'':'s'} · a non-conformity, a complaint and an audit finding appear here from their own record, and a preventive action is entered here</span></div></div>`);
+    <div class="toolbar"><button class="btn" data-act="capa-new">+ Raise an action</button><span class="note">${rows.length} action${rows.length===1?'':'s'}</span><span class="note">An action appears here from its own record when a non-conformity, a complaint, an audit finding, a failing calibration or a failed competence assessment names one, and a preventive action is raised here from a risk or FMEA line.</span></div></div>`);
   const cur=ui.draft.capa;
-  let body=panel('Action','<div class="empty">No action is open. Pick a row, or raise a preventive action.</div>');
+  /* Nothing open means nothing drawn: an empty form panel leaves a heading with
+     no content under it, which reads as a broken element rather than as a screen
+     waiting for a row to be picked. */
+  let body='';
   if(cur){
     body=`<section class="panel"><div class="phead">${esc(cur.num||'New action')}</div><div class="pbody"><div class="form">
       ${fld2('capa','What raised it','source',cur.source,{opts:CAPA_SOURCES,blank:1})}
       ${fld2('capa','Reference of the record','ref',cur.ref)}
-      ${fld2('capa','Kind','type',cur.type,{opts:CAPA_KINDS})}
+      <div class="fld"><label>Kind</label><div class="note" style="font-weight:800;color:var(--text);padding:6px 0">${esc(capaTypeFor(cur.source))}</div><div class="note">Set by what raised the action: an occurrence is corrected, a risk or a trend is prevented. It is not chosen here, so it cannot disagree with the source.</div></div>
       ${fld2('capa','The action','what',cur.what,{area:1,full:1,req:1})}
       ${fld2('capa','Owner','owner',cur.owner,{req:1})}
       ${fld2('capa','Due','due',cur.due,{type:'date'})}
@@ -17886,6 +17935,18 @@ function dueList(){
     out.push({kind:'Document review',what:String(x.d.code||'')+' \u00b7 '+docTitle(x.d),when:x.due,
       where:'Documents',go:{tab:'Documents'}});
   });
+  try{capaAll().forEach(function(a){
+    if(capaState(a)==='Closed')return;
+    if(!String(a.due||'').trim()){
+      out.push({kind:'Action with no due date',what:(a.ref?String(a.ref)+' \u00b7 ':'')+String(a.what||'').slice(0,90),
+        when:'',where:'Quality \u00b7 CAPA',go:{tab:'Quality',qtab:'CAPA'}});
+      return;
+    }
+    if(capaState(a)!=='Overdue')return;
+    const late=capaDaysLate(a.due);
+    out.push({kind:'Action past its due date',what:(a.ref?String(a.ref)+' \u00b7 ':'')+String(a.what||'').slice(0,90)+(late?' ('+late+' days late)':''),
+      when:String(a.due||''),where:'Quality \u00b7 CAPA',go:{tab:'Quality',qtab:'CAPA'}});
+  })}catch(e){}
   try{(DB.instruments||[]).forEach(function(i){
     const nd=calNextOf(i);
     if(nd&&String(nd)<=t)out.push({kind:'Calibration',what:String(i.name||i.serial||i.id||''),when:String(nd),
@@ -17926,13 +17987,13 @@ function goTo(g){
 function notifBox(){
   const list=dueList();
   if(!list.length){
-    return '<section class="panel" style="margin-bottom:10px"><div class="phead">Nothing is due</div><div class="pbody"><div class="note">No controlled document is at its review date, no instrument is at its calibration date, no planned job is overdue and no nonconformity is past its due date. This list is read from those records every time the page draws.</div><div class="btns"><button class="btn sec" data-act="notif">Close</button></div></div></section>';
+    return '<section class="panel" style="margin-bottom:10px"><div class="phead">Nothing is due</div><div class="pbody"><div class="note">No controlled document is at its review date, no instrument is at its calibration date, no planned job is overdue, no nonconformity is past its due date and no corrective or preventive action is past its due date. This list is read from those records every time the page draws.</div><div class="btns"><button class="btn sec" data-act="notif">Close</button></div></div></section>';
   }
   const rows=list.map(function(x,i){
     return '<tr><td class="nw">'+esc(x.kind)+'</td><td style="min-width:280px">'+esc(x.what)+'</td><td class="nw">'+esc(fmtD(x.when))+'</td><td class="nw" style="min-width:170px">'+esc(x.where)+'</td><td class="nw"><button class="btn sec" data-act="notif-go" data-i="'+i+'">Open it</button></td></tr>';
   }).join('');
   return '<section class="panel" style="margin-bottom:10px"><div class="phead">What is due \u00b7 '+list.length+' item'+(list.length===1?'':'s')+'</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">Everything the records already say is due: a controlled document at or past its review date, an instrument at or past its calibration date, a planned maintenance job past its next due date, a nonconformity past its due date, a shipment past its expected date that has not arrived. Oldest first. "Open it" goes to the screen that holds the record.</div>'
+    +'<div class="note" style="padding:8px 10px 0">Everything the records already say is due: a controlled document at or past its review date, an instrument at or past its calibration date, a planned maintenance job past its next due date, a nonconformity past its due date, a corrective or preventive action past its due date, a shipment past its expected date that has not arrived. Oldest first. "Open it" goes to the screen that holds the record.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:190px">What it is</th><th>The item</th><th style="width:110px">Due</th><th>Where it is kept</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn sec" data-act="notif">Close</button><span class="note">Nothing is entered here.</span></div>'
     +'</div></section>';
@@ -18708,6 +18769,8 @@ function onClick(e){
     if(k.indexOf('ncr:')===0){const id=k.slice(4);const rec=byId(DB.ncrs||[],id);
       if(rec){ui.tab='Quality';ui.qtab='Non-conformities';ui.sel.ncrs=id;ui.draft.ncrs=JSON.parse(JSON.stringify(rec));render()}return}
     if(k.indexOf('finding:')===0){ui.tab='Quality';ui.qtab='Internal audit';render();return}
+    if(k.indexOf('cal:')===0){ui.tab='Quality';ui.qtab='Calibration';render();return}
+    if(k.indexOf('ass:')===0){ui.tab='People';render();return}
     const c=capaList().find(function(x){return x.id===k});
     if(c){const d=JSON.parse(JSON.stringify(c));d.vDate=(c.verify||{}).date||'';d.vBy=(c.verify||{}).by||'';d.vResult=(c.verify||{}).result||'';ui.draft.capa=d;render()}
     return}
@@ -20318,9 +20381,14 @@ function onClick(e){
     const c=ui.draft.capa;if(!c)return;
     if(!String(c.what||'').trim())return toast('Write the action');
     if(!String(c.owner||'').trim())return toast('Name the owner');
+    /* An action with no due date can never pass one, so it would never turn
+       overdue, never reach the due list and never reach management review: it
+       would leave the follow-up without anyone noticing. */
+    if(!String(c.due||'').trim())return toast('Set the due date: an action with no date can never be followed up');
     /* The verification is one record on the action, whatever shape the form
        hands it in: the three fields on the screen are its date, its author and
        what it found. */
+    c.type=capaTypeFor(c.source);
     c.verify={date:String(c.vDate||''),by:String(c.vBy||''),result:String(c.vResult||'')};
     if(String(c.closed||'').trim()){
       if(!String((c.verify||{}).result||'').trim())return toast('Record what the verification found before closing this action');
