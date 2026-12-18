@@ -476,6 +476,13 @@ table.floor th.dayc{min-width:104px}
 .pstage:hover{border-color:var(--acc)}
 .pstage.on{border-color:var(--acc-t);background:#16283c}
 .pname{font-size:8.5px;letter-spacing:.06em;color:#9fb0c4;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The pipeline strip is five stages wide; on a phone that leaves each stage
+   about 63 px and cuts its name. It wraps two to a row there, and every stage
+   name is written whole. */
+@media(max-width:430px){
+  .pstrip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pname,.pval{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+}
 .pnum{font-size:17px;font-weight:800;color:#fff;line-height:1.15}
 .pval{font-size:10px;color:var(--acc-t);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .popen{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
