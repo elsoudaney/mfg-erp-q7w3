@@ -5535,10 +5535,11 @@ function supArrivalBlock(sup){
     +'<div class="kpis" style="margin-bottom:8px">'
     +'<div class="kpi"><b>'+h.received+'</b><span>Lots received</span></div>'
     +'<div class="kpi"><b>'+h.pass+'</b><span>Passed their arrival check</span></div>'
-    +'<div class="kpi"'+(failed?' style="border-color:#a1271e"':'')+'><b>'+failed+'</b><span>Failed on arrival'+(h.concession?(' ('+h.concession+' under concession)'):'')+'</span></div>'
+    +'<div class="kpi"'+(failed?' style="border-color:#a1271e"':'')+'><b>'+failed+'</b><span>Failed on arrival</span></div>'
+    +'<div class="kpi"><b>'+h.concession+'</b><span>Of those, under concession</span></div>'
     +'<div class="kpi"'+(h.notChecked?' style="border-color:#a1271e"':'')+'><b>'+h.notChecked+'</b><span>Not checked yet</span></div>'
     +'</div>'
-    +'<div class="note">'+detail+'. Counted from the lots recorded against this supplier and the arrival check on each one; a lot is counted once, and a lot accepted under concession counts as a failure on arrival.</div>';
+    +'<div class="note">'+detail+'</div>';
 }
 function lotTag(r,it){
   const s=lotState(r,it);
