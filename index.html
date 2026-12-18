@@ -171,6 +171,7 @@ t   a wall of wrapped rows or text shrunk to nothing. */
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 /* A tile label wraps between its words and never inside one, and on a phone the
    tiles go two to a row so the words have the room to do it. */
+.row2 b{overflow-wrap:normal;word-break:normal;hyphens:none}
 .kpi span{overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important}
 @media(max-width:430px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.kpi span{font-size:9.5px!important;letter-spacing:0!important}}
 .kpis.one-row,.kpis6.one-row{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow-x:auto;overflow-y:hidden}
@@ -10635,15 +10636,15 @@ function confBox(){
   const none=rows.filter(function(r){return !r.how}).length;
   const body=rows.map(function(r,i){
     return '<tr>'
-      +'<td>'+regSel('data-conf',i,'product',r.product,yns.indexOf(r.product)<0&&r.product?yns.concat([r.product]):yns)+'</td>'
-      +'<td>'+regSel('data-conf',i,'kind',r.kind,CONF_KIND)+'</td>'
-      +'<td><input data-conf="'+i+'|requirement" value="'+esc(r.requirement||'')+'" placeholder="the requirement" style="min-width:230px"></td>'
-      +'<td><input data-conf="'+i+'|source" value="'+esc(r.source||'')+'" placeholder="the law, standard or customer document"></td>'
-      +'<td>'+regSel('data-conf',i,'how',r.how,CONF_HOW)+'</td>'
-      +'<td><input data-conf="'+i+'|evidence" value="'+esc(r.evidence||'')+'" placeholder="which record proves it"></td>'
-      +'<td>'+regSel('data-conf',i,'service',r.service,['no','yes'])+'</td>'
-      +'<td>'+regSel('data-conf',i,'outsourced',r.outsourced,['no','yes'])+'</td>'
-      +'<td><input data-conf="'+i+'|verified" type="date" value="'+esc(r.verified||'')+'"></td>'
+      +'<td data-cap="Product">'+regSel('data-conf',i,'product',r.product,yns.indexOf(r.product)<0&&r.product?yns.concat([r.product]):yns)+'</td>'
+      +'<td data-cap="Kind">'+regSel('data-conf',i,'kind',r.kind,CONF_KIND)+'</td>'
+      +'<td data-cap="The requirement"><input data-conf="'+i+'|requirement" value="'+esc(r.requirement||'')+'" placeholder="the requirement"></td>'
+      +'<td data-cap="Where it comes from"><input data-conf="'+i+'|source" value="'+esc(r.source||'')+'" placeholder="the law, standard or customer document"></td>'
+      +'<td data-cap="How conformance is shown">'+regSel('data-conf',i,'how',r.how,CONF_HOW)+'</td>'
+      +'<td data-cap="Which record proves it"><input data-conf="'+i+'|evidence" value="'+esc(r.evidence||'')+'" placeholder="which record proves it"></td>'
+      +'<td data-cap="Service part">'+regSel('data-conf',i,'service',r.service,['no','yes'])+'</td>'
+      +'<td data-cap="Outsourced">'+regSel('data-conf',i,'outsourced',r.outsourced,['no','yes'])+'</td>'
+      +'<td data-cap="Last verified"><input data-conf="'+i+'|verified" type="date" value="'+esc(r.verified||'')+'"></td>'
       +'<td><button class="clr" data-act="conf-del" data-i="'+i+'" title="Remove this requirement">&#10005;</button></td></tr>';
   }).join('');
   return '<datalist id="confprod">'+yns.map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist>'
@@ -10718,10 +10719,10 @@ function pdBox(){
   const all=PD_IN.length+PD_OUT.length+PD_CTL.length+PD_CHG.length;
   const filled=function(r){return Object.keys(r.f||{}).filter(function(k){return String(r.f[k]||'').trim()}).length};
   const body=rows.map(function(r,i){
-    return '<tr><td style="min-width:200px"><input data-pdh="'+i+'|name" value="'+esc(r.name||'')+'" placeholder="the process or the product it is for"></td>'
-      +'<td>'+pickList('pdh',i+'|prod',r.prod,'the product',prodPickNames())+'</td>'
-      +'<td><input data-pdh="'+i+'|stage" value="'+esc(r.stage||'')+'" placeholder="the stage it is at" style="min-width:120px"></td>'
-      +'<td class="nw">'+filled(r)+' of '+all+'</td>'
+    return '<tr><td data-cap="Process or product" style="min-width:200px"><input data-pdh="'+i+'|name" value="'+esc(r.name||'')+'" placeholder="the process or the product it is for"></td>'
+      +'<td data-cap="Product">'+pickList('pdh',i+'|prod',r.prod,'the product',prodPickNames())+'</td>'
+      +'<td data-cap="Stage"><input data-pdh="'+i+'|stage" value="'+esc(r.stage||'')+'" placeholder="the stage it is at"></td>'
+      +'<td class="nw" data-cap="Lines answered">'+filled(r)+' of '+all+'</td>'
       +'<td><button class="btn sec" data-act="pd-open" data-i="'+i+'">'+(ui.pdOpen===i?'Editing':'Open')+'</button></td>'
       +'<td><button class="clr" data-act="pd-del" data-i="'+i+'">\u2715</button></td></tr>';
   }).join('');
@@ -10745,7 +10746,7 @@ function pdBox(){
     +'<div class="note" style="padding:8px 10px 0">Product design is excluded by his decision, so what is recorded here is the design of the manufacturing process: the inputs it must meet, the outputs it has to produce, the reviews and checks along the way and the control of changes after approval. Every line is a letter of the clause it answers, so a line left empty is a requirement not answered, and the count on each record says how many are.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Design record</th><th style="min-width:180px">For the product</th><th style="width:130px">Stage</th><th style="width:90px">Answered</th><th></th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="6" class="note">No design record yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="pd-add">+ New design record</button><span class="note">'+rows.length+' records</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="pd-add">+ New design record</button><span class="note">'+rows.length+' record'+(rows.length===1?'':'s')+'</span></div>'
     +'</div></section>'+detail;
 }
 function viewProducts(){
@@ -10849,7 +10850,7 @@ function colourRecipeHtml(it){
     ${tbl('Chemical','Chemical','Chemicals')}
     ${recipeSupplyHtml(r)}
     ${per!==1?`<div class="note">One ${esc(pu)} of this product takes ${esc(qtyFmt(per))} ${esc(r.unit||'kg')} of yarn, so its dye line is the recipe × ${esc(qtyFmt(per))} (last column).</div>`:''}
-    <div class="h2">Products in this colour</div>${used.length?used.map(x=>`<div class="row2"><span>${esc(x.name)}</span><b>${esc(x.code||'')}</b></div>`).join(''):'<div class="note">No product uses this colour yet.</div>'}
+    <div class="h2">Products in this colour</div>${used.length?used.map(x=>`<div class="row2"><span>${esc(x.name)}</span><b>${esc(x.code||'').replace(/\//g,'/<wbr>')}</b></div>`).join(''):'<div class="note">No product uses this colour yet.</div>'}
     <div class="note" style="margin-top:12px">The colour carries the recipe. Every product dyed <b style="color:var(--acc-t)">${esc(r.shade)}</b> takes these quantities whichever yarn it is made from: change it once here and all ${used.length} product${used.length===1?'':'s'} in this colour follow. Only dyes and chemicals go in a recipe; the yarn, cones and boxes are the product's own components, above.</div>`;
 }
 const recipeBlockHtml=it=>colourRecipeHtml(it);
