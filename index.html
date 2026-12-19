@@ -8785,6 +8785,54 @@ function scopeBox(){
 }
 
 const PRT_KINDS=['Customer','Owner / shareholder','Person in the organization','External provider','Banker','Regulator (including legislator)','Union','Partner','Society / community'];
+/* Interested parties, one row at a time.
+   The table row is a summary; the panel under it holds the record.
+   Every field here is written with data-prt so it lands in DB.parties.
+   Before this the same fields carried data-cpr, and the input handler sends
+   data-cpr to the customer property register: typing a requirement here wrote
+   it into that register and left the party unchanged, so the screen said Saved
+   and the party kept nothing. The risk register's fields use data-rr for the
+   same reason: one attribute per register. */
+function pfld(label,k,i,val,o){
+  o=o||{};let inp;
+  if(o.opts){
+    inp='<select data-prt="'+i+'|'+k+'">'+o.opts.map(function(x){
+      const v=Array.isArray(x)?x[0]:x,l=Array.isArray(x)?x[1]:x;
+      return '<option value="'+esc(v)+'"'+(String(v)===String(val==null?'':val)?' selected':'')+'>'+esc(l)+'</option>';
+    }).join('')+'</select>';
+  }else if(o.area){
+    inp='<textarea data-prt="'+i+'|'+k+'" placeholder="'+esc(o.ph||'')+'">'+esc(val==null?'':val)+'</textarea>';
+  }else{
+    inp='<input data-prt="'+i+'|'+k+'"'+(o.list?' list="'+esc(o.list)+'"':'')+' type="'+(o.type||'text')+'" value="'+esc(val==null?'':val)+'" placeholder="'+esc(o.ph||'')+'">';
+  }
+  return '<div class="fld '+(o.full?'full':'')+'"><label>'+esc(label)+(o.req?' *':'')+'</label>'+inp+(o.hint?'<div class="note" style="font-size:11px;margin-top:3px">'+esc(o.hint)+'</div>':'')+'</div>';
+}
+function prtDetail(r,i){
+  const procs=(typeof AUDIT_PROCESSES!=='undefined'?AUDIT_PROCESSES:[]).map(function(p){return [p.code,p.code+' \u00b7 '+p.name]});
+  return `<section class="panel" style="margin-top:10px"><div class="phead">${esc(r.name||'New party')} \u00b7 interested party</div><div class="pbody">
+    <div class="form">
+      ${pfld('Party','name',i,r.name,{req:1,list:'prtnames',ph:'pick a customer or a supplier, or type a name'})}
+      ${pfld('Kind','kind',i,r.kind,{opts:PRT_KINDS.map(function(k){return [k,k]}),req:1})}
+      ${pfld('Which process it touches','process',i,r.process,{opts:[['','\u2014']].concat(procs),req:1})}
+      ${pfld('Who answers for it','owner',i,r.owner,{list:'tppl',ph:'a person'})}
+      ${pfld('How often it is watched','freq',i,r.freq,{opts:['monthly','quarterly','twice a year','yearly'].map(function(f){return [f,f]})})}
+      ${pfld('Last reviewed','reviewed',i,r.reviewed,{type:'date'})}
+      ${pfld('Next review','nextReview',i,r.nextReview,{type:'date'})}
+      ${pfld('Does 4.2 make it a compliance obligation?','obligation',i,r.obligation,{opts:[['','\u2014'],['yes','Yes: we must comply with it'],['no','No: a want we choose to meet']],hint:'4.2 asks which of the requirements of the interested parties become compliance obligations'})}
+    </div>
+    <div class="form" style="margin-top:8px">
+      ${pfld('What it requires','requirement',i,r.requirement,{area:1,full:1,req:1,ph:'one sentence: what this party wants from the company'})}
+      ${pfld('How we watch it','monitor',i,r.monitor,{area:1,full:1,ph:'the measure, or the meeting where it is looked at'})}
+      ${pfld('What the company does about it','action',i,r.action,{area:1,full:1,ph:'the action or the process step that answers the requirement'})}
+      ${pfld('The record that shows it is met','evidence',i,r.evidence,{area:1,full:1,ph:'which record, and where it is kept'})}
+    </div>
+    <div class="btns" style="margin-top:10px">
+      <button class="btn" data-act="ip-save">Save this party</button>
+      <button class="btn sec" data-act="cp-del" data-i="${i}">Delete this party</button>
+      <button class="btn sec" data-act="prt-close">Close the form</button>
+    </div>
+  </div></section>`;
+}
 function prtBox(){
   const rows=prtRows();
   const dirty=JSON.stringify(rows)!==JSON.stringify(regSavedList('parties'));
@@ -8792,31 +8840,30 @@ function prtBox(){
   const list=`<datalist id="prtnames">${names.map(function(n){return `<option value="${esc(n)}">`}).join('')}</datalist>`;
   const body=rows.map(function(r,i){
     return `<tr>
-      <td><input data-cp="${i}|name" list="prtnames" value="${esc(r.name||'')}" placeholder="pick or type"></td>
-      <td>${regSel('data-cpr',i,'kind',r.kind,PRT_KINDS)}</td>
-      <td>${regInput('data-cpr',i,'requirement',r.requirement,'what they require, in one line')}</td>
-      <td>${regSel('data-cpr',i,'process',r.process,(typeof AUDIT_PROCESSES!=='undefined'?AUDIT_PROCESSES.map(function(p){return p.code}):[]))}</td>
-      <td>${regInput('data-cpr',i,'monitor',r.monitor,'how we watch it')}</td>
-      <td>${regSel('data-cpr',i,'freq',r.freq,['monthly','quarterly','twice a year','yearly'])}</td>
-      <td>${regPerson('data-cpr',i,'owner',r.owner,'who answers for it')}</td>
-      <td><input data-cp="${i}|reviewed" type="date" value="${esc(r.reviewed||'')}"></td>
-      <td><button class="clr" data-act="cp-del" data-i="${i}" title="Remove this party">&#10005;</button></td>
+      <td>${r.name?esc(r.name):'<span class="note">no party named yet</span>'}</td>
+      <td class="nw">${esc(r.kind||'')}</td>
+      <td class="nw">${esc(r.process||'')}</td>
+      <td class="nw">${esc(r.owner||'')}</td>
+      <td class="nw">${esc(r.reviewed||'')}</td>
+      <td class="nw">${esc(r.nextReview||'')}</td>
+      <td><button class="btn sec" data-act="prt-open" data-i="${i}">${ui.prtOpen===i?'Editing':'Open'}</button></td>
     </tr>`;
   }).join('');
   return `${list}<div class="kpis" style="margin-bottom:8px">
       <div class="kpi"><b>${rows.length}</b><span>${rows.length===1?'Party recorded':'Parties recorded'}</span></div>
-      <div class="kpi"><b>${rows.filter(function(r){return r.kind==='customer'}).length}</b><span>${rows.filter(function(r){return r.kind==='customer'}).length===1?'Customer':'Customers'}</span></div>
-      <div class="kpi"><b>${rows.filter(function(r){return r.kind==='supplier'}).length}</b><span>${rows.filter(function(r){return r.kind==='supplier'}).length===1?'Supplier':'Suppliers'}</span></div>
+      <div class="kpi"><b>${rows.filter(function(r){return String(r.kind||'').toLowerCase()==='customer'}).length}</b><span>${rows.filter(function(r){return String(r.kind||'').toLowerCase()==='customer'}).length===1?'Customer':'Customers'}</span></div>
+      <div class="kpi"><b>${rows.filter(function(r){return String(r.kind||'').toLowerCase()==='supplier'}).length}</b><span>${rows.filter(function(r){return String(r.kind||'').toLowerCase()==='supplier'}).length===1?'Supplier':'Suppliers'}</span></div>
       <div class="kpi"><b>${rows.filter(prtDue).length}</b><span>Due for review</span></div></div>
-    <section class="panel"><div class="phead">Interested parties · 4.2</div><div class="pbody tight">
-      <div class="note" style="padding:8px 10px 0">Who has a stake in the company and what each of them requires. A customer or a supplier is picked from the records that already exist, so the same name is not typed twice, and the process it touches comes from the process map.</div>
+    <section class="panel"><div class="phead">Interested parties \u00b7 4.2</div><div class="pbody tight">
+      <div class="note" style="padding:8px 10px 0">Who has a stake in the company and what each of them requires. A customer or a supplier is picked from the records that already exist, so the same name is not typed twice, and the process it touches comes from the process list. Each row opens into its own record below the table: the requirement in full, how it is watched, what the company does about it, and the record that shows it is met.</div>
       <div class="scroll"><table class="regtab"><thead><tr>
-        <th style="min-width:150px">Party</th><th>Kind</th><th style="min-width:220px">Requirement</th><th>Process it touches</th><th style="min-width:150px">How it is watched</th><th>How often</th><th style="min-width:110px">Owner</th><th>Last reviewed</th><th></th>
-      </tr></thead><tbody>${body||''}</tbody></table></div>
+        <th style="min-width:150px">Party</th><th>Kind</th><th>Process it touches</th><th style="min-width:110px">Owner</th><th>Last reviewed</th><th>Next review</th><th></th>
+      </tr></thead><tbody>${body||'<tr><td colspan="7" class="note">No party yet.</td></tr>'}</tbody></table></div>
       <div class="toolbar"><button class="btn" data-act="cp-add">+ Add a party</button>
         <button class="btn sec" data-act="ip-save">Save the list</button>
-        <span class="note">${rows.length} part${rows.length===1?'y':'ies'} · ${dirty?'changed, not saved yet':'saved'}</span></div>
-    </div></section>`;
+        <span class="note">${rows.length} part${rows.length===1?'y':'ies'} \u00b7 ${dirty?'changed, not saved yet':'saved'}</span></div>
+    </div></section>
+    ${(ui.prtOpen!=null&&rows[ui.prtOpen])?prtDetail(rows[ui.prtOpen],ui.prtOpen):''}`;
 }
 function commBox(){
   const pols=(DB.docs||[]).filter(d=>d.type==='Policy');
@@ -20002,8 +20049,10 @@ function onClick(e){
     save();render();undoBar('"'+(rec.type||'yarn')+(rec.count?' \u00b7 '+rec.count:'')+'" removed from the list',snap);return}
   if(a==='cx-del'){ctxRows().splice(+d.i,1);render();return}
   if(a==='cx-save'){if(!saveRec('Context list saved','cx-save'))return;toast('Context list saved');return}
-  if(a==='cp-add'){prtRows().push({name:'',kind:'customer',freq:'yearly'});render();return}
-  if(a==='cp-del'){prtRows().splice(+d.i,1);render();return}
+  if(a==='cp-add'){prtRows().push({name:'',kind:'Customer',freq:'yearly'});ui.prtOpen=prtRows().length-1;render();return}
+  if(a==='cp-del'){prtRows().splice(+d.i,1);if(ui.prtOpen!=null&&ui.prtOpen>=+d.i)ui.prtOpen=null;render();return}
+  if(a==='prt-open'){ui.prtOpen=(ui.prtOpen===+d.i?null:+d.i);render();return}
+  if(a==='prt-close'){ui.prtOpen=null;render();return}
   if(a==='ip-save'){if(!saveRec('Interested parties saved','ip-save'))return;toast('Interested parties saved');return}
   if(a==='cm-save'){if(!saveRec('Policy communication saved','cm-save'))return;toast('Policy communication saved');render();return}
   if(a==='cmr-add'){commRows().push({topic:'',audience:'',what:'',when:'',channel:'',owner:'',evidence:'',last:'',next:''});render();return}
@@ -21753,6 +21802,9 @@ document.addEventListener('input',e=>{
     const parts=String(d.cmr).split('|');const i=+parts[0],k=parts[1];
     const rr=commRows();if(!rr[i])return missRow('cmr');
     rr[i][k]=t.value;return}
+  if(d.prt!==undefined){
+    const parts=String(d.prt).split('|');const rr=prtRows();const q=rr[+parts[0]];if(!q)return missRow('prt');
+    q[parts[1]]=t.value;return}
   if(d.cpr!==undefined){
     const parts=String(d.cpr).split('|');const rr=cpRows();const q=rr[+parts[0]];if(!q)return missRow('cpr');
     q[parts[1]]=t.value;return}
