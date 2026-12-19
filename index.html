@@ -9557,6 +9557,14 @@ function custPropBox(){
 const BRK_KINDS=['Breakdown','Repair','Preventive','Calibration stop','Changeover'];
 const BRK_STATES=['Open','In hand','Closed'];
 function brkRows(){DB.brk=Array.isArray(DB.brk)?DB.brk:[];DB.brk.forEach(function(b){if(!b.id)b.id=uid('bk')});return DB.brk}
+/* A machine is a record, so the list offers its name and the stored value is
+   matched back to it. The list used to be String() of the record itself, which
+   put "[object Object]" in every option and left a machine that was already
+   recorded reading "not in the list". */
+function machineNames(){return (DB.machines||[]).map(function(m){return String((m&&(m.name||m.code))||'')}).filter(Boolean)}
+function machineName(v){const t=String(v==null?'':v);if(!t)return '';
+  const m=(DB.machines||[]).find(function(x){return String(x.id)===t||String(x.name||'')===t||String(x.code||'')===t});
+  return m?String(m.name||m.code||t):t}
 function brkBox(){
   const rows=editDraft('brk',brkRows);
   const open=rows.filter(function(b){return b.state!=='Closed'}).length;
@@ -9564,7 +9572,7 @@ function brkBox(){
   const byMach={};rows.forEach(function(b){const m=String(b.machine||'').trim();if(m)byMach[m]=(byMach[m]||0)+1});
   const body=rows.map(function(b,i){
     return '<tr><td><input data-brk="'+i+'|date" type="date" value="'+esc(b.date||'')+'"></td>'
-      +'<td>'+pickList('brk',i+'|machine',b.machine,'the machine',(DB.machines||[]).map(String))+'</td>'
+      +'<td>'+pickList('brk',i+'|machine',machineName(b.machine),'the machine',machineNames())+'</td>'
       +'<td><select data-brk="'+i+'|kind">'+BRK_KINDS.map(function(o){return '<option'+(b.kind===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
       +'<td><input data-brk="'+i+'|what" value="'+esc(b.what||'')+'" placeholder="what failed, or what was done"></td>'
       +'<td><input data-brk="'+i+'|hours" value="'+esc(b.hours||'')+'" placeholder="hours down" style="width:80px"></td>'
@@ -9626,7 +9634,7 @@ function spBox(){
     const cls=st==='Out'?'t-SHORT':(st==='Below minimum'?'t-EXPIRING':(st==='In stock'?'t-OK':''));
     return '<tr><td><input data-sp="'+i+'|part" value="'+esc(r.part||'')+'" placeholder="the part"></td>'
       +'<td><select data-sp="'+i+'|cat">'+SP_CATS.map(function(o){return '<option'+(r.cat===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
-      +'<td>'+pickList('sp',i+'|machine',r.machine,'any machine',(DB.machines||[]).map(String))+'</td>'
+      +'<td>'+pickList('sp',i+'|machine',machineName(r.machine),'any machine',machineNames())+'</td>'
       +'<td><input data-sp="'+i+'|qty" value="'+esc(r.qty||'')+'" placeholder="on hand" style="width:70px"></td>'
       +'<td><input data-sp="'+i+'|min" value="'+esc(r.min||'')+'" placeholder="minimum" style="width:70px"></td>'
       +'<td><input data-sp="'+i+'|unit" value="'+esc(r.unit||'')+'" placeholder="piece" style="width:70px"></td>'
@@ -9658,7 +9666,7 @@ function pmBox(){
     const st=pmState(r),nx=pmNext(r);
     const cls=st==='Overdue'?'t-SHORT':(st==='Due today'?'t-EXPIRING':(st==='Scheduled'?'t-OK':''));
     return '<tr><td><input data-pm="'+i+'|job" value="'+esc(r.job||'')+'" placeholder="what is done"></td>'
-      +'<td>'+pickList('pm',i+'|machine',r.machine,'the machine',(DB.machines||[]).map(String))+'</td>'
+      +'<td>'+pickList('pm',i+'|machine',machineName(r.machine),'the machine',machineNames())+'</td>'
       +'<td><input data-pm="'+i+'|interval" value="'+esc(r.interval||'')+'" placeholder="days" style="width:70px"></td>'
       +'<td><input data-pm="'+i+'|last" type="date" value="'+esc(r.last||'')+'"></td>'
       +'<td><input value="'+(nx?esc(fmtD(nx)):'')+'" readonly placeholder="worked out"></td>'
@@ -10345,7 +10353,7 @@ function orderDetail(o,isNew){
             if(!stepNeedsSetup(o,i))return '';
             const ok=setupVerified(r);
             return `<tr><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(st.name||(wc?wc.name:''))}</td>
-              <td data-cap="Machine"><select data-wsm="${i}"><option value="">—</option>${(()=>{const cur=String(r.machine||setupMachineFor(o,st.name||(wc?wc.name:'')));const list=(DB.machines||[]).map(String);if(cur&&list.indexOf(cur)<0)list.unshift(cur);return list.map(m=>`<option${String(m)===cur?' selected':''}>${esc(String(m))}</option>`).join('')})()}</select></td>
+              <td data-cap="Machine"><select data-wsm="${i}"><option value="">—</option>${(()=>{const cur=machineName(r.machine||setupMachineFor(o,st.name||(wc?wc.name:'')));const list=machineNames();if(cur&&list.indexOf(cur)<0)list.unshift(cur);return list.map(m=>`<option${String(m)===cur?' selected':''}>${esc(String(m))}</option>`).join('')})()}</select></td>
               <td data-cap="Set up by"><input data-ws="${i}|by" value="${esc(r.by||curUser())}" style="width:110px" placeholder="who set it up"></td>
               <td data-cap="Set up on"><input data-ws="${i}|at" type="date" value="${esc(r.at||todayStr())}"></td>
               <td data-cap="First off approved by"><input data-ws="${i}|firstBy" value="${esc(r.firstBy||r.by||curUser())}" style="width:110px" placeholder="who approved the first off"></td>
@@ -19451,7 +19459,7 @@ function shutdownBox(){
   const body=rows.map(function(s,i){
     return '<tr><td><input data-sd="'+i+'|date" type="date" value="'+esc(s.date||'')+'"></td>'
       +'<td><select data-sd="'+i+'|kind">'+['Planned','Unplanned'].map(function(o){return '<option'+(s.kind===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
-      +'<td>'+pickList('sd',i+'|line',s.line,'the line or machine',(DB.machines||[]).map(String))+'</td>'
+      +'<td>'+pickList('sd',i+'|line',machineName(s.line),'the line or machine',machineNames())+'</td>'
       +'<td><input data-sd="'+i+'|checked" value="'+esc(s.checked||'')+'" placeholder="what was checked before the restart"></td>'
       +'<td>'+pickList('sd',i+'|by',s.by,'who verified it',peopleNames())+'</td>'
       +'<td><select data-sd="'+i+'|result">'+['Product released','Product held','Rejected'].map(function(o){return '<option'+(s.result===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
@@ -19488,7 +19496,7 @@ function toolingBox(){
 function tpmBox(){
   const rows=tpmRows();
   const body=rows.map(function(t,i){
-    return '<tr><td>'+pickList('tpm',i+'|machine',t.machine,'the machine',(DB.machines||[]).map(String))+'</td>'
+    return '<tr><td>'+pickList('tpm',i+'|machine',machineName(t.machine),'the machine',machineNames())+'</td>'
       +'<td><input data-tpm="'+i+'|oee" value="'+esc(t.oee||'')+'" placeholder="OEE % target" style="width:90px"></td>'
       +'<td><input data-tpm="'+i+'|mtbf" value="'+esc(t.mtbf||'')+'" placeholder="MTBF hours" style="width:90px"></td>'
       +'<td><input data-tpm="'+i+'|mttr" value="'+esc(t.mttr||'')+'" placeholder="MTTR hours" style="width:90px"></td>'
