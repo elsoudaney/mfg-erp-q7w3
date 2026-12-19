@@ -11630,7 +11630,11 @@ function printEval(e){
     +row('Purchase orders received',i.received)+row('Received late',i.late)
     +row('Non-conformities raised against it',i.ncrs)+row('Purchase orders still open',i.openPos)
     +row('Last second-party audit',i.auditDate?fmtD(i.auditDate)+(i.auditType?' \u00b7 '+i.auditType:''):'')
-    +row('Development action open',i.dev)+row('Risk carried',i.risk)+row('Quality management system',i.qms)
+    /* A picker's blank label is a word the panel shows and the record does not
+       hold. Printing a dash there says "we forgot", and writing the word into the
+       record would put words into a record kept forever that nobody typed. So the
+       word is derived here, at the moment the sheet is drawn, and stored nowhere. */
+    +row('Development action open',i.dev)+row('Risk carried',i.risk)+row('Quality management system',i.qms||'not assessed')
     +'</tbody></table>'
     +'<p class="note">These figures were read from the supplier\u2019s record when the verdict was made and are stored with it. They are not a live view: an evaluation that re-read them would change its own past.</p>'
     +'<div class="pfoot"><span>'+esc(s.company||'')+'</span><span>Supplier evaluation '+esc(e.supplierName||'')+' \u00b7 '+esc(e.key)+'</span><span>Printed '+esc(fmtD(new Date()))+'</span></div>';
