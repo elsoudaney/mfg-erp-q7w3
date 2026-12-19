@@ -11535,7 +11535,7 @@ function smBox(){
       const type=(k==='smCertExp'||k==='smDecidedOn'||k==='smAuditDate'||k==='smDevDue')?'date':'text';
       return '<div class="fld"><label>'+esc(label)+'</label><input data-smp="'+esc(cur.id)+'|'+k+'" type="'+type+'" value="'+esc(cur[k]||'')+'"></div>';
     }).join('')
-    +'</div><div class="btns" style="margin-top:8px"><button class="btn" data-act="sm-save">Save the supplier</button><button class="btn sec" data-act="sm-cancel">Cancel</button><button class="btn sec" data-act="sm-close">Close</button></div></div></section>'):'';
+    +'</div>'+evalLine(cur.id)+'<div class="btns" style="margin-top:8px"><button class="btn" data-act="sm-save">Save the supplier</button><button class="btn sec" data-act="sm-cancel">Cancel</button><button class="btn sec" data-act="sm-close">Close</button></div></div></section>'):'';
   const outs=D.outs||[];
   const outsBody=outs.map(function(o,i){
     return '<tr><td><input data-outs="'+i+'|proc" value="'+esc(o.proc||'')+'" placeholder="the process or the product"></td>'
@@ -11560,8 +11560,130 @@ function smBox(){
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:200px">Process or product</th><th style="min-width:160px">Supplier</th><th style="min-width:240px">The control applied</th><th style="min-width:220px">What escalates or reduces it</th><th></th></tr></thead>'
     +'<tbody>'+(outsBody||'<tr><td colspan="5" class="note">Nothing is outsourced yet.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="outs-add">+ Record an outsourced process</button><button class="btn sec" data-act="outs-save">Save</button></div>'
-    +'</div></section>'+detail;
+    +'</div></section>'+detail+evalBox();
 }
+
+/* ---------- Supplier evaluation · IATF 16949 8.4.2.4 ----------
+   One record per supplier per period, kept forever: a verdict stored on the
+   supplier itself would be overwritten every period and would say nothing about
+   the last one, which is the thing an auditor asks for.
+
+   THE INPUTS ON THE RECORD ARE EVIDENCE, NOT A COPY. They were read from the
+   supplier's figures at the moment the decision was made and are stored with it.
+   An evaluation that re-read the live figures would be a record that changes its
+   own past, so do not replace them with a live lookup: whoever "fixes" that is
+   deleting the evidence the judgement was made on, not removing a duplicate. */
+function supEvals(){DB.supEvals=Array.isArray(DB.supEvals)?DB.supEvals:[];DB.supEvals.forEach(function(e){if(!e.id)e.id=uid('se')});return DB.supEvals}
+const EVAL_CYCLES=['Quarter','Month','Half year'];
+const EVAL_VERDICTS=['Approved','Approved with conditions','On hold','Rejected'];
+function evalCycle(){const c=String((DB.settings||{}).evalCycle||'Quarter');return EVAL_CYCLES.indexOf(c)>=0?c:'Quarter'}
+function periodBounds(dateStr){
+  const d=new Date((dateStr||today())+'T12:00:00');
+  const y=d.getFullYear(),m=d.getMonth(),c=evalCycle();
+  if(c==='Month'){return {from:ymd(new Date(y,m,1)),to:ymd(new Date(y,m+1,0)),key:y+'-'+String(m+1).padStart(2,'0')}}
+  if(c==='Half year'){const h=m<6?0:1;return {from:ymd(new Date(y,h*6,1)),to:ymd(new Date(y,h*6+6,0)),key:y+'-H'+(h+1)}}
+  const q=Math.floor(m/3);return {from:ymd(new Date(y,q*3,1)),to:ymd(new Date(y,q*3+3,0)),key:y+'-Q'+(q+1)};
+}
+/* The periods this screen offers: the one containing today, then the ones
+   before it, so a quarter is evaluated after it has ended. */
+function periodChoices(n){
+  const out=[],seen={};let d=new Date(today()+'T12:00:00');
+  for(let i=0;i<(n||10);i++){
+    const b=periodBounds(ymd(d));
+    if(!seen[b.key]){seen[b.key]=1;out.push(b)}
+    d=new Date(b.from+'T12:00:00');d.setDate(d.getDate()-1);
+  }
+  return out;
+}
+function evalInputs(sup){
+  const sc=supScore(sup);
+  return {
+    conformity:String(sup.smConf||''),schedule:String(sup.smSched||''),
+    received:sc.rec,late:sc.late,ncrs:sc.ncrs,openPos:sc.open,
+    auditDate:String(sup.smAuditDate||''),auditType:String(sup.smAuditType||''),
+    dev:String(sup.smDev||''),devDue:String(sup.smDevDue||''),
+    risk:String(sup.smRisk||''),qms:String(sup.smQms||'')
+  };
+}
+function evalsFor(supId){return supEvals().filter(function(e){return String(e.supplier)===String(supId)}).sort(function(a,b){return String(b.from).localeCompare(String(a.from))})}
+function lastEval(supId){return evalsFor(supId)[0]||null}
+function evalLine(supId){
+  const e=lastEval(supId);
+  if(!e)return '<div class="note">No evaluation recorded yet. An evaluation is one record per period, kept after the period ends.</div>';
+  return '<div class="note">Last evaluation <b>'+esc(e.key)+'</b> \u00b7 <span class="tag '+(/^Approved$/.test(e.verdict)?'t-OK':(/^Approved with/.test(e.verdict)?'t-EXPIRING':'t-SHORT'))+'">'+esc(e.verdict)+'</span>'
+    +(e.score!==''&&e.score!=null?' \u00b7 score '+esc(String(e.score)):'')+' \u00b7 decided by '+esc(e.decidedBy||'not recorded')+' on '+esc(fmtD(e.decidedOn))+'</div>';
+}
+/* The sheet an auditor asks for: what was decided, on what it was decided, and
+   who decided it. The inputs print as they were copied onto the record. */
+function printEval(e){
+  const s=DB.settings||{},i=e.inputs||{};
+  const row=function(k,v){return '<tr><td style="width:38%">'+esc(k)+'</td><td>'+esc(v==null||v===''?'\u2014':String(v))+'</td></tr>'};
+  const html='<div class="psec">Supplier evaluation \u00b7 '+esc(e.key)+'</div>'
+    +'<table class="plines"><tbody>'
+    +row('Supplier',e.supplierName)+row('Period',fmtD(e.from)+' to '+fmtD(e.to))
+    +row('Verdict',e.verdict)+row('Score',e.score===''?'\u2014':e.score)+row('Why',e.reason)
+    +row('Decided by',e.decidedBy)+row('Decided on',fmtD(e.decidedOn))
+    +'</tbody></table>'
+    +'<div class="psec">What the judgement was made on, as it stood on the day</div>'
+    +'<table class="plines"><tbody>'
+    +row('Delivered conformity, %',i.conformity)+row('Delivery schedule, %',i.schedule)
+    +row('Purchase orders received',i.received)+row('Received late',i.late)
+    +row('Non-conformities raised against it',i.ncrs)+row('Purchase orders still open',i.openPos)
+    +row('Last second-party audit',i.auditDate?fmtD(i.auditDate)+(i.auditType?' \u00b7 '+i.auditType:''):'')
+    +row('Development action open',i.dev)+row('Risk carried',i.risk)+row('Quality management system',i.qms)
+    +'</tbody></table>'
+    +'<p class="note">These figures were read from the supplier\u2019s record when the verdict was made and are stored with it. They are not a live view: an evaluation that re-read them would change its own past.</p>'
+    +'<div class="pfoot"><span>'+esc(s.company||'')+'</span><span>Supplier evaluation '+esc(e.supplierName||'')+' \u00b7 '+esc(e.key)+'</span><span>Printed '+esc(fmtD(new Date()))+'</span></div>';
+  const pd=$('#printdoc');if(!pd)return;
+  pd.innerHTML=html;PRINTING=true;printAndClear();
+}
+function evalBox(){
+  const sups=(DB.suppliers||[]).slice().sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''))});
+  if(!sups.length)return '<section class="panel" style="margin-top:10px"><div class="phead">Supplier evaluation</div><div class="pbody"><div class="empty">No supplier yet. An evaluation is recorded against a supplier, so this fills once one is registered.</div></div></section>';
+  if(!ui.evalSup||!byId(DB.suppliers,ui.evalSup))ui.evalSup=sups[0].id;
+  const sup=byId(DB.suppliers,ui.evalSup);
+  const periods=periodChoices(10),cur=periodBounds(today());
+  if(!ui.evalPeriod)ui.evalPeriod=cur.from+'|'+cur.to+'|'+cur.key;
+  const parts=ui.evalPeriod.split('|');
+  const per={from:parts[0],to:parts[1],key:parts[2]};
+  const D=ui.draft.eval||{};
+  const existing=evalsFor(sup.id);
+  const already=existing.filter(function(e){return e.key===per.key})[0]||null;
+  const live=evalInputs(sup);
+  const inp=function(label,val){return '<div class="fld"><label>'+esc(label)+'</label><input value="'+esc(val)+'" readonly tabindex="-1" style="background:var(--bg2)"></div>'};
+  const form=already
+    ? '<div class="note">This period is already evaluated for this supplier. A period is evaluated once: the record below is what was decided, and a second verdict would overwrite the first.</div>'
+    : '<div class="form">'
+      +'<div class="fld"><label>Period</label><select data-eval="period">'+periods.map(function(b){return '<option value="'+esc(b.from+'|'+b.to+'|'+b.key)+'"'+(b.key===per.key?' selected':'')+'>'+esc(b.key)+' ('+esc(fmtD(b.from))+' to '+esc(fmtD(b.to))+')</option>'}).join('')+'</select></div>'
+      +'<div class="fld"><label>Verdict</label><select data-eval="verdict"><option value="">\u2014</option>'+EVAL_VERDICTS.map(function(v){return '<option value="'+esc(v)+'"'+(D.verdict===v?' selected':'')+'>'+esc(v)+'</option>'}).join('')+'</select></div>'
+      +'<div class="fld"><label>Score, if you use one</label><input data-eval="score" type="number" step="any" value="'+esc(D.score==null?'':D.score)+'"></div>'
+      +'<div class="fld full"><label>Why</label><textarea data-eval="reason" rows="2" style="width:100%">'+esc(D.reason||'')+'</textarea></div>'
+      +inp('Delivered conformity, %',live.conformity||'\u2014')+inp('Delivery schedule, %',live.schedule||'\u2014')
+      +inp('Purchase orders received / late',live.received+' / '+live.late)
+      +inp('Non-conformities raised against it',String(live.ncrs))
+      +inp('Last second-party audit',live.auditDate?fmtD(live.auditDate)+(live.auditType?' \u00b7 '+live.auditType:''):'\u2014')
+      +inp('Development action open',live.dev||'None open')
+      +'</div>'
+      +'<div class="btns" style="margin-top:8px"><button class="btn" data-act="eval-save">Record this evaluation</button></div>';
+  const rows=existing.map(function(e){
+    return '<tr><td data-cap="Period"><b>'+esc(e.key)+'</b></td>'
+      +'<td data-cap="Verdict"><span class="tag '+(/^Approved$/.test(e.verdict)?'t-OK':(/^Approved with/.test(e.verdict)?'t-EXPIRING':'t-SHORT'))+'">'+esc(e.verdict)+'</span></td>'
+      +'<td data-cap="Score" class="num">'+esc(e.score==null||e.score===''?'\u2014':String(e.score))+'</td>'
+      +'<td data-cap="Decided by">'+esc(e.decidedBy||'')+'</td>'
+      +'<td data-cap="Decided on">'+esc(fmtD(e.decidedOn))+'</td>'
+      +'<td data-cap="Why">'+esc(String(e.reason||'').slice(0,80))+'</td>'
+      +'<td class="acts"><button class="clr" data-act="eval-print" data-id="'+esc(e.id)+'" title="Print this evaluation">print</button></td></tr>';
+  }).join('');
+  return '<section class="panel" style="margin-top:10px"><div class="phead">Supplier evaluation</div><div class="pbody">'
+    +'<div class="form"><div class="fld"><label>Supplier</label><select data-eval="supplier">'+sups.map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===sup.id?' selected':'')+'>'+esc(x.name||'')+'</option>'}).join('')+'</select></div>'
+    +'<div class="fld"><label>Cycle</label><select data-eval="cycle">'+EVAL_CYCLES.map(function(c){return '<option value="'+esc(c)+'"'+(c===evalCycle()?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></div></div>'
+    +evalLine(sup.id)+form
+    +'<div class="h2" style="margin-top:12px">Evaluations on record ('+existing.length+')</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th>Period</th><th>Verdict</th><th class="num">Score</th><th>Decided by</th><th>Decided on</th><th>Why</th><th></th></tr></thead><tbody>'
+    +(rows||'<tr><td colspan="7" class="note">None yet.</td></tr>')+'</tbody></table></div>'
+    +'</div></section>';
+}
+
 function viewSuppliers(){
   const tab=ui.stab||'Board';
   const tabs=`<div class="tabs">${['Board','Suppliers data','Supplier management','Purchase orders'].map(x=>`<button data-stab="${x}" class="${tab===x?'on':''}">${screenName('Suppliers',x)}</button>`).join('')}</div>`;
@@ -19611,6 +19733,26 @@ function onClick(e){
   if(a==='asm-cancel'){editDrop('asm');render();return}
   if(a==='asm-reset'){const a2=ASSUMED[+d.i];if(a2){DB.assumed=DB.assumed||{};delete DB.assumed[a2.k];save();render();toast('Back to the assumed wording')}return}
   if(a==='plant-save'){if(!saveRec('Plant notes saved','plant-save'))return;toast('Saved');render();return}
+  if(a==='eval-save'){
+    const sup=byId(DB.suppliers,ui.evalSup);if(!sup){toast('Choose the supplier this evaluation is for');return}
+    const parts=String(ui.evalPeriod||'').split('|');if(parts.length!==3){toast('Choose the period');return}
+    /* The form is read off the screen when it is saved: a re-render between
+       typing and saving must not lose what he wrote. */
+    const el=function(k){return document.querySelector('[data-eval="'+k+'"]')};
+    const verdict=String((el('verdict')||{}).value||'').trim();
+    const scoreVal=String((el('score')||{}).value||'').trim();
+    const reasonVal=String((el('reason')||{}).value||'').trim();
+    if(!verdict){popup('Not yet','An evaluation carries a verdict. Choose one of: '+EVAL_VERDICTS.join(', ')+'.');return}
+    if(evalsFor(sup.id).some(function(e){return e.key===parts[2]})){
+      popup('Not yet',sup.name+' is already evaluated for '+parts[2]+'. A period is evaluated once: open the record on that period rather than writing a second verdict over the first.');return}
+    const who=needUser();if(!who)return;
+    const rec={id:uid('se'),supplier:sup.id,supplierName:String(sup.name||''),from:parts[0],to:parts[1],key:parts[2],
+      verdict:verdict,score:scoreVal,reason:reasonVal,
+      inputs:evalInputs(sup),decidedBy:who,decidedOn:today(),at:new Date().toISOString(),capa:null};
+    if(!actRec('Supplier evaluation recorded',rec.supplierName+' · '+rec.key+' · '+verdict,String(sup.name||'')))return;
+    supEvals().push(rec);ui.draft.eval={};save();render();
+    toast('Evaluation for '+rec.key+' recorded');return}
+  if(a==='eval-print'){const e=byId(supEvals(),d.id);if(!e){toast('That evaluation is no longer on record');return}printEval(e);return}
   if(a==='mc-seed'){const rec=byId(DB.docs,d.doc);if(!rec){toast('That document is no longer in the register');return}
     const txt=(rec.process?('Covers the process '+rec.process+'. '):'')+(rec.dept?('Held by '+rec.dept+'. '):'')+(rec.type?('A '+String(rec.type).toLowerCase()+'.'):'');
     manualCoversDraft()[rec.id]=txt.trim();render();toast('Written into the note. Edit it, then save the covering notes');return}
@@ -21962,6 +22104,11 @@ document.addEventListener('input',e=>{
   if(d.asm!==undefined){editDraft('asm',function(){const o={};ASSUMED.forEach(function(a){o[a.k]=assumedText(a.k)});return o})[d.asm]=t.value;return}
   if(d.plant!==undefined){const pp=String(d.plant).split('|');DB.plant=Array.isArray(DB.plant)?DB.plant:[];DB.plant[+pp[0]]=DB.plant[+pp[0]]||{};DB.plant[+pp[0]][pp[1]]=t.value;markDirty();return}
   if(d.mc!==undefined){manualCoversDraft()[d.mc]=t.value;return}
+  if(d.eval!==undefined){
+    if(d.eval==='supplier'){ui.evalSup=t.value;ui.evalPeriod=null;ui.draft.eval={};render();return}
+    if(d.eval==='cycle'){DB.settings.evalCycle=t.value;ui.evalPeriod=null;save();render();return}
+    if(d.eval==='period'){ui.evalPeriod=t.value;ui.draft.eval={};render();return}
+    ui.draft.eval=ui.draft.eval||{};ui.draft.eval[d.eval]=t.value;return}
   if(d.instr!==undefined){const pp=String(d.instr).split('|');const r=instrRows()[+pp[0]];if(!r)return missRow('instr');r[pp[1]]=t.value;markDirty();return}
   if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return missRow('res');r[pp[1]]=t.value;markDirty();return}
   if(d.man!==undefined){const pp=String(d.man).split('|');const f=pp[1];
