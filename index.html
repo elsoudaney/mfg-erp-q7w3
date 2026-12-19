@@ -5853,8 +5853,8 @@ function homeDueSummary(){
   const first=list[0];
   return '<section class="panel" style="margin-top:12px"><div class="phead">'+list.length+(list.length===1?' thing needs you':' things need you')+'</div>'
     +'<div class="pbody" style="padding:12px 14px">'
-    +'<div style="display:flex;flex-wrap:wrap;gap:6px">'+kinds.map(function(k){
-      return '<span class="tag" style="background:var(--bg2);color:var(--text)">'+esc(k)+' '+by[k]+'</span>'}).join('')+'</div>'
+    +'<div style="display:grid;grid-template-columns:1fr auto;gap:4px 12px">'+kinds.map(function(k){
+      return '<div style="font-weight:400">'+esc(k)+'</div><div style="font-weight:800;text-align:right;font-variant-numeric:tabular-nums">'+by[k]+'</div>'}).join('')+'</div>'
     +'<div class="note" style="margin-top:10px"><b>'+esc(first.kind)+'</b> \u00b7 '+esc(first.what)
     +(first.when?' \u00b7 due '+esc(fmtD(first.when)):'')+'</div>'
     +'<div class="btns" style="margin-top:10px"><button class="btn" data-act="notif">See all '+list.length+'</button></div>'
