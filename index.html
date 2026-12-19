@@ -21259,6 +21259,17 @@ document.addEventListener('change',e=>{
   if(e.target&&e.target.id==='curuser'){DB.settings.currentUser=e.target.value.trim();save();toast(DB.settings.currentUser?('Current user: '+DB.settings.currentUser):'Current user cleared');return}
   {const t=e.target,d=t.dataset;if(d.rv!==undefined){rvChange(d.rv,t);return}if(d.rd!==undefined){rdChange(d.rd,t);return}if((d.cpr!==undefined&&/\|(status|customer|told)$/.test(d.cpr))||(d.wcr!==undefined&&/\|(cond|value|date)$/.test(d.wcr))||(d.csp!==undefined&&/\|(received|reviewedOn|implemented|effect)$/.test(d.csp))){render();return}}
   const t=e.target,d=t.dataset;
+  if(d.lst!==undefined){
+    const parts=String(d.lst).split('|');const k=parts[0],i=+parts[1];
+    const v=String(t.value||'').trim();
+    if(!v){toast('A list value cannot be blank');render();return}
+    /* Leaving a field you did not change logs nothing, and leaving the same change
+       twice logs once: the stored value is the comparison, because typing no longer
+       writes it. */
+    if(v===String(((DB[k]||[])[i]==null)?'':(DB[k]||[])[i]))return;
+    if(!actRec('Edited the '+k+' list','lstedit:'+k,v))return;
+    DB[k][i]=v;save();render();return;
+  }
   if(d.sth!==undefined){const o=ui.draft.orders;if(!o||!o.steps||!o.steps[+d.sth])return;
     o.steps[+d.sth].hours=num(t.value);o.stepsEdited=true;relayoutSteps(o);persistOrder(o)}
 });
@@ -21444,7 +21455,8 @@ document.addEventListener('input',e=>{
   else if(d.crlq!==undefined){const r=CR();if(r&&r.lines[+d.crlq]){r.lines[+d.crlq].qty=num(t.value);markDirty()}}
   else if(d.pack!==undefined){const o=D();o.pack=o.pack||{};const v=num(t.value);if(v>0)o.pack[d.pack]=v;else delete o.pack[d.pack]}
   else if(d.rth!==undefined){const p=PR();if(p)p.routing[+d.rth].hours=num(t.value);}
-  else if(d.lst){const[k,i]=d.lst.split('|');DB[k][+i]=t.value;save()}
+  /* A list value is committed when the field is left, not on every keystroke. */
+  else if(d.lst){return}
   else if(d.wch!==undefined){DB.workCenters[+d.wch].hours=num(t.value);save()}
   else if(d.wcst!==undefined){DB.workCenters[+d.wcst].start=t.value||'08:00';save()}
 });
