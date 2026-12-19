@@ -5101,7 +5101,7 @@ function saveRec(action,detail,ref){
 function curUserBar(){return ''}
 function curUserPanel(){
   return `<section class="panel"><div class="phead">Current user</div><div class="pbody">
-    <div class="note">Every action in the app is recorded under this name, and it is the name that prints on a sheet as the person who printed it. There is one value for the whole app: it is set here, once, and every screen reads it.</div>
+    <div class="note">Every action in the app is recorded under this name, and it is the name that prints on a sheet as the person who printed it. There is one value for the whole app: it is set here, once, and every screen reads it. <button class="btn sec" data-act="actlog-open" style="margin-left:6px">See what has been recorded</button></div>
     ${(()=>{
       const people=DB.employees||[],p=signedInPerson(),name=String((DB.settings||{}).currentUser||'').trim();
       const opts=people.map(e=>`<option value="${esc(e.id)}"${p&&p.id===e.id?' selected':''}>${esc(e.name||'')}</option>`).join('');
@@ -7346,6 +7346,7 @@ const PERM_SCREENS=[
   ['Reference','Reference'],
   ['Admin','Settings'],
   ['Admin','Risk scales'],
+  ['Admin','Action log'],
 ];
 
 /* A person's permissions are rows per screen, with one of four levels. Nothing
@@ -7948,6 +7949,12 @@ function tabFiltersNow(){
   const usesMonth=(ui.tab==='TopMgmt'&&['Indicators','Objectives','Management review'].includes(sub));
   if(ui.rmonth&&usesMonth)f.push('month '+monthLabel(indMonth(ui.rmonth)));
   if(ui.ofilter&&ui.ofilter!=='All')f.push('order type '+ui.ofilter);
+  /* The action log can be narrowed to one person and one action, and a sheet that
+     says "Filters: none" while showing one row would be lying on paper. */
+  if(ui.tab==='Admin'&&sub==='Action log'){
+    if(ui.actWho)f.push('who: '+ui.actWho);
+    if(ui.actWhat)f.push('what: '+ui.actWhat);
+  }
   const sel=ui.sel||{};
   ['orders','stock','people','customers','suppliers','docs'].forEach(k=>{
     if(!sel[k]||sel[k]==='new')return;
@@ -18152,9 +18159,43 @@ function helpBox(){
     }).join('')
     +'</div></section>';
 }
+/* The window onto the action log. Every record save writes a line (who, what,
+   which register, which row), and until now nothing read it. An auditor asks
+   "who changed this risk", so the list is newest first, can be narrowed to one
+   person and one action, and prints through the app's own sheet. */
+function actLogBox(){
+  const all=(DB.actLog||[]).slice().reverse();
+  const who=ui.actWho||'', what=ui.actWhat||'';
+  const people=[];
+  all.forEach(function(e){const b=String(e.by||'');if(b&&people.indexOf(b)<0)people.push(b)});
+  const acts=[];
+  all.forEach(function(e){const a=String(e.action||'');if(a&&acts.indexOf(a)<0)acts.push(a)});
+  const rows=all.filter(function(e){return (!who||String(e.by||'')===who)&&(!what||String(e.action||'')===what)});
+  const sel=(id,cur,list,blank)=>'<select data-actlog="'+id+'" style="max-width:260px"><option value="">'+esc(blank)+'</option>'
+    +list.map(function(x){return '<option value="'+esc(x)+'"'+(x===cur?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select>';
+  const body=rows.map(function(e){
+    return '<tr><td class="nw" data-cap="When">'+esc(String(e.at||'').replace('T',' ').slice(0,16))+'</td>'
+      +'<td data-cap="Who">'+esc(e.by||'')+'</td>'
+      +'<td data-cap="What was done">'+esc(e.action||'')+'</td>'
+      +'<td data-cap="The record">'+esc(e.ref||'')+'</td>'
+      +'<td class="nw" data-cap="Where">'+esc(e.detail||'')+'</td></tr>';
+  }).join('');
+  const kpis='<div class="kpis" style="margin-bottom:8px">'
+    +'<div class="kpi"><b>'+all.length+'</b><span>Actions recorded</span></div>'
+    +'<div class="kpi"><b>'+people.length+'</b><span>People who did them</span></div>'
+    +'<div class="kpi"><b>'+rows.length+'</b><span>Shown after the filter</span></div></div>';
+  return kpis+'<section class="panel"><div class="phead">Action log \u00b7 who did what, and to which record</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">Every save that records an action writes a line here: the person, what was saved, the register it belongs to and the row it names. A change to a view or a setting is not an action and is not recorded.</div>'
+    +'<div class="toolbar"><span class="lbl">Who</span>'+sel('who',who,people,'Anyone')
+    +'<span class="lbl">What</span>'+sel('what',what,acts,'Any action')+'</div>'
+    +'<div class="scroll"><table><thead><tr><th class="nw">When</th><th>Who</th><th>What was done</th><th>The record</th><th class="nw">Where</th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="5" class="note" style="text-align:center;padding:16px">No action has been recorded yet. Save anything in the app and it appears here.</td></tr>')+'</tbody></table></div>'
+    +'</div></section>';
+}
 function viewAdmin(){
   const dsub=docSub('Admin')||'Settings';
-  const dtabs=`<div class="tabs">${['Settings','Risk scales','Screen help'].map(x=>`<button data-dsub="Admin|${x}" class="${dsub===x?'on':''}">${screenName('Admin',x)}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Settings','Risk scales','Screen help','Action log'].map(x=>`<button data-dsub="Admin|${x}" class="${dsub===x?'on':''}">${screenName('Admin',x)}</button>`).join('')}</div>`;
+  if(dsub==='Action log')return dtabs+actLogBox();
   if(dsub==='Risk scales')return dtabs+riskScaleBox();
   if(dsub==='Screen help')return dtabs+helpBox();
   const s=DB.settings;
@@ -19462,6 +19503,7 @@ function onClick(e){
   if(a==='tpl-add'){if(!needUser())return;tpRows().push({id:uid('tpl')});save();render();return}
   if(a==='tpl-del'){if(!needUser())return;tpRows().splice(+d.i,1);save();render();return}
   if(a==='tpl-save'){if(!saveRec('Temperature log saved','tpl-save'))return;toast('Saved');render();return}
+  if(a==='actlog-open'){docSubSet('Admin','Action log');tabGo('Admin');render();return}
   if(a==='sm-open'){ui.smOpen=+d.i;render();return}
   if(a==='sm-close'){ui.smOpen=null;render();return}
   if(a==='sm-save'){if(!actRec('Supplier management saved','sm-save'))return;if(!smCommit()){toast('Nothing to save');return}render();toast('Supplier management saved');return}
@@ -21283,6 +21325,7 @@ document.addEventListener('change',e=>{
   if(e.target&&e.target.id==='curuser'){DB.settings.currentUser=e.target.value.trim();save();toast(DB.settings.currentUser?('Current user: '+DB.settings.currentUser):'Current user cleared');return}
   {const t=e.target,d=t.dataset;if(d.rv!==undefined){rvChange(d.rv,t);return}if(d.rd!==undefined){rdChange(d.rd,t);return}if((d.cpr!==undefined&&/\|(status|customer|told)$/.test(d.cpr))||(d.wcr!==undefined&&/\|(cond|value|date)$/.test(d.wcr))||(d.csp!==undefined&&/\|(received|reviewedOn|implemented|effect)$/.test(d.csp))){render();return}}
   const t=e.target,d=t.dataset;
+  if(d.actlog){if(d.actlog==='who')ui.actWho=t.value;else ui.actWhat=t.value;render();return}
   if(d.lst!==undefined){
     const parts=String(d.lst).split('|');const k=parts[0],i=+parts[1];
     const v=String(t.value||'').trim();
