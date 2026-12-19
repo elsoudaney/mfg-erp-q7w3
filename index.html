@@ -8792,7 +8792,15 @@ const PRT_KINDS=['Customer','Owner / shareholder','Person in the organization','
    data-cpr to the customer property register: typing a requirement here wrote
    it into that register and left the party unchanged, so the screen said Saved
    and the party kept nothing. The risk register's fields use data-rr for the
-   same reason: one attribute per register. */
+   same reason.
+
+   Why it has to be one attribute per register: the input handler is a single
+   listener on the document, and it picks the store from the attribute name
+   alone. It has no way to know which screen the field is on. So two registers
+   that share an attribute name both write to whichever store that name maps to,
+   and the one that is not named there silently keeps nothing. Before adding a
+   field anywhere, check that its attribute is not already taken: grep the file
+   for the attribute, and read what the handler does with it. */
 function pfld(label,k,i,val,o){
   o=o||{};let inp;
   if(o.opts){
