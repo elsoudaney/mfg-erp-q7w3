@@ -5078,6 +5078,26 @@ function migrateCurrentPerson(){
   return true;
 }
 function needUser(){const u=curUser();if(!u)toast('Write the current user first, in the box at the top of the page');return u}
+/* Every save that records an action goes through saveRec: it asks for the current
+   user first, writes one line to the action log, and only then writes the store.
+   Changing a view, a filter or a setting is not an action and does not come
+   through here, which is why the call site decides rather than one global check.
+   The document log stays the document log; this is its own list. */
+function actLog(action,detail){
+  DB.actLog=Array.isArray(DB.actLog)?DB.actLog:[];
+  DB.actLog.push({id:uid('al'),at:new Date().toISOString(),by:curUser(),action:action||'',detail:detail||''});
+}
+function actRec(action,detail){
+  const u=needUser();
+  if(!u)return false;
+  actLog(action,detail);
+  return true;
+}
+function saveRec(action,detail){
+  if(!actRec(action,detail))return false;
+  save();
+  return true;
+}
 function curUserBar(){return ''}
 function curUserPanel(){
   return `<section class="panel"><div class="phead">Current user</div><div class="pbody">
@@ -5287,7 +5307,7 @@ function docRequestsBox(){
 function docAct(a,d){
   if(a==='doccsp-add'){cspRows().push({id:uid('cs'),customer:'',spec:'',rev:'',received:today(),reviewedBy:'',reviewedOn:'',effect:'',implemented:'',docs:''});render();return}
   if(a==='doccsp-del'){cspRows().splice(+d.i,1);render();return}
-  if(a==='doccsp-save'){save();toast('Customer specifications saved');render();return}
+  if(a==='doccsp-save'){if(!saveRec('Customer specifications saved','doccsp-save'))return;toast('Customer specifications saved');render();return}
   if(a==='docrv-add'){
     if(!needUser())return;
     const dr=ui.docDraft;const r=dr?docDraftRev(dr):null;if(!r)return toast('Open a revision first');
@@ -5377,7 +5397,7 @@ function docAct(a,d){
     ta.focus();const pos=(before+add).length;try{ta.setSelectionRange(pos,pos)}catch(e){}
     if(typeof markDirty==='function')markDirty();
     return}
-  if(a==='doc-save'){docSave();return}
+  if(a==='doc-save'){if(!actRec('Document saved','doc-save'))return;docSave();return}
   if(a==='doc-approve'){if(!permAllows('Documents','full'))return;
     if(!draft)return;const r=docDraftRev(draft);
     if(!r)return toast('There is no open revision to approve');
@@ -5520,7 +5540,7 @@ function docAct(a,d){
     if(!title)return toast('Write which document is needed');
     DB.docReqs=DB.docReqs||[];
     DB.docReqs.push({id:uid('dr'),dept:r.dept||DOC_DEPTS[0],title,who:String(r.who||'').trim(),needBy:r.needBy||'',notes:String(r.notes||'').trim(),status:'Requested',added:today()});
-    ui.docReqDraft=null;save();render();toast('Request saved');return}
+    ui.docReqDraft=null;if(!saveRec('Document request saved','docreq-save'))return;render();toast('Request saved');return}
   if(a==='docreq-slip'){printDocReq(docReqById(d.req));return}
   if(a==='docreq-drop'){const r=docReqById(d.req);if(!r)return;
     ask('Cancel this request?','The request for '+r.title+' comes off the lists. No document is touched.','Cancel the request',()=>{
@@ -19316,55 +19336,55 @@ function onClick(e){
   if(a==='msa-del'){if(!needUser())return;if(!confirm('Delete this study?'))return;msaRows().splice(+d.i,1);save();render();return}
   if(a==='res-add'){if(!needUser())return;resRows().push({id:uid('rs'),date:today(),kind:'People',decision:'Granted'});save();render();return}
   if(a==='res-del'){if(!needUser())return;resRows().splice(+d.i,1);save();render();return}
-  if(a==='res-save'){save();toast('Saved');render();return}
+  if(a==='res-save'){if(!saveRec('Resources saved','res-save'))return;toast('Saved');render();return}
   if(a==='prem-add'){if(!needUser())return;premRows().push({id:uid('pm'),date:today(),result:'In order'});save();render();return}
   if(a==='prem-del'){if(!needUser())return;premRows().splice(+d.i,1);save();render();return}
-  if(a==='prem-save'){save();toast('Saved');render();return}
+  if(a==='prem-save'){if(!saveRec('Premises saved','prem-save'))return;toast('Saved');render();return}
   if(a==='xl-add'){if(!needUser())return;xlRows().push({id:uid('xl'),on:today()});save();render();return}
   if(a==='xl-del'){if(!needUser())return;xlRows().splice(+d.i,1);save();render();return}
-  if(a==='xl-save'){save();toast('Saved');render();return}
+  if(a==='xl-save'){if(!saveRec('External laboratories saved','xl-save'))return;toast('Saved');render();return}
   if(a==='prs-add'){if(!needUser())return;prsRows().push({id:uid('pv'),date:today(),result:'In condition'});save();render();return}
   if(a==='prs-del'){if(!needUser())return;prsRows().splice(+d.i,1);save();render();return}
-  if(a==='prs-save'){save();toast('Saved');render();return}
+  if(a==='prs-save'){if(!saveRec('Production schedule saved','prs-save'))return;toast('Saved');render();return}
   if(a==='svc-add'){if(!needUser())return;svcRows().push({id:uid('sv'),date:today(),src:'Customer'});save();render();return}
   if(a==='svc-del'){if(!needUser())return;svcRows().splice(+d.i,1);save();render();return}
-  if(a==='svc-save'){save();toast('Saved');render();return}
+  if(a==='svc-save'){if(!saveRec('Service saved','svc-save'))return;toast('Saved');render();return}
   if(a==='agr-add'){if(!needUser())return;agrRows().push({id:uid('sa'),date:today()});save();render();return}
   if(a==='agr-del'){if(!needUser())return;agrRows().splice(+d.i,1);save();render();return}
-  if(a==='agr-save'){save();toast('Saved');render();return}
+  if(a==='agr-save'){if(!saveRec('Supplier agreements saved','agr-save'))return;toast('Saved');render();return}
   if(a==='alt-add'){if(!needUser())return;altRows().push({id:uid('al')});save();render();return}
   if(a==='alt-del'){if(!needUser())return;altRows().splice(+d.i,1);save();render();return}
-  if(a==='alt-save'){save();toast('Saved');render();return}
+  if(a==='alt-save'){if(!saveRec('Alternates saved','alt-save'))return;toast('Saved');render();return}
   if(a==='rel-add'){if(!needUser())return;relRows().push({id:uid('rl'),date:today(),ok:'Met'});save();render();return}
   if(a==='rel-del'){if(!needUser())return;relRows().splice(+d.i,1);save();render();return}
-  if(a==='rel-save'){if(!permAllows('Release','full'))return;save();toast('Saved');render();return}
+  if(a==='rel-save'){if(!permAllows('Release','full'))return;if(!saveRec('Release saved','rel-save'))return;toast('Saved');render();return}
   if(a==='lay-add'){if(!needUser())return;layRows().push({id:uid('ly')});save();render();return}
   if(a==='lay-del'){if(!needUser())return;layRows().splice(+d.i,1);save();render();return}
-  if(a==='lay-save'){save();toast('Saved');render();return}
+  if(a==='lay-save'){if(!saveRec('Layout saved','lay-save'))return;toast('Saved');render();return}
   if(a==='ext-add'){if(!needUser())return;extRows().push({id:uid('ex'),meth:'Receiving inspection or testing'});save();render();return}
   if(a==='ext-del'){if(!needUser())return;extRows().splice(+d.i,1);save();render();return}
-  if(a==='ext-save'){save();toast('Saved');render();return}
+  if(a==='ext-save'){if(!saveRec('External provider control saved','ext-save'))return;toast('Saved');render();return}
   if(a==='dsp-add'){if(!needUser())return;dspRows().push({id:uid('ds'),type:'Concession',date:today()});save();render();return}
   if(a==='dsp-del'){if(!needUser())return;dspRows().splice(+d.i,1);save();render();return}
-  if(a==='dsp-save'){if(!permAllows('Disposition','full'))return;save();toast('Saved');render();return}
+  if(a==='dsp-save'){if(!permAllows('Disposition','full'))return;if(!saveRec('Disposition saved','dsp-save'))return;toast('Saved');render();return}
   if(a==='cap-add'){if(!needUser())return;capRows().push({id:uid('cp'),when:'New process',stable:'Stable',date:today()});save();render();return}
   if(a==='cap-del'){if(!needUser())return;capRows().splice(+d.i,1);save();render();return}
-  if(a==='cap-save'){save();toast('Saved');render();return}
+  if(a==='cap-save'){if(!saveRec('Process capability saved','cap-save'))return;toast('Saved');render();return}
   if(a==='stat-add'){if(!needUser())return;statRows().push({id:uid('st')});save();render();return}
   if(a==='stat-del'){if(!needUser())return;statRows().splice(+d.i,1);save();render();return}
-  if(a==='stat-save'){save();toast('Saved');render();return}
+  if(a==='stat-save'){if(!saveRec('Status saved','stat-save'))return;toast('Saved');render();return}
   if(a==='cf-add'){if(!needUser())return;custRows().push({id:uid('cf'),month:(ui.rmonth||today().slice(0,7))});save();render();return}
   if(a==='cf-del'){if(!needUser())return;custRows().splice(+d.i,1);save();render();return}
-  if(a==='cf-save'){save();toast('Saved');render();return}
+  if(a==='cf-save'){if(!saveRec('Customer performance saved','cf-save'))return;toast('Saved');render();return}
   if(a==='imp-add'){if(!needUser())return;impRows().push({id:uid('im'),src:'Analysis and evaluation'});save();render();return}
   if(a==='imp-del'){if(!needUser())return;impRows().splice(+d.i,1);save();render();return}
-  if(a==='imp-save'){save();toast('Saved');render();return}
+  if(a==='imp-save'){if(!saveRec('Improvement saved','imp-save'))return;toast('Saved');render();return}
   if(a==='ep-add'){if(!needUser())return;epRows().push({id:uid('ep'),res:'Passed'});save();render();return}
   if(a==='ep-del'){if(!needUser())return;epRows().splice(+d.i,1);save();render();return}
-  if(a==='ep-save'){save();toast('Saved');render();return}
+  if(a==='ep-save'){if(!saveRec('Emergency preparedness saved','ep-save'))return;toast('Saved');render();return}
   if(a==='wr-add'){if(!needUser())return;wrRows().push({id:uid('wr'),month:(ui.rmonth||today().slice(0,7))});save();render();return}
   if(a==='wr-del'){if(!needUser())return;wrRows().splice(+d.i,1);save();render();return}
-  if(a==='wr-save'){save();toast('Saved');render();return}
+  if(a==='wr-save'){if(!saveRec('Warranty saved','wr-save'))return;toast('Saved');render();return}
   if(a==='ch-add'){if(!needUser())return;chRows().push({id:uid('ch'),type:'Xbar and R',state:'In control',rule:'None',date:today()});save();render();return}
   if(a==='ch-del'){if(!needUser())return;chRows().splice(+d.i,1);save();render();return}
   if(a==='ch-save'){if(!needUser())return;const d=ui.edit&&ui.edit.spc;if(!d){toast('Nothing to save');return}
@@ -19372,24 +19392,24 @@ function onClick(e){
   if(a==='ch-cancel'){editDrop('spc');render();return}
   if(a==='cs-add'){if(!needUser())return;cpbRows().push({id:uid('cs'),stable:'Stable',date:today()});save();render();return}
   if(a==='cs-del'){if(!needUser())return;cpbRows().splice(+d.i,1);save();render();return}
-  if(a==='cs-save'){save();toast('Saved');render();return}
+  if(a==='cs-save'){if(!saveRec('Customer scorecard saved','cs-save'))return;toast('Saved');render();return}
   if(a==='av-add'){if(!needUser())return;acovRows().push({id:uid('av'),type:'QMS process',date:today()});save();render();return}
   if(a==='av-del'){if(!needUser())return;acovRows().splice(+d.i,1);save();render();return}
-  if(a==='av-save'){save();toast('Saved');render();return}
+  if(a==='av-save'){if(!saveRec('Audit coverage saved','av-save'))return;toast('Saved');render();return}
   if(a==='asm-save'){if(!needUser())return;const d=ui.edit&&ui.edit.asm;if(!d){toast('Nothing to save');return}
     DB.assumed=DB.assumed||{};Object.keys(d).forEach(function(k){DB.assumed[k]=d[k]});editDrop('asm');save();render();toast('Saved');return}
   if(a==='asm-cancel'){editDrop('asm');render();return}
   if(a==='asm-reset'){const a2=ASSUMED[+d.i];if(a2){DB.assumed=DB.assumed||{};delete DB.assumed[a2.k];save();render();toast('Back to the assumed wording')}return}
-  if(a==='plant-save'){save();toast('Saved');render();return}
+  if(a==='plant-save'){if(!saveRec('Plant notes saved','plant-save'))return;toast('Saved');render();return}
   if(a==='mc-save'){if(!needUser())return;const d=ui.manualCoversDraft;if(!d){toast('Nothing to save');return}
     DB.manualCovers=JSON.parse(JSON.stringify(d));ui.manualCoversDraft=null;save();render();toast('Covering notes saved');return}
   if(a==='mc-cancel'){ui.manualCoversDraft=null;render();return}
   if(a==='instr-add'){if(!needUser())return;instrRows().push({id:uid('in'),legible:'Yes',bilingual:'Yes',posted:'Yes',date:today()});save();render();return}
   if(a==='instr-del'){if(!needUser())return;instrRows().splice(+d.i,1);save();render();return}
-  if(a==='instr-save'){save();toast('Saved');render();return}
+  if(a==='instr-save'){if(!saveRec('Instrument instructions saved','instr-save'))return;toast('Saved');render();return}
   if(a==='res-add'){if(!needUser())return;resRows().push({id:uid('rd'),date:today(),kind:'People',state:'Decided'});save();render();return}
   if(a==='res-del'){if(!needUser())return;resRows().splice(+d.i,1);save();render();return}
-  if(a==='res-save'){save();toast('Saved');render();return}
+  if(a==='res-save'){if(!saveRec('Resources saved','res-save'))return;toast('Saved');render();return}
   if(a==='man-add'){if(!needUser())return;manRows().push({id:uid('mn'),shift:'Day',required:'',actual:''});save();render();return}
   if(a==='man-del'){if(!needUser())return;manRows().splice(+d.i,1);save();render();return}
   if(a==='man-save'){if(!needUser())return;const d=ui.edit&&ui.edit.man;if(!d){toast('Nothing to save');return}
@@ -19398,16 +19418,16 @@ function onClick(e){
   if(a==='man-cancel'){editDrop('man');render();return}
   if(a==='sd-add'){if(!needUser())return;sdRows().push({id:uid('sd'),date:today(),kind:'Planned',result:'Product released'});save();render();return}
   if(a==='sd-del'){if(!needUser())return;sdRows().splice(+d.i,1);save();render();return}
-  if(a==='sd-save'){save();toast('Saved');render();return}
+  if(a==='sd-save'){if(!saveRec('Supplier development saved','sd-save'))return;toast('Saved');render();return}
   if(a==='tl-add'){if(!needUser())return;tlRows().push({id:uid('tl'),owner:'Ours',status:'Production'});save();render();return}
   if(a==='tl-del'){if(!needUser())return;tlRows().splice(+d.i,1);save();render();return}
-  if(a==='tl-save'){save();toast('Saved');render();return}
+  if(a==='tl-save'){if(!saveRec('Tooling saved','tl-save'))return;toast('Saved');render();return}
   if(a==='tpm-add'){if(!needUser())return;tpmRows().push({id:uid('tp')});save();render();return}
   if(a==='tpm-del'){if(!needUser())return;tpmRows().splice(+d.i,1);save();render();return}
-  if(a==='tpm-save'){save();toast('Saved');render();return}
+  if(a==='tpm-save'){if(!saveRec('Maintenance measures saved','tpm-save'))return;toast('Saved');render();return}
   if(a==='tpl-add'){if(!needUser())return;tpRows().push({id:uid('tpl')});save();render();return}
   if(a==='tpl-del'){if(!needUser())return;tpRows().splice(+d.i,1);save();render();return}
-  if(a==='tpl-save'){save();toast('Saved');render();return}
+  if(a==='tpl-save'){if(!saveRec('Temperature log saved','tpl-save'))return;toast('Saved');render();return}
   if(a==='sm-open'){ui.smOpen=+d.i;render();return}
   if(a==='sm-close'){ui.smOpen=null;render();return}
   if(a==='sm-save'){if(!needUser())return;if(!smCommit()){toast('Nothing to save');return}render();toast('Supplier management saved');return}
@@ -19435,7 +19455,7 @@ function onClick(e){
       const miss=orevPoints().filter(function(p){return !String(r[p[0]]||'').trim()}).map(function(p){return p[1]});
       if(miss.length&&r.result==='Can meet it')return toast('A review that says the company can meet it has to answer every line. Still empty: '+miss[0]+(miss.length>1?' and '+(miss.length-1)+' more':''));
     }
-    save();toast('Saved');render();return}
+    if(!saveRec('Order review saved','orev-save'))return;toast('Saved');render();return}
   if(a==='orev-close'){ui.orevOpen=null;render();return}
   /* A second, identical man-save handler stood here and could never run: the first
      one returns. Removed so the screen has one Save and a reader is not misled. */
@@ -19452,20 +19472,20 @@ function onClick(e){
     DB.spa=JSON.parse(JSON.stringify(d));editDrop('spa');save();render();toast('Saved');return}
   if(a==='spa-cancel'){editDrop('spa');render();return}
   if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='ref-clr'){ui.refCl=null;render();return}
-   if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){const hit=(ui.srchList||[])[+d.i];searchGo(hit&&hit.go);return}   if(a==='notif'){ui.notif=!ui.notif;if(ui.notif)tabGo('Home');render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){save();toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){save();toast('Saved');render();return}
+   if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){const hit=(ui.srchList||[])[+d.i];searchGo(hit&&hit.go);return}   if(a==='notif'){ui.notif=!ui.notif;if(ui.notif)tabGo('Home');render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){if(!saveRec('Spares saved','sp-save'))return;toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){if(!saveRec('Planned jobs saved','pm-save'))return;toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
   if(a==='brk-save'){if(!needUser())return;const d=ui.edit&&ui.edit.brk;if(!d){toast('Nothing to save');return}
     DB.brk=JSON.parse(JSON.stringify(d));editDrop('brk');save();render();toast('Saved');return}
   if(a==='brk-cancel'){editDrop('brk');render();return}
   if(a==='mot-add'){if(!needUser())return;motRows().push({id:uid('mo'),date:today(),kind:'Recognition'});save();render();return}
   if(a==='mot-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;motRows().splice(+d.i,1);save();render();return}
-  if(a==='mot-save'){save();toast('Saved');render();return}
+  if(a==='mot-save'){if(!saveRec('Motivation saved','mot-save'))return;toast('Saved');render();return}
   if(a==='kn-add'){if(!needUser())return;knowRows().push({id:uid('kn'),kind:'Technical'});save();render();return}
   if(a==='kn-del'){if(!needUser())return;if(!confirm('Delete this knowledge item?'))return;knowRows().splice(+d.i,1);save();render();return}
-  if(a==='kn-save'){save();toast('Saved');render();return}
+  if(a==='kn-save'){if(!saveRec('Knowledge saved','kn-save'))return;toast('Saved');render();return}
   if(a==='chg-add'){if(!needUser())return;const rows=chgRows();rows.push({id:uid('ch'),num:chgNum(),date:today(),kind:'Process'});ui.chgOpen=rows.length-1;save();render();return}
   if(a==='chg-open'){ui.chgOpen=+d.i;render();return}
-  if(a==='chg-save'){save();toast('Change saved');render();return}
+  if(a==='chg-save'){if(!saveRec('Change saved','chg-save'))return;toast('Change saved');render();return}
   if(a==='chg-del'){if(!needUser())return;const rows=chgRows();if(!confirm('Delete this change record?'))return;rows.splice(+d.i,1);ui.chgOpen=null;save();render();return}
   if(a==='chg-approve'){
     const u=needUser();if(!u)return;
@@ -19493,7 +19513,7 @@ function onClick(e){
   if(a==='ct-add'){if(!needUser())return;const rows=contRows();rows.push({id:uid('ct'),scenario:'',named:false});ui.ctOpen=rows.length-1;save();render();return}
   if(a==='ct-open'){ui.ctOpen=+d.i;render();return}
   if(a==='ct-close'){ui.ctOpen=null;render();return}
-  if(a==='ct-save'){save();toast('Contingency plan saved');render();return}
+  if(a==='ct-save'){if(!saveRec('Contingency plan saved','ct-save'))return;toast('Contingency plan saved');render();return}
   if(a==='ct-del'){if(!needUser())return;const rows=contRows();const r=rows[+d.i];if(!r)return;if(!confirm('Delete the plan for '+(r.scenario||'this situation')+'?'))return;rows.splice(+d.i,1);ui.ctOpen=null;save();render();return}
   if(a==='rr-add'){
     const u=needUser();if(!u)return;
@@ -19505,7 +19525,7 @@ function onClick(e){
     save();render();return}
   if(a==='rr-open'){ui.rrOpen=+d.i;render();return}
   if(a==='rr-close'){ui.rrOpen=null;render();return}
-  if(a==='rr-save'){save();toast('Risk register saved');return}
+  if(a==='rr-save'){if(!saveRec('Risk register saved','rr-save'))return;toast('Risk register saved');return}
   if(a==='rr-del'){
     const u=needUser();if(!u)return;
     const rows=rrRows(),i=+d.i,r=rows[i];if(!r)return;
@@ -19521,7 +19541,7 @@ function onClick(e){
     DB.riskScales=null;riskScales();save();render();toast('Proposed wording restored');return}
   if(a==='cx-add'){ctxRows().push({issue:'',type:'external',status:'open',raised:today()});render();return}
   if(a==='yc-new'){ui.ycNew=true;ui.ycSel=undefined;render();return}
-  if(a==='yc-save'){
+  if(a==='yc-save'){if(!actRec('Yarn categories saved','yc-save'))return;
     const read=function(k){const e=document.querySelector('[data-ycf="'+k+'"]');return e?String(e.value||'').trim():''};
     const type=read('type'),count=read('count');
     if(!type||!count){toast('The type and the count are both needed');return}
@@ -19554,14 +19574,14 @@ function onClick(e){
     rows.splice(ui.ycSel,1);ui.ycSel=undefined;
     save();render();undoBar('"'+(rec.type||'yarn')+(rec.count?' \u00b7 '+rec.count:'')+'" removed from the list',snap);return}
   if(a==='cx-del'){ctxRows().splice(+d.i,1);render();return}
-  if(a==='cx-save'){save();toast('Context list saved');return}
+  if(a==='cx-save'){if(!saveRec('Context list saved','cx-save'))return;toast('Context list saved');return}
   if(a==='cp-add'){prtRows().push({name:'',kind:'customer',freq:'yearly'});render();return}
   if(a==='cp-del'){prtRows().splice(+d.i,1);render();return}
-  if(a==='ip-save'){save();toast('Interested parties saved');return}
-  if(a==='cm-save'){save();toast('Policy communication saved');render();return}
+  if(a==='ip-save'){if(!saveRec('Interested parties saved','ip-save'))return;toast('Interested parties saved');return}
+  if(a==='cm-save'){if(!saveRec('Policy communication saved','cm-save'))return;toast('Policy communication saved');render();return}
   if(a==='cmr-add'){commRows().push({topic:'',audience:'',what:'',when:'',channel:'',owner:'',evidence:'',last:'',next:''});render();return}
   if(a==='cmr-del'){commRows().splice(+d.i,1);render();return}
-  if(a==='cmr-save'){save();toast('Communication plan saved');render();return}
+  if(a==='cmr-save'){if(!saveRec('Communication plan saved','cmr-save'))return;toast('Communication plan saved');render();return}
   if(a==='mtab'){ui.mtab=d.v;render();return}
   if(a==='scope-add'){
     if(!needUser())return;
@@ -19573,11 +19593,11 @@ function onClick(e){
   if(a==='ps-add'){if(!needUser())return;const rows=psRows();rows.push({product:'',owner:'',elements:{}});ui.psOpen=rows.length-1;save();render();return}
   if(a==='ps-open'){ui.psOpen=+d.i;render();return}
   if(a==='ps-close'){ui.psOpen=null;render();return}
-  if(a==='ps-save'){save();toast('Product safety record saved');render();return}
+  if(a==='ps-save'){if(!saveRec('Parameter specification saved','ps-save'))return;toast('Product safety record saved');render();return}
   if(a==='ps-del'){if(!needUser())return;const rows=psRows();const r=rows[+d.i];if(!r)return;if(!confirm('Delete the product safety record for '+(r.product||'this product')+'?'))return;rows.splice(+d.i,1);ui.psOpen=null;save();render();return}
   if(a==='conf-add'){if(!needUser())return;confRows().push({product:'',kind:'customer requirement',service:'no',outsourced:'no'});save();render();return}
   if(a==='conf-del'){if(!needUser())return;const rows=confRows();rows.splice(+d.i,1);save();render();return}
-  if(a==='conf-save'){save();toast('Conformance register saved');return}
+  if(a==='conf-save'){if(!saveRec('Conformance register saved','conf-save'))return;toast('Conformance register saved');return}
   if(a==='csr-add'){
     const u=needUser();if(!u)return;
     const rows=csrRows();
@@ -19585,7 +19605,7 @@ function onClick(e){
     docLogAdd(null,'Customer-specific requirement added','');
     save();render();return}
   if(a==='csr-del'){if(!needUser())return;const rows=csrRows();const r=rows[+d.i];if(!r)return;rows.splice(+d.i,1);docLogAdd(null,'Customer-specific requirement removed',r.requirement||'');save();render();return}
-  if(a==='csr-save'){save();toast('Customer requirements saved');return}
+  if(a==='csr-save'){if(!saveRec('Customer requirements saved','csr-save'))return;toast('Customer requirements saved');return}
   if(a==='scope-support-add'){if(!needUser())return;const r=scopeDraft();r.support=Array.isArray(r.support)?r.support:[];r.support.push({name:'',site:'',where:'on-site'});render();return}
   if(a==='scope-support-del'){if(!needUser())return;const r=scopeDraft();r.support.splice(+d.i,1);render();return}
   if(a==='scope-save'){if(!needUser())return;const sd=ui.scopeDraft,r=scopeRec();if(!sd){toast('Nothing to save');return}
@@ -19599,13 +19619,13 @@ function onClick(e){
   if(a==='prem-del'){if(!needUser())return;premRows().splice(+d.i,1);save();render();return}
   if(a==='wcc-add'){wcCondRows().push({id:uid('wc'),wc:(DB.workCenters[0]||{}).id||'',cond:'',unit:'',min:'',max:'',how:'',freq:'',who:''});render();return}
   if(a==='wcc-del'){wcCondRows().splice(+d.i,1);render();return}
-  if(a==='wcc-save'){save();toast('Conditions saved');render();return}
+  if(a==='wcc-save'){if(!saveRec('Conditions saved','wcc-save'))return;toast('Conditions saved');render();return}
   if(a==='wcr-add'){const c=wcCondRows()[0];wcReadRows().push({id:uid('wr'),cond:c?c.id:'',date:today(),value:'',note:''});render();return}
   if(a==='wcr-del'){wcReadRows().splice(+d.i,1);render();return}
-  if(a==='wcr-save'){save();toast('Readings saved');render();return}
+  if(a==='wcr-save'){if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render();return}
   if(a==='cprop-add'){cpRows().push({id:uid('cp'),customer:'',item:'',qty:'',unit:'',received:today(),location:'',condition:'',checkedBy:'',status:'Held',told:'',ncr:''});render();return}
   if(a==='cprop-del'){cpRows().splice(+d.i,1);render();return}
-  if(a==='cprop-save'){save();toast('Customer property saved');render();return}
+  if(a==='cprop-save'){if(!saveRec('Customer property saved','cprop-save'))return;toast('Customer property saved');render();return}
   if(a==='cprop-none'){DB.custPropNone={date:today(),by:''};save();toast('Recorded: no customer material held');render();return}
   if(a==='cprop-none-clear'){DB.custPropNone=null;save();render();return}
   if(a==='cprop-ncr'){
@@ -19653,7 +19673,7 @@ function onClick(e){
   if(a==='reload'){location.reload();return}
   if(a==='export'){exportData();return}
   if(a==='share'){shareBackup();return}
-  if(a==='bk-save'){const i=document.querySelector('[data-bktoken]');const t=i?String(i.value||'').trim():'';if(!t)return bkMsg('Type the token first.');bkSetToken(t);if(i)i.value='';return bkMsg('Token saved in this browser.','ok')}
+  if(a==='bk-save'){if(!actRec('Backup restored','bk-save'))return;const i=document.querySelector('[data-bktoken]');const t=i?String(i.value||'').trim():'';if(!t)return bkMsg('Type the token first.');bkSetToken(t);if(i)i.value='';return bkMsg('Token saved in this browser.','ok')}
   if(a==='bk-clear'){bkSetToken('');return bkMsg('Token removed from this browser.','ok')}
   if(a==='bk-up'){guardThen(()=>backupToServer());return}
   if(a==='bk-list'){guardThen(()=>listServerBackups());return}
@@ -19691,7 +19711,7 @@ function onClick(e){
   if(a==='ship-open'){ui.shipOpen=d.id;render();return}
   if(a==='ship-back'){ui.shipOpen=null;render();return}
   if(a==='ship-print'){const dv=(DB.deliveries||[]).find(function(x){return x.id===ui.shipOpen});if(!dv)return;printOrder(Object.assign({type:'Delivery Note'},dv),false);return}
-  if(a==='ship-save'){const dv=(DB.deliveries||[]).find(function(x){return x.id===ui.shipOpen});if(!dv)return;
+  if(a==='ship-save'){if(!actRec('Shipment saved','ship-save'))return;const dv=(DB.deliveries||[]).find(function(x){return x.id===ui.shipOpen});if(!dv)return;
     const g=function(id){const e=document.getElementById(id);return e?e.value.trim():''};
     dv.method=g('ship-method');dv.carrier=g('ship-carrier');dv.trackNo=g('ship-track');
     dv.shipStatus=g('ship-status');dv.dispatchDate=g('ship-dispatch');dv.etaDate=g('ship-eta');
@@ -19710,7 +19730,7 @@ function onClick(e){
   if(a==='po-att-del'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.atts.splice(Number(d.i||0),1);save();render()}return}
   if(a==='po-save'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);
     if(!String(po.num||'').trim()){toast('The PO number is needed: it is what a second sales order is refused against');return}
-    save();render();toast('PO '+po.num+' saved');return}
+    if(!saveRec('Purchase order saved','po-save'))return;render();toast('PO '+po.num+' saved');return}
   if(a==='po-mapall'){DB.poMap=DB.poMap||{};let n=0;
     document.querySelectorAll('[data-pomap]').forEach(function(sel){
       if(!sel.value||!sel.dataset.pocust)return;const p=sel.value.split('|');
@@ -19742,7 +19762,7 @@ function onClick(e){
   else if(a==='go-training'){tabGo('People');try{docSubSet('People','Training')}catch(e){}render();return}
   else if(a==='goto-people'){tabGo('People');try{docSubSet('People','People')}catch(e){}ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render();return}
   else if(a==='person-new'){tabGo('People');ui.sel.people='new';ui.draft.people={id:'',name:'',role:'',wc:'',rate:0,phone:'',notes:''};render()}
-  else if(a==='person-save'){const p=ui.draft.people;if(!p.name.trim()){toast('Name is required');return}
+  else if(a==='person-save'){if(!actRec('Person saved','person-save'))return;const p=ui.draft.people;if(!p.name.trim()){toast('Name is required');return}
     const dup=(DB.employees||[]).find(x=>x.id!==p.id&&String(x.name||'').trim().toLowerCase()===p.name.trim().toLowerCase());
     if(dup){toast('There is already a person named '+dup.name+'. Open that record instead of entering a second one.');return}
     if(ui.sel.people==='new'){p.id=uid('e');DB.employees.push(p);ui.sel.people=p.id}
@@ -19933,7 +19953,7 @@ function onClick(e){
     save();render();
     printOrder(Object.assign({type:'Delivery Note'},dv),true);
     toast('Delivery '+dv.num+' recorded; finished goods taken out of stock')}
-  else if(a==='ppw-save'){if(!permAllows('PPAP','full'))return;saveProductWarrant()}
+  else if(a==='ppw-save'){if(!permAllows('PPAP','full'))return;if(!actRec('Product warrant saved','ppw-save'))return;saveProductWarrant()}
   else if(a==='wo-carry'){const o=ui.draft.orders;if(!o||!o.id){toast('Save the work order first');return}
     ui.woCarry={doc:o.id};render();return}
   else if(a==='wo-carry-cancel'){ui.woCarry=null;render();return}
@@ -20114,7 +20134,7 @@ function onClick(e){
     }
     return}
   else if(a==='prod-new'){productDraftClear();ui.pnew=true;ui.pdupOk=false;ui.ysel=undefined;ui.sel.preg=null;ui.pnewCust='';ui.pnewYarn='';ui.pcolours=[{colour:'',code:'',local:''}];render()}
-  else if(a==='prod-save'){
+  else if(a==='prod-save'){if(!actRec('Product saved','prod-save'))return;
     const isNew=!!ui.pnew;
     const curRec=isNew?null:(productReg().filter(function(p){return p.id===ui.sel.preg})[0]||null);
     const g=function(id){const e=$('#'+id);return e?String(e.value||'').trim():''};
@@ -20228,7 +20248,7 @@ function onClick(e){
   else if(a==='yarn-save'){
     if(ui.tab==='Products'&&ui.sel&&ui.sel.preg){
       const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
-      if(p){productTech(p,true);p.notes=(($('#y-notes')||{}).value||'');save();render();toast('Saved the technical record for '+prodLabel(p));return}
+      if(p){productTech(p,true);p.notes=(($('#y-notes')||{}).value||'');if(!saveRec('Yarn saved','yarn-save'))return;render();toast('Saved the technical record for '+prodLabel(p));return}
     }
     const isNew=!!ui.ynew;
     const old=isNew?'':((DB.productTypes||[])[ui.ysel]||'');
@@ -20329,7 +20349,7 @@ function onClick(e){
     if(i>=0){arr.splice(i,1);save();render()}return}
   else if(d.specdel!==undefined){const p=PR();if(!p||!p.specRows||!p.specRows[+d.specdel])return;
     p.specRows.splice(+d.specdel,1);save();render()}
-  else if(a==='colour-save'){
+  else if(a==='colour-save'){if(!actRec('Colour saved','colour-save'))return;
     const d=ui.draft.colour;
     if(!d){toast('Nothing to save');return}
     /* What is on the screen is what he is saving: the boxes are read here so a
@@ -20366,7 +20386,7 @@ function onClick(e){
   else if(a==='item-new'){ui.sel.stock='new';const it=blankItem();
     if(ui.tab==='Products'){it.type='Finished product';it.unit='kg';it.ptype=(DB.productTypes||[])[0]||''}
     ui.draft.stock=it;ui.itab='Details';render()}
-  else if(a==='item-save'){const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
+  else if(a==='item-save'){if(!actRec('Item saved','item-save'))return;const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
     if(num(it.open)<0||num(it.reorder)<0||num(it.cost)<0||num(it.price)<0){toast('Quantities and money cannot be negative');return}
     ['cost','price','open','reorder'].forEach(k=>it[k]=num(it[k]));
     if(ui.sel.stock==='new'){it.id=uid('i');if(!it.code)it.code=nextItemCode(isMade(it));DB.items.push(it);ui.sel.stock=it.id}
@@ -20404,7 +20424,7 @@ function onClick(e){
   else if(a==='ps-del'){DB.paramSpecs=(DB.paramSpecs||[]).filter(function(x){return x.id!==d.id});save();render();return}
   else if(a==='ps-save'){const p=PR();if(!p)return;const rows=DB.paramSpecs||[];
     document.querySelectorAll('[data-ps]').forEach(function(el){const q=el.dataset.ps.split('|');const r=rows.filter(function(x){return x.id===q[0]})[0];if(r){r[q[1]]=String(el.value||'').trim();r.suggestion=0}});
-    save();render();toast('Parameter list saved');return}
+    if(!saveRec('Parameter specification saved','ps-save'))return;render();toast('Parameter list saved');return}
   else if(a==='ps-sugg'){const p=PR();if(!p||!p.id){toast('Save the product first');return}
     const kind=d.kind==='dye'?'dye':'spin',list=PARAM_SUGGEST[kind]||[];
     const steps=(p.routing||[]).map(function(r){const w=byId(DB.workCenters||[],r.wc);return r.name||(w?w.name:'')}).filter(Boolean);
@@ -20439,7 +20459,7 @@ function onClick(e){
       if(!cn){toast('Choose the length for this line');return}
       o.lines.push({item:it.id,yarn:v,shade:sh,qty:qn,unit:'',cone:cn,desc:ds,price:num(it.price)||0});ui.editLine=null;commitOrder();render();return}
     toast('Choose the yarn and the colour of the line');return}
-  else if(a==='order-save'){const o=ui.draft.orders;
+  else if(a==='order-save'){if(!actRec('Order saved','order-save'))return;const o=ui.draft.orders;
     const isPOs=o.type==='Purchase Order';
     /* The expected date is worked out from the supplier's lead time, so the
        stored date follows it: the list, the printed order and the form then all
@@ -20601,7 +20621,7 @@ function onClick(e){
   else if(a==='audit-cycle'){DB.settings.auditCycleStart=auditCycleStart()+num(d.cyc);save();render()}
   else if(a==='audit-justify-save'){DB.auditJustify=DB.auditJustify||{};
     [...document.querySelectorAll('[data-ajust]')].forEach(el=>{DB.auditJustify[el.getAttribute('data-ajust')]=(el.value||'').trim()});
-    ensureProcesses();save();render();toast('The reasons for each frequency are saved')}
+    ensureProcesses();if(!saveRec('Audit frequency reasons saved','audit-justify-save'))return;render();toast('The reasons for each frequency are saved')}
   else if(a==='audit-plan'){const key=d.auditkey,t=auditTargets().find(x=>x.key===key)||{};
     ui.atab='Audits';ui.sel.audits='new';
     const b=blankAudit();b.num=nextAuditNum();b.target=key;
@@ -20614,7 +20634,7 @@ function onClick(e){
     const first=(DB.auditors||[])[0];b.auditorName=first?first.name:'';
     b.criteria='IATF 16949:2016, ISO 9001:2015 and the GSD quality manual rev 7';
     ui.draft.audits=b;render()}
-  else if(a==='audit-save'){const _au=ui.draft.audits;
+  else if(a==='audit-save'){if(!actRec('Audit saved','audit-save'))return;const _au=ui.draft.audits;
     if(_au&&/report|closed|done/i.test(String(_au.status||''))&&(!String(_au.reportDate||'').trim()||!String(_au.reportSummary||'').trim())){
       popup('Not yet','The status cannot say the report was issued until the report has a date and a summary. Fill Report issued on and Report summary, or set the status back.');return}
     ui.fCloseDraft=null;const au=ui.draft.audits;
@@ -20683,7 +20703,7 @@ function onClick(e){
     DB.auditors=DB.auditors||[];
     if(!r.id||ui.sel.auditors==='new'){r.id=uid('au');DB.auditors.push(r);ui.sel.auditors=r.id}
     else DB.auditors[DB.auditors.findIndex(x=>x.id===r.id)]=r;
-    ui.draft.auditors=JSON.parse(JSON.stringify(r));save();render();toast('Auditor saved')}
+    ui.draft.auditors=JSON.parse(JSON.stringify(r));if(!saveRec('Auditor saved','auditor-save'))return;render();toast('Auditor saved')}
   else if(a==='auditor-del'){const r=ui.draft.auditors;if(!r||!r.id)return;const snap=snapDB();
     ask('Remove this auditor?',r.name+' comes off the auditor register.','Remove',
       ()=>{DB.auditors=(DB.auditors||[]).filter(x=>x.id!==r.id);ui.sel.auditors=null;ui.draft.auditors=null;save();render();undoBar('Auditor removed',snap)},{cancel:'Keep'})}
@@ -20696,7 +20716,7 @@ function onClick(e){
     it.arrival.push({property:prop,unit:String(($('#arrunit')||{}).value||'').trim(),lo:String(($('#arrlo')||{}).value||'').trim(),hi:String(($('#arrhi')||{}).value||'').trim(),ref:String(($('#arrref')||{}).value||'').trim()});
     commitStock();render();toast('Property added to the arrival specification');return}
   else if(a==='arr-del'){const it=D();if(!it)return;const i=+d.i;(it.arrival||[]).splice(i,1);commitStock();render();return}
-  else if(a==='arr-save'){const it=D();if(!it)return;
+  else if(a==='arr-save'){if(!actRec('Arrival specification saved','arr-save'))return;const it=D();if(!it)return;
     document.querySelectorAll('[data-arr]').forEach(function(el){const q=el.getAttribute('data-arr').split('|');const r=(it.arrival||[])[+q[0]];if(r)r[q[1]]=String(el.value||'').trim()});
     it.arrival=arrivalRows(it);commitStock();render();toast('The arrival specification is saved');return}
   else if(a==='lot-check'){ui.lotCheck=d.lot||null;render();return}
@@ -20810,7 +20830,7 @@ function onClick(e){
   else if(a==='wo-complete'){if(!permAllows('Orders','full'))return;const o=ui.draft.orders;if(registeredWork(o)&&(!(o.steps||[]).length||(o.steps||[]).some(s=>!s.done))){toast('Mark each production step done after its set-up and first-off approval');return}(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
   else if(a==='voc-new'){ui.sel.voc='new';
     ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',rating:'',desc:'',action:'',closed:'',by:''};render()}
-  else if(a==='voc-save'){const v=ui.draft.voc;if(!v)return;
+  else if(a==='voc-save'){if(!actRec('Voice of the customer saved','voc-save'))return;const v=ui.draft.voc;if(!v)return;
     v.source='Customer';
     if(!v.desc||!String(v.desc).trim()){toast('Write what the customer said');return}
     if(v.status==='Closed'){if(vocSimulation(v)&&byId(DB.ncrs,v.id)?.status!=='Closed'){toast('Use Verify effectiveness and close to sign the simulation closure');return}const gaps=ncrGaps(v);
@@ -20828,7 +20848,7 @@ function onClick(e){
     ui.draft.capa={id:'',num:'',source:'',ref:'',type:'Preventive',what:'',owner:'',due:'',opened:today(),readAcross:'',
       vDate:'',vBy:'',vResult:'',effectiveness:'',closed:'',notes:''};render();return}
   else if(a==='capa-cancel'){ui.draft.capa=null;render();return}
-  else if(a==='capa-save'){if(!permAllows('CAPA','full'))return;
+  else if(a==='capa-save'){if(!permAllows('CAPA','full'))return;if(!actRec('CAPA saved','capa-save'))return;
     const c=ui.draft.capa;if(!c)return;
     if(!String(c.what||'').trim())return toast('Write the action');
     if(!String(c.owner||'').trim())return toast('Name the owner');
@@ -20861,7 +20881,7 @@ function onClick(e){
         lot:'',sampleSize:'',instrument:'',method:'',operator:'',measurements:[]}
       :blankNCR();
     render()}
-  else if(a==='qms-save'){if(!permAllows('Tests','edit'))return;const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
+  else if(a==='qms-save'){if(!permAllows('Tests','edit'))return;if(!actRec('Test or nonconformity saved','qms-save'))return;const k=(ui.qtab||'Tests')==='Tests'?'qmsTests':'ncrs',r=(k==='qmsTests'?ui.draft.qmsTests:ui.draft.ncrs);
     if(!r.date){toast('A date is required');return}
     if(k==='qmsTests'){
       if((r.measurements||[]).length)r.result=testResultOf(r);
@@ -20891,7 +20911,7 @@ function onClick(e){
     DB.objectives=DB.objectives||[];
     if(!o.id||ui.sel.objs==='new'){o.id=uid('ob');DB.objectives.push(JSON.parse(JSON.stringify(o)));ui.sel.objs=o.id}
     else{const k=DB.objectives.findIndex(x=>x.id===o.id);if(k>=0)DB.objectives[k]=JSON.parse(JSON.stringify(o))}
-    clearDirty();save();render();toast('Objective saved')}
+    clearDirty();if(!saveRec('Objective saved','obj-save'))return;render();toast('Objective saved')}
   else if(a==='obj-del'){const o=ui.draft.obj;if(!o||!o.id)return;const snap=snapDB();
     ask('Delete this objective?',o.num+' comes off the list.','Delete it',()=>{
       DB.objectives=(DB.objectives||[]).filter(x=>x.id!==o.id);DB.objActuals=(DB.objActuals||[]).filter(x=>x.obj!==o.id);
@@ -20906,7 +20926,7 @@ function onClick(e){
     const persist=()=>{
       if(!r.id||ui.sel.reviews==='new'){r.id=uid('mr');DB.reviews.push(JSON.parse(JSON.stringify(r)));ui.sel.reviews=r.id}
       else{const k=DB.reviews.findIndex(x=>x.id===r.id);if(k>=0)DB.reviews[k]=JSON.parse(JSON.stringify(r))}
-      save();render();toast('Review saved')};
+      if(!saveRec('Management review saved','mr-save'))return;render();toast('Review saved')};
     if(trackedSave('reviews',r,persist))return;
     clearDirty();save();render();toast('Review saved')}
   else if(a==='mr-sign'){const r=ui.draft.review;if(!r)return;
@@ -20930,7 +20950,7 @@ function onClick(e){
     DB.competences=DB.competences||[];
     if(!c.id||ui.sel.comps==='new'){c.id=uid('c');DB.competences.push(c);ui.sel.comps=c.id}
     else DB.competences[DB.competences.findIndex(x=>x.id===c.id)]=c;
-    ui.draft.comp=JSON.parse(JSON.stringify(c));save();render();toast('Competence saved')}
+    ui.draft.comp=JSON.parse(JSON.stringify(c));if(!saveRec('Competence saved','comp-save'))return;render();toast('Competence saved')}
   else if(a==='comp-del'){const c=ui.draft.comp;if(!c||!c.id)return;const snap=snapDB();
     const used=(DB.roleComp||[]).filter(r=>r.comp===c.id).length+(DB.assess||[]).filter(x=>x.comp===c.id).length;
     if(used){popup('Still in use','"'+c.name+'" is required by '+used+' record'+(used===1?'':'s')+' (a role, an assessment, or both). Remove those first.');return}
@@ -20948,7 +20968,7 @@ function onClick(e){
     if(!String(x.date||'').trim()){toast('Give the date the assessment was made');return}
     DB.assess=DB.assess||[];
     if(!x.id){x.id=uid('as');DB.assess.push(x)}else DB.assess[DB.assess.findIndex(y=>y.id===x.id)]=x;
-    save();ui.assessDraft=null;render();toast('Assessment recorded')}
+    if(!saveRec('Assessment saved','assess-save'))return;ui.assessDraft=null;render();toast('Assessment recorded')}
   else if(a==='train-new'){ui.sel.training='new';ui.draft.training={id:'',num:nextTrainNum(),need:'',source:TRAIN_SOURCES[0],emp:'',role:'',action:'',due:'',doneOn:'',evalDate:'',evalBy:'',evalResult:'',notes:''};render()}
   else if(a==='train-save'){const t=ui.draft.training;if(!t)return;
     if(!String(t.need||'').trim()){toast('Write the need');return}
@@ -20957,7 +20977,7 @@ function onClick(e){
     DB.training=DB.training||[];
     if(!t.id||ui.sel.training==='new'){t.id=uid('tr');DB.training.push(t);ui.sel.training=t.id}
     else DB.training[DB.training.findIndex(x=>x.id===t.id)]=t;
-    ui.draft.training=JSON.parse(JSON.stringify(t));save();render();toast('Action saved')}
+    ui.draft.training=JSON.parse(JSON.stringify(t));if(!saveRec('Training action saved','train-save'))return;render();toast('Action saved')}
   else if(a==='train-eval'){const t=ui.draft.training;if(!t||!t.id)return;
     if(!String(t.doneOn||'').trim()){popup('Not yet','Record the date the training was completed first. The evaluation follows it.');return}
     if(!String(t.evalDate||'').trim()){popup('Not yet','Fill the evaluation date, who evaluated it and what was found, then press this again.');return}
@@ -20975,7 +20995,7 @@ function onClick(e){
     DB.pfmeas=DB.pfmeas||[];
     if(!pf.id||ui.sel.pf==='new'){pf.id=uid('pf');DB.pfmeas.push(JSON.parse(JSON.stringify(pf)));ui.sel.pf=pf.id}
     else{const k=DB.pfmeas.findIndex(x=>x.id===pf.id);if(k>=0)DB.pfmeas[k]=JSON.parse(JSON.stringify(pf))}
-    clearDirty();save();render();toast('PFMEA '+pf.num+' saved')}
+    clearDirty();if(!saveRec('Process flow saved','pf-save'))return;render();toast('PFMEA '+pf.num+' saved')}
   else if(a==='pf-approve'){const pf=ui.draft.pf;if(!pf)return;
     const gaps=pfGaps(pf);
     if(gaps.length){popup('Not yet','A PFMEA is approved only when every row holds its failure mode, effect, severity, cause, occurrence and detection, and every action has an owner and a date. Still missing: '+gaps.slice(0,10).join('; ')+(gaps.length>10?' and '+(gaps.length-10)+' more':'')+'.');return}
@@ -20994,7 +21014,7 @@ function onClick(e){
     DB.instruments=DB.instruments||[];
     if(!i.id||ui.sel.insts==='new'){i.id=uid('ins');DB.instruments.push(JSON.parse(JSON.stringify(i)));ui.sel.insts=i.id}
     else{const k=DB.instruments.findIndex(x=>x.id===i.id);if(k>=0)DB.instruments[k]=JSON.parse(JSON.stringify(i))}
-    clearDirty();save();render();toast('Instrument saved')}
+    clearDirty();if(!saveRec('Instrument saved','ins-save'))return;render();toast('Instrument saved')}
   else if(a==='ins-del'){const i=ui.draft.inst;if(!i||!i.id)return;const snap=snapDB();
     const used=(DB.qmsTests||[]).filter(t=>t.instrument===i.id).length;
     if(used){popup('Still in use','This instrument is named on '+used+' test'+(used===1?'':'s')+'. A record of a measurement keeps its instrument, so it cannot be removed.');return}
@@ -21011,7 +21031,7 @@ function onClick(e){
       if(m){const d=new Date(String(c.date)+'T00:00:00');d.setMonth(d.getMonth()+m);c.nextDue=ymd(d)}}
     DB.calibrations.push(c);
     const i=instById(c.inst);if(i){i.lastCal=c.date;save()}
-    save();ui.calDraft=null;render();toast('Calibration recorded'+(c.nextDue?', next due '+fmtD(c.nextDue):''))}
+    if(!saveRec('Calibration saved','cal-save'))return;ui.calDraft=null;render();toast('Calibration recorded'+(c.nextDue?', next due '+fmtD(c.nextDue):''))}
   else if(a==='tm-add'){const t=ui.draft.qmsTests;if(!t)return;t.measurements=t.measurements||[];t.measurements.push({property:'',measured:'',lower:'',upper:'',unit:''});markDirty();render()}
   else if(a==='tm-del'){const t=ui.draft.qmsTests;if(!t||!t.measurements||!t.measurements[+d.i])return;t.measurements.splice(+d.i,1);markDirty();render()}
   else if(a==='cp-new'){ui.sel.cp='new';const c=cpBlank();c.rows=cpBuildRows(c.yarn,c.colour);ui.draft.cp=c;render()}
@@ -21022,7 +21042,7 @@ function onClick(e){
       c.rows=cpBuildRows(c.yarn,c.colour);
       if(c.id){const k=DB.controlPlans.findIndex(x=>x.id===c.id);if(k>=0)DB.controlPlans[k]=JSON.parse(JSON.stringify(c));save()}
       render();toast('Rows built from the route, the specifications and the recipe')},{cancel:'Keep the rows I have'})}
-  else if(a==='cp-save'){const c=ui.draft.cp;if(!c)return;
+  else if(a==='cp-save'){if(!actRec('Control plan saved','cp-save'))return;const c=ui.draft.cp;if(!c)return;
     if(!String(c.num||'').trim())c.num=nextCpNum();
     if(!String(c.yarn||'').trim()){toast('Choose the yarn this plan is for');return}
     DB.controlPlans=DB.controlPlans||[];
@@ -21128,7 +21148,7 @@ function onClick(e){
     ui.draft[k]={id:'',name:'',contact:'',phone:'',email:'',address:'',
       terms:(DB.payTerms||[])[0]||'',delivTerms:(k==='customers'?((DB.delivTerms||[])[0]||''):''),
       delivDays:(k==='customers'?(num(DB.settings.dueDays)||''):''),notes:''};render()}
-  else if(a==='party-save'){const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
+  else if(a==='party-save'){if(!actRec('Party saved','party-save'))return;const k=ui.tab.toLowerCase(),p=DP();if(!p.name.trim()){toast('Name is required');return}
     if(k==='customers'){
       const pairs=cpDupPairs();
       if(pairs.length&&!ui.cpDupOk){cpDupShow(pairs[0][0],pairs[0][1]);toast('Two rows carry the same yarn and colour. Settle the red note first.');return}
