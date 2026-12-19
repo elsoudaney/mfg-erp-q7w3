@@ -8815,6 +8815,16 @@ function pfld(label,k,i,val,o){
   }
   return '<div class="fld '+(o.full?'full':'')+'"><label>'+esc(label)+(o.req?' *':'')+'</label>'+inp+(o.hint?'<div class="note" style="font-size:11px;margin-top:3px">'+esc(o.hint)+'</div>':'')+'</div>';
 }
+/* The kind list, with a stored value that is not in it kept and marked. A
+   select whose value is not among its options shows the first option instead,
+   which would quietly turn a supplier into a customer on screen. The row keeps
+   what was stored, and the marker says the list no longer holds it. */
+function prtKindOpts(v){
+  const out=PRT_KINDS.map(function(k){return [k,k]});
+  const s=String(v==null?'':v);
+  if(s&&PRT_KINDS.indexOf(s)<0)out.push([s,s+' \u00b7 not in the kind list']);
+  return out;
+}
 function prtDetail(r,i){
   /* The process list is the one the app already keeps in DB.processes, through
      procList(). AUDIT_PROCESSES is declared empty and never filled, so a picker
@@ -8827,7 +8837,7 @@ function prtDetail(r,i){
   return `<section class="panel" style="margin-top:10px"><div class="phead">${esc(r.name||'New party')} \u00b7 interested party</div><div class="pbody">
     <div class="form">
       ${pfld('Party','name',i,r.name,{req:1,list:'prtnames',ph:'pick a customer or a supplier, or type a name'})}
-      ${pfld('Kind','kind',i,r.kind,{opts:PRT_KINDS.map(function(k){return [k,k]}),req:1})}
+      ${pfld('Kind','kind',i,r.kind,{opts:prtKindOpts(r.kind),req:1})}
       ${pfld('Which process it touches','process',i,r.process,{opts:[['','\u2014']].concat(procs),req:1})}
       ${pfld('Who answers for it','owner',i,r.owner,{list:'tppl',ph:'a person'})}
       ${pfld('How often it is watched','freq',i,r.freq,{opts:['monthly','quarterly','twice a year','yearly'].map(function(f){return [f,f]})})}
