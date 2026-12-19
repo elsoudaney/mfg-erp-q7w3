@@ -1702,8 +1702,8 @@ function computedPlannedKg(o){
 function plannedKgNote(o){
   const l=(o&&o.lines||[])[0];if(!l)return '';
   const cones=num(l.qty),len=num(l.length||l.cone),den=lineDenier(o,l),kg=computedPlannedKg(o);
-  if(kg==null)return 'Type the planned net batch weight. It cannot be computed here because the order line carries no length per cone or no denier.';
-  return 'Computed from the order line: '+qtyFmt(cones)+' cones × '+qtyFmt(len)+' m × '+qtyFmt(den)+' denier = '+qtyFmt(kg)+' kg. Type over it if the batch is different.';
+  if(kg==null)return 'Planned weight: not on this order line (no length per cone and no denier on the line).';
+  return 'Planned weight from the order line: '+qtyFmt(cones)+' cones × '+qtyFmt(len)+' m × '+qtyFmt(den)+' denier = '+qtyFmt(kg)+' kg.';
 }
 /* The set-up machine a product's parameters are set on, when its parameter list
    names one. Picking it is not a decision: the list already says where the
@@ -20082,11 +20082,15 @@ function onClick(e){
       actLog('Started production step',(st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step')+', planned '+num(st.hours).toFixed(2)+' h, started '+fmtDT(new Date(st.actStart)),String(o.num||o.id));
       docLogAdd({id:o.id,code:o.num},'Started production step',(st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step')+', planned '+num(st.hours).toFixed(2)+' h')}
     else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}if(!needUser())return;
-      if(!st.actStart){st.actStart=new Date().toISOString();st.actBy=curUser()}
-      st.actEnd=new Date().toISOString();st.actBy=curUser();
+      if(!st.actStart)st.actStart=new Date().toISOString();
+      /* start + the hours he recorded. Pressing Done in the same minute as Start
+         is a man writing the job down afterwards, not a twenty-six hour step
+         that began and ended together. */
+      st.actEnd=new Date(+new Date(st.actStart)+num(st.actHours)*3600000).toISOString();
+      st.actRecordedAt=new Date().toISOString();st.actBy=curUser();
       st.done=true;st.doneBy=curUser();st.doneOn=todayStr();
       const nm=st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step';
-      actLog('Finished production step',nm+', planned '+num(st.hours).toFixed(2)+' h, actual '+num(st.actHours).toFixed(2)+' h, ended '+fmtDT(new Date(st.actEnd)),String(o.num||o.id));
+      actLog('Finished production step',nm+', planned '+num(st.hours).toFixed(2)+' h, actual '+num(st.actHours).toFixed(2)+' h, ended '+fmtDT(new Date(st.actEnd))+(st.actRecordedAt&&Math.abs(+new Date(st.actRecordedAt)-+new Date(st.actEnd))>3600000?', written down '+fmtDT(new Date(st.actRecordedAt)):''),String(o.num||o.id));
       docLogAdd({id:o.id,code:o.num},'Finished production step',nm+', planned '+num(st.hours).toFixed(2)+' h, actual '+num(st.actHours).toFixed(2)+' h');
       if((o.steps||[]).every(s=>s.done))o.status='Done'}
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
@@ -21487,9 +21491,21 @@ document.addEventListener('change',e=>{
     docLogAdd({id:o.id,code:o.num},'Changed the planned hours',said);
     persistOrder(o)}
   /* The actual hours are the step's own record of what it took, and nothing else
-     reads them: the plan is st.hours, and recording the truth never moves it. */
+     reads them: the plan is st.hours, and recording the truth never moves it.
+     The actual end is not a second opinion about the same thing: it is the
+     start plus the hours, so the record cannot hold a span that disagrees with
+     the hours it also holds. */
   if(d.ach!==undefined){const o=ui.draft.orders;if(!o||!o.steps||!o.steps[+d.ach])return;
-    o.steps[+d.ach].actHours=num(t.value);persistOrder(o)}
+    const k=+d.ach,st=o.steps[k],was=st.actHours==null?null:num(st.actHours),now=num(t.value);
+    const nm=st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step';
+    if(st.done&&was!==now){
+      const said=nm+': actual '+was.toFixed(2)+' h \u2192 '+now.toFixed(2)+' h';
+      if(!actRec('Changed the actual hours',said,String(o.num||o.id))){t.value=was==null?'':was;return}
+      docLogAdd({id:o.id,code:o.num},'Changed the actual hours',said);
+    }
+    st.actHours=now;
+    st.actEnd=st.actStart?new Date(+new Date(st.actStart)+now*3600000).toISOString():st.actEnd;
+    persistOrder(o)}
 });
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
