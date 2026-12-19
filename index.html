@@ -9886,9 +9886,15 @@ function manualListBox(){
     const rev=(d.revs||[])[0]||{};
     const auto=(d.process?('Covers the process '+d.process+'. '):'')+(d.dept?('Held by '+d.dept+'. '):'')+(d.type?('A '+String(d.type).toLowerCase()+'.'):'');
     const cur=manualCoversDraft()[d.id];
+    /* The covering note is this list's own record, so the box starts empty. The
+       document's process, department and type are its fields and are not drawn
+       here; one press writes them into the note once, and from then on it is his
+       text and nothing reads the register to fill it. */
     return '<tr><td>'+esc(d.title||'')+' <button class="lnk" data-act="doc-open" data-doc="'+esc(d.id)+'" title="Open it in the register">open</button></td>'
-      +'<td><textarea data-mc="'+esc(d.id)+'" rows="2" style="width:100%;font-family:inherit;font-size:12px">'+esc(cur!==undefined?cur:auto)+'</textarea></td>'
-      +'<td class="nw">'+(cur===undefined?'<span class="tag t-MADE">ASSUMED</span>':'<span class="tag t-EXPIRING">written</span>')+'</td></tr>';
+      +'<td><textarea data-mc="'+esc(d.id)+'" rows="2" style="width:100%;font-family:inherit;font-size:12px" placeholder="what this document covers, in your words">'+esc(cur!==undefined?cur:'')+'</textarea>'
+      +(cur===undefined?' <button class="lnk" data-act="mc-seed" data-doc="'+esc(d.id)+'" title="Write the process, department and type into this note">start from the register</button>':'')
+      +'</td>'
+      +'<td class="nw">'+(cur===undefined?'<span class="tag t-MADE">not written</span>':'<span class="tag t-EXPIRING">written</span>')+'</td></tr>';
   }).join('');
   return '<section class="panel"><div class="phead">The quality manual list \u00b7 ISO 9001 7.5.1.1, as assumed</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0"><span class="tag t-MADE">ASSUMED</span> '+esc(assumedText('manual'))+'</div>'
@@ -19605,6 +19611,9 @@ function onClick(e){
   if(a==='asm-cancel'){editDrop('asm');render();return}
   if(a==='asm-reset'){const a2=ASSUMED[+d.i];if(a2){DB.assumed=DB.assumed||{};delete DB.assumed[a2.k];save();render();toast('Back to the assumed wording')}return}
   if(a==='plant-save'){if(!saveRec('Plant notes saved','plant-save'))return;toast('Saved');render();return}
+  if(a==='mc-seed'){const rec=byId(DB.docs,d.doc);if(!rec){toast('That document is no longer in the register');return}
+    const txt=(rec.process?('Covers the process '+rec.process+'. '):'')+(rec.dept?('Held by '+rec.dept+'. '):'')+(rec.type?('A '+String(rec.type).toLowerCase()+'.'):'');
+    manualCoversDraft()[rec.id]=txt.trim();render();toast('Written into the note. Edit it, then save the covering notes');return}
   if(a==='mc-save'){if(!actRec('Manual coverage saved','mc-save'))return;const d=ui.manualCoversDraft;if(!d){toast('Nothing to save');return}
     DB.manualCovers=JSON.parse(JSON.stringify(d));ui.manualCoversDraft=null;save();render();toast('Covering notes saved');return}
   if(a==='mc-cancel'){ui.manualCoversDraft=null;render();return}
