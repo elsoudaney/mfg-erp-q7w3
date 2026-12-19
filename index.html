@@ -18701,7 +18701,13 @@ function isExplanation(txt){
   if(/no clause yet/i.test(txt))return false;
   if(/^(no|nothing|nobody)\b/i.test(txt)&&!/^nothing here/i.test(txt)&&
      /recorded|yet|named|written|on record|normal state|empty|applies|here once/i.test(txt))return false;
-  if(/^(click|type|press|pick|choose|set the|drag|save)\b/i.test(txt))return false;
+  /* An instruction is not a screen's content either. "Type a code or a name",
+     "Record the instrument and its interval", "Open a revision to write the
+     document": each one is what the panel's "!" is for, and leaving them on the
+     screen is the half-applied version of his rule. A line that states a fact
+     stays; a line that tells him what to do goes behind the icon with the rest
+     of the explanation. */
+  if(/^(click|type|enter|press|pick|choose|set the|set up|drag|save|fill|record|add|open|write|select|use|mark|tick)\b/i.test(txt))return true;
   if(/^\d/.test(txt))return false;
   if(/^(green|amber|red|balance)\s*=/i.test(txt))return false;
   if(txt.indexOf('·')>=0&&txt.length<120)return false;
@@ -18835,6 +18841,11 @@ function foldPanelNotes(){
     groups.get(owner).push(el);
   }
   groups.forEach(function(els,sec){
+    /* Nothing is taken off the screen before there is somewhere to put it: a
+       panel with no title has no info icon, and a line moved out of it would be
+       a line thrown away. */
+    const io=panelInfoFor(sec);
+    if(!io)return;
     let html='';
     els.forEach(function(el){
       html+=el.outerHTML;
@@ -18843,9 +18854,6 @@ function foldPanelNotes(){
       /* A row that held nothing but that line goes with it. */
       if(tr&&tr.parentNode&&!tr.textContent.replace(/\s+/g,'')&&!tr.querySelector('input,select,button,a,img'))tr.style.display='none';
     });
-    /* On the window, not inside the panel: the panel clips its own corners. */
-    const io=panelInfoFor(sec);
-    if(!io)return;
     io.pop.innerHTML=io.pop.innerHTML+html;
   });
 }
