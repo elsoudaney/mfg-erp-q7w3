@@ -2276,7 +2276,7 @@ function emptySeed(){
     payMethods:['Cash','Check','Bank transfer'],recipes:[],yarnInfo:[],controlPlans:[],ncrs:[],qmsTests:[],instruments:[],
     calibrations:[],pfmeas:[],objectives:[],objActuals:[],risks:[],reviews:[],audits:[],auditors:[],findings:[],imp:[],
     ep:[],wr:[],tpm:[],sd:[],tl:[],spares:[],pmjobs:[],brk:[],tracePlans:[],custProp:[],custPerf:[],cont:[],chg:[],
-    know:[],comm:[],resp:[],org:[],assess:[],timeEntries:[]};
+    know:[],comm:[],resp:[],org:[],assess:[]};
 }
 let DB;
 /* A copy of saved data that the app could not use is never thrown away: the raw
@@ -6232,7 +6232,10 @@ function layOutSteps(o,raw){
       d.setDate(d.getDate()+1);d.setHours(0,0,0,0);
     }
     if(!days.length||need>1e-7)throw Error('Could not fit '+(r.name||'the production step')+' into the planning calendar.');
-    steps.push({id:r.id||uid('st'),wc:r.wc,name:r.name||'',item:r.item||'',qty:num(r.qty),hours:num(r.hours),days,day:days[0].day,endDay:ymd(cursor),done:!!r.done});
+    /* Laying the plan out again must not cost the step what it has already
+       recorded: the actual times, who recorded them, and the set-up link stay
+       on the step and only the plan fields are rewritten. */
+    steps.push(Object.assign({},r,{id:r.id||uid('st'),wc:r.wc,name:r.name||'',item:r.item||'',qty:num(r.qty),hours:num(r.hours),days:days,day:days[0].day,endDay:ymd(cursor),done:!!r.done}));
   });
   return {steps,finish:steps.length?steps[steps.length-1].endDay:ymd(o.date)};
 }
@@ -6472,12 +6475,19 @@ function printOrderReport(so,skip){
       const rt=((pr&&pr.routing)||[]).find(r=>r.wc===st.wc)||null;
       const planned=rt?num(rt.hours)*num(w.plannedKg):null;
       const t=T[i]||{};
-      const actual=num(st.hours);
-      routeRows.push([i+1,st.name||wc.name||'',wc.name||'',rt?num(rt.hours):'no route row',planned==null?'':Math.round(planned*100)/100,(t.start?fmtD(t.start)+' '+fmtT(t.start):'not started')+' → '+(t.end?fmtD(t.end)+' '+fmtT(t.end):'not finished'),actual,planned==null?'':Math.round((actual-planned)*100)/100,(st.doneBy?actorCell(st.doneBy,'Orders'):'not recorded')+' · '+(st.doneOn?fmtD(st.doneOn):'—'),'work order '+w.num+' step '+(i+1)]);
+      /* The plan is st.hours, laid out by stepTimes; the actual is what he
+         recorded on the step. They are never mixed: a variance of zero here
+         means the job ran to plan, not that the number was edited to match. */
+      const act=st.actHours==null?'not recorded':num(st.actHours);
+      const planTxt=(t.start?fmtD(t.start)+' '+fmtT(t.start):'not planned')+' → '+(t.end?fmtD(t.end)+' '+fmtT(t.end):'not planned');
+      const at=x=>x?fmtD(new Date(x))+' '+fmtT(new Date(x)):'—';
+      const actTxt=(st.actStart||st.actEnd)?(at(st.actStart)+' → '+(st.actEnd?at(st.actEnd):'not finished')):'not recorded';
+      const varTxt=(planned==null||act==='not recorded')?'':Math.round((act-planned)*100)/100;
+      routeRows.push([i+1,st.name||wc.name||'',wc.name||'',rt?num(rt.hours):'no route row',planned==null?'':Math.round(planned*100)/100,planTxt,actTxt,act,varTxt,(st.doneBy?actorCell(st.doneBy,'Orders'):'not recorded')+' · '+(st.doneOn?fmtD(st.doneOn):'—'),'work order '+w.num+' step '+(i+1)]);
     });
   });
   parts.push(sec('3. Work order route: planned hours against actual',routeRows.length
-    ?tbl(['#','Step','Work centre','Route h/kg','Planned h','Actual start → end','Actual h','Variance h','Done (by · on)','Source'],routeRows)
+    ?tbl(['#','Step','Work centre','Route h/kg','Planned h','Planned start → end','Actual start → end','Actual h','Variance h','Done (by · on)','Source'],routeRows)
     :empty('No work order or no steps','no work order with steps is linked to this order.')));
 
   /* 4. every inspection against the specification it was measured to */
@@ -6495,6 +6505,10 @@ function printOrderReport(so,skip){
       });
     });
   });
+  /* Sections 4 and 5 speak about the work order this sales order was made into.
+     With more than one, the first one is the one they name, and the row says
+     which work order every figure came from. */
+  const w=wos[0]||{};
   const wpr=orderTechnical(w);
   const wplan=(w.inspection&&w.inspection.plan)||[];
   const wcopy=(wplan.length&&String((w.inspection||{}).planFrom||'')===String(wpr&&wpr.id||''))?wplan:[];
@@ -6672,9 +6686,9 @@ function printOrder(o,skip){
   }
   const rowsHtml=rows||`<tr><td colspan="${heads.length}" style="text-align:center;padding:14px">No lines yet</td></tr>`;
   const steps=(isWO&&(o.steps||[]).length)?(()=>{const T=stepTimes(o);
-    return `<div class="psec">Production steps</div><table><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Start</th><th>End</th><th class="num">Hours</th><th>Done</th></tr></thead><tbody>
+    return `<div class="psec">Production steps</div><table><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Planned start</th><th>Planned end</th><th class="num">Planned h</th><th class="num">Actual h</th><th>Done</th></tr></thead><tbody>
       ${o.steps.map((st,i)=>{const w=byId(DB.workCenters,st.wc);const t=T[i]||{};
-        return `<tr><td>${i+1}</td><td>${esc(st.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(st.hours).toFixed(2)}</td><td>${st.done?'yes':''}</td></tr>`}).join('')}
+        return `<tr><td>${i+1}</td><td>${esc(st.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(st.hours).toFixed(2)}</td><td class="num">${st.actHours==null?'not recorded':num(st.actHours).toFixed(2)}</td><td>${st.done?'yes':''}</td></tr>`}).join('')}
     </tbody></table>`})():'';
   $('#printdoc').innerHTML=`<div class="phead2">
       <div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(APP_SHORT)}</div>
@@ -10310,13 +10324,13 @@ function orderDetail(o,isNew){
           const steps=o.steps||[];const T=stepTimes(o);
           const wcOpts=(DB.workCenters||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
           const rows=steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};
-            return `<tr${s.done?' style="opacity:.75"':''}><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(s.name||(w?w.name:''))}</td><td data-cap="Work center">${esc(w?w.name:'')}</td><td data-cap="Start" class="nw">${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td data-cap="End" class="nw">${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td data-cap="Hours" class="num nw">${isNew?num(s.hours).toFixed(2):`<input data-sth="${i}" type="number" step="any" value="${num(s.hours)}" style="width:52px" title="Hours this step takes">`}</td><td data-cap="Status" class="nw">${s.done?'<span class="tag t-OK">Done</span>':(()=>{const e=t.end?ymd(t.end):'';const d=e&&e<today()?Math.floor((new Date(today()+'T00:00:00')-new Date(e+'T00:00:00'))/86400000):0;return d?'<span class="tag t-SHORT">'+d+' day'+(d===1?'':'s')+' late</span>':'<span class="note">not yet</span>'})()}</td><td data-cap="Actions" class="acts nw">${isNew?'':`<button class="clr" data-act="wo-step-up" data-i="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-act="wo-step-down" data-i="${i}" title="Move this step down"${i===steps.length-1?' disabled':''}>▼</button><button class="clr" data-act="wo-step-del" data-i="${i}" title="Remove this step">✕</button>`}</td></tr>`}).join('');
+            return `<tr${s.done?' style="opacity:.75"':''}><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(s.name||(w?w.name:''))}</td><td data-cap="Work center">${esc(w?w.name:'')}</td><td data-cap="Planned start" class="nw">${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td data-cap="Planned end" class="nw">${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td data-cap="Actual start → end" class="nw">${(s.actStart||s.actEnd)?(fmtDT(s.actStart?new Date(s.actStart):null)+' → '+fmtDT(s.actEnd?new Date(s.actEnd):null)):'<span class="note">not recorded</span>'}</td><td data-cap="Planned h" class="num nw">${isNew?num(s.hours).toFixed(2):`<input data-sth="${i}" type="number" step="any" value="${num(s.hours)}" style="width:52px" title="Planned hours for this step">`}</td><td data-cap="Actual h" class="num nw">${isNew?'':`<input data-ach="${i}" type="number" step="any" value="${s.actHours==null?'':num(s.actHours)}" style="width:52px" title="What this step actually took">`}</td><td data-cap="Status" class="nw">${(()=>{const pe=t.end?ymd(t.end):'';const fin=s.actEnd?String(s.actEnd).slice(0,10):'';const ref=fin||today();const d=pe&&pe<ref?Math.floor((new Date(ref+'T00:00:00')-new Date(pe+'T00:00:00'))/86400000):0;if(s.done)return !s.actEnd?'<span class="tag t-OK">Done</span>':(d?'<span class="tag t-SHORT">done '+d+' day'+(d===1?'':'s')+' late</span>':'<span class="tag t-OK">done on plan</span>');return d?'<span class="tag t-SHORT">'+d+' day'+(d===1?'':'s')+' late</span>':'<span class="note">not yet</span>'})()}</td><td data-cap="Actions" class="acts nw">${isNew?'':`<button class="clr" data-act="wo-step-up" data-i="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-act="wo-step-down" data-i="${i}" title="Move this step down"${i===steps.length-1?' disabled':''}>▼</button><button class="clr" data-act="wo-step-del" data-i="${i}" title="Remove this step">✕</button>${(!s.done&&!s.actStart)?`<button class="btn sec" data-act="wo-stepstart" data-i="${i}" title="Record that this step has started">Start</button>`:''}`}</td></tr>`}).join('');
           const addRow=isNew?'':`<tr class="addrow"><td data-cap=""></td><td data-cap="Work center" colspan="2"><select id="stwc" title="Work center">${wcOpts}</select></td><td data-cap=""></td><td data-cap=""></td><td data-cap="Hours" class="num"><input id="sthrs" type="number" step="any" value="1" style="width:52px" title="Hours this step takes"></td><td data-cap=""></td><td data-cap="Add" class="acts"><button class="btn" data-act="wo-step-add" title="Add this step">+</button></td></tr>`;
           const product=orderTechnical(o), yarnRoute=(product&&product.routing)||[];
           const pullBtn=(!steps.length&&yarnRoute.length&&!isNew)?`<button class="btn" data-act="wo-pull-route" title="Copy the route from the product record">Use the product route (${yarnRoute.length} steps)</button>`:'';
           const longStep=steps.filter(function(s){return num(s.hours)>PLAN_STEP_HOURS}).sort(function(a,b){return num(b.hours)-num(a.hours)})[0];
           const longNote=longStep?`<div class="note" style="border:1px solid #a1271e;border-radius:6px;padding:6px 9px;margin:6px 0">Step \u201c${esc(longStep.name||'')}\u201d plans ${num(longStep.hours).toFixed(2)} hours, past the ${PLAN_STEP_HOURS} hours one step is expected to take on one order. Check the planned weight (${esc(qtyFmt(num(o.plannedKg)))} kg) and the route hours per kilogram.</div>`:'';
-          return longNote+`<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'the product already has '+yarnRoute.length+' steps. The planned weight is needed before this can be scheduled.':'open this product in Products > PPAP > Process flow diagram and enter its route.'}</span>${pullBtn}`}</div><div class="scroll fit-reg"><table class="stepstbl fit-grid fit-steps"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Start</th><th class="nw">End</th><th class="num nw">Hours</th><th class="nw">Done</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
+          return longNote+`<div class="h2" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span>Production steps (${steps.length})</span>${steps.length?'':`<span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">No steps yet: ${yarnRoute.length?'the product already has '+yarnRoute.length+' steps. The planned weight is needed before this can be scheduled.':'open this product in Products > PPAP > Process flow diagram and enter its route.'}</span>${pullBtn}`}</div><div class="scroll fit-reg"><table class="stepstbl fit-grid fit-steps"><thead><tr><th>#</th><th>Step</th><th>Work center</th><th class="nw">Planned start</th><th class="nw">Planned end</th><th class="nw">Actual start \u2192 end</th><th class="num nw">Planned h</th><th class="num nw">Actual h</th><th class="nw">Status</th><th></th></tr></thead><tbody>${rows}${addRow}</tbody></table></div>`})():''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const su=o.setups||{};
           const need=steps.filter((x,i)=>stepNeedsSetup(o,i));
@@ -17164,7 +17178,7 @@ async function shareBackup(){
    the usual migrations run over the result, the same ones a normal load runs. */
 const BACKUP_ARRAYS=['workCenters','itemTypes','categories','units','moneyCats','payMethods','roles','payTerms','delivTerms',
   'items','customers','suppliers','employees','orders','recipes','qmsTests','ncrs','colours',
-  'productTypes','ledger','timeEntries'];
+  'productTypes','ledger'];
 /* The records the app cannot work without. A file missing any of these is not a
    backup of this app, and is refused before anything is written. */
 const BACKUP_REQUIRED=['items','orders','customers','suppliers','employees','workCenters'];
@@ -18454,6 +18468,19 @@ function chainFollow(){
       const endD=tt.end?ymd(tt.end):String(first.endDay||first.day||'');
       const left=steps.filter(function(s){return !s.done}).length;
       const tail=left>1?' \u00b7 '+left+' steps left':'';
+      /* A missing entry asks first, because the app will not let the step be
+         closed without it: the set-up and the first-off come before the actual
+         time, and the line names them rather than letting him find out on the
+         refusal. */
+      const sup=(w.setups||{})[idx]||{};
+      if(startD&&startD<=t&&stepNeedsSetup(w,idx)&&!setupVerified(sup)){
+        const d=endD&&endD<t?late(endD):0;
+        out.push({kind:'Production step waiting for its set-up',
+          what:String(w.num||'')+' \u00b7 step '+(idx+1)+' '+String(first.name||'')+' \u00b7 planned to start '+fmtD(startD)+(tt.start?' '+fmtT(tt.start):'')+(d?' \u00b7 '+d+' day'+(d===1?'':'s')+' late':'')+tail,
+          when:startD,where:'Production \u00b7 Orders',next:'Record the set-up and the first-off',
+          go:{tab:'Production',ptab:'Orders',order:w.id}});
+        return;
+      }
       if(endD&&endD<t){
         const d=late(endD);
         out.push({kind:'Production step past its planned end',
@@ -20004,7 +20031,7 @@ function onClick(e){
     docLogAdd({id:o.id,code:o.num},'Recorded set-up and first-off',ready+' of '+(o.steps||[]).length+' steps verified');
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=JSON.parse(JSON.stringify(o));
     ui.draft.orders=JSON.parse(JSON.stringify(o));clearDirty();save();render();toast('Set-up records saved: '+ready+' of '+(o.steps||[]).length+' verified')}
-  else if(a==='wo-schedule'||a==='wo-release'||a==='wo-start'||a==='wo-stepdone'){if(!permAllows('Orders','edit'))return;const o=ui.draft.orders;
+  else if(a==='wo-schedule'||a==='wo-release'||a==='wo-start'||a==='wo-stepstart'||a==='wo-stepdone'){if(!permAllows('Orders','edit'))return;const o=ui.draft.orders;
     if(!o.id||ui.sel.orders==='new'){toast('Save the work order first');return}
     if(a==='wo-stepdone'){if(!permAllows('Orders','edit'))return;
       const i=(o.steps||[]).findIndex(s=>!s.done);
@@ -20013,6 +20040,13 @@ function onClick(e){
       const ovP=r.override;
       if(badP.length&&!paramOverrideCovers(badP,ovP)){
         popup('Not yet','Step '+(i+1)+' cannot be marked done: '+badP.map(function(b){return b.name+' '+b.why+(b.measured!==''?' (measured '+b.measured+')':'')+' against '+b.limit+' ('+b.when+')'}).join('; ')+'. '+(ovP&&paramRaw(ovP.reason)?'The override on file covers different readings, so it no longer applies. ':'')+'Correct the readings and save the set-up records, or override exactly these readings with a reason, then mark the step done.');return}
+      if(i>=0){
+        const box=document.querySelector('[data-ach="'+i+'"]');
+        const typed=box?num(box.value):0;
+        const have=typed>0?typed:num((o.steps[i]||{}).actHours);
+        if(!(have>0)){popup('Record what the step actually took','Step '+(i+1)+' has no actual hours. Enter them in the Actual h column for that step, then press Step Done. The planned hours stay as they are: the plan and what happened are two records, and only the second one is the truth.');return}
+        o.steps[i].actHours=have;
+      }
       if(i>=0&&stepNeedsSetup(o,i)&&!setupVerified(r)){
         popup('Not yet','8.5.1.3: this step cannot be marked done before its set-up is verified and its first-off approved. Fill Set up by, Set up on, First off approved by and Approved on for step '+(i+1)+', save the set-up records, then mark the step done.');return}}
     if(a==='wo-schedule'&&registeredWork(o)){
@@ -20033,6 +20067,7 @@ function onClick(e){
     if(registeredWork(o)&&['wo-release','wo-start','wo-stepdone'].includes(a)&&(!(num(o.plannedKg)>0)||!(o.steps||[]).length)){toast('Schedule this product from its route and planned batch weight first');return}
     if(a==='wo-start'&&registeredWork(o)&&o.status!=='Released'){toast('Release the work order before starting it');return}
     if(a==='wo-stepdone'&&registeredWork(o)&&o.status!=='In progress'){toast('Start the work order before marking a step done');return}
+    if(a==='wo-stepstart'&&registeredWork(o)&&o.status!=='In progress'){toast('Start the work order before starting a step');return}
     if(a==='wo-schedule'){let sc;try{sc=scheduleOrder(o)}catch(e){toast(e.message);return}o.steps=sc.steps;o.due=sc.finish;
       const big=(o.steps||[]).filter(function(s){return num(s.hours)>PLAN_STEP_HOURS}).sort(function(a,b){return num(b.hours)-num(a.hours)})[0];
       if(big){
@@ -20041,7 +20076,19 @@ function onClick(e){
       }if(registeredWork(o))docLogAdd({id:o.id,code:o.num},'Scheduled work order',qtyFmt(o.plannedKg)+' kg planned, '+o.steps.length+' steps from the product route') }
     else if(a==='wo-release'){if(!permAllows('Orders','full'))return;const who=needUser();if(!who)return;o.status='Released';o.releaseRecordedBy=who;docLogAdd({id:o.id,code:o.num},'Released work order','Production authorised');}
     else if(a==='wo-start'){if(!permAllows('Orders','edit'))return;if(!needUser())return;o.status='In progress';docLogAdd({id:o.id,code:o.num},'Started work order','Production started');}
-    else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}if(!needUser())return;st.done=true;st.doneBy=curUser();st.doneOn=todayStr();docLogAdd({id:o.id,code:o.num},'Finished production step',st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step');if((o.steps||[]).every(s=>s.done))o.status='Done'}
+    else if(a==='wo-stepstart'){if(!permAllows('Orders','edit'))return;const i=(o.steps||[]).findIndex(s=>!s.done);if(i<0){toast('Every step is already done');return}const who=needUser();if(!who)return;const st=o.steps[i];
+      if(st.actStart){toast('Step '+(i+1)+' already started on '+fmtDT(new Date(st.actStart)));return}
+      st.actStart=new Date().toISOString();st.actBy=who;
+      actLog('Started production step',(st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step')+', planned '+num(st.hours).toFixed(2)+' h, started '+fmtDT(new Date(st.actStart)),String(o.num||o.id));
+      docLogAdd({id:o.id,code:o.num},'Started production step',(st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step')+', planned '+num(st.hours).toFixed(2)+' h')}
+    else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}if(!needUser())return;
+      if(!st.actStart){st.actStart=new Date().toISOString();st.actBy=curUser()}
+      st.actEnd=new Date().toISOString();st.actBy=curUser();
+      st.done=true;st.doneBy=curUser();st.doneOn=todayStr();
+      const nm=st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step';
+      actLog('Finished production step',nm+', planned '+num(st.hours).toFixed(2)+' h, actual '+num(st.actHours).toFixed(2)+' h, ended '+fmtDT(new Date(st.actEnd)),String(o.num||o.id));
+      docLogAdd({id:o.id,code:o.num},'Finished production step',nm+', planned '+num(st.hours).toFixed(2)+' h, actual '+num(st.actHours).toFixed(2)+' h');
+      if((o.steps||[]).every(s=>s.done))o.status='Done'}
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
     toast(a==='wo-schedule'?'Rescheduled from '+fmtD(o.date):a==='wo-stepdone'?'Step done':'Status set to '+o.status)}
   else if(a==='order-prev'||a==='order-next'){const inPO=ui.tab==='Suppliers',inSales=ui.tab==='Customers';
@@ -21428,7 +21475,21 @@ document.addEventListener('change',e=>{
     DB[k][i]=v;save();render();return;
   }
   if(d.sth!==undefined){const o=ui.draft.orders;if(!o||!o.steps||!o.steps[+d.sth])return;
-    o.steps[+d.sth].hours=num(t.value);o.stepsEdited=true;relayoutSteps(o);persistOrder(o)}
+    /* Changing the plan after it was set is a rescheduling decision, not a
+       correction: it goes to the action log with what it was and what it became,
+       and with no current user it does not stick at all. */
+    const k=+d.sth,was=num(o.steps[k].hours),now=num(t.value);
+    if(was===now){persistOrder(o);return}
+    const nm=o.steps[k].name||(byId(DB.workCenters,o.steps[k].wc)||{}).name||'Production step';
+    const said=nm+': planned '+was.toFixed(2)+' h \u2192 '+now.toFixed(2)+' h'+(o.steps[k].actHours!=null?' (actual recorded '+num(o.steps[k].actHours).toFixed(2)+' h)':'');
+    if(!actRec('Changed the planned hours',said,String(o.num||o.id))){t.value=was;return}
+    o.steps[k].hours=now;o.stepsEdited=true;relayoutSteps(o);
+    docLogAdd({id:o.id,code:o.num},'Changed the planned hours',said);
+    persistOrder(o)}
+  /* The actual hours are the step's own record of what it took, and nothing else
+     reads them: the plan is st.hours, and recording the truth never moves it. */
+  if(d.ach!==undefined){const o=ui.draft.orders;if(!o||!o.steps||!o.steps[+d.ach])return;
+    o.steps[+d.ach].actHours=num(t.value);persistOrder(o)}
 });
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
