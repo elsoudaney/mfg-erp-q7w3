@@ -8615,6 +8615,16 @@ function editDraft(key,make){
   return ui.edit[key];
 }
 function editDrop(key){if(ui.edit)delete ui.edit[key]}
+/* A field that carries a record path (data-xxx="row|index|field") must land on a
+   record that exists. When it does not, the old code returned and said nothing:
+   the screen kept the typing, Save said "Saved", and the record was unchanged.
+   Every handler now refuses out loud, and the screen is redrawn from the record so
+   a field that cannot store anything stops looking editable. */
+function missRow(attr){
+  try{console.error('No record for field path: data-'+attr)}catch(e){}
+  toast('Nothing was stored: that field is not attached to a record');
+  setTimeout(function(){try{render()}catch(e){}},60);
+}
 function dropOffscreenDrafts(){
   if(!(ui.tab==='Warehouse'&&(docSub('Stock')||'Board')==='Traceability'))editDrop('trace');
   if(!(ui.tab==='Maintenance'&&(ui.mtab||'Board')==='Breakdowns'))editDrop('brk');
@@ -21228,19 +21238,19 @@ document.addEventListener('input',e=>{
   if(d.docv!==undefined){if(ui.docDraft){const r=docDraftRev(ui.docDraft);if(r)r[d.docv]=t.value}return}
   if(d.yc!==undefined){
     const parts=String(d.yc).split('|');const i=+parts[0],k=parts[1];
-    const rr=yarnCatRows();if(!rr[i])return;
+    const rr=yarnCatRows();if(!rr[i])return missRow('yc');
     rr[i][k]=t.value;return}
   if(d.cmr!==undefined){
     const parts=String(d.cmr).split('|');const i=+parts[0],k=parts[1];
-    const rr=commRows();if(!rr[i])return;
+    const rr=commRows();if(!rr[i])return missRow('cmr');
     rr[i][k]=t.value;return}
   if(d.cpr!==undefined){
-    const parts=String(d.cpr).split('|');const rr=cpRows();const q=rr[+parts[0]];if(!q)return;
+    const parts=String(d.cpr).split('|');const rr=cpRows();const q=rr[+parts[0]];if(!q)return missRow('cpr');
     q[parts[1]]=t.value;return}
   if(d.rv!==undefined){const pp=String(d.rv).split('|');if(pp[1]!=='resp'){const rr=rvDraft();const xx=rr&&rvList(rr)[+pp[0]];if(xx)xx[pp[1]]=t.value}return}
   if(d.rd!==undefined){const pp=String(d.rd).split('|');const dd=ui.docDraft;const hh=dd&&rdList(dd)[+pp[0]];if(hh)hh[pp[1]]=t.value;return}
   if(d.csp!==undefined){
-    const parts=String(d.csp).split('|');const q=cspRows()[+parts[0]];if(!q)return;
+    const parts=String(d.csp).split('|');const q=cspRows()[+parts[0]];if(!q)return missRow('csp');
     q[parts[1]]=t.value;return}
   if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-scopestatement')){scopeDraft().statement=e.target.value;return}
   if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-scopeproducts')){scopeDraft().products=e.target.value;return}
@@ -21248,34 +21258,34 @@ document.addEventListener('input',e=>{
   if(d.sup!==undefined){
     const pp=String(d.sup).split('|');const i=+pp[0],k=pp[1];
     const r=scopeDraft();r.support=Array.isArray(r.support)?r.support:[];
-    if(!r.support[i])return;r.support[i][k]=t.value;return}
+    if(!r.support[i])return missRow('sup');r.support[i][k]=t.value;return}
   if(d.ps!==undefined){
     const pp=String(d.ps).split('|');const i=+pp[0],k=pp[1];
-    const rows=psRows();if(!rows[i])return;
+    const rows=psRows();if(!rows[i])return missRow('ps');
     if(k==='product'||k==='owner'){rows[i][k]=t.value}
     else{rows[i].elements=rows[i].elements||{};rows[i].elements[k]=t.value}
     markDirty();return}
   if(d.conf!==undefined){
     const pp=String(d.conf).split('|');const i=+pp[0],k=pp[1];
-    const rows=confRows();if(!rows[i])return;
+    const rows=confRows();if(!rows[i])return missRow('conf');
     rows[i][k]=t.value;markDirty();return}
   if(d.csr!==undefined){
     const pp=String(d.csr).split('|');const i=+pp[0],k=pp[1];
-    const rows=csrRows();if(!rows[i])return;
+    const rows=csrRows();if(!rows[i])return missRow('csr');
     rows[i][k]=t.value;markDirty();return}
   if(d.scope!==undefined){
     const pp=String(d.scope).split('|');const i=+pp[0],k=pp[1];
-    const arr=scopeRec().exclusions;if(!arr[i])return;arr[i][k]=t.value;save();return}
+    const arr=scopeRec().exclusions;if(!arr[i])return missRow('scope');arr[i][k]=t.value;save();return}
   if(d.prem!==undefined){
     const pp=String(d.prem).split('|');const i=+pp[0],k=pp[1];
-    const arr=premRows();if(!arr[i])return;arr[i][k]=t.value;save();return}
+    const arr=premRows();if(!arr[i])return missRow('prem');arr[i][k]=t.value;save();return}
   if(d.wcc!==undefined||d.wcr!==undefined){
     const parts=String(d.wcc||d.wcr).split('|');const i=+parts[0],k=parts[1];
     const arr=d.wcc!==undefined?wcCondRows():wcReadRows();
-    if(!arr[i])return;
+    if(!arr[i])return missRow('prem');
     arr[i][k]=t.value;return}
   if(d.cm!==undefined){
-    const dcm=docById(d.doc);if(!dcm)return;
+    const dcm=docById(d.doc);if(!dcm)return missRow('cm');
     dcm.comm=dcm.comm||{};
     const ccm=dcm.comm[d.dep]=dcm.comm[d.dep]||{};
     ccm[d.cm]=t.value;
@@ -21287,30 +21297,30 @@ document.addEventListener('input',e=>{
     if(pp[1]==='to'&&t.value&&orgCycle(pp[0],t.value,DB.employees||[])){toast('That would make the person report to themselves, directly or through the chain');render();return}
     r[pp[1]]=t.value;markDirty();return}
   if(d.lab!==undefined){const L=editDraft('lab',labRec);L[d.lab]=t.value;return}
-  if(d.msa!==undefined){const pp=String(d.msa).split('|');const r=msaRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.kn!==undefined){const pp=String(d.kn).split('|');const r=knowRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.brk!==undefined){const pp=String(d.brk).split('|');const r=editDraft('brk',brkRows)[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}   if(d.sp!==undefined){const pp=String(d.sp).split('|');const r=spRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const tag=tr.querySelector('.tag');const st=spState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Out'?'t-SHORT':st==='Below minimum'?'t-EXPIRING':st==='In stock'?'t-OK':'')}}return}   if(t&&t.id==='sq'){ui.sq=t.value;ui.srchAll=null;const box=document.getElementById('sres');if(box)box.innerHTML=searchResultsHtml(t.value);return}
+  if(d.msa!==undefined){const pp=String(d.msa).split('|');const r=msaRows()[+pp[0]];if(!r)return missRow('msa');r[pp[1]]=t.value;markDirty();return}
+  if(d.kn!==undefined){const pp=String(d.kn).split('|');const r=knowRows()[+pp[0]];if(!r)return missRow('kn');r[pp[1]]=t.value;markDirty();return}
+  if(d.brk!==undefined){const pp=String(d.brk).split('|');const r=editDraft('brk',brkRows)[+pp[0]];if(!r)return missRow('brk');r[pp[1]]=t.value;return}   if(d.sp!==undefined){const pp=String(d.sp).split('|');const r=spRows()[+pp[0]];if(!r)return missRow('sp');r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const tag=tr.querySelector('.tag');const st=spState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Out'?'t-SHORT':st==='Below minimum'?'t-EXPIRING':st==='In stock'?'t-OK':'')}}return}   if(t&&t.id==='sq'){ui.sq=t.value;ui.srchAll=null;const box=document.getElementById('sres');if(box)box.innerHTML=searchResultsHtml(t.value);return}
    if(d.chainso!==undefined){ui.chainSo=t.value;render();return}
-   if(d.pm!==undefined){const pp=String(d.pm).split('|');const r=pmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const nx=pmNext(r);const rd=tr.querySelector('input[readonly]');if(rd)rd.value=nx?fmtD(nx):'';const tag=tr.querySelector('.tag');const st=pmState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Overdue'?'t-SHORT':st==='Due today'?'t-EXPIRING':st==='Scheduled'?'t-OK':'')}}return}
-  if(d.mot!==undefined){const pp=String(d.mot).split('|');const r=motRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+   if(d.pm!==undefined){const pp=String(d.pm).split('|');const r=pmRows()[+pp[0]];if(!r)return missRow('pm');r[pp[1]]=t.value;markDirty();const tr=t.closest('tr');if(tr){const nx=pmNext(r);const rd=tr.querySelector('input[readonly]');if(rd)rd.value=nx?fmtD(nx):'';const tag=tr.querySelector('.tag');const st=pmState(r);if(tag){tag.textContent=st;tag.className='tag '+(st==='Overdue'?'t-SHORT':st==='Due today'?'t-EXPIRING':st==='Scheduled'?'t-OK':'')}}return}
+  if(d.mot!==undefined){const pp=String(d.mot).split('|');const r=motRows()[+pp[0]];if(!r)return missRow('mot');r[pp[1]]=t.value;markDirty();return}
   if(d.man!==undefined){const pp=String(d.man).split('|');const f=pp[1];
     const isReq=(f==='need'||f==='comp'||f==='note');
     const r=isReq?editDraft('man',manRec).rows[+pp[0]]:manRows()[+pp[0]];
-    if(!r)return;r[f]=t.value;return}
-  if(d.chn!==undefined){const pp=String(d.chn).split('|');const r=editDraft('trace',chainRec).stages[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}
-  if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.prem!==undefined){const pp=String(d.prem).split('|');const r=premRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.xl!==undefined){const pp=String(d.xl).split('|');const r=xlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+    if(!r)return missRow('man');r[f]=t.value;return}
+  if(d.chn!==undefined){const pp=String(d.chn).split('|');const r=editDraft('trace',chainRec).stages[+pp[0]];if(!r)return missRow('chn');r[pp[1]]=t.value;return}
+  if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return missRow('res');r[pp[1]]=t.value;markDirty();return}
+  if(d.prem!==undefined){const pp=String(d.prem).split('|');const r=premRows()[+pp[0]];if(!r)return missRow('prem');r[pp[1]]=t.value;markDirty();return}
+  if(d.xl!==undefined){const pp=String(d.xl).split('|');const r=xlRows()[+pp[0]];if(!r)return missRow('xl');r[pp[1]]=t.value;markDirty();return}
   if(d.spa!==undefined){const S=editDraft('spa',spaRec);const pp=String(d.spa).split('|');
     if(pp[0]==='req'){S.req[+pp[1]]=t.value;return}
-    const r=S.rows[+pp[1]];if(!r)return;r[pp[2]]=t.value;return}
+    const r=S.rows[+pp[1]];if(!r)return missRow('spa');r[pp[2]]=t.value;return}
   if(d.chg!==undefined){
     const pp=String(d.chg).split('|');const i=+pp[0],k=pp[1];
-    const rows=chgRows();const r=rows[i];if(!r)return;
+    const rows=chgRows();const r=rows[i];if(!r)return missRow('chg');
     r[k]=t.value;markDirty();return}
   if(d.ess!==undefined){
     const pp=String(d.ess).split('|');const E=editDraft('ess',essRec);
-    if(pp[0]==='ext'){const x=E.ext[+pp[1]];if(!x)return;x[pp[2]]=t.value;markDirty();return}
+    if(pp[0]==='ext'){const x=E.ext[+pp[1]];if(!x)return missRow('ess');x[pp[2]]=t.value;markDirty();return}
     const bucket=(pp[0]==='wc')?E.wc:E.mach;
     const r=bucket[pp[1]]=bucket[pp[1]]||{};
     r[pp[2]]=t.value;markDirty();return}
@@ -21318,15 +21328,15 @@ document.addEventListener('input',e=>{
     const pp=String(d.ld).split('|');
     const L=leadDraft();
     if(pp[0]==='policy'){L.policy[pp[1]]=t.value;markDirty();return}
-    const arr=L[pp[0]];const rr=arr&&arr[+pp[1]];if(!rr)return;
+    const arr=L[pp[0]];const rr=arr&&arr[+pp[1]];if(!rr)return missRow('ld');
     rr[pp[2]]=t.value;markDirty();return}
   if(d.ct!==undefined){
     const pp=String(d.ct).split('|');const i=+pp[0],k=pp[1];
-    const rows=contRows();if(!rows[i])return;
+    const rows=contRows();if(!rows[i])return missRow('ct');
     rows[i][k]=t.value;markDirty();return}
   if(d.rr!==undefined){
     const parts=String(d.rr).split('|');const i=+parts[0],k=parts[1];
-    const rows=rrRows();if(!rows[i])return;
+    const rows=rrRows();if(!rows[i])return missRow('rr');
     rows[i][k]=t.value;
     markDirty();
     /* Changing a rating updates the score where it stands instead of redrawing the
@@ -21350,12 +21360,12 @@ document.addEventListener('input',e=>{
     const parts=String(d.cx||d.cp).split('|');
     const i=+parts[0],k=parts[1];
     const rows=d.cx!==undefined?ctxRows():prtRows();
-    if(!rows[i])return;
+    if(!rows[i])return missRow('rs');
     rows[i][k]=t.value;
     return}
   if(d.pflow!==undefined){
-    const dr=ui.docDraft;if(!dr)return;
-    const r=docDraftRev(dr);if(!r)return;
+    const dr=ui.docDraft;if(!dr)return missRow('pflow');
+    const r=docDraftRev(dr);if(!r)return missRow('pflow');
     r.procFlow=r.procFlow||{};
     const side=(d.pflow==='in')?'inputs':'outputs';
     const arr=r.procFlow[side]=Array.isArray(r.procFlow[side])?r.procFlow[side]:[];
@@ -21474,19 +21484,19 @@ document.addEventListener('change',e=>{
     else{DB.settings.currentUserId='';save();render()}
     return}
   if(d.perm!==undefined){
-    const p=ui.draft.people;if(!p)return;
+    const p=ui.draft.people;if(!p)return missRow('perm');
     p.perms=p.perms&&typeof p.perms==='object'?p.perms:{};
     if(e.target.value==='none')delete p.perms[d.perm];else p.perms[d.perm]=e.target.value;
     save();render();return}
   if(d.crrow!==undefined){
-    const o=ui.draft.orders;if(!o)return;
+    const o=ui.draft.orders;if(!o)return missRow('crrow');
     const f=String(d.crrow).split('|'),key=f[0],i=+f[1],field=f[2];
     o[key]=Array.isArray(o[key])?o[key]:[];
     o[key][i]=o[key][i]||{text:'',met:false,evidence:''};
     o[key][i][field]=(field==='met')?!!e.target.checked:e.target.value;
     markDirty();return}
   if(d.ncrlink!==undefined){
-    const n=ncrDraft();if(!n)return;
+    const n=ncrDraft();if(!n)return missRow('ncrlink');
     n[d.ncrlink]=e.target.value;
     if(d.ncrlink==='soRef'){delete n.soRefUnresolved;
       const so=byId(DB.orders,n.soRef);
@@ -21497,7 +21507,7 @@ document.addEventListener('change',e=>{
     if(d.ncrlink==='woRef'){delete n.woRefUnresolved;const wo=byId(DB.orders,n.woRef);if(wo&&!String(n.lot||'').trim())n.lot=wo.num}
     save();render();return}
   if(d.specp!==undefined||d.specv!==undefined||d.specu!==undefined||d.specn!==undefined){
-    const p=PR();if(!p)return;
+    const p=PR();if(!p)return missRow('ncrlink');
     const k=d.specp!==undefined?'property':d.specv!==undefined?'value':d.specu!==undefined?'unit':'notes';
     const i=+(d.specp!==undefined?d.specp:d.specv!==undefined?d.specv:d.specu!==undefined?d.specu:d.specn);
     if(!p.specRows||!p.specRows[i])return;
@@ -21514,7 +21524,7 @@ document.addEventListener('change',e=>{
     p.specRows[+d.specm].test=e.target.value||'';
     save();render();return}
   if(d.speclo!==undefined||d.spechi!==undefined){
-    const p=PR();if(!p)return;
+    const p=PR();if(!p)return missRow('specm');
     const i=+(d.speclo!==undefined?d.speclo:d.spechi);
     if(!p.specRows||!p.specRows[i])return;
     const raw=String(e.target.value||'').trim();
@@ -21635,47 +21645,47 @@ docOpenFromHash();
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
   if(d.reftext!==undefined){return}
-  if(d.prs!==undefined){const pp=String(d.prs).split('|');const r=prsRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.svc!==undefined){const pp=String(d.svc).split('|');const r=svcRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.agr!==undefined){const pp=String(d.agr).split('|');const r=agrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.alt!==undefined){const pp=String(d.alt).split('|');const r=altRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.rel!==undefined){const pp=String(d.rel).split('|');const r=relRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.lay!==undefined){const pp=String(d.lay).split('|');const r=layRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.ext!==undefined){const pp=String(d.ext).split('|');const r=extRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.dsp!==undefined){const pp=String(d.dsp).split('|');const r=dspRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.cap!==undefined){const pp=String(d.cap).split('|');const r=capRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.stat!==undefined){const pp=String(d.stat).split('|');const r=statRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.cf!==undefined){const pp=String(d.cf).split('|');const r=custRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.imp!==undefined){const pp=String(d.imp).split('|');const r=impRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.ep!==undefined){const pp=String(d.ep).split('|');const r=epRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.wr!==undefined){const pp=String(d.wr).split('|');const r=wrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.ch!==undefined){const pp=String(d.ch).split('|');const r=editDraft('spc',chRows)[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}
-  if(d.cs!==undefined){const pp=String(d.cs).split('|');const r=cpbRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.av!==undefined){const pp=String(d.av).split('|');const r=acovRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.prs!==undefined){const pp=String(d.prs).split('|');const r=prsRows()[+pp[0]];if(!r)return missRow('prs');r[pp[1]]=t.value;markDirty();return}
+  if(d.svc!==undefined){const pp=String(d.svc).split('|');const r=svcRows()[+pp[0]];if(!r)return missRow('svc');r[pp[1]]=t.value;markDirty();return}
+  if(d.agr!==undefined){const pp=String(d.agr).split('|');const r=agrRows()[+pp[0]];if(!r)return missRow('agr');r[pp[1]]=t.value;markDirty();return}
+  if(d.alt!==undefined){const pp=String(d.alt).split('|');const r=altRows()[+pp[0]];if(!r)return missRow('alt');r[pp[1]]=t.value;markDirty();return}
+  if(d.rel!==undefined){const pp=String(d.rel).split('|');const r=relRows()[+pp[0]];if(!r)return missRow('rel');r[pp[1]]=t.value;markDirty();return}
+  if(d.lay!==undefined){const pp=String(d.lay).split('|');const r=layRows()[+pp[0]];if(!r)return missRow('lay');r[pp[1]]=t.value;markDirty();return}
+  if(d.ext!==undefined){const pp=String(d.ext).split('|');const r=extRows()[+pp[0]];if(!r)return missRow('ext');r[pp[1]]=t.value;markDirty();return}
+  if(d.dsp!==undefined){const pp=String(d.dsp).split('|');const r=dspRows()[+pp[0]];if(!r)return missRow('dsp');r[pp[1]]=t.value;markDirty();return}
+  if(d.cap!==undefined){const pp=String(d.cap).split('|');const r=capRows()[+pp[0]];if(!r)return missRow('cap');r[pp[1]]=t.value;markDirty();return}
+  if(d.stat!==undefined){const pp=String(d.stat).split('|');const r=statRows()[+pp[0]];if(!r)return missRow('stat');r[pp[1]]=t.value;markDirty();return}
+  if(d.cf!==undefined){const pp=String(d.cf).split('|');const r=custRows()[+pp[0]];if(!r)return missRow('cf');r[pp[1]]=t.value;markDirty();return}
+  if(d.imp!==undefined){const pp=String(d.imp).split('|');const r=impRows()[+pp[0]];if(!r)return missRow('imp');r[pp[1]]=t.value;markDirty();return}
+  if(d.ep!==undefined){const pp=String(d.ep).split('|');const r=epRows()[+pp[0]];if(!r)return missRow('ep');r[pp[1]]=t.value;markDirty();return}
+  if(d.wr!==undefined){const pp=String(d.wr).split('|');const r=wrRows()[+pp[0]];if(!r)return missRow('wr');r[pp[1]]=t.value;markDirty();return}
+  if(d.ch!==undefined){const pp=String(d.ch).split('|');const r=editDraft('spc',chRows)[+pp[0]];if(!r)return missRow('ch');r[pp[1]]=t.value;return}
+  if(d.cs!==undefined){const pp=String(d.cs).split('|');const r=cpbRows()[+pp[0]];if(!r)return missRow('cs');r[pp[1]]=t.value;markDirty();return}
+  if(d.av!==undefined){const pp=String(d.av).split('|');const r=acovRows()[+pp[0]];if(!r)return missRow('av');r[pp[1]]=t.value;markDirty();return}
   if(d.asm!==undefined){editDraft('asm',function(){const o={};ASSUMED.forEach(function(a){o[a.k]=assumedText(a.k)});return o})[d.asm]=t.value;return}
   if(d.plant!==undefined){const pp=String(d.plant).split('|');DB.plant=Array.isArray(DB.plant)?DB.plant:[];DB.plant[+pp[0]]=DB.plant[+pp[0]]||{};DB.plant[+pp[0]][pp[1]]=t.value;markDirty();return}
   if(d.mc!==undefined){manualCoversDraft()[d.mc]=t.value;return}
-  if(d.instr!==undefined){const pp=String(d.instr).split('|');const r=instrRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+  if(d.instr!==undefined){const pp=String(d.instr).split('|');const r=instrRows()[+pp[0]];if(!r)return missRow('instr');r[pp[1]]=t.value;markDirty();return}
+  if(d.res!==undefined){const pp=String(d.res).split('|');const r=resRows()[+pp[0]];if(!r)return missRow('res');r[pp[1]]=t.value;markDirty();return}
   if(d.man!==undefined){const pp=String(d.man).split('|');const f=pp[1];
     const isReq=(f==='need'||f==='comp'||f==='note');
     const r=isReq?editDraft('man',manRec).rows[+pp[0]]:manRows()[+pp[0]];
-    if(!r)return;r[f]=t.value;return}
-  if(d.sd!==undefined){const pp=String(d.sd).split('|');const r=sdRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.tpl!==undefined){const pp=String(d.tpl).split('|');const r=tpRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
-  if(d.smp!==undefined){const pp=String(d.smp).split('|');const D=smDraft();const s=(D.sups||[]).find(function(x){return x.id===pp[0]});if(!s)return;s[pp[1]]=t.value;return}
-  if(d.outs!==undefined){const pp=String(d.outs).split('|');const D=smDraft();const r=(D.outs||[])[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}
-  if(d.pdh!==undefined){const pp=String(d.pdh).split('|');const r=editDraft('pd',pdRows)[+pp[0]];if(!r)return;r[pp[1]]=t.value;return}
-  if(d.pdv!==undefined){const pp=String(d.pdv).split('|');const r=editDraft('pd',pdRows)[+pp[0]];if(!r)return;r.f=r.f||{};r.f[pp[1]+'|'+pp[2]]=t.value;return}
-  if(d.orev!==undefined){const pp=String(d.orev).split('|');const r=orevRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
+    if(!r)return missRow('man');r[f]=t.value;return}
+  if(d.sd!==undefined){const pp=String(d.sd).split('|');const r=sdRows()[+pp[0]];if(!r)return missRow('sd');r[pp[1]]=t.value;markDirty();return}
+  if(d.tl!==undefined){const pp=String(d.tl).split('|');const r=tlRows()[+pp[0]];if(!r)return missRow('tl');r[pp[1]]=t.value;markDirty();return}
+  if(d.tpm!==undefined){const pp=String(d.tpm).split('|');const r=tpmRows()[+pp[0]];if(!r)return missRow('tpm');r[pp[1]]=t.value;markDirty();return}
+  if(d.tpl!==undefined){const pp=String(d.tpl).split('|');const r=tpRows()[+pp[0]];if(!r)return missRow('tpl');r[pp[1]]=t.value;markDirty();return}
+  if(d.smp!==undefined){const pp=String(d.smp).split('|');const D=smDraft();const s=(D.sups||[]).find(function(x){return x.id===pp[0]});if(!s)return missRow('smp');s[pp[1]]=t.value;return}
+  if(d.outs!==undefined){const pp=String(d.outs).split('|');const D=smDraft();const r=(D.outs||[])[+pp[0]];if(!r)return missRow('outs');r[pp[1]]=t.value;return}
+  if(d.pdh!==undefined){const pp=String(d.pdh).split('|');const r=editDraft('pd',pdRows)[+pp[0]];if(!r)return missRow('pdh');r[pp[1]]=t.value;return}
+  if(d.pdv!==undefined){const pp=String(d.pdv).split('|');const r=editDraft('pd',pdRows)[+pp[0]];if(!r)return missRow('pdv');r.f=r.f||{};r.f[pp[1]+'|'+pp[2]]=t.value;return}
+  if(d.orev!==undefined){const pp=String(d.orev).split('|');const r=orevRows()[+pp[0]];if(!r)return missRow('orev');r[pp[1]]=t.value;markDirty();return}
   if(d.refq!==undefined){ui.refQ=t.value;const keep=t.value;render();const n=document.querySelector('[data-refq]');if(n){n.focus();try{n.setSelectionRange(keep.length,keep.length)}catch(e2){}}return}
   if(d.docrev!==undefined){ui.docReviseForm=ui.docReviseForm||{};ui.docReviseForm[d.docrev]=t.value;return}
   if(d.genw!==undefined){ui.docGen=ui.docGen||{};ui.docGen[d.genw]=t.value;return}
   if(d.genen!==undefined){
-    const dr2=ui.docDraft;if(!dr2)return;
-    const r2=docDraftRev(dr2);if(!r2)return;
+    const dr2=ui.docDraft;if(!dr2)return missRow('genen');
+    const r2=docDraftRev(dr2);if(!r2)return missRow('genen');
     const b2=docGenBodyEn(r2);
     const pp=String(d.genen).split('|'),k2=pp[0];
     if(pp.length===3){
@@ -21695,8 +21705,8 @@ document.addEventListener('input',e=>{
     return;
   }
   if(d.gen===undefined)return;
-  const dr=ui.docDraft;if(!dr)return;
-  const r=docDraftRev(dr);if(!r)return;
+  const dr=ui.docDraft;if(!dr)return missRow('genen');
+  const r=docDraftRev(dr);if(!r)return missRow('genen');
   const b=docGenBody(r),parts=d.gen.split('|'),k=parts[0];
   if(parts.length===1){
     const sec=(DOC_GEN[dr.type]||[]).find(x=>x.k===k);
@@ -21718,9 +21728,9 @@ document.addEventListener('change',e=>{
     if(d.genw==='dept')ui.docGen.family='';
     render();return}
   if(d.genpick===undefined)return;
-  const v=t.value;if(!v)return;
-  const dr=ui.docDraft;if(!dr)return;
-  const r=docDraftRev(dr);if(!r)return;
+  const v=t.value;if(!v)return missRow('genw');
+  const dr=ui.docDraft;if(!dr)return missRow('genw');
+  const r=docDraftRev(dr);if(!r)return missRow('genw');
   const b=docGenBody(r),k=d.genpick;
   b[k]=Array.isArray(b[k])?b[k]:[];
   if(b[k].indexOf(v)<0)b[k].push(v);
@@ -21734,19 +21744,19 @@ const docBlkArr=(d,r)=>{
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
   if(d.blkten!==undefined){
-    const dr3=ui.docDraft;if(!dr3)return;
-    const r3=docDraftRev(dr3);if(!r3)return;
+    const dr3=ui.docDraft;if(!dr3)return missRow('blkten');
+    const r3=docDraftRev(dr3);if(!r3)return missRow('blkten');
     const arr3=(ui.blkRef&&ui.blkRef.length)?ui.blkRef:docBlkArr(dr3,r3);
     const b3=arr3.find(function(x){return x.i===d.blkten});
     if(b3){b3.tEn=String(t.value||'');}
     return;
   }
   if(d.blktext===undefined&&d.blkcell===undefined&&d.blkcap===undefined)return;
-  const dr=ui.docDraft;if(!dr)return;
-  const r=docDraftRev(dr);if(!r)return;
+  const dr=ui.docDraft;if(!dr)return missRow('blkten');
+  const r=docDraftRev(dr);if(!r)return missRow('blkten');
   const arr=docBlkArr(dr,r);
   const key=d.blktext||d.blkcap||String(d.blkcell||'').split('|')[0];
-  const b=arr.find(x=>x.i===key);if(!b)return;
+  const b=arr.find(x=>x.i===key);if(!b)return missRow('blkten');
   if(d.blktext!==undefined){b.t=t.value}
   else if(d.blkcap!==undefined){b.cap=t.value}
   else{
