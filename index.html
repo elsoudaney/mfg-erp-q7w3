@@ -5498,7 +5498,7 @@ function docAct(a,d){
   if(a==='doc-print-rev'){docGenPrint(docById(d.doc),d.rev);return}
   if(a==='docrule-add'){docRulesDraft().push({id:uid('rt'),floor:false,who:'',value:0,unit:'years',basis:'',source:''});render();return}
   if(a==='docrule-del'){const rs=docRulesDraft();const i=+d.i;if(rs[i]){rs.splice(i,1);render()}return}
-  if(a==='docrule-save'){if(!needUser())return;DB.docRetention=DB.docRetention||{rules:[]};DB.docRetention.rules=JSON.parse(JSON.stringify(ui.docRulesDraft||[]));ui.docRulesDraft=null;save();render();toast('Retention rules saved');return}
+  if(a==='docrule-save'){if(!actRec('Document retention rule saved','docrule-save'))return;DB.docRetention=DB.docRetention||{rules:[]};DB.docRetention.rules=JSON.parse(JSON.stringify(ui.docRulesDraft||[]));ui.docRulesDraft=null;save();render();toast('Retention rules saved');return}
   if(a==='docrule-cancel'){ui.docRulesDraft=null;render();return}
   if(a==='docgen-new'){ui.docGen={type:'Procedure',title:'',owner:'',dept:ui.docDept||DOC_DEPTS[0]};ui.docDraft=null;ui.docOpen=null;render();return}
   if(a==='docgen-cancel'){ui.docGen=null;docDraftKeep(false);render();return}
@@ -19334,7 +19334,7 @@ function onClick(e){
     docLogAdd(null,'Compliance cleared',d.proc+' \u00b7 '+n+' clauses removed');
     save();render();toast(n+' clause'+(n===1?'':'s')+' cleared');return}
   if(a==='mx-std'){ui.mxStd=d.std||'All';render();return}
-  if(a==='lab-save'){if(!needUser())return;const d=ui.edit&&ui.edit.lab;if(!d){toast('Nothing to save');return}
+  if(a==='lab-save'){if(!actRec('Laboratory saved','lab-save'))return;const d=ui.edit&&ui.edit.lab;if(!d){toast('Nothing to save');return}
     const L=labRec();Object.keys(d).forEach(function(k){L[k]=d[k]});editDrop('lab');save();render();toast('Saved');return}
   if(a==='lab-cancel'){editDrop('lab');render();return}
   if(a==='msa-add'){if(!needUser())return;msaRows().push({id:uid('ms'),date:today(),method:'GR&R'});save();render();return}
@@ -19392,7 +19392,7 @@ function onClick(e){
   if(a==='wr-save'){if(!saveRec('Warranty saved','wr-save'))return;toast('Saved');render();return}
   if(a==='ch-add'){if(!needUser())return;chRows().push({id:uid('ch'),type:'Xbar and R',state:'In control',rule:'None',date:today()});save();render();return}
   if(a==='ch-del'){if(!needUser())return;chRows().splice(+d.i,1);save();render();return}
-  if(a==='ch-save'){if(!needUser())return;const d=ui.edit&&ui.edit.spc;if(!d){toast('Nothing to save');return}
+  if(a==='ch-save'){if(!actRec('Control chart saved','ch-save'))return;const d=ui.edit&&ui.edit.spc;if(!d){toast('Nothing to save');return}
     DB.charts=JSON.parse(JSON.stringify(d));editDrop('spc');save();render();toast('Saved');return}
   if(a==='ch-cancel'){editDrop('spc');render();return}
   if(a==='cs-add'){if(!needUser())return;cpbRows().push({id:uid('cs'),stable:'Stable',date:today()});save();render();return}
@@ -19401,12 +19401,12 @@ function onClick(e){
   if(a==='av-add'){if(!needUser())return;acovRows().push({id:uid('av'),type:'QMS process',date:today()});save();render();return}
   if(a==='av-del'){if(!needUser())return;acovRows().splice(+d.i,1);save();render();return}
   if(a==='av-save'){if(!saveRec('Audit coverage saved','av-save'))return;toast('Saved');render();return}
-  if(a==='asm-save'){if(!needUser())return;const d=ui.edit&&ui.edit.asm;if(!d){toast('Nothing to save');return}
+  if(a==='asm-save'){if(!actRec('Assumption saved','asm-save'))return;const d=ui.edit&&ui.edit.asm;if(!d){toast('Nothing to save');return}
     DB.assumed=DB.assumed||{};Object.keys(d).forEach(function(k){DB.assumed[k]=d[k]});editDrop('asm');save();render();toast('Saved');return}
   if(a==='asm-cancel'){editDrop('asm');render();return}
   if(a==='asm-reset'){const a2=ASSUMED[+d.i];if(a2){DB.assumed=DB.assumed||{};delete DB.assumed[a2.k];save();render();toast('Back to the assumed wording')}return}
   if(a==='plant-save'){if(!saveRec('Plant notes saved','plant-save'))return;toast('Saved');render();return}
-  if(a==='mc-save'){if(!needUser())return;const d=ui.manualCoversDraft;if(!d){toast('Nothing to save');return}
+  if(a==='mc-save'){if(!actRec('Manual coverage saved','mc-save'))return;const d=ui.manualCoversDraft;if(!d){toast('Nothing to save');return}
     DB.manualCovers=JSON.parse(JSON.stringify(d));ui.manualCoversDraft=null;save();render();toast('Covering notes saved');return}
   if(a==='mc-cancel'){ui.manualCoversDraft=null;render();return}
   if(a==='instr-add'){if(!needUser())return;instrRows().push({id:uid('in'),legible:'Yes',bilingual:'Yes',posted:'Yes',date:today()});save();render();return}
@@ -19417,7 +19417,7 @@ function onClick(e){
   if(a==='res-save'){if(!saveRec('Resources saved','res-save'))return;toast('Saved');render();return}
   if(a==='man-add'){if(!needUser())return;manRows().push({id:uid('mn'),shift:'Day',required:'',actual:''});save();render();return}
   if(a==='man-del'){if(!needUser())return;manRows().splice(+d.i,1);save();render();return}
-  if(a==='man-save'){if(!needUser())return;const d=ui.edit&&ui.edit.man;if(!d){toast('Nothing to save');return}
+  if(a==='man-save'){if(!actRec('Shift manning saved','man-save'))return;const d=ui.edit&&ui.edit.man;if(!d){toast('Nothing to save');return}
     const R=manRec();R.rows=JSON.parse(JSON.stringify(d.rows||[]));if(d.at!==undefined)R.at=d.at;
     editDrop('man');save();render();toast('Saved');return}
   if(a==='man-cancel'){editDrop('man');render();return}
@@ -19435,16 +19435,16 @@ function onClick(e){
   if(a==='tpl-save'){if(!saveRec('Temperature log saved','tpl-save'))return;toast('Saved');render();return}
   if(a==='sm-open'){ui.smOpen=+d.i;render();return}
   if(a==='sm-close'){ui.smOpen=null;render();return}
-  if(a==='sm-save'){if(!needUser())return;if(!smCommit()){toast('Nothing to save');return}render();toast('Supplier management saved');return}
+  if(a==='sm-save'){if(!actRec('Supplier management saved','sm-save'))return;if(!smCommit()){toast('Nothing to save');return}render();toast('Supplier management saved');return}
   if(a==='sm-cancel'){editDrop('sm');render();return}
   if(a==='outs-add'){if(!needUser())return;smDraft().outs.push({id:uid('os')});render();return}
   if(a==='outs-del'){if(!needUser())return;smDraft().outs.splice(+d.i,1);render();return}
-  if(a==='outs-save'){if(!needUser())return;if(!smCommit()){toast('Nothing to save');return}render();toast('Outsourced processes saved');return}
+  if(a==='outs-save'){if(!actRec('Outsourced processes saved','outs-save'))return;if(!smCommit()){toast('Nothing to save');return}render();toast('Outsourced processes saved');return}
   if(a==='pd-add'){if(!needUser())return;const r=editDraft('pd',pdRows);r.push({id:uid('pd'),name:'',f:{}});ui.pdOpen=r.length-1;render();return}
   if(a==='pd-open'){ui.pdOpen=+d.i;render();return}
   if(a==='pd-close'){ui.pdOpen=null;render();return}
   if(a==='pd-del'){if(!needUser())return;if(!confirm('Delete this design record?'))return;pdRows().splice(+d.i,1);ui.pdOpen=null;save();render();return}
-  if(a==='pd-save'){if(!needUser())return;const d=ui.edit&&ui.edit.pd;if(!d){toast('Nothing to save');return}
+  if(a==='pd-save'){if(!actRec('Process route saved','pd-save'))return;const d=ui.edit&&ui.edit.pd;if(!d){toast('Nothing to save');return}
     DB.pdes=JSON.parse(JSON.stringify(d));editDrop('pd');save();render();toast('Saved');return}
   if(a==='pd-cancel'){editDrop('pd');render();return}
   if(a==='orev-add'){
@@ -19466,20 +19466,20 @@ function onClick(e){
      one returns. Removed so the screen has one Save and a reader is not misled. */
   if(a==='chn-add'){chainRec().stages.push({stage:'',carries:''});save();render();return}
   if(a==='chn-del'){chainRec().stages.splice(+d.i,1);save();render();return}
-  if(a==='chn-save'){if(!needUser())return;const d=ui.edit&&ui.edit.trace;if(!d){toast('Nothing to save');return}
+  if(a==='chn-save'){if(!actRec('Traceability stage saved','chn-save'))return;const d=ui.edit&&ui.edit.trace;if(!d){toast('Nothing to save');return}
     DB.trace=JSON.parse(JSON.stringify(d));editDrop('trace');save();render();toast('Chain saved, still marked as assumed');return}
   if(a==='chn-cancel'){editDrop('trace');render();return}
   if(a==='spa-add'){editDraft('spa',spaRec).rows.push({who:'',scope:'',comp:'',on:today(),due:''});render();return}
   if(a==='spa-del'){editDraft('spa',spaRec).rows.splice(+d.i,1);render();return}
   if(a==='spa-reqadd'){editDraft('spa',spaRec).req.push('');render();return}
   if(a==='spa-reqdel'){spaRec().req.splice(+d.i,1);save();render();return}
-  if(a==='spa-save'){if(!needUser())return;const d=ui.edit&&ui.edit.spa;if(!d){toast('Nothing to save');return}
+  if(a==='spa-save'){if(!actRec('Second-party auditors saved','spa-save'))return;const d=ui.edit&&ui.edit.spa;if(!d){toast('Nothing to save');return}
     DB.spa=JSON.parse(JSON.stringify(d));editDrop('spa');save();render();toast('Saved');return}
   if(a==='spa-cancel'){editDrop('spa');render();return}
   if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='ref-clr'){ui.refCl=null;render();return}
    if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){const hit=(ui.srchList||[])[+d.i];searchGo(hit&&hit.go);return}   if(a==='notif'){ui.notif=!ui.notif;if(ui.notif)tabGo('Home');render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){if(!saveRec('Spares saved','sp-save'))return;toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){if(!saveRec('Planned jobs saved','pm-save'))return;toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
-  if(a==='brk-save'){if(!needUser())return;const d=ui.edit&&ui.edit.brk;if(!d){toast('Nothing to save');return}
+  if(a==='brk-save'){if(!actRec('Breakdown saved','brk-save'))return;const d=ui.edit&&ui.edit.brk;if(!d){toast('Nothing to save');return}
     DB.brk=JSON.parse(JSON.stringify(d));editDrop('brk');save();render();toast('Saved');return}
   if(a==='brk-cancel'){editDrop('brk');render();return}
   if(a==='mot-add'){if(!needUser())return;motRows().push({id:uid('mo'),date:today(),kind:'Recognition'});save();render();return}
@@ -19500,7 +19500,7 @@ function onClick(e){
     r.approvedBy=r.approvedBy||u;r.approved=true;r.approvedOn=today();
     docLogAdd(null,'Change approved',(r.num||'')+' \u00b7 '+(r.what||''));
     save();render();toast('Change approved');return}
-  if(a==='ess-save'){if(!needUser())return;const d=ui.edit&&ui.edit.ess;if(!d){toast('Nothing to save');return}
+  if(a==='ess-save'){if(!actRec('Essential-to-output saved','ess-save'))return;const d=ui.edit&&ui.edit.ess;if(!d){toast('Nothing to save');return}
     DB.contEss=JSON.parse(JSON.stringify(d));editDrop('ess');save();render();toast('Saved');return}
   if(a==='ess-cancel'){editDrop('ess');render();return}
   if(a==='ess-addext'){if(!needUser())return;const E=editDraft('ess',essRec);E.ext.push({id:uid('ex'),kind:'Utility'});render();return}
@@ -19538,7 +19538,7 @@ function onClick(e){
     rows.splice(i,1);ui.rrOpen=null;
     docLogAdd(null,'Risk register entry deleted',r.id||'');
     save();render();return}
-  if(a==='rs-save'){if(!needUser())return;const d=ui.riskScaleDraft;if(!d){toast('Nothing to save');return}
+  if(a==='rs-save'){if(!actRec('Risk scale saved','rs-save'))return;const d=ui.riskScaleDraft;if(!d){toast('Nothing to save');return}
     DB.riskScales=JSON.parse(JSON.stringify(d));ui.riskScaleDraft=null;save();render();toast('Risk scales saved');return}
   if(a==='rs-cancel'){ui.riskScaleDraft=null;render();return}
   if(a==='rs-reset'){
@@ -19613,7 +19613,7 @@ function onClick(e){
   if(a==='csr-save'){if(!saveRec('Customer requirements saved','csr-save'))return;toast('Customer requirements saved');return}
   if(a==='scope-support-add'){if(!needUser())return;const r=scopeDraft();r.support=Array.isArray(r.support)?r.support:[];r.support.push({name:'',site:'',where:'on-site'});render();return}
   if(a==='scope-support-del'){if(!needUser())return;const r=scopeDraft();r.support.splice(+d.i,1);render();return}
-  if(a==='scope-save'){if(!needUser())return;const sd=ui.scopeDraft,r=scopeRec();if(!sd){toast('Nothing to save');return}
+  if(a==='scope-save'){if(!actRec('Scope saved','scope-save'))return;const sd=ui.scopeDraft,r=scopeRec();if(!sd){toast('Nothing to save');return}
     r.statement=String(sd.statement||'');r.products=String(sd.products||'');r.support=JSON.parse(JSON.stringify(sd.support||[]));
     ui.scopeDraft=null;save();render();toast('Scope saved');return}
   if(a==='scope-cancel'){ui.scopeDraft=null;render();return}
