@@ -11637,6 +11637,30 @@ function printEval(e){
   const pd=$('#printdoc');if(!pd)return;
   pd.innerHTML=html;PRINTING=true;printAndClear();
 }
+/* The action a failed evaluation raises. It is raised by a press and never by the
+   verdict alone, and once raised it lives in the corrective actions register like
+   every other action, with the evaluation as its source and its period as its ref. */
+function evalCapaBlock(e){
+  if(!/Rejected|conditions|On hold/i.test(String(e.verdict||'')))return '';
+  if(!e.capa){
+    return '<div class="h2" style="margin-top:12px">The action this evaluation raises</div>'
+      +'<div class="note">A verdict of '+esc(e.verdict)+' is a failure to act on. Raising the action puts it in the corrective actions register with this evaluation as its source and '+esc(e.key)+' as its reference.</div>'
+      +'<div class="btns"><button class="btn" data-act="eval-capa" data-id="'+esc(e.id)+'">Raise a corrective action</button></div>';
+  }
+  const c=e.corr||{};
+  const due=String((DB.capaDue||{})['se:'+e.id]||'');
+  return '<div class="h2" style="margin-top:12px">The corrective action it raised</div>'
+    +'<div class="note">In the corrective actions register under Supplier performance, referenced '+esc(e.key)+'. The owner and the action are written here because they belong to this evaluation; the due date is the action\u2019s own and is set here or on the register, and the two are the same date.</div>'
+    +'<div class="form">'
+    +'<div class="fld full"><label>The action</label><textarea data-evc="'+esc(e.id)+'|what" rows="2" style="width:100%">'+esc(c.what||'')+'</textarea></div>'
+    +'<div class="fld"><label>Owner</label>'+empPick2(e.id,c.owner)+'</div>'
+    +'<div class="fld"><label>Due</label><input type="date" data-evc="'+esc(e.id)+'|due" value="'+esc(due)+'"></div>'
+    +'</div><div class="btns" style="margin-top:6px"><button class="btn" data-act="eval-capa-save" data-id="'+esc(e.id)+'">Save the action</button></div>';
+}
+function empPick2(id,cur){
+  const people=(DB.employees||[]).map(function(x){return '<option value="'+esc(x.name||'')+'"'+(String(x.name||'')===String(cur||'')?' selected':'')+'>'+esc(x.name||'')+'</option>'}).join('');
+  return '<select data-evc="'+esc(id)+'|owner"><option value="">\u2014</option>'+people+'</select>';
+}
 function evalBox(){
   const sups=(DB.suppliers||[]).slice().sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''))});
   if(!sups.length)return '<section class="panel" style="margin-top:10px"><div class="phead">Supplier evaluation</div><div class="pbody"><div class="empty">No supplier yet. An evaluation is recorded against a supplier, so this fills once one is registered.</div></div></section>';
@@ -11677,7 +11701,7 @@ function evalBox(){
     +'<div class="form"><div class="fld"><label>Supplier</label><select data-eval="supplier">'+sups.map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===sup.id?' selected':'')+'>'+esc(x.name||'')+'</option>'}).join('')+'</select></div>'
     +'<div class="fld"><label>Cycle</label><select data-eval="cycle">'+EVAL_CYCLES.map(function(c){return '<option value="'+esc(c)+'"'+(c===evalCycle()?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></div>'
     +'<div class="fld"><label>Period</label><select data-eval="period">'+periods.map(function(b){return '<option value="'+esc(b.from+'|'+b.to+'|'+b.key)+'"'+(b.key===per.key?' selected':'')+'>'+esc(b.key)+' ('+esc(fmtD(b.from))+' to '+esc(fmtD(b.to))+')</option>'}).join('')+'</select></div></div>'
-    +evalLine(sup.id)+form
+    +evalLine(sup.id)+form+(already?evalCapaBlock(already):'')
     +'<div class="h2" style="margin-top:12px">Evaluations on record ('+existing.length+')</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Period</th><th>Verdict</th><th class="num">Score</th><th>Decided by</th><th>Decided on</th><th>Why</th><th></th></tr></thead><tbody>'
     +(rows||'<tr><td colspan="7" class="note">None yet.</td></tr>')+'</tbody></table></div>'
@@ -13448,6 +13472,20 @@ function capaFromRecords(){
       what:String(n.action||''),type:'Corrective',owner:String(c.owner||''),due:String(c.due||''),
       opened:String(n.date||''),closed:String(n.closed||''),
       verify:n.verify||{},readAcross:String(c.readAcross||''),tab:'Quality',qtab:'Non-conformities',sel:n.id});
+  });
+  /* A supplier evaluation that failed raises an action only when he presses for
+     it: the record carries capa=true from that press, and until then the failure
+     sits on the evaluation where it was decided. */
+  (DB.supEvals||[]).forEach(function(e){
+    if(!e.capa)return;
+    const verdict=String(e.verdict||'');
+    if(!/Rejected|conditions|On hold/i.test(verdict))return;
+    out.push({key:'se:'+e.id,src:'Supplier performance',ref:String(e.key||''),
+      label:String(e.supplierName||'')+' \u00b7 '+String(e.key||''),
+      what:String((e.corr||{}).what||e.reason||('Evaluation of '+String(e.key||'')+' came back '+verdict+'.')),
+      type:'Corrective',owner:String((e.corr||{}).owner||''),due:String((DB.capaDue||{})['se:'+e.id]||''),
+      opened:String(e.decidedOn||''),closed:'',verify:{},readAcross:'',
+      tab:'Suppliers',stab:'Supplier management',sel:e.supplier});
   });
   /* A calibration that did not pass is a corrective action by itself: every reading
      taken on that instrument since its last good calibration has to be assessed. */
@@ -19752,6 +19790,18 @@ function onClick(e){
     if(!actRec('Supplier evaluation recorded',rec.supplierName+' · '+rec.key+' · '+verdict,String(sup.name||'')))return;
     supEvals().push(rec);ui.draft.eval={};save();render();
     toast('Evaluation for '+rec.key+' recorded');return}
+  if(a==='eval-capa'){const e=byId(supEvals(),d.id);if(!e){toast('That evaluation is no longer on record');return}
+    if(e.capa){toast('A corrective action is already raised from this evaluation');return}
+    const who=needUser();if(!who)return;
+    e.capa=true;e.corr={what:String(e.reason||('Evaluation of '+e.key+' came back '+e.verdict+'.')),owner:'',due:''};
+    actLog('Corrective action raised',String(e.supplierName||'')+' \u00b7 '+e.key+' \u00b7 '+e.verdict,String(e.key||''));
+    save();render();toast('Action raised: it is in the corrective actions register');return}
+  if(a==='eval-capa-save'){const e=byId(supEvals(),d.id);if(!e||!e.capa){toast('No action is raised from this evaluation');return}
+    const c=e.corr||{};if(!String(c.what||'').trim()){toast('Write the action');return}
+    if(!String(c.owner||'').trim()){toast('Name the owner');return}
+    if(!String((DB.capaDue||{})['se:'+e.id]||'').trim()){toast('Set the due date: an action with no date can never be followed up');return}
+    if(!actRec('Corrective action from an evaluation saved',String(e.supplierName||'')+' \u00b7 '+e.key,String(e.key||'')))return;
+    save();render();toast('Action saved on the register');return}
   if(a==='eval-print'){const e=byId(supEvals(),d.id);if(!e){toast('That evaluation is no longer on record');return}printEval(e);return}
   if(a==='mc-seed'){const rec=byId(DB.docs,d.doc);if(!rec){toast('That document is no longer in the register');return}
     const txt=(rec.process?('Covers the process '+rec.process+'. '):'')+(rec.dept?('Held by '+rec.dept+'. '):'')+(rec.type?('A '+String(rec.type).toLowerCase()+'.'):'');
@@ -22104,6 +22154,10 @@ document.addEventListener('input',e=>{
   if(d.asm!==undefined){editDraft('asm',function(){const o={};ASSUMED.forEach(function(a){o[a.k]=assumedText(a.k)});return o})[d.asm]=t.value;return}
   if(d.plant!==undefined){const pp=String(d.plant).split('|');DB.plant=Array.isArray(DB.plant)?DB.plant:[];DB.plant[+pp[0]]=DB.plant[+pp[0]]||{};DB.plant[+pp[0]][pp[1]]=t.value;markDirty();return}
   if(d.mc!==undefined){manualCoversDraft()[d.mc]=t.value;return}
+  if(d.evc!==undefined){
+    const pp=String(d.evc).split('|');const e=byId(supEvals(),pp[0]);if(!e)return;
+    if(pp[1]==='due'){capaDueSet('se:'+e.id,t.value);return}
+    e.corr=e.corr||{};e.corr[pp[1]]=t.value;return}
   if(d.eval!==undefined){
     if(d.eval==='supplier'){ui.evalSup=t.value;ui.evalPeriod=null;ui.draft.eval={};render();return}
     if(d.eval==='cycle'){DB.settings.evalCycle=t.value;ui.evalPeriod=null;save();render();return}
