@@ -11654,7 +11654,6 @@ function evalBox(){
   const form=already
     ? '<div class="note">This period is already evaluated for this supplier. A period is evaluated once: the record below is what was decided, and a second verdict would overwrite the first.</div>'
     : '<div class="form">'
-      +'<div class="fld"><label>Period</label><select data-eval="period">'+periods.map(function(b){return '<option value="'+esc(b.from+'|'+b.to+'|'+b.key)+'"'+(b.key===per.key?' selected':'')+'>'+esc(b.key)+' ('+esc(fmtD(b.from))+' to '+esc(fmtD(b.to))+')</option>'}).join('')+'</select></div>'
       +'<div class="fld"><label>Verdict</label><select data-eval="verdict"><option value="">\u2014</option>'+EVAL_VERDICTS.map(function(v){return '<option value="'+esc(v)+'"'+(D.verdict===v?' selected':'')+'>'+esc(v)+'</option>'}).join('')+'</select></div>'
       +'<div class="fld"><label>Score, if you use one</label><input data-eval="score" type="number" step="any" value="'+esc(D.score==null?'':D.score)+'"></div>'
       +'<div class="fld full"><label>Why</label><textarea data-eval="reason" rows="2" style="width:100%">'+esc(D.reason||'')+'</textarea></div>'
@@ -11676,7 +11675,8 @@ function evalBox(){
   }).join('');
   return '<section class="panel" style="margin-top:10px"><div class="phead">Supplier evaluation</div><div class="pbody">'
     +'<div class="form"><div class="fld"><label>Supplier</label><select data-eval="supplier">'+sups.map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===sup.id?' selected':'')+'>'+esc(x.name||'')+'</option>'}).join('')+'</select></div>'
-    +'<div class="fld"><label>Cycle</label><select data-eval="cycle">'+EVAL_CYCLES.map(function(c){return '<option value="'+esc(c)+'"'+(c===evalCycle()?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></div></div>'
+    +'<div class="fld"><label>Cycle</label><select data-eval="cycle">'+EVAL_CYCLES.map(function(c){return '<option value="'+esc(c)+'"'+(c===evalCycle()?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></div>'
+    +'<div class="fld"><label>Period</label><select data-eval="period">'+periods.map(function(b){return '<option value="'+esc(b.from+'|'+b.to+'|'+b.key)+'"'+(b.key===per.key?' selected':'')+'>'+esc(b.key)+' ('+esc(fmtD(b.from))+' to '+esc(fmtD(b.to))+')</option>'}).join('')+'</select></div></div>'
     +evalLine(sup.id)+form
     +'<div class="h2" style="margin-top:12px">Evaluations on record ('+existing.length+')</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Period</th><th>Verdict</th><th class="num">Score</th><th>Decided by</th><th>Decided on</th><th>Why</th><th></th></tr></thead><tbody>'
