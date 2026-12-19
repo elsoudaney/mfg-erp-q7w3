@@ -17176,6 +17176,11 @@ function applyBackup(text){
     return false;
   }
   DB=prep.data;
+  /* The app reads the split store, not the whole-store key, so a restore that
+     wrote only that key was undone by the next reload: the file said "Backup
+     restored" and the old data came back. Write the restored collections where
+     the app actually reads them, which is what save() does. */
+  try{save()}catch(e){}
   if(imgs&&typeof imgs==='object'){DOCIMG=imgs;Object.keys(imgs).forEach(k=>{docImgPut(k,imgs[k]).catch(()=>{})})}
   ui.sel={};ui.draft={};ui.boardWO=null;ui.tesel=null;loadNotice=null;
   render();toast('Backup restored');return true;
