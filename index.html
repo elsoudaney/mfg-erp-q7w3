@@ -10310,7 +10310,7 @@ function orderDetail(o,isNew){
           const steps=o.steps||[];const T=stepTimes(o);
           const wcOpts=(DB.workCenters||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
           const rows=steps.map((s,i)=>{const w=byId(DB.workCenters,s.wc);const t=T[i]||{};
-            return `<tr${s.done?' style="opacity:.75"':''}><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(s.name||(w?w.name:''))}</td><td data-cap="Work center">${esc(w?w.name:'')}</td><td data-cap="Start" class="nw">${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td data-cap="End" class="nw">${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td data-cap="Hours" class="num nw">${isNew?num(s.hours).toFixed(2):`<input data-sth="${i}" type="number" step="any" value="${num(s.hours)}" style="width:52px" title="Hours this step takes">`}</td><td data-cap="Status" class="nw">${s.done?'<span class="tag t-OK">Done</span>':'<span class="note">not yet</span>'}</td><td data-cap="Actions" class="acts nw">${isNew?'':`<button class="clr" data-act="wo-step-up" data-i="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-act="wo-step-down" data-i="${i}" title="Move this step down"${i===steps.length-1?' disabled':''}>▼</button><button class="clr" data-act="wo-step-del" data-i="${i}" title="Remove this step">✕</button>`}</td></tr>`}).join('');
+            return `<tr${s.done?' style="opacity:.75"':''}><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(s.name||(w?w.name:''))}</td><td data-cap="Work center">${esc(w?w.name:'')}</td><td data-cap="Start" class="nw">${t.start?fmtD(t.start):''}<div class="subdate">${t.start?fmtT(t.start):''}</div></td><td data-cap="End" class="nw">${t.end?fmtD(t.end):''}<div class="subdate">${t.end?fmtT(t.end):''}</div></td><td data-cap="Hours" class="num nw">${isNew?num(s.hours).toFixed(2):`<input data-sth="${i}" type="number" step="any" value="${num(s.hours)}" style="width:52px" title="Hours this step takes">`}</td><td data-cap="Status" class="nw">${s.done?'<span class="tag t-OK">Done</span>':(()=>{const e=t.end?ymd(t.end):'';const d=e&&e<today()?Math.floor((new Date(today()+'T00:00:00')-new Date(e+'T00:00:00'))/86400000):0;return d?'<span class="tag t-SHORT">'+d+' day'+(d===1?'':'s')+' late</span>':'<span class="note">not yet</span>'})()}</td><td data-cap="Actions" class="acts nw">${isNew?'':`<button class="clr" data-act="wo-step-up" data-i="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-act="wo-step-down" data-i="${i}" title="Move this step down"${i===steps.length-1?' disabled':''}>▼</button><button class="clr" data-act="wo-step-del" data-i="${i}" title="Remove this step">✕</button>`}</td></tr>`}).join('');
           const addRow=isNew?'':`<tr class="addrow"><td data-cap=""></td><td data-cap="Work center" colspan="2"><select id="stwc" title="Work center">${wcOpts}</select></td><td data-cap=""></td><td data-cap=""></td><td data-cap="Hours" class="num"><input id="sthrs" type="number" step="any" value="1" style="width:52px" title="Hours this step takes"></td><td data-cap=""></td><td data-cap="Add" class="acts"><button class="btn" data-act="wo-step-add" title="Add this step">+</button></td></tr>`;
           const product=orderTechnical(o), yarnRoute=(product&&product.routing)||[];
           const pullBtn=(!steps.length&&yarnRoute.length&&!isNew)?`<button class="btn" data-act="wo-pull-route" title="Copy the route from the product record">Use the product route (${yarnRoute.length} steps)</button>`:'';
@@ -18408,6 +18408,84 @@ function dueShort(s,n){
   const cut=t.slice(0,n),sp=cut.lastIndexOf(' ');
   return (sp>n*0.5?cut.slice(0,sp):cut).replace(/[\s,;:.]+$/,'')+'\u2026';
 }
+/* ---------- The follow-up: the chain asks for its own next step ----------
+   He asked for the notifications to carry each order through its chain rather
+   than only list what is late: a customer PO asks for its sales order, a sales
+   order asks for its work orders, a work order asks for its production steps, and
+   a step whose planned time has arrived asks for its actual time so the delay can
+   be measured. One line per order, never per record: five steps on one job is one
+   thing to do, not five lines to read. Every line is worked out from the records
+   on each render, so it goes the moment the thing it asks for is recorded. */
+function chainFollow(){
+  const out=[];const t=today();
+  const seenSO={},seenWO={};
+  const custName=function(id){const c=byId(DB.customers||[],id);return c?String(c.name||''):''};
+  const late=function(d){const n=Math.floor((new Date(t+'T00:00:00')-new Date(String(d)+'T00:00:00'))/86400000);return n>0?n:0};
+  /* One order, one line. A work order reached from three sales-order lines is
+     still one job, and a list that names it three times is the noise that makes
+     a follow-up list unreadable. */
+  const walkSO=function(so){
+    if(!so||seenSO[so.id])return;
+    seenSO[so.id]=1;
+    const lines=(so.lines||[]);
+    const noWo=lines.filter(function(l){return l.item&&!l.wo});
+    if(noWo.length){
+      out.push({kind:'Sales order waiting for its work order',
+        what:String(so.num||'')+' \u00b7 '+noWo.length+' of '+lines.length+' line'+(lines.length===1?'':'s')+' without a work order',
+        when:String(so.date||''),where:'Sales \u00b7 Sales Orders',next:'Release the work order',
+        go:{tab:'Customers',sstab:'Sales Orders',order:so.id}});
+    }
+    lines.forEach(function(l){
+      const w=l.wo?byId(DB.orders||[],l.wo):null;if(!w||seenWO[w.id])return;
+      seenWO[w.id]=1;
+      const steps=(w.steps||[]);
+      if(!steps.length){
+        out.push({kind:'Work order with no production steps',what:String(w.num||''),when:String(w.date||''),
+          where:'Production \u00b7 Orders',next:'Set its steps',go:{tab:'Production',ptab:'Orders',order:w.id}});
+        return;
+      }
+      if(w.status==='Done')return;
+      const T=stepTimes(w);
+      let idx=-1;
+      steps.forEach(function(st,i){if(idx<0&&!st.done)idx=i});
+      if(idx<0)return;
+      const first=steps[idx]||{},tt=T[idx]||{};
+      const startD=tt.start?ymd(tt.start):String(first.day||'');
+      const endD=tt.end?ymd(tt.end):String(first.endDay||first.day||'');
+      const left=steps.filter(function(s){return !s.done}).length;
+      const tail=left>1?' \u00b7 '+left+' steps left':'';
+      if(endD&&endD<t){
+        const d=late(endD);
+        out.push({kind:'Production step past its planned end',
+          what:String(w.num||'')+' \u00b7 step '+(idx+1)+' '+String(first.name||'')+' \u00b7 planned to end '+fmtD(endD)+(tt.end?' '+fmtT(tt.end):'')+' \u00b7 '+d+' day'+(d===1?'':'s')+' late'+tail,
+          when:endD,where:'Production \u00b7 Orders',next:'Record the actual time',
+          go:{tab:'Production',ptab:'Orders',order:w.id}});
+      }else if(startD&&startD<=t){
+        out.push({kind:'Production step due now',
+          what:String(w.num||'')+' \u00b7 step '+(idx+1)+' '+String(first.name||'')+' \u00b7 planned to start '+fmtD(startD)+(tt.start?' '+fmtT(tt.start):'')+tail,
+          when:startD,where:'Production \u00b7 Orders',next:'Record the actual time',
+          go:{tab:'Production',ptab:'Orders',order:w.id}});
+      }
+    });
+  };
+  (DB.customerPOs||[]).forEach(function(po){
+    const so=po.so?byId(DB.orders||[],po.so):null;
+    if(!so){
+      const n=(po.lines||[]).length;
+      out.push({kind:'Customer PO waiting for its sales order',
+        what:String(po.num||'(no number)')+(custName(po.customer)?' \u00b7 '+custName(po.customer):'')+' \u00b7 '+n+(n===1?' line':' lines'),
+        when:String(po.date||''),where:'Sales \u00b7 Customer POs',next:'Record the sales order',
+        go:{tab:'Customers',sstab:'Customer POs',po:po.id}});
+      return;
+    }
+    walkSO(so);
+  });
+  /* A sales order raised without a customer PO is still an order to follow, so it
+     is walked too rather than being invisible to the list. */
+  (DB.orders||[]).forEach(function(o){if(o.type==='Sales Order')walkSO(o)});
+  return out;
+}
+
 function dueList(){
   const out=[];
   const t=today();
@@ -18451,11 +18529,14 @@ function dueList(){
     out.push({kind:'Nonconformity past its due date',what:String(n.num||'')+(n.desc?' \u00b7 '+dueShort(n.desc,60):''),when:du,
       where:'Quality \u00b7 Non-conformities',go:{tab:'Quality',qtab:'Non-conformities'}});
   })}catch(e){}
+  try{chainFollow().forEach(function(x){out.push(x)})}catch(e){}
   out.sort(function(a,b){return String(a.when)<String(b.when)?-1:1});
   return out;
 }
 function goTo(g){
   if(!g)return;
+  if(g.po){ui.tab='Customers';ui.sstab='Customer POs';ui.poOpen=g.po;try{localStorage.setItem('mfgerp.tab',ui.tab)}catch(e){}render();return}
+  if(g.order){ui.notif=false;orderOpen(g.order);render();return}
   if(g.tab)ui.tab=g.tab;
   if(g.qtab)ui.qtab=g.qtab;
   if(g.mtab)ui.mtab=g.mtab;
@@ -18470,7 +18551,9 @@ function notifBox(){
     return '<section class="panel" style="margin-bottom:10px"><div class="phead">Nothing is due</div><div class="pbody"><div class="note">No controlled document is at its review date, no instrument is at its calibration date, no planned job is overdue, no nonconformity is past its due date and no corrective or preventive action is past its due date. This list is read from those records every time the page draws.</div><div class="btns"><button class="btn sec" data-act="notif">Close</button></div></div></section>';
   }
   const rows=list.map(function(x,i){
-    return '<tr><td class="nw">'+esc(x.kind)+'</td><td style="min-width:280px">'+esc(x.what)+'</td><td class="nw">'+esc(fmtD(x.when))+'</td><td class="nw" style="min-width:170px">'+esc(x.where)+'</td><td class="nw"><button class="btn sec" data-act="notif-go" data-i="'+i+'">Open it</button></td></tr>';
+    /* A line says what is missing and what to do about it, so the list reads as
+       a set of instructions rather than a set of complaints. */
+    return '<tr><td class="nw" data-cap="What it is">'+esc(x.kind)+(x.next?'<div class="note" style="margin-top:2px;font-size:10px">'+esc(x.next)+'</div>':'')+'</td><td style="min-width:280px" data-cap="The item">'+esc(x.what)+'</td><td class="nw" data-cap="Due">'+esc(fmtD(x.when))+'</td><td class="nw" style="min-width:170px" data-cap="Where">'+esc(x.where)+'</td><td class="nw"><button class="btn sec" data-act="notif-go" data-i="'+i+'">Open it</button></td></tr>';
   }).join('');
   return '<section class="panel" style="margin-bottom:10px"><div class="phead">What is due \u00b7 '+list.length+' item'+(list.length===1?'':'s')+'</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">Everything the records already say is due: a controlled document at or past its review date, an instrument at or past its calibration date, a planned maintenance job past its next due date, a nonconformity past its due date, a corrective or preventive action past its due date, a shipment past its expected date that has not arrived. Oldest first. "Open it" goes to the screen that holds the record.</div>'
