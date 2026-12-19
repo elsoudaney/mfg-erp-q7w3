@@ -8816,7 +8816,14 @@ function pfld(label,k,i,val,o){
   return '<div class="fld '+(o.full?'full':'')+'"><label>'+esc(label)+(o.req?' *':'')+'</label>'+inp+(o.hint?'<div class="note" style="font-size:11px;margin-top:3px">'+esc(o.hint)+'</div>':'')+'</div>';
 }
 function prtDetail(r,i){
-  const procs=(typeof AUDIT_PROCESSES!=='undefined'?AUDIT_PROCESSES:[]).map(function(p){return [p.code,p.code+' \u00b7 '+p.name]});
+  /* The process list is the one the app already keeps in DB.processes, through
+     procList(). AUDIT_PROCESSES is declared empty and never filled, so a picker
+     built from it offers nothing at all. A stored value that is not in the list
+     is kept and marked rather than dropped: the select must never quietly
+     re-point a party at the first process. */
+  const plist=(typeof procList==='function')?procList():[];
+  const procs=plist.map(function(p){return [p.code,p.code+' \u00b7 '+p.name]});
+  if(r.process&&!plist.some(function(p){return String(p.code)===String(r.process)}))procs.push([r.process,r.process+' \u00b7 not in the process list']);
   return `<section class="panel" style="margin-top:10px"><div class="phead">${esc(r.name||'New party')} \u00b7 interested party</div><div class="pbody">
     <div class="form">
       ${pfld('Party','name',i,r.name,{req:1,list:'prtnames',ph:'pick a customer or a supplier, or type a name'})}
