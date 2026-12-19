@@ -10281,10 +10281,10 @@ function orderDetail(o,isNew){
         </div>
         <div class="scroll"><table class="doclines${isPO?' po':(o.type==='Work Order'?' wo':'')}"><thead><tr>${o.type==='Sales Order'?'<th>Yarn</th><th>Colour</th>':(o.type==='Work Order'?'<th>Item Name</th><th>Color</th>':'<th>Item Name</th>')}${o.type==='Purchase Order'?'<th class="num nw">Qty</th>':'<th class="num">Qty (cones)</th><th>Length (m)</th>'}<th class="nw">Description</th><th title="Line actions"></th></tr></thead>
           <tbody>${lines}${addRow}</tbody></table></div>
-        ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th>From line</th><th>Yarn</th><th>Colour</th><th>Status</th></tr></thead><tbody>${wos.map(w=>{const wl=(w.lines||[])[0]||{};return `<tr data-openorder="${esc(w.id)}" title="Open this work order"><td><b>${esc(w.num)}</b></td><td>${w.fromLine||''}</td><td>${esc(wl.yarn||'')}</td><td>${esc(wl.shade||'')}</td><td>${esc(w.status)}</td></tr>`}).join('')}</tbody></table></div>`:''})():''}
+        ${o.type==='Sales Order'?(()=>{const wos=(DB.orders||[]).filter(x=>x.type==='Work Order'&&x.fromSales===o.id);return wos.length?`<div class="h2">Work orders from this order (${wos.length})</div><div class="scroll"><table><thead><tr><th>Work order</th><th></th></tr></thead><tbody>${wos.map(w=>`<tr><td><b>${esc(w.num)}</b></td><td class="acts"><button class="lnk" data-act="order-open" data-id="${esc(w.id)}" title="Open this work order">open</button></td></tr>`).join('')}</tbody></table></div>`:''})():''}
 
         ${o.type==='Sales Order'?(()=>{const dvs=(DB.deliveries||[]).filter(d=>d.soId===o.id);
-          return dvs.length?`<div class="h2">Deliveries (${dvs.length})</div><div class="scroll"><table><thead><tr><th>Note</th><th>Date</th><th class="num">Qty (cones)</th><th>Batches</th><th>Against</th></tr></thead><tbody>${dvs.map(d=>`<tr data-opendn="${esc(d.id)}" title="Print this delivery note"><td><b>${esc(d.num)}</b></td><td>${esc(fmtD(d.date))}</td><td class="num">${(d.lines||[]).reduce((a,l)=>a+num(l.qty),0)}</td><td>${esc(((d.lines||[]).map(l=>l.batch).filter((v,i,a)=>v&&a.indexOf(v)===i).join(', '))||'no batch behind it')}</td><td>${esc(d.against||'')}</td></tr>`).join('')}</tbody></table></div>`:''})():''}
+          return dvs.length?`<div class="h2">Deliveries (${dvs.length})</div><div class="scroll"><table><thead><tr><th>Note</th><th></th></tr></thead><tbody>${dvs.map(d=>`<tr><td><b>${esc(d.num)}</b></td><td class="acts"><button class="lnk" data-act="dn-open" data-dn="${esc(d.id)}" title="Open this delivery note">open</button></td></tr>`).join('')}</tbody></table></div>`:''})():''}
         ${o.type==='Work Order'?`<div style="margin-bottom:18px">${(()=>{
           const yc0=woYarnColour(o);
           const pr=orderTechnical(o);
@@ -19391,6 +19391,10 @@ function onClick(e){
      stage already applied. */
   if(d.pstage!==undefined){ui.pstage=ui.pstage===d.pstage?null:d.pstage;ui.ptab='Orders';render();return}
   if(d.act==='notice-hide'){loadNotice=null;render();return}
+  /* A linked record is named and opened, never copied: the sales order names its
+     work orders and its delivery notes, and each one opens on its own screen. */
+  if(d.act==='order-open'){guardThen(()=>{const o=byId(DB.orders,d.id);if(!o){toast('That order is no longer in the register');return}orderOpen(o.id);render()});return}
+  if(d.act==='dn-open'){guardThen(()=>{const dv=byId(DB.deliveries,d.dn);if(!dv){toast('That delivery note is no longer in the register');return}printOrder(Object.assign({type:'Delivery Note'},dv),false)});return}
   if(d.act==='tab-print'){guardThen(()=>printTab());return}
   if(d.act==='rec-print'){guardThen(()=>printRecord());return}
   if(d.act==='tabpv-close'){closeTabPrint();return}
