@@ -5829,12 +5829,36 @@ function viewHome(){
   const mark=src?('<img class="brand" src="'+src+'" alt="" style="width:96px;height:96px;object-fit:contain">')
     :('<div style="width:96px;height:96px;border-radius:16px;background:var(--bg2);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:30px;letter-spacing:.5px">GL</div>');
   const credit=String(s.credit||APP_CREDIT).trim();
-  return '<div style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 12px"><section class="panel" style="width:100%;max-width:520px"><div class="pbody" style="text-align:center;padding:28px 18px">'
+  return '<div style="grid-column:1/-1;display:flex;justify-content:center;padding:24px 12px"><div style="width:100%;max-width:520px">'
+    +'<section class="panel"><div class="pbody" style="text-align:center;padding:28px 18px">'
     +'<div style="display:flex;justify-content:center;margin-bottom:14px">'+mark+'</div>'
     +'<div style="font-weight:900;font-size:20px;letter-spacing:.6px">'+esc(s.company||'GLOBE')+'</div>'
     +'<div style="font-size:13px;opacity:.85;margin-top:6px">'+esc(APP_NAME)+'</div>'
     +(credit?'<div style="margin-top:22px;font-size:12px;opacity:.75">'+esc(credit)+'</div>':'')
-    +'</div></section></div>';
+    +'</div></section>'+homeDueSummary()+'</div></div>';
+}
+/* What is behind the bell, summarised on the landing screen. He asked for a
+   summary (ملخص) rather than the list moved onto Home: the count, the kinds it
+   is made of, the first one by date, and one way through to the full list. The
+   card above it is his own choice of mark and credit, so this sits under it. */
+function homeDueSummary(){
+  let list=[];try{list=dueList()}catch(e){return ''}
+  if(!list.length){
+    return '<section class="panel" style="margin-top:12px"><div class="pbody" style="text-align:center;padding:16px 14px">'
+      +'<div style="font-weight:800;font-size:14px">Nothing is due</div>'
+      +'<div class="note" style="margin-top:4px">No document review, calibration, planned job, action or nonconformity is past its date today.</div></div></section>';
+  }
+  const by={};list.forEach(function(x){by[x.kind]=(by[x.kind]||0)+1});
+  const kinds=Object.keys(by).sort(function(a,b){return by[b]-by[a]||String(a).localeCompare(String(b))});
+  const first=list[0];
+  return '<section class="panel" style="margin-top:12px"><div class="phead">'+list.length+(list.length===1?' thing needs you':' things need you')+'</div>'
+    +'<div class="pbody" style="padding:12px 14px">'
+    +'<div style="display:flex;flex-wrap:wrap;gap:6px">'+kinds.map(function(k){
+      return '<span class="tag" style="background:var(--bg2);color:var(--text)">'+esc(k)+' '+by[k]+'</span>'}).join('')+'</div>'
+    +'<div class="note" style="margin-top:10px"><b>'+esc(first.kind)+'</b> \u00b7 '+esc(first.what)
+    +(first.when?' \u00b7 due '+esc(fmtD(first.when)):'')+'</div>'
+    +'<div class="btns" style="margin-top:10px"><button class="btn" data-act="notif">See all '+list.length+'</button></div>'
+    +'</div></section>';
 }
 function viewStock(){
   const dsub=docSub('Stock')||'Board';
