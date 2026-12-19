@@ -5083,18 +5083,18 @@ function needUser(){const u=curUser();if(!u)toast('Write the current user first,
    Changing a view, a filter or a setting is not an action and does not come
    through here, which is why the call site decides rather than one global check.
    The document log stays the document log; this is its own list. */
-function actLog(action,detail){
+function actLog(action,detail,ref){
   DB.actLog=Array.isArray(DB.actLog)?DB.actLog:[];
-  DB.actLog.push({id:uid('al'),at:new Date().toISOString(),by:curUser(),action:action||'',detail:detail||''});
+  DB.actLog.push({id:uid('al'),at:new Date().toISOString(),by:curUser(),action:action||'',detail:detail||'',ref:ref==null?'':String(ref)});
 }
-function actRec(action,detail){
+function actRec(action,detail,ref){
   const u=needUser();
   if(!u)return false;
-  actLog(action,detail);
+  actLog(action,detail,ref);
   return true;
 }
-function saveRec(action,detail){
-  if(!actRec(action,detail))return false;
+function saveRec(action,detail,ref){
+  if(!actRec(action,detail,ref))return false;
   save();
   return true;
 }
@@ -19401,7 +19401,7 @@ function onClick(e){
   if(a==='av-add'){if(!needUser())return;acovRows().push({id:uid('av'),type:'QMS process',date:today()});save();render();return}
   if(a==='av-del'){if(!needUser())return;acovRows().splice(+d.i,1);save();render();return}
   if(a==='av-save'){if(!saveRec('Audit coverage saved','av-save'))return;toast('Saved');render();return}
-  if(a==='asm-save'){if(!actRec('Assumption saved','asm-save'))return;const d=ui.edit&&ui.edit.asm;if(!d){toast('Nothing to save');return}
+  if(a==='asm-save'){if(!actRec('Assumption saved','asm-save',((ui.edit&&ui.edit.asm&&ui.edit.asm.docEn)||'')))return;const d=ui.edit&&ui.edit.asm;if(!d){toast('Nothing to save');return}
     DB.assumed=DB.assumed||{};Object.keys(d).forEach(function(k){DB.assumed[k]=d[k]});editDrop('asm');save();render();toast('Saved');return}
   if(a==='asm-cancel'){editDrop('asm');render();return}
   if(a==='asm-reset'){const a2=ASSUMED[+d.i];if(a2){DB.assumed=DB.assumed||{};delete DB.assumed[a2.k];save();render();toast('Back to the assumed wording')}return}
@@ -19479,7 +19479,7 @@ function onClick(e){
   if(a==='brk-add'){if(!needUser())return;brkRows().push({id:uid('bk'),date:today(),kind:'Breakdown',state:'Open'});save();render();return}   if(a==='ref-clr'){ui.refCl=null;render();return}
    if(a==='srch'){ui.search=!ui.search;ui.srchAll=null;if(ui.search)ui.sq='';render();setTimeout(function(){const e=document.getElementById('sq');if(e)e.focus()},30);return}   if(a==='srch-go'){const hit=(ui.srchList||[])[+d.i];searchGo(hit&&hit.go);return}   if(a==='notif'){ui.notif=!ui.notif;if(ui.notif)tabGo('Home');render();return}   if(a==='notif-go'){const list=dueList();const it=list[+d.i];ui.notif=false;goTo(it&&it.go);return}   if(a==='recgen-one'){if(!needUser())return;const code=String(d.code||'').toUpperCase();const one=recGenList().filter(function(x){return x.code===code});const n=recGenCreate(one);save();toast(n?'Added '+code+' to the register as a Draft record':'That code is already in the register');render();return}   if(a==='recgen-all'){if(!needUser())return;const list=recGenList();if(!list.length){toast('Nothing is missing');return}const n=recGenCreate(list);save();toast(n+' record'+(n===1?'':'s')+' entered in the register as Draft');render();return}   if(a==='sp-add'){if(!needUser())return;spRows().push({id:uid('sp'),cat:'Other'});save();render();return}   if(a==='sp-del'){if(!needUser())return;if(!confirm('Delete this spare part?'))return;spRows().splice(+d.i,1);save();render();return}   if(a==='sp-save'){if(!saveRec('Spares saved','sp-save'))return;toast('Saved');render();return}   if(a==='pm-add'){if(!needUser())return;pmRows().push({id:uid('pm'),interval:30});save();render();return}   if(a==='pm-del'){if(!needUser())return;if(!confirm('Delete this planned job?'))return;pmRows().splice(+d.i,1);save();render();return}   if(a==='pm-done'){const u=needUser();if(!u)return;const r=pmRows()[+d.i];if(!r)return;r.last=today();r.by=u;save();toast('Recorded as done today by '+u);render();return}   if(a==='pm-save'){if(!saveRec('Planned jobs saved','pm-save'))return;toast('Saved');render();return}
   if(a==='brk-del'){if(!needUser())return;if(!confirm('Delete this entry?'))return;brkRows().splice(+d.i,1);save();render();return}
-  if(a==='brk-save'){if(!actRec('Breakdown saved','brk-save'))return;const d=ui.edit&&ui.edit.brk;if(!d){toast('Nothing to save');return}
+  if(a==='brk-save'){if(!actRec('Breakdown saved','brk-save',((ui.edit&&ui.edit.brk&&ui.edit.brk[0]&&ui.edit.brk[0].what)||'')))return;const d=ui.edit&&ui.edit.brk;if(!d){toast('Nothing to save');return}
     DB.brk=JSON.parse(JSON.stringify(d));editDrop('brk');save();render();toast('Saved');return}
   if(a==='brk-cancel'){editDrop('brk');render();return}
   if(a==='mot-add'){if(!needUser())return;motRows().push({id:uid('mo'),date:today(),kind:'Recognition'});save();render();return}
@@ -20916,7 +20916,7 @@ function onClick(e){
     DB.objectives=DB.objectives||[];
     if(!o.id||ui.sel.objs==='new'){o.id=uid('ob');DB.objectives.push(JSON.parse(JSON.stringify(o)));ui.sel.objs=o.id}
     else{const k=DB.objectives.findIndex(x=>x.id===o.id);if(k>=0)DB.objectives[k]=JSON.parse(JSON.stringify(o))}
-    clearDirty();if(!saveRec('Objective saved','obj-save'))return;render();toast('Objective saved')}
+    clearDirty();if(!saveRec('Objective saved','obj-save',((ui.draft&&ui.draft.obj&&ui.draft.obj.objective)||'')))return;render();toast('Objective saved')}
   else if(a==='obj-del'){const o=ui.draft.obj;if(!o||!o.id)return;const snap=snapDB();
     ask('Delete this objective?',o.num+' comes off the list.','Delete it',()=>{
       DB.objectives=(DB.objectives||[]).filter(x=>x.id!==o.id);DB.objActuals=(DB.objActuals||[]).filter(x=>x.obj!==o.id);
@@ -20931,7 +20931,7 @@ function onClick(e){
     const persist=()=>{
       if(!r.id||ui.sel.reviews==='new'){r.id=uid('mr');DB.reviews.push(JSON.parse(JSON.stringify(r)));ui.sel.reviews=r.id}
       else{const k=DB.reviews.findIndex(x=>x.id===r.id);if(k>=0)DB.reviews[k]=JSON.parse(JSON.stringify(r))}
-      if(!saveRec('Management review saved','mr-save'))return;render();toast('Review saved')};
+      if(!saveRec('Management review saved','mr-save',((ui.draft&&ui.draft.review&&(ui.draft.review.num||ui.draft.review.id))||'')))return;render();toast('Review saved')};
     if(trackedSave('reviews',r,persist))return;
     clearDirty();save();render();toast('Review saved')}
   else if(a==='mr-sign'){const r=ui.draft.review;if(!r)return;
