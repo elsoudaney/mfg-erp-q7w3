@@ -21303,7 +21303,7 @@ document.addEventListener('input',e=>{
   if(d.xl!==undefined){const pp=String(d.xl).split('|');const r=xlRows()[+pp[0]];if(!r)return;r[pp[1]]=t.value;markDirty();return}
   if(d.spa!==undefined){const S=editDraft('spa',spaRec);const pp=String(d.spa).split('|');
     if(pp[0]==='req'){S.req[+pp[1]]=t.value;return}
-    const r=S.rows[+pp[2]];if(!r)return;r[pp[1]]=t.value;return}
+    const r=S.rows[+pp[1]];if(!r)return;r[pp[2]]=t.value;return}
   if(d.chg!==undefined){
     const pp=String(d.chg).split('|');const i=+pp[0],k=pp[1];
     const rows=chgRows();const r=rows[i];if(!r)return;
