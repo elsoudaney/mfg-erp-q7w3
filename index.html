@@ -5085,7 +5085,12 @@ function needUser(){const u=curUser();if(!u)toast('Write the current user first,
    The document log stays the document log; this is its own list. */
 function actLog(action,detail,ref){
   DB.actLog=Array.isArray(DB.actLog)?DB.actLog:[];
-  DB.actLog.push({id:uid('al'),at:new Date().toISOString(),by:curUser(),action:action||'',detail:detail||'',ref:ref==null?'':String(ref)});
+  /* The place is the screen the person was on when they saved, named the way the
+     app names it. The handler key stays in detail for anyone who needs it, but a
+     printed sheet says "Top Management \u00b7 Objectives", not "obj-save". */
+  let place='';
+  try{if(typeof ui!=='undefined'&&ui&&ui.tab){const sub=(typeof tabSubNow==='function')?tabSubNow():'';place=(TAB_LABEL[ui.tab]||ui.tab)+(sub?' \u00b7 '+sub:'')}}catch(e){}
+  DB.actLog.push({id:uid('al'),at:new Date().toISOString(),by:curUser(),action:action||'',detail:detail||'',ref:ref==null?'':String(ref),place:place});
 }
 function actRec(action,detail,ref){
   const u=needUser();
@@ -18173,12 +18178,14 @@ function actLogBox(){
   const rows=all.filter(function(e){return (!who||String(e.by||'')===who)&&(!what||String(e.action||'')===what)});
   const sel=(id,cur,list,blank)=>'<select data-actlog="'+id+'" style="max-width:260px"><option value="">'+esc(blank)+'</option>'
     +list.map(function(x){return '<option value="'+esc(x)+'"'+(x===cur?' selected':'')+'>'+esc(x)+'</option>'}).join('')+'</select>';
+  /* One date convention on the screen and on the sheet: the app's own. */
+  const when=function(v){const t=String(v||'');const d=t.slice(0,10);const hh=t.slice(11,16);return d?((typeof fmtD==='function'?fmtD(d):d)+(hh?' '+hh:'')):''};
   const body=rows.map(function(e){
-    return '<tr><td class="nw" data-cap="When">'+esc(String(e.at||'').replace('T',' ').slice(0,16))+'</td>'
+    return '<tr><td class="nw" data-cap="When">'+esc(when(e.at))+'</td>'
       +'<td data-cap="Who">'+esc(e.by||'')+'</td>'
       +'<td data-cap="What was done">'+esc(e.action||'')+'</td>'
       +'<td data-cap="The record">'+esc(e.ref||'')+'</td>'
-      +'<td class="nw" data-cap="Where">'+esc(e.detail||'')+'</td></tr>';
+      +'<td class="nw" data-cap="Where">'+esc(e.place||e.detail||'')+'</td></tr>';
   }).join('');
   const kpis='<div class="kpis" style="margin-bottom:8px">'
     +'<div class="kpi"><b>'+all.length+'</b><span>Actions recorded</span></div>'
