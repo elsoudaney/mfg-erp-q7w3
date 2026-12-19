@@ -16754,7 +16754,7 @@ function printCPO(po){
     return '<tr><td>'+esc(l.code||'')+'</td><td>'+esc(l.desc||'')+'</td><td class="num">'+esc(qtyFmt(num(l.qty)))+'</td><td>'+esc(l.unit||'')+'</td><td>'+esc(fmtD(l.delivDate||''))+'</td><td>'+esc(mapped)+'</td></tr>';
   }).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No lines</td></tr>';
   $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(APP_SHORT)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
-      <div class="pright"><div class="ptitle">CUSTOMER PURCHASE ORDER</div><div class="pnum">${esc(po.num||'(no number)')}</div></div></div>
+      <div class="pright"><div class="ptitle" style="font-size:15px;letter-spacing:.06em;white-space:nowrap">CUSTOMER PURCHASE ORDER</div><div class="pnum">${esc(po.num||'(no number)')}</div></div></div>
     <div class="pstrip">
       <div class="pcell"><span>PO date</span><b>${esc(fmtD(po.date))}</b></div>
       <div class="pcell"><span>Delivery deadline</span><b>${esc(dl?fmtD(dl):'not stated')}${late?' · overdue':''}</b></div>
