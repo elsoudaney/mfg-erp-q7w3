@@ -19268,9 +19268,14 @@ function onClick(e){
     const nm=String(v);const used=listUses(k,nm);const snap=snapDB();
     if(used.length){popup('Still in use','"'+nm+'" is '+used.join(' and ')+'. Change those first, then remove it from the list.');return}
     ask('Remove "'+nm+'"?','It comes out of the '+listName(k)+' list. Records that already hold it keep their own copy.','Remove it',()=>{
+      if(!actRec('Removed from the '+k+' list','lstdel:'+k,nm))return;
       DB[k].splice(+i,1);save();render();undoBar('"'+nm+'" removed from '+listName(k),snap);
     },{cancel:'Keep it'});return}
-  if(d.lstadd){const i=$('#add-'+d.lstadd);if(i.value.trim()){DB[d.lstadd].push(i.value.trim());save();render()}return}
+  if(d.lstadd){const i=$('#add-'+d.lstadd);if(i.value.trim()){const v=i.value.trim();
+    /* Adding to a list is a record action, so it needs the current user and a line
+       in the action log like every other save; it used to write the store alone. */
+    if(!actRec('Added to the '+d.lstadd+' list','lstadd:'+d.lstadd,v))return;
+    DB[d.lstadd].push(v);save();render()}return}
   if(d.wcdel!==undefined){const w=DB.workCenters[+d.wcdel];
     const inRt=(DB.yarnInfo||[]).filter(x=>(x.routing||[]).some(r=>r.wc===w.id));
     const inSteps=DB.orders.filter(o=>(o.steps||[]).some(st=>st.wc===w.id));
