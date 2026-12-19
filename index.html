@@ -9581,7 +9581,9 @@ function brkBox(){
       +'<td><select data-brk="'+i+'|state">'+BRK_STATES.map(function(o){return '<option'+(b.state===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
       +'<td><button class="clr" data-act="brk-del" data-i="'+i+'">\u2715</button></td></tr>';
   }).join('');
-  const perMachine=Object.keys(byMach).sort().map(function(m){return esc(m)+': '+byMach[m]}).join(' \u00b7 ');
+  /* The count line names each machine the way the rest of the screen names it,
+     including one that has since left the list, and says how many repairs it has. */
+  const perMachine=Object.keys(byMach).sort().map(function(m){return esc(machineName(m))+': '+byMach[m]+(byMach[m]===1?' repair':' repairs')}).join(' \u00b7 ');
   return '<div class="kpis" style="margin-bottom:8px">'
     +'<div class="kpi"><b>'+rows.length+'</b><span>Breakdowns and repairs</span></div>'
     +'<div class="kpi"><b>'+open+'</b><span>Still open</span></div>'
