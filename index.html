@@ -576,9 +576,10 @@ table.floor th.dayc{min-width:104px}
 @media(max-width:640px){
 #app{min-width:0}
 #printdoc{min-width:0}
-/* Phone: the bar becomes two rows. Row one carries the mark, the title and the
-   badge, each in its own column so nothing can overlap anything. Row two is the
-   two print controls, sized for a thumb and still inside the bar. */
+/* Phone: row one carries the mark, the title and the badge, each in its own
+   column so nothing can overlap anything. Row two is the bar's own buttons -
+   search, what is due, Print, Print record and Log out - on one line, sharing
+   the width between them so none of them takes a row of its own. */
 .topbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-auto-rows:auto;
   align-items:center;column-gap:8px;row-gap:6px;height:auto;min-height:52px;padding:6px 8px}
 .topbar .co{position:static;transform:none;grid-column:1;grid-row:1;flex-direction:row;
@@ -591,8 +592,10 @@ table.floor th.dayc{min-width:104px}
 .topbar .hact{position:static;transform:none;grid-column:1 / -1;grid-row:3;display:flex;
   justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
 .topbar .hact .badge{display:inline-flex}
-.topbar .btn[data-act="tab-print"]{grid-column:1 / 3;grid-row:2;width:100%;padding:7px 4px;font-size:12px}
-.topbar .btn[data-act="rec-print"]{grid-column:3;grid-row:2;padding:7px 8px;font-size:12px;white-space:nowrap}
+ .topbar .hact .btn{flex:0 0 auto}
+ .topbar .hact .btn[data-act="tab-print"],
+ .topbar .hact .btn[data-act="rec-print"],
+ .topbar .hact .btn[data-act="logout"]{flex:1 1 0;min-width:0;width:auto;padding:7px 6px;font-size:12px;white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .body{flex-direction:column}
 .rail{width:100%;flex:0 0 auto;flex-direction:row;flex-wrap:wrap;justify-content:center;overflow-x:visible;border-right:0;border-bottom:1px solid var(--line);padding:5px;position:static;height:auto}
 .rail button{flex:0 0 58px}
@@ -1157,7 +1160,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev704';
+const BUILD='rev705';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
