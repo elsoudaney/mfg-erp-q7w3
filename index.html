@@ -1162,7 +1162,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev717';
+const BUILD='rev718';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -8456,7 +8456,7 @@ function mrBox(){
       const c=mrCovered(cur,x.k,period,prev);
       const v=(cur.inputs||{})[x.k]||{};
       return `<tr><td>${esc(x.label)}</td>
-        <td>${c.auto?esc(c.auto):'<span class="note">the app cannot know this one</span>'}</td>
+        <td>${c.auto?esc(c.auto):(x.k==='design'?'<span class="note">no design record written yet</span>':'<span class="note">the app cannot know this one</span>')}</td>
         <td><input data-mri="${x.k}|source" value="${esc(v.source||'')}" placeholder="where it came from" style="width:100%"></td>
         <td><input data-mri="${x.k}|note" value="${esc(v.note||'')}" placeholder="what it says" style="width:100%"></td>
         <td>${c.ok?'<span class="tag t-OK">covered</span>':'<span class="tag t-SHORT">missing</span>'}</td></tr>`}).join('');
