@@ -4373,11 +4373,11 @@ const APP_ROWS=[
  ['8.4.3','Tell the supplier clearly what you are buying.','full','What is bought is stated on the purchase order, and what was passed down to the supplier is on its record: the statutory and regulatory requirements, and the supplier’s confirmation that they were cascaded down the chain.'],
 ['8.5','Make and deliver the product under controlled conditions.','full','Production · work orders with steps per work centre, the recipe as issued, material issued from stock, the start and end time of each step with its set-up and first-off records, and Quality tests on the lot.'],
 ['8.5.1','Control the conditions the product is made under.','full','Each work order names its machine, its steps and its work centre, the recipe is issued with it, material is issued from stock, and the operator time is recorded.'],
-['8.5.2','Be able to identify the product and trace it back and forward.','full','Quality · Traceability traces a delivery note or a sales order back through the lot and the material to the supplier, and forward to every customer; lots ride on issues and receipts.'],
+['8.5.2','Be able to identify the product and trace it back and forward.','full','Warehouse · Traceability traces a delivery note or a sales order back through the lot and the material to the supplier, and forward to every customer; lots ride on issues and receipts.'],
 ['8.5.3','Look after anything the customer owns while it is with you.','full','Warehouse \u00b7 Customer property: one line per item with the customer, item, quantity, date received, where it is kept, its condition on receipt and who checked, a status (held, in use, returned, lost, damaged) and the date the customer was told; a lost or damaged line raises a non-conformity in Quality with one press, and a single button records that the company holds no customer material.'],
  ['8.5.4','Preserve the product while it is stored and moved.','full','Warehouse · Preservation records the condition of product in stock at planned intervals, the store, the container and the environment it sits in, and what was done where it was found deteriorating. Warehouse · Items holds the stock and its location, and the stock report shows age against shelf life.'],
  ['8.5.5','Cover what happens after delivery: warranty, service, returns.','full','Post-delivery work is carried by Sales · Service, which records what comes back from the customer and the field, and by Sales · VOC for complaints and returns. Warranty terms per product stay typed on the item record.'],
- ['8.5.6','Control changes to production so nothing changes quietly.','full','Production · Planning of changes holds the change itself, its effect, who authorised it and the actions that came out of the review, and the change log keeps the record. Production · Production control holds the temporary and alternate process controls with their approvals.'],
+ ['8.5.6','Control changes to production so nothing changes quietly.','full','Top Management · Planning of changes holds the change itself, its effect, who authorised it and the actions that came out of the review, each with an owner, a due date and the date it was closed, and the register keeps the record. Production · Production control holds the temporary and alternate process controls with their approvals.'],
 ['8.6','Release the product only when the checks are complete, by a named person.','full','Delivery is refused unless the work order inspection passes and a releaser is named; released by, released on and the acceptance criteria are stored and printed on the note.'],
 ['8.7','Deal with product that does not conform.','full','Quality · Non-conformities: found at, reference, severity, containment, disposition (scrap, rework, repair, use as is, return, regrade), quantity, lot, and the concession block with its number, authorisation, expiry and labelling.'],
 ['8.7.1','Identify, control and correct nonconforming output.','full','A failed test raises a non-conformity with one press and the link is kept on both records, and the record cannot close without a disposition.'],
@@ -4473,7 +4473,7 @@ const APP_IATF=[
  ['8.5.4.1','Preserve the product from receipt to delivery: identification, handling, contamination control, packaging, storage, protection, and a check for deterioration.','full','Warehouse · Preservation: each check names the item, the store and container, the storage environment and the interval, and the result is one of three, in condition, deteriorating or not fit for use, with the action taken. An item found not fit for use is controlled the way a nonconformity is, through Quality · Nonconforming output. Identification through handling, packaging, storage and transport is held on Warehouse · Items and the item record.'],
  ['8.5.5.1','Pass what is learned from service back to manufacturing, material handling, logistics, engineering and design.','full','Sales · Service records each service concern with where it came from, the product, what was found, who it was fed back to and what was done, so a fault found at the customer reaches manufacturing, engineering or design instead of stopping with the person who heard it.'],
  ['8.5.5.2','Where there is a service agreement, check the service centres, the special tools and the training of the service people.','full','Sales · Service carries the service agreement check: the service centre, its tools and measuring equipment and how they were verified, who was trained on what, the date and who checked. Where there is no service agreement the table stays empty and that is a fact, not a gap.'],
- ['8.5.6.1','Control every change that touches the work: judge its effect, plan the verification, validate it before it is applied, and tell the customer where required.','full','Production · Planning of changes: every change is judged for its effect before it is made, the verification and validation it needs are set, the risk analysis behind it is recorded, and who authorised it and what came out of the review are kept. The change log is the retained record, and the document register holds the revision it produced.'],
+ ['8.5.6.1','Control every change that touches the work: judge its effect, plan the verification, validate it before it is applied, and tell the customer where required.','full','Top Management · Planning of changes: every change is judged for its effect before it is made, the verification and validation it needs are set, the risk analysis behind it is recorded, and who authorised it and what came out of the review are kept. The change log is the retained record, and the document register holds the revision it produced.'],
  ['8.5.6.1.1','Keep the list of process controls with the back-up or alternate method for each, and control the use of an alternate method.','full','Production · Production control holds the alternate process controls: the primary control and its approved alternate, the severity and risk that allow the swap, who approved it, whether the customer had to approve, whether the alternate is reviewed daily, the restart verification, and the date the line went back to the standard control. The control plan names the controls these lines back up.'],
  ['8.6.1','Release only when the control plan\'s checks are done and recorded, the product is approved, and the records of conformity are kept.','full','Quality · Release records every release with the evidence that the planned checks were done, the name of the person who authorised it and whether the customer had to approve, so a release with no name cannot be read as controlled. The control plan holds the checks the release is measured against, and a change after initial release goes through Planning of changes before the next release.'],
  ['8.6.2','Do a layout inspection of every dimension on the design record and a functional test, at the frequency the control plan sets, and keep the results for the customer.','full','Quality · Release carries the layout inspection and functional verification per product: the date of the complete measurement of every dimension on the design record, the functional verification with the standard it was judged against, and who evaluated it, kept where the customer can see the results.'],
@@ -9980,6 +9980,7 @@ function chgBox(){
   const F=function(k,label,hint){
     return '<div class="fld full" style="margin-top:6px"><label>'+esc(label)+'</label><textarea data-chg="'+ui.chgOpen+'|'+k+'" rows="2" placeholder="'+esc(hint||'')+'">'+esc(open[k]||'')+'</textarea></div>';
   };
+  const acts=(open&&Array.isArray(open.actions))?open.actions:[];
   const form=open?('<section class="panel" style="margin-top:10px"><div class="phead">'+esc(open.num||'Change')+' · '+esc(open.kind||'')+'</div><div class="pbody">'
     +'<div class="form"><div class="fld"><label>What changes</label><input data-chg="'+ui.chgOpen+'|what" value="'+esc(open.what||'')+'"></div>'
     +'<div class="fld"><label>Kind</label><select data-chg="'+ui.chgOpen+'|kind">'+CHG_KINDS.map(function(k){return '<option'+(k===open.kind?' selected':'')+'>'+esc(k)+'</option>'}).join('')+'</select></div>'
@@ -9993,6 +9994,18 @@ function chgBox(){
     +'<div class="form"><div class="fld"><label>Risk entry it rests on</label>'+pickList('chg',ui.chgOpen+'|risk',open.risk,'the risk entry it answers',riskNames())+'</div>'
     +'<div class="fld"><label>Approved by</label>'+pickList('chg',ui.chgOpen+'|approvedBy',open.approvedBy,'who signs the change',peopleNames())+'</div></div>'
     +F('verify','How the effect is verified after it takes effect','what is measured, when, and by whom')
+    +'<div class="h2" style="margin-top:12px">Actions arising from the review · ISO 9001 8.5.6</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:260px">Action</th><th style="min-width:150px">Owner</th><th>Due</th><th>State</th><th>Closed on</th><th></th></tr></thead><tbody>'
+    +(acts.length?acts.map(function(x,j){
+        return '<tr><td><input data-cact="'+ui.chgOpen+'|'+j+'|what" value="'+esc(x.what||'')+'" placeholder="what the review said must be done"></td>'
+          +'<td>'+pickList('cact',ui.chgOpen+'|'+j+'|owner',x.owner,'who does it',peopleNames())+'</td>'
+          +'<td><input data-cact="'+ui.chgOpen+'|'+j+'|due" type="date" value="'+esc(x.due||'')+'"></td>'
+          +'<td><select data-cact="'+ui.chgOpen+'|'+j+'|done">'+['','Open','Done'].map(function(o){return '<option value="'+esc(o)+'"'+((x.done||'')===o?' selected':'')+'>'+esc(o||'—')+'</option>'}).join('')+'</select></td>'
+          +'<td><input data-cact="'+ui.chgOpen+'|'+j+'|doneOn" type="date" value="'+esc(x.doneOn||'')+'"></td>'
+          +'<td><button class="clr" data-act="chgact-del" data-i="'+j+'" title="Remove this action">✕</button></td></tr>';
+      }).join(''):'<tr><td colspan="6" class="note">No action has come out of the review yet.</td></tr>')
+    +'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn sec" data-act="chgact-add">+ Add an action</button><span class="note">'+acts.length+' action'+(acts.length===1?'':'s')+'</span></div>'
     +'<div class="toolbar" style="margin-top:8px"><button class="btn" data-act="chg-approve">Approve this change</button>'
     +'<button class="btn sec" data-act="chg-save">Save</button>'
     +'<button class="btn sec" data-act="chg-del" data-i="'+ui.chgOpen+'">Delete</button>'
@@ -19286,7 +19299,7 @@ const REF_ROWS=[
 {std:'ISO 9001:2015',cl:'8.2.3',req:'Review of requirements before committing to supply, and records of the review',mod:'Sales',where:'Sales orders: lines, customer, due date, and the order the work is planned from',probe:()=>refN('orders'),state:'partial',note:'No review step, reviewer, date or waiver field on the sales order'},
 {std:'ISO 9001:2015',cl:'8.4',req:'Control of externally provided processes, products and services, and criteria for selection',mod:'Purchasing',where:'Suppliers: approval status and date, quality certificate with its body and expiry, approved-by; purchase orders are raised from the supplier record',probe:()=>refN('suppliers')},
 {std:'ISO 9001:2015',cl:'8.5.1',req:'Production carried out under controlled conditions',mod:'Production',where:'Work orders with steps per work centre, the recipe as issued, material issue from stock and the operator time entries',probe:()=>refN('orders')},
-{std:'ISO 9001:2015',cl:'8.5.2',req:'Identification and traceability of outputs',mod:'Quality',where:'Quality · Traceability traces a delivery note or sales order back through batch and material to the supplier, and forward to every customer; lots are carried on issues and receipts',probe:()=>(DB.issues||[]).length+(DB.receipts||[]).length},
+{std:'ISO 9001:2015',cl:'8.5.2',req:'Identification and traceability of outputs',mod:'Warehouse',where:'Warehouse · Traceability traces a delivery note or sales order back through batch and material to the supplier, and forward to every customer; lots are carried on issues and receipts',probe:()=>(DB.issues||[]).length+(DB.receipts||[]).length},
 {std:'ISO 9001:2015',cl:'8.6',req:'Release of products only after planned arrangements are complete, with the person authorising it',mod:'Sales',where:'Delivery is refused unless the work order inspection passes and a releaser is named; Released by, Released on and the acceptance criteria are stored and printed on the note',probe:()=>refN('deliveries')},
 {std:'ISO 9001:2015',cl:'8.7',req:'Nonconforming outputs identified, controlled, and their disposition recorded',mod:'Quality',where:'Non-conformities: found at, reference, severity, containment, disposition (scrap, rework, repair, use as is, return, regrade), quantity, lot, and the concession block with number, customer authorisation date, expiry or quantity and labelling',probe:()=>refN('ncrs')},
 {std:'ISO 9001:2015',cl:'9.1.2',req:'Customer satisfaction monitored and the information used',mod:'Quality',where:'Complaints (VOC) in the non-conformity register with the customer, severity, rating and the lifecycle dates; the customer record shows the complaint count',probe:()=>(DB.ncrs||[]).filter(n=>String(n.source||'')==='Customer').length},
@@ -22070,6 +22083,12 @@ if(!saveRec('Change saved','chg-save'))return;toast('Change saved');render();ret
     r.approvedBy=r.approvedBy||u;r.approved=true;r.approvedOn=today();
     docLogAdd(null,'Change approved',(r.num||'')+' \u00b7 '+(r.what||''));
     save();render();toast('Change approved');return}
+  if(a==='chgact-add'){if(!needUser())return;const rows=chgRows();const r=rows[ui.chgOpen];if(!r)return;
+    if(!r.id){toast('Save the change first, then record what came out of the review');return}
+    r.actions=Array.isArray(r.actions)?r.actions:[];r.actions.push({what:'',done:'Open'});save();render();return}
+  if(a==='chgact-del'){if(!needUser())return;const rows=chgRows();const r=rows[ui.chgOpen];if(!r)return;
+    if(!confirm('Remove this action from the change?'))return;
+    r.actions=Array.isArray(r.actions)?r.actions:[];r.actions.splice(+d.i,1);save();render();return}
   if(a==='ess-save'){if(!actRec('Essential-to-output saved','ess-save'))return;const d=ui.edit&&ui.edit.ess;if(!d){toast('Nothing to save');return}
     DB.contEss=JSON.parse(JSON.stringify(d));editDrop('ess');save();render();toast('Saved');return}
   if(a==='ess-cancel'){editDrop('ess');render();return}
@@ -24330,6 +24349,12 @@ document.addEventListener('input',e=>{
     const pp=String(d.chg).split('|');const i=+pp[0],k=pp[1];
     const rows=chgRows();const r=rows[i];if(!r)return missRow('chg');
     r[k]=t.value;markDirty();return}
+  if(d.cact!==undefined){
+    const pp=String(d.cact).split('|');
+    const r=chgRows()[+pp[0]];if(!r)return missRow('cact');
+    r.actions=Array.isArray(r.actions)?r.actions:[];
+    const act=r.actions[+pp[1]];if(!act)return missRow('cact');
+    act[pp[2]]=t.value;markDirty();return}
   if(d.ess!==undefined){
     const pp=String(d.ess).split('|');const E=editDraft('ess',essRec);
     if(pp[0]==='ext'){const x=E.ext[+pp[1]];if(!x)return missRow('ess');x[pp[2]]=t.value;markDirty();return}
