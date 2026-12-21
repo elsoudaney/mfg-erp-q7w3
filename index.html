@@ -75,7 +75,7 @@ main{flex:1;min-width:0;padding:14px;display:flex;flex-direction:column;gap:12px
    colour every other action on the sheet carries. */
 .lnk{background:var(--acc);border:0;color:#fff;border-radius:5px;padding:3px 10px;font-size:11.5px;font-weight:800;line-height:1.5;cursor:pointer;white-space:nowrap;letter-spacing:.02em}
 .lnk:hover{background:var(--acc-d)}
-.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-height:520px;overflow-y:auto}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff;color:var(--ink)}
 thead th{background:var(--acc);color:#fff;text-align:left;font-size:11px;font-weight:800;padding:7px 9px;white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;border-right:1px solid var(--acc-d)}
 thead th .ar{opacity:.5;font-size:9px;margin-left:3px}thead th.sorted .ar{opacity:1}
@@ -896,7 +896,7 @@ table.setuptbl tbody td:nth-child(7){white-space:nowrap}
 .mxfoot{background:#f4f8fc;border:1px solid #cfdbe8;border-radius:6px;padding:7px 9px;margin:8px 0 0}
 .mxleg{font-size:10.5px;color:#41536b;line-height:1.5;margin:0;max-width:980px}
 .mxleg b{color:#16202e}
-.mxwrap{overflow:auto;border:1px solid #cfdbe8;border-radius:6px;background:#fff;max-height:72vh}
+.mxwrap{overflow-x:auto;border:1px solid #cfdbe8;border-radius:6px;background:#fff}
 table.mxtab{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:11px}
 table.mxtab th,table.mxtab td{border-bottom:1px solid #e3e9f0;border-right:1px solid #eef2f7;padding:3px 5px;vertical-align:top;white-space:normal;overflow:visible;text-overflow:clip;max-width:none}
 table.mxtab thead th{position:sticky;top:0;background:var(--acc);color:#fff;font-size:10px;font-weight:800;text-align:left;z-index:5;white-space:nowrap}
@@ -1079,19 +1079,19 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
  main table td button{max-width:100%}
 }
 
-/* Home fits the window: the page itself does not scroll, the two sections share
-   the height that is there, and the Required Actions list scrolls inside its own
-   box so every row is reachable without the page moving. */
-#app.homescreen{height:100dvh;min-height:0;overflow:hidden}
-#app.homescreen main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-#app.homescreen .homewrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
-#app.homescreen .homewrap>.panel{flex:0 0 auto;min-height:0}
+/* Home is an ordinary screen: the page scrolls and the Required Actions list grows
+   to its content. A list that keeps its own scrollbar is a second place to scroll,
+   and there is only ever one. */
+#app.homescreen{min-height:100vh;min-height:100dvh}
+#app.homescreen main{display:block}
+#app.homescreen .homewrap{display:flex;flex-direction:column}
+#app.homescreen .homewrap>.panel{flex:0 0 auto}
 #app.homescreen .homewrap>.panel img.brand{max-height:clamp(64px,12vh,140px);height:auto;width:auto}
 #app.homescreen .homewrap>.panel>.pbody{padding:10px 12px !important}
 #app.homescreen .homewrap>.panel>.pbody>div{margin-top:8px !important}
-#app.homescreen .homewrap>.panel.ragrow{flex:1 1 auto;display:flex;flex-direction:column;min-height:110px}
-#app.homescreen .homewrap>.panel.ragrow>.pbody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-#app.homescreen .homewrap>.panel.ragrow .duelist{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
+#app.homescreen .homewrap>.panel.ragrow{display:flex;flex-direction:column}
+#app.homescreen .homewrap>.panel.ragrow>.pbody{display:flex;flex-direction:column}
+#app.homescreen .homewrap>.panel.ragrow .duelist{padding-right:2px}
 .authgate{position:fixed;inset:0;z-index:400;background:#0b1119;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
 .authbox{width:min(420px,100%);background:var(--panel,#111a24);border:1px solid var(--line,#243447);border-radius:10px;padding:20px 18px}
 .authbrand{font-weight:900;font-size:15px;letter-spacing:.4px;text-align:center;color:#dfe8f4}
@@ -1157,7 +1157,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev703';
+const BUILD='rev704';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -4801,7 +4801,7 @@ function docRenumberBox(){
   return `<div class="h2">Codes — the move to one scheme, ${esc(fmtD(r.at))}</div>
     <div class="note">${r.map.length} documents carry a code in the one scheme, ${moved.length} of them changed, ${kept.length} already matched it. Every changed document keeps the code that was printed on it in its "previous code" field, so a paper can still be found by the old number.</div>
     ${un.length?`<div class="note" style="color:var(--amber);font-weight:800">${un.length} left on their old code because they do not map cleanly: ${un.map(u=>esc(u.code||'(no code)')+' — '+esc(u.title||'')+' ('+esc(u.why)+')').join(' · ')}</div>`:'<div class="note" style="color:#7bd88f;font-weight:800">Every document mapped cleanly onto one of the department codes.</div>'}
-    <div class="scroll" style="max-height:260px"><table class="plines"><thead><tr><th>Old code</th><th>New code</th><th>Document</th><th>Department</th></tr></thead><tbody>
+    <div class="scroll"><table class="plines"><thead><tr><th>Old code</th><th>New code</th><th>Document</th><th>Department</th></tr></thead><tbody>
       ${r.map.slice().sort((a,b)=>String(a.next).localeCompare(String(b.next),'en',{numeric:true})).map(m=>`<tr><td>${esc(m.old||'')}</td><td><b>${esc(m.next)}</b></td><td>${esc(m.title||'')}</td><td>${esc(m.dept||'')}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
@@ -8037,7 +8037,7 @@ function permEditor(p){
   }).join('');
   return `<div class="fld full"><label>What this person may do, screen by screen</label>
     <div class="note">none keeps the screen out of their app · view reads it · edit adds and changes · full adds approve, release and close.</div>
-    <div class="scroll" style="max-height:320px"><table style="min-width:420px"><thead><tr><th>Module</th><th>Screen</th><th>Level</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="scroll"><table style="min-width:420px"><thead><tr><th>Module</th><th>Screen</th><th>Level</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="mini" style="margin-top:6px;gap:6px"><button class="btn sec" data-permsetall="view">View everywhere</button><button class="btn sec" data-permsetall="edit">Edit everywhere</button><button class="btn sec" data-permsetall="full">Full everywhere</button><button class="btn sec" data-permsetall="none">Clear all</button></div>
     <div class="note">${personPermCount(p)} of ${PERM_SCREENS.length} screens set.</div></div>`;
 }
@@ -19536,7 +19536,7 @@ function workStdBox(){
           +'</div>';
         const body=editing
           ? '<textarea data-reftext="'+key+'" rows="8" style="width:100%;background:#0b1220;color:#e6edf7;border-radius:6px;padding:8px">'+esc(text)+'</textarea>'
-          : '<div class="note" style="white-space:pre-wrap;line-height:1.5;max-height:340px;overflow:auto;background:#0b1220;padding:8px;border-radius:6px">'+esc(text)+'</div>';
+          : '<div class="note" style="white-space:pre-wrap;line-height:1.5;background:#0b1220;padding:8px;border-radius:6px">'+esc(text)+'</div>';
         return '<div class="fld full" style="margin-bottom:12px">'+head+body+'</div>';
       }).join('');
       return panel(std.name,`<div class="pbody">
