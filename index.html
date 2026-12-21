@@ -6552,26 +6552,51 @@ function lotBlocked(r,it){
   if(s.state==='pass'||s.state==='concession')return null;
   return s;
 }
+/* The arrival specification, read as a table.
+   Nothing in it is typed in place: a row is text until Edit is pressed on it,
+   the typing goes into a working copy, and only Save the specification writes
+   anything onto the material. Adding a property goes through the same gate, and
+   so does removing one. */
+function arrDraftOf(it){
+  if(ui.arrFor!==(it&&it.id)){
+    ui.arrFor=it&&it.id;
+    ui.arrDraft=JSON.parse(JSON.stringify(arrivalRows(it)));
+    ui.arrEdit=null;
+  }
+  return ui.arrDraft||[];
+}
+function arrNorm(r){return {property:String((r||{}).property||'').trim(),unit:String((r||{}).unit||'').trim(),lo:String((r||{}).lo||'').trim(),hi:String((r||{}).hi||'').trim(),ref:String((r||{}).ref||'').trim()}}
+function arrDirty(it){
+  return JSON.stringify(arrDraftOf(it).map(arrNorm))!==JSON.stringify(arrivalRows(it).map(arrNorm));
+}
 function arrivalBox(it){
   if(!it||!it.id||it.type==='Finished product')return '';
-  const rows=arrivalRows(it);
-  const limited=arrivalLimited(it).length;
+  const rows=arrDraftOf(it);
+  const limited=rows.filter(function(r){const x=arrNorm(r);return x.lo!==''||x.hi!==''}).length;
+  const cell=function(cap,v){const t=String(v==null?'':v).trim();return '<td data-cap="'+cap+'">'+(t?esc(t):'<span class="note">none</span>')+'</td>'};
   const body=rows.length?rows.map(function(r,i){
-    return '<tr><td data-cap="Property"><input data-arr="'+i+'|property" value="'+esc(r.property||'')+'"></td>'
-      +'<td data-cap="Unit"><input data-arr="'+i+'|unit" value="'+esc(r.unit||'')+'" style="max-width:80px"></td>'
-      +'<td data-cap="Low"><input data-arr="'+i+'|lo" value="'+esc(r.lo||'')+'" style="max-width:70px"></td>'
-      +'<td data-cap="High"><input data-arr="'+i+'|hi" value="'+esc(r.hi||'')+'" style="max-width:70px"></td>'
-      +'<td data-cap="Reference"><input data-arr="'+i+'|ref" value="'+esc(r.ref||'')+'" placeholder="certificate, standard, spec sheet"></td>'
-      +'<td><button class="clr" data-act="arr-del" data-i="'+i+'" title="Remove this property">\u2715</button></td></tr>';
+    if(ui.arrEdit===i){
+      return '<tr class="editing"><td data-cap="Property"><input data-arr="'+i+'|property" value="'+esc(r.property||'')+'"></td>'
+        +'<td data-cap="Unit"><input data-arr="'+i+'|unit" value="'+esc(r.unit||'')+'" placeholder="unit"></td>'
+        +'<td data-cap="Low"><input data-arr="'+i+'|lo" value="'+esc(r.lo||'')+'" placeholder="low"></td>'
+        +'<td data-cap="High"><input data-arr="'+i+'|hi" value="'+esc(r.hi||'')+'" placeholder="high"></td>'
+        +'<td data-cap="Reference"><input data-arr="'+i+'|ref" value="'+esc(r.ref||'')+'" placeholder="certificate, standard, spec sheet"></td>'
+        +'<td class="acts"><button class="btn sec" data-act="arr-done" data-i="'+i+'">Done</button></td></tr>';
+    }
+    return '<tr><td data-cap="Property">'+(String(r.property||'').trim()?esc(r.property):'<span class="note">a property with no name</span>')+'</td>'
+      +cell('Unit',r.unit)+cell('Low',r.lo)+cell('High',r.hi)+cell('Reference',r.ref)
+      +'<td class="acts"><button class="btn sec" data-act="arr-edit" data-i="'+i+'">Edit</button>'
+      +'<button class="clr" data-act="arr-del" data-i="'+i+'" title="Remove this property from the working copy">\u2715</button></td></tr>';
   }).join(''):'<tr><td colspan="6" style="text-align:center;padding:12px">No specification yet. A lot of this material cannot be checked until one is written, and it cannot be issued either.</td></tr>';
+  const dirty=arrDirty(it);
   return '<div class="h2" style="margin-top:16px">What this material must meet when it arrives ('+rows.length+')</div>'
     +'<div class="note">The properties the supplier guarantees, the limits this plant accepts them between, and the reference each limit comes from: the supplier\u2019s certificate, the standard, or the trial sheet. Nothing here is assumed. A property with no numeric limit gets no pass or fail, and a material with no specification at all cannot be checked, so its lots cannot be issued.</div>'
     +'<div class="scroll"><table class="paramtbl arrtbl"><thead><tr><th>Property</th><th>Unit</th><th>Low</th><th>High</th><th>Reference</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
-    +'<div class="mini" style="margin-top:6px"><input id="arrprop" placeholder="Property" style="min-width:150px"><input id="arrunit" placeholder="Unit" style="max-width:80px">'
-    +'<input id="arrlo" placeholder="Low" style="max-width:70px"><input id="arrhi" placeholder="High" style="max-width:70px"><input id="arrref" placeholder="Reference" style="min-width:170px">'
-    +'<button class="btn" data-act="arr-add">Add a property</button></div>'
-    +'<div class="btns" style="margin-top:6px"><button class="btn sec" data-act="arr-save">Save the specification</button>'
-    +'<span class="note">'+(limited?limited+' propert'+(limited===1?'y':'ies')+' with a numeric limit':(rows.length?'no numeric limit on any row yet':''))+'</span></div>';
+    +'<div class="btns" style="margin-top:6px"><button class="btn sec" data-act="arr-new">+ Add a property</button></div>'
+    +'<div class="btns" style="margin-top:6px"><button class="btn" data-act="arr-save">Save the specification</button>'
+    +(dirty?'<button class="btn sec" data-act="arr-cancel">Cancel the changes</button>':'')
+    +'<span class="note">'+(dirty?'Unsaved changes in this table: they reach the material only when you save. ':'')
+    +(limited?limited+' propert'+(limited===1?'y':'ies')+' with a numeric limit':(rows.length?'no numeric limit on any row yet':''))+'</span></div>';
 }
 /* The arrival check of one lot: the measured value of every property, the limit
    it is judged against, the reference that limit comes from, and the verdict the
@@ -6587,20 +6612,33 @@ function lotCheckBox(it,lots){
     return head+'<div class="note">This material has no arrival specification recorded, so there is nothing to measure the lot against. The lot cannot be issued to a work order until the specification is written above and the lot is checked against it.</div>'
       +'<div class="btns"><button class="btn sec" data-act="lot-close">Close</button></div>';
   }
+  /* A check that is already recorded is read, not typed over: the boxes open
+     only when Edit the check is pressed, and Record the arrival check writes
+     them. A lot with no check yet opens its boxes straight away, because there
+     is nothing stored to protect. */
+  const has=!!(c&&(c.rows||[]).length);
+  const editing=!has||ui.lotEdit===r.id;
   const body=spec.map(function(s,i){
     const got=(c&&(c.rows||[])[i])||{};
     const v=got.measured!=null?got.measured:'';
+    const meas=editing
+      ?'<input data-lc="'+i+'" value="'+esc(v)+'">'
+      :(String(v).trim()?esc(v):'<span class="note">not measured</span>');
     return '<tr><td data-cap="Property">'+esc(s.property||'')+'</td><td data-cap="Unit">'+esc(s.unit||'')+'</td>'
       +'<td data-cap="Min">'+((String(s.lo==null?'':s.lo).trim()==='')?'none':esc(String(s.lo).trim()))+'</td>'
       +'<td data-cap="Max">'+((String(s.hi==null?'':s.hi).trim()==='')?'none':esc(String(s.hi).trim()))+'</td>'
       +'<td data-cap="Reference">'+(String(s.ref||'').trim()?esc(s.ref):'<span class="note">no reference written</span>')+'</td>'
-      +'<td data-cap="Measured"><input data-lc="'+i+'" value="'+esc(v)+'"></td>'
+      +'<td data-cap="Measured">'+meas+'</td>'
       +'<td data-cap="Result">'+paramTag(arrivalResult(s,v))+'</td></tr>';
   }).join('');
   const st=lotState(r,it);
   const done=c&&(c.rows||[]).length?'<div class="note" style="margin-top:6px">Checked by <b>'+esc(c.by||'')+'</b> on '+esc(fmtD(c.at||''))+' \u2014 '+esc(st.text)+'.'+(c.concession?(' Accepted under concession by '+esc(c.concession.by||'')+' on '+esc(fmtD(c.concession.at||''))+': '+esc(c.concession.reason||'')):'')+'</div>':'';
   return head+'<div class="scroll"><table class="paramtbl"><thead><tr><th>Property</th><th>Unit</th><th>Min</th><th>Max</th><th>Reference</th><th>Measured</th><th>Result</th></tr></thead><tbody>'+body+'</tbody></table></div>'+done
-    +'<div class="btns" style="margin-top:6px"><button class="btn" data-act="lot-check-save" data-lot="'+esc(r.id)+'">Record the arrival check</button>'
+    +'<div class="btns" style="margin-top:6px">'
+    +(editing
+      ?'<button class="btn" data-act="lot-check-save" data-lot="'+esc(r.id)+'">Record the arrival check</button>'
+        +(has?'<button class="btn sec" data-act="lot-edit-cancel">Cancel the changes</button>':'')
+      :'<button class="btn sec" data-act="lot-edit" data-lot="'+esc(r.id)+'">Edit the check</button>')
     +(st.state==='fail'?'<button class="btn" data-act="lot-ncr" data-lot="'+esc(r.id)+'">Raise a nonconformity for this lot</button>':'')
     +(st.state==='pass'?'':'<button class="btn sec" data-act="lot-concession" data-lot="'+esc(r.id)+'">Accept this lot under concession</button>')
     +'<button class="btn sec" data-act="lot-close">Close</button></div>';
@@ -21068,6 +21106,18 @@ document.addEventListener('input',function(e){
   const tr=t.closest('tr');const cell=tr?tr.querySelector('[data-cap="Result"]'):null;
   if(cell)cell.innerHTML=insCell(r,{measNum:n,measured:raw,result:''});
 });
+/* Typing in an arrival-specification row goes into the working copy under the
+   table, never onto the material: only Save the specification writes there. */
+document.addEventListener('input',function(e){
+  const t=e.target;
+  if(!t||!t.getAttribute)return;
+  const k=t.getAttribute('data-arr');
+  if(!k)return;
+  const q=String(k).split('|'),i=+q[0],f=q[1];
+  const dr=ui.arrDraft||[];
+  if(!dr[i]||!f)return;
+  dr[i][f]=String(t.value||'');
+});
 document.addEventListener('dblclick',onDblClick);
 document.addEventListener('click',function(){
   const open=document.querySelectorAll('.infopop.on');
@@ -23914,25 +23964,29 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       ()=>{DB.auditors=(DB.auditors||[]).filter(x=>x.id!==r.id);ui.sel.auditors=null;ui.draft.auditors=null;save();render();undoBar('Auditor removed',snap)},{cancel:'Keep'})}
   else if(a==='trace-back'){ui.tb=(($('#trback')||{}).value||'').trim();render()}
   else if(a==='trace-fwd'){ui.tf=(($('#trfwd')||{}).value||'').trim();render()}
-  else if(a==='arr-add'){const it=D();if(!it)return;
-    const prop=String(($('#arrprop')||{}).value||'').trim();
-    if(!prop){toast('Write the property first');return}
-    it.arrival=(it.arrival||[]);
-    it.arrival.push({property:prop,unit:String(($('#arrunit')||{}).value||'').trim(),lo:String(($('#arrlo')||{}).value||'').trim(),hi:String(($('#arrhi')||{}).value||'').trim(),ref:String(($('#arrref')||{}).value||'').trim()});
-    commitStock();render();toast('Property added to the arrival specification');return}
-  else if(a==='arr-del'){const it=D();if(!it)return;const i=+d.i;(it.arrival||[]).splice(i,1);commitStock();render();return}
+  else if(a==='arr-edit'){ui.arrEdit=+d.i;render();return}
+  else if(a==='arr-done'){ui.arrEdit=null;render();return}
+  else if(a==='arr-new'){const it=D();if(!it)return;const dr=arrDraftOf(it);
+    if(dr.some(function(r,i){return ui.arrEdit===i&&!String(r.property||'').trim()&&!String(r.lo||'').trim()&&!String(r.hi||'').trim()})){toast('The row already open has no property in it yet');return}
+    dr.push({property:'',unit:'',lo:'',hi:'',ref:''});ui.arrEdit=dr.length-1;render();return}
+  else if(a==='arr-del'){const it=D();if(!it)return;const dr=arrDraftOf(it);const i=+d.i;
+    if(!dr[i])return;const nm=String(dr[i].property||'').trim();
+    dr.splice(i,1);ui.arrEdit=null;render();
+    toast((nm?nm+' removed from':'The row removed from')+' the working copy. Save the specification to keep it');return}
+  else if(a==='arr-cancel'){ui.arrFor=null;ui.arrDraft=null;ui.arrEdit=null;render();toast('The table is back as the material has it');return}
   else if(a==='arr-save'){if(!actRec('Arrival specification saved','arr-save'))return;const it=D();if(!it)return;
-    /* The add-a-property boxes sit on this same form, so this Save takes a
-       property typed there first: it used to be dropped while the toast said the
-       specification was saved. */
-    const pendProp=String(($('#arrprop')||{}).value||'').trim();
-    if(pendProp){
-      it.arrival=it.arrival||[];
-      it.arrival.push({property:pendProp,unit:String(($('#arrunit')||{}).value||'').trim(),lo:String(($('#arrlo')||{}).value||'').trim(),hi:String(($('#arrhi')||{}).value||'').trim(),ref:String(($('#arrref')||{}).value||'').trim()});
-    }
-    document.querySelectorAll('[data-arr]').forEach(function(el){const q=el.getAttribute('data-arr').split('|');const r=(it.arrival||[])[+q[0]];if(r)r[q[1]]=String(el.value||'').trim()});
-    it.arrival=arrivalRows(it);commitStock();render();toast(pendProp?('Added '+pendProp+' and saved the arrival specification'):'The arrival specification is saved');return}
-  else if(a==='lot-check'){ui.lotCheck=d.lot||null;render();return}
+    const dr=arrDraftOf(it);
+    /* The row being edited is closed first, so what was typed in it is part of
+       what is saved rather than left behind in a box. */
+    ui.arrEdit=null;
+    const rows=dr.map(arrNorm).filter(function(r){return r.property||r.lo||r.hi});
+    const nameless=rows.filter(function(r){return !r.property});
+    if(nameless.length){toast('Give every property a name before saving');render();return}
+    it.arrival=rows;commitStock();ui.arrFor=null;ui.arrDraft=null;render();
+    toast(rows.length?('The arrival specification is saved, '+rows.length+' propert'+(rows.length===1?'y':'ies')):'The arrival specification is now empty');return}
+  else if(a==='lot-check'){ui.lotCheck=d.lot||null;ui.lotEdit=null;render();return}
+  else if(a==='lot-edit'){ui.lotEdit=d.lot||null;render();return}
+  else if(a==='lot-edit-cancel'){ui.lotEdit=null;render();toast('The check is back as it was recorded');return}
   else if(a==='exp-view'){ui.expView=d.v==='list'?'list':'week';render();return}
   else if(a==='req-new'){ui.reqDraft=blankReq('');ui.stab='Purchase requests';render();return}
   else if(a==='req-cancel'){ui.reqDraft=null;render();return}
@@ -24023,12 +24077,13 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     const it=D();const r=lotById(d.lot||ui.lotCheck);if(!r||!it)return;
     const spec=arrivalRows(it);
     if(!spec.length){toast('Write the arrival specification on the material first');return}
+    if(!document.querySelector('[data-lc="0"]')){toast('Press Edit the check first: the recorded check is read, not typed over');return}
     const rows=spec.map(function(s,i){const el=document.querySelector('[data-lc="'+i+'"]');const m=String((el||{}).value||'').trim();
       return {property:s.property||'',unit:s.unit||'',lo:s.lo,hi:s.hi,ref:s.ref||'',measured:m,result:arrivalResult(s,m)};});
     const bad=rows.filter(function(x){return x.result==='FAIL'||x.result==='NOT A NUMBER'||x.result==='NOT MEASURED'});
     r.check={at:todayStr(),by:U,rows:rows,verdict:bad.length?'fail':'pass'};
     docLogAdd({id:r.id,code:r.num},'Recorded the arrival check of lot '+r.num,rows.map(function(x){return x.property+' '+x.measured+' against '+arrivalText(x)+' = '+String(x.result||'not computed')}).join('; '));
-    save();render();
+    ui.lotEdit=null;save();render();
     toast(bad.length?('Lot '+r.num+' is out of specification: '+bad.map(function(x){return x.property+' '+x.measured+' against '+arrivalText(x)}).join('; ')):('Lot '+r.num+' is inside the specification'));return}
   else if(a==='lot-concession'){if(!permAllows('Items','full'))return;
     const it=D();const r=lotById(d.lot||ui.lotCheck);if(!r||!it)return;
