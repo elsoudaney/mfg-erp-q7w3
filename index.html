@@ -1160,7 +1160,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev706';
+const BUILD='rev707';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -8025,7 +8025,7 @@ function permAllows(screen,level){
 function permNotice(){
   if(!DB||!DB.settings)return '';
   if(permsOn()||DB.settings.permsNoticed)return '';
-  return '<div class="noticebar"><div><b>Permissions are not being applied.</b> Everyone can still do what they did before, whatever levels are written on them. Settings &gt; Apply permissions switches them on. Set each person\'s level on each screen in <b>People &gt; People</b>.</div><button class="btn sec" data-act="perm-notice-hide">Dismiss</button></div>';
+  return '<div class="noticebar"><div><b>Permissions are not being applied.</b> Everyone can still do what they did before, whatever levels are written on them. Settings &gt; Accounts &gt; Apply permissions switches them on. Set each person\'s level on each screen in <b>People &gt; People</b>.</div><button class="btn sec" data-act="perm-notice-hide">Dismiss</button></div>';
 }
 function permEditor(p){
   if(!p||!p.id)return '<div class="fld full"><div class="note">Save the person first, then set their screens.</div></div>';
@@ -20191,12 +20191,15 @@ function viewAdmin(){
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn" data-act="set-save">Save the planning values</button></div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
   const atab=ui.adtab||'company';
-  const atabs=`<div class="tabs">${[['company','Company'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']].map(x=>`<button data-adtab="${x[0]}" class="${atab===x[0]?'on':''}">${x[1]}</button>`).join('')}</div>`;
-  if(atab==='company')return dtabs+atabs+accountSection+curUserPanel()+set+deviceBox();
-  if(atab==='planning')return dtabs+atabs+accountSection+plan+wc;
+  const atabs=`<div class="tabs">${[['company','Company'],['accounts','Accounts'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']].map(x=>`<button data-adtab="${x[0]}" class="${atab===x[0]?'on':''}">${x[1]}</button>`).join('')}</div>`;
+  /* The account panels have their own tab: the company details are the company
+     details, and an account is not a company setting. */
+  if(atab==='accounts')return dtabs+atabs+accountSection+curUserPanel()+deviceBox();
+  if(atab==='company')return dtabs+atabs+set;
+  if(atab==='planning')return dtabs+atabs+plan+wc;
   if(atab==='backup'){
-    return dtabs+atabs+accountSection+data+wipeBox()}
-  return dtabs+atabs+accountSection+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}</div>`;
+    return dtabs+atabs+data+wipeBox()}
+  return dtabs+atabs+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}</div>`;
 }
 /* ---------- shell ---------- */
 /* The mark is 34px tall, so the phone bar gives the title a fixed slice of the
