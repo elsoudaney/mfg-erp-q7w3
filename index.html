@@ -7209,6 +7209,40 @@ function floorState(o,s,day){
   return day===todayStr()?'ontrack':'sched';
 }
 
+/* The shop floor board is a working copy of the work orders it shows: a step
+   dragged to another day or another work centre moves on the copy, and the
+   board's own Save is the one press that reschedules anything. A stray drag
+   changes the picture, not the work order. */
+function floorDraft(){
+  if(!ui.floorDraft){
+    ui.floorDraft={orders:{}};
+    DB.orders.filter(function(o){return o.type==='Work Order'}).forEach(function(o){ui.floorDraft.orders[o.id]=JSON.parse(JSON.stringify(o))});
+  }
+  return ui.floorDraft;
+}
+function floorOrder(id){const d=floorDraft();return d.orders[id]||null}
+function floorDirty(){
+  if(!ui.floorDraft)return false;
+  const d=ui.floorDraft;
+  return Object.keys(d.orders).some(function(id){
+    const live=DB.orders.filter(function(o){return o.id===id})[0];
+    if(!live)return true;
+    return JSON.stringify(d.orders[id].steps||[])!==JSON.stringify(live.steps||[])||String(d.orders[id].due||'')!==String(live.due||'');
+  });
+}
+function floorCommit(){
+  const d=ui.floorDraft;if(!d)return 0;
+  let n=0;
+  Object.keys(d.orders).forEach(function(id){
+    const i=DB.orders.findIndex(function(o){return o.id===id});
+    if(i<0)return;
+    DB.orders[i].steps=JSON.parse(JSON.stringify(d.orders[id].steps||[]));
+    DB.orders[i].due=d.orders[id].due;
+    n++;
+  });
+  ui.floorDraft=null;
+  return n;
+}
 function weekStart(off){
   const a=new Date(new Date());
   a.setDate(a.getDate()+off*7);
@@ -7235,8 +7269,10 @@ function viewFloor(){
   const off=ui.weekOff||0,start=weekStart(off),days=[];
   for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);if(d.getDay()!==5)days.push(ymd(d))}
   const todayS=todayStr();
-  const steps=[];DB.orders.filter(o=>o.type==='Work Order').forEach(o=>(o.steps||[]).forEach(s=>steps.push({...s,o})));
-  const wos=DB.orders.filter(o=>o.type==='Work Order'),open=wos.filter(o=>o.status!=='Done');
+  const fd=floorDraft();
+  const wos=DB.orders.filter(o=>o.type==='Work Order').map(o=>fd.orders[o.id]||o);
+  const steps=[];wos.forEach(o=>(o.steps||[]).forEach(s=>steps.push({...s,o})));
+  const open=wos.filter(o=>o.status!=='Done');
   const cut=shiftDays(todayS,-30),dueIn=wos.filter(o=>o.due>=cut&&o.due<=todayS);
   const onTime=dueIn.filter(o=>o.status==='Done').length;
   const pct=dueIn.length?Math.round(onTime/dueIn.length*100):100;
@@ -7280,7 +7316,10 @@ function viewFloor(){
   return `<section class="panel"><div class="phead">Floor</div><div class="pbody">${kpis}
     <div class="toolbar boardhead"><span class="bhtitle">${weekHeading(days)}</span>
       <button class="btn sec" data-week="-1">◀ Prev</button><button class="btn${off===0?'':' sec'}" data-week="0" aria-pressed="${off===0?'true':'false'}" title="${off===0?'Showing this week':'Jump back to this week'}">This Week</button><button class="btn sec" data-week="1">Next ▶</button>
-      <button class="btn sec" data-boardwo="1">Open Work Order</button></div>
+      <button class="btn sec" data-boardwo="1">Open Work Order</button>
+      <button class="btn" data-act="floor-save">Save the board</button>
+      ${floorDirty()?'<button class="btn sec" data-act="floor-cancel">Cancel moves</button>':''}
+      <span class="note">${floorDirty()?'moved, not saved yet':'saved'}</span></div>
     <div class="scroll"><table class="floor ordb"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
     ${legend}${card}
     </div></section>`;
@@ -21504,7 +21543,7 @@ function onClick(e){
     },{cancel:'Keep the line'});return}
   if(d.oledit!==undefined){ui.editLine=+d.oledit;render();return}
   if(d.olok!==undefined){ui.editLine=null;commitOrder();render();return}
-  if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));save();toast('Rescheduled')}}render();return}
+  if(d.drop){const[wc,day]=d.drop.split('|');const dr=ui.dragging;if(dr){const[oid,sid]=dr.split('|');const o=floorOrder(oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);if(st){moveStep(o,st,wc,day);toast('Moved on the board: not saved yet')}}render();return}
   const a=d.act||(d.dash!==undefined?'dash':undefined);
   if(a==='perms-toggle'){
     const acc=(typeof authSignedIn==='function')?authSignedIn():null;
@@ -22517,6 +22556,11 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       toast('The PO number is needed: it is what a second sales order is refused against');return}
     if(!actRec('Purchase order saved','po-save'))return;
     const po=poCommit();save();render();toast('PO '+(po.num||'')+' saved');return}
+  if(a==='floor-save'){
+    if(!floorDirty()){toast('Nothing to save');return}
+    if(!actRec('Shop floor board saved','floor-save'))return;
+    const n=floorCommit();save();render();toast('Board saved: '+n+' work order'+(n===1?'':'s')+' checked');return}
+  if(a==='floor-cancel'){ui.floorDraft=null;render();toast('Moves dropped, the work orders are as they were saved');return}
   if(a==='bkrepo-save'){
     if(ui.bkRepoDraft===undefined){toast('Nothing to save');return}
     if(!actRec('Backup repo saved','bkrepo-save'))return;
@@ -24239,7 +24283,7 @@ document.addEventListener('drop',e=>{
     ui.dragging=null;render();return;
   }
   const c=e.target.closest('[data-drop]');if(!c||!ui.dragging)return;e.preventDefault();c.classList.remove('over');
-  const[wc,day]=c.dataset.drop.split('|');const[oid,sid]=ui.dragging.split('|');const o=DB.orders.find(x=>x.id===oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);
+  const[wc,day]=c.dataset.drop.split('|');const[oid,sid]=ui.dragging.split('|');const o=floorOrder(oid);const st=o&&(o.steps||[]).find(x=>x.id===sid);
   if(st){moveStep(o,st,wc,day);if(ui.draft.orders&&ui.draft.orders.id===o.id)ui.draft.orders=JSON.parse(JSON.stringify(o));ui.dragging=null;save();toast('Rescheduled');render()}});
 /* On a purchase order the unit is the item's own, so it follows the picker
    instead of being typed: picking another material rewrites the unit beside the
