@@ -1153,6 +1153,11 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 <div id="toast"></div>
 <script>/* Storage key. Keep this string stable: saved records live under it, and an app
    upgrade must never touch them. load() only seeds when nothing is stored. */
+/* The build this copy of the file is. It is bumped on every deploy so the
+   Settings screen can say which one this device is actually running: a device
+   holding an older copy shows an older build, and that is the point of it being
+   on the screen at all. */
+const BUILD='rev700';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -19332,6 +19337,24 @@ function restorePlanBox(){
       <button class="btn" data-act="restore-go">${esc(label)}</button>
       <button class="btn sec" data-act="restore-cancel">Cancel</button></span></div>`;
 }
+/* ---------- This device: which build it is running, and a way to force the newest ----------
+   A device can hold an old copy of the app: the service worker and the browser's
+   cache both keep one. This panel says which build is running, and its one press
+   clears those cached copies and loads the newest published build. It reads and
+   writes nothing of his: no record, no setting, no file. */
+function deviceUpdatedAt(){try{return sessionStorage.getItem('mfgerp.updatedAt')||''}catch(e){return ''}}
+function deviceBox(){
+  const when=deviceUpdatedAt();
+  const working=ui.updateState==='working';
+  return `<section class="panel" style="margin-top:12px">
+    <div class="phead">This device</div>
+    <div class="pbody">
+      <div class="note">This device is running build <b>${esc(BUILD)}</b>${when?' - last updated '+esc(when):''}.</div>
+      ${working?'<div class="note"><b>Updating now:</b> the cached copy of the app is being removed and the newest build is being fetched. Nothing stored in this app is touched.</div>':''}
+      <div class="btns"><button class="btn" data-act="app-update">Update the app now</button></div>
+      <div class="note">Use this when the app on this device looks out of date. It unregisters the service worker that holds the old copy, deletes the app's cached files, and loads the newest published build from the server. Every record, setting and file in the app stays exactly as it is: only the app's own cached copy is removed.</div>
+    </div></section>`;
+}
 /* ---------- Deleting everything on this device ----------
    Not a restore and not a backup: this empties the device. It exists because a
    restore alone does not always get rid of what has gone stale, and the only safe
@@ -19346,6 +19369,10 @@ function wipeKeys(){
   return out;
 }
 function wipeNote(){try{return JSON.parse(localStorage.getItem(WIPE_NOTE_KEY)||'null')}catch(e){return null}}
+/* The account signed in, not the name typed in the box at the top: the wipe is
+   confirmed by the person the app is actually signed in as. */
+function wipeAccount(){try{return (typeof authSignedIn==='function')?authSignedIn():null}catch(e){return null}}
+function wipeWho(){const a=wipeAccount();return a?String(a.name||'this account'):'nobody: no account is signed in'}
 function wipeBox(){
   const n=wipeNote();
   const groups=wipeKeys().length;
@@ -19358,7 +19385,9 @@ function wipeBox(){
         <b>What will go:</b> every record this app keeps on this device - items and stock, orders and work orders, customers and suppliers, people and competences, documents and their pictures, the standards texts, the settings, the action log, and the accounts that sign in. <b>Nothing on any other device is touched</b>, and a backup file you have already downloaded stays where it is.
         <div style="margin-top:8px">It leaves the app empty, on its first screen, ready to restore from a file.</div>
         <div style="margin-top:8px"><button class="btn sec" data-act="wipe-backup">Download a backup first</button></div>
-        <div style="margin-top:8px">Type <b>${WIPE_WORD}</b> to allow this: <input data-wipeword="1" value="" style="width:120px"></div>
+        <div style="margin-top:8px">Type <b>${WIPE_WORD}</b> to allow this: <input data-wipeword="1" value="${esc(ui.wipeWord||'')}" style="width:120px"></div>
+        <div style="margin-top:8px">Password of <b>${esc(wipeWho())}</b>, the account signed in: <input data-wipepw="1" type="password" autocomplete="current-password" style="width:200px"></div>
+        ${ui.wipeErr?`<div class="autherr" style="margin-top:8px;color:#ffb3ac"><b>${esc(ui.wipeErr)}</b></div>`:''}
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn del" data-act="wipe-go">Delete everything on this device</button>
           <button class="btn sec" data-act="wipe-cancel">Cancel</button></div>
@@ -20160,7 +20189,7 @@ function viewAdmin(){
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
   const atab=ui.adtab||'company';
   const atabs=`<div class="tabs">${[['company','Company'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']].map(x=>`<button data-adtab="${x[0]}" class="${atab===x[0]?'on':''}">${x[1]}</button>`).join('')}</div>`;
-  if(atab==='company')return dtabs+atabs+accountSection+curUserPanel()+set;
+  if(atab==='company')return dtabs+atabs+accountSection+curUserPanel()+set+deviceBox();
   if(atab==='planning')return dtabs+atabs+accountSection+plan+wc;
   if(atab==='backup'){
     return dtabs+atabs+accountSection+data+wipeBox()}
@@ -22652,13 +22681,46 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     ask('Log out?',(who?who+' is signed out':'You are signed out')+' and the app goes back to the sign-in screen. No record is deleted or changed: everything on this device stays exactly as it is, and signing in again brings it all back.',
       'Log out',function(){authSignOut()},{cancel:'Stay signed in'});
     return}
-  if(a==='wipe-ask'){ui.wipeAsk=true;render();return}
-  if(a==='wipe-cancel'){ui.wipeAsk=false;render();return}
+  if(a==='app-update'){
+    ui.updateState='working';render();
+    const stamp=function(){
+      try{sessionStorage.setItem('mfgerp.updatedAt',new Date().toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}))}catch(e){}
+    };
+    const go=function(){
+      stamp();
+      const url=location.pathname+'?v='+Date.now();
+      try{location.replace(url)}catch(e){try{location.href=url}catch(e2){}}
+    };
+    const jobs=[];
+    try{
+      if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}).catch(function(){}));
+    }catch(e){}
+    try{
+      if(window.caches&&caches.keys)
+        jobs.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).catch(function(){}));
+    }catch(e){}
+    if(!jobs.length){go();return}
+    Promise.all(jobs).then(go,go);
+    return}
+  if(a==='wipe-ask'){ui.wipeAsk=true;ui.wipeWord='';ui.wipeErr='';render();return}
+  if(a==='wipe-cancel'){ui.wipeAsk=false;ui.wipeWord='';ui.wipeErr='';render();return}
   if(a==='wipe-backup'){exportData();toast('The backup file is on its way: keep it, it is the way back');return}
   if(a==='wipe-go'){
     const el=document.querySelector('[data-wipeword]');
     const word=el?String(el.value||'').trim().toUpperCase():'';
-    if(word!==WIPE_WORD){toast('Type '+WIPE_WORD+' in the box before anything is deleted');return}
+    ui.wipeWord=(el?String(el.value||''):'');
+    if(word!==WIPE_WORD){ui.wipeErr='Type '+WIPE_WORD+' in the box before anything is deleted. Nothing was deleted.';render();return}
+    /* The password of the account that is signed in, checked here and refused
+       here: a refusal that vanishes as a toast is a refusal he can miss. */
+    const acc=wipeAccount();
+    if(!acc){ui.wipeErr='No account is signed in, so a wipe cannot be confirmed. Sign in first. Nothing was deleted.';render();return}
+    if(!authHasPw(acc)){ui.wipeErr='The account signed in has no password set, so it cannot confirm a wipe. Set its password first. Nothing was deleted.';render();return}
+    const pwEl=document.querySelector('[data-wipepw]');
+    const pw=pwEl?String(pwEl.value||''):'';
+    if(!pw||authHash(acc.salt,pw)!==acc.hash){
+      ui.wipeErr='That password does not match '+String(acc.name||'the account signed in')+'. Nothing was deleted.';render();return}
+    ui.wipeErr='';
     const who=needUser();if(!who)return;
     const at=new Date().toISOString();
     const by=String(who||'');
