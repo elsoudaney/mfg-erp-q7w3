@@ -2100,7 +2100,17 @@ function productPpapBox(p){
     +'<div class="note" id="ppapstate" style="margin-top:6px">'+esc(at.note)+'</div>'
     +att+chart
     +'</div>'
-    +'<div class="note" style="margin-top:8px">Attached files on this package: <b>'+attN+'</b> of '+ppapAttSlots()+' elements. A file is kept in this browser, not in the app file, and it does not travel in a backup. Limit: '+ppapAttLimit()+' a file, '+ppapAttTotalLimit()+' in total for the whole app; '+(attUsed?'this browser is holding '+ppapAttSizeText(attUsed)+' of attachments.':'nothing is attached yet.')+'</div>';
+    +'<div class="note" style="margin-top:8px">Attached files on this package: <b>'+attN+'</b> of '+ppapAttSlots()+' elements. A file is kept in this browser, not in the app file, and it does not travel in a backup. Limit: '+ppapAttLimit()+' a file, '+ppapAttTotalLimit()+' in total for the whole app; '+(attUsed?'this browser is holding '+ppapAttSizeText(attUsed)+' of attachments.':'nothing is attached yet.')+'</div>'
+    +warrantPanel(p);
+}
+/* The part submission warrant is signed on the same screen as the eighteen
+   elements it answers. It used to be drawn only by a screen nothing opened, so
+   the decision could not be recorded at all and the release gate that reads it
+   could never be satisfied. */
+function warrantPanel(p){
+  if(!p)return '';
+  ui.ppwProduct=String(p.id||'');
+  return '<div class="phead" style="margin-top:14px">Part submission warrant</div>'+qualityWarrants();
 }
 /* The PPAP pictures and statuses taken before the package moved to the product
    are still held against a yarn. They are listed here so they are seen and not
@@ -10478,7 +10488,7 @@ function pmBox(){
     +'</div></section>'+pmFormBox();
 }
 function maintTabs(){const mt=ui.mtab||'Board';return `<div class="tabs">${['Board','Machines','Breakdowns','Spares','Planned jobs','Conditions'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x==='Board'?'Maintenance overview':x}</button>`).join('')}</div>`}
-function viewMaintenance(){const mt=ui.mtab||'Board';if(mt==='Conditions')return maintTabs()+condBox()+premBox()+premisesBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintDash()+maintOverview();}
+function viewMaintenance(){const mt=ui.mtab||'Board';if(mt==='Conditions')return maintTabs()+condBox()+premBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintDash()+maintOverview();}
 /* The machines live here now, not in Admin: one master list, read by the work
    order's machine picker, by the essential-to-output rows and by the breakdown
    and repair history. Work centres stay in Admin. */
@@ -10512,36 +10522,23 @@ function condInRange(c,r){
    temperature, heat, humidity, light, airflow, hygiene and noise. They are offered
    as a list here; a factor outside the list can still be typed. */
 const COND_FACTORS=['Temperature','Heat','Humidity','Light','Airflow','Hygiene','Noise','Vibration','Cleanliness of air','Electrostatic discharge'];
-function premRows(){DB.premises=Array.isArray(DB.premises)?DB.premises:[];DB.premises.forEach(r=>{if(!r.id)r.id=uid('pr')});return DB.premises}
-/* IATF 16949 7.1.4.1: the premises kept in a state of order, cleanliness and repair
-   that suits the product and the process. One line per check, with who did it. */
-function premisesBox(){
-  const rows=premRows(),wcs=DB.workCenters||[];
-  const body=rows.slice().reverse().map((r,ri)=>{const i=rows.length-1-ri;
-    return `<tr>
-      <td><input data-prem="${i}|date" type="date" value="${esc(r.date||'')}"></td>
-      <td><select data-prem="${i}|wc">${['<option value="">\u2014</option>'].concat(wcs.map(w=>`<option value="${esc(w.id)}"${w.id===r.wc?' selected':''}>${esc(w.name||w.id)}</option>`)).join('')}</select></td>
-      <td><select data-prem="${i}|order">${['','Order','Some disorder','Disorder'].map(o=>`<option${r.order===o?' selected':''}>${esc(o)}</option>`).join('')}</select></td>
-      <td><select data-prem="${i}|clean">${['','Clean','Acceptable','Not clean'].map(o=>`<option${r.clean===o?' selected':''}>${esc(o)}</option>`).join('')}</select></td>
-      <td><select data-prem="${i}|repair">${['','In repair','Minor repairs needed','Repair needed'].map(o=>`<option${r.repair===o?' selected':''}>${esc(o)}</option>`).join('')}</select></td>
-      <td><input data-prem="${i}|note" value="${esc(r.note||'')}" placeholder="what was found and what was done"></td>
-      <td><input data-prem="${i}|by" value="${esc(r.by||'')}" placeholder="who checked" style="max-width:130px"></td>
-      <td><button class="clr" data-act="prem-del" data-i="${i}" title="Remove this check">&#10005;</button></td></tr>`}).join('');
-  const bad=rows.filter(r=>/Not clean|Disorder|Repair needed/.test((r.clean||'')+(r.order||'')+(r.repair||''))).length;
-  return `<section class="panel" style="margin-top:12px"><div class="phead">Premises in order, clean and in repair \u00b7 IATF 16949 7.1.4.1</div><div class="pbody tight">
-    <div class="note" style="padding:8px 10px 0">The state of the premises, checked at a stated interval and recorded with who checked. ${bad?('<b style="color:#a3241b">'+bad+' check'+(bad===1?'':'s')+' found something below standard.</b>'):'Nothing below standard on record.'}</div>
-    <div class="scroll"><table class="regtab"><thead><tr><th>Date</th><th>Area or work centre</th><th>Order</th><th>Cleanliness</th><th>Repair</th><th style="min-width:230px">What was found and done</th><th>Checked by</th><th></th></tr></thead>
-    <tbody>${body||'<tr><td colspan="8" style="text-align:center;padding:12px">No premises check recorded yet</td></tr>'}</tbody></table></div>
-    <div class="toolbar"><button class="btn" data-act="prem-add">+ Add a check</button><span class="note">${rows.length} check${rows.length===1?'':'s'} on record</span></div>
-  </div></section>`;
-}
 /* ---------- The premises check · IATF 16949 7.1.4.1 ----------
    Order, cleanliness and repair, checked area by area on a date, with what was
    found and what was done about it. The area comes from the work centres, the
    checker from People. */
 function premRows(){DB.prem=Array.isArray(DB.prem)?DB.prem:[];DB.prem.forEach(function(p){if(!p.id)p.id=uid('pm')});return regRowsOf('prem',DB.prem)}
+/* The checks are edited in a working copy: a row added, removed or retyped
+   changes nothing in the store until the screen's own Save. */
+function premDraftRows(){
+  if(!ui.premDraft)ui.premDraft=JSON.parse(JSON.stringify(DB.prem||[]));
+  return ui.premDraft;
+}
+function premDraftDirty(){
+  if(!ui.premDraft)return false;
+  return JSON.stringify(ui.premDraft)!==JSON.stringify(DB.prem||[]);
+}
 function premBox(){
-  const rows=premRows();
+  const rows=premDraftRows();
   const bad=rows.filter(function(p){return p.result==='Not in order'||p.result==='Action needed'}).length;
   const body=rows.map(function(p,i){
     const wcs=(DB.workCenters||[]).map(function(w){return w.name});
@@ -10560,7 +10557,9 @@ function premBox(){
     +'<div class="note" style="padding:8px 10px 0">The clause asks the premises to be kept in order, clean and in repair. This is the check that shows it: the area, what was looked at, what was found, what was done, and who checked. The area is picked from the work centres and the checker from People.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Date</th><th style="min-width:160px">Area</th><th style="min-width:240px">What was checked</th><th style="width:140px">Result</th><th style="min-width:220px">What was done</th><th style="min-width:140px">Checked by</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="7" class="note">No check recorded yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="prem-add">+ Record a check</button><button class="btn sec" data-act="prem-save">Save</button><span class="note">'+rows.length+' recorded</span></div>'
+    +'<div class="toolbar"><button class="btn" data-act="prem-add">+ Record a check</button><button class="btn" data-act="prem-save">Save</button>'
+    +(premDraftDirty()?'<button class="btn sec" data-act="prem-cancel">Cancel</button>':'')
+    +'<span class="note">'+(premDraftDirty()?'changed, not saved yet':'saved')+' \u00b7 '+rows.length+' recorded</span></div>'
     +'</div></section>';
 }
 function condBox(){
@@ -11621,119 +11620,6 @@ function yarnsBox(){
     ${unreg.length?`<div class="note">Customers with shipments this year but no product registered on them: ${esc(unreg.join(', '))}. Register their products on this tab, so each one carries the customer and his code.</div>`:''}
     ${(DB.yarnMapReport&&DB.yarnMapReport.length)?`<div class="note" style="color:#ffd7d7">These products still point at a yarn that is not a raw yarn in the Warehouse: ${esc(DB.yarnMapReport.join(', '))}. Open each one and pick its raw yarn.</div>`:''}</div>
     ${(picked||isNew)?pdtabs+pdtBody:(inf?`<div class="pbody">${form}</div>`:'')}`);
-}
-/* ================= PPAP =================
-   The eighteen elements are the AIAG PPAP 4th edition list, 2.2.1 to 2.2.18,
-   in his own Arabic wording. One list drives the screen, the print and the
-   count, so a renamed or added element is one line here and nothing else. */
-const PPAP_ITEMS=[
- 'Design records',
- 'Authorized engineering change documents',
- 'Customer engineering approval',
- 'Design FMEA',
- 'Process flow diagram',
- 'Process FMEA',
- 'Control plan',
- 'Measurement system analysis (MSA)',
- 'Dimensional results',
- 'Material and performance test results',
- 'Initial process studies',
- 'Qualified laboratory documentation',
- 'Appearance approval report (AAR)',
- 'Sample production parts',
- 'Master sample',
- 'Checking aids',
- 'Customer-specific requirements',
- 'Part submission warrant (PSW)'
-];
-const PPAP_STATUS=['','Available','Required','Not applicable','Submitted to customer'];
-/* AIAG PPAP 4th edition, Table 4.1 and section 5.2. The five submission levels and
-   the three PSW dispositions are the manual's own words, not a free text field. */
-const PPAP_LEVELS=[
- ['1','Level 1 - warrant only (and for designated appearance items, an Appearance Approval Report) submitted to the customer'],
- ['2','Level 2 - warrant with product samples and limited supporting data submitted to the customer'],
- ['3','Level 3 - warrant with product samples and complete supporting data submitted to the customer'],
- ['4','Level 4 - warrant and other requirements as defined by the customer'],
- ['5','Level 5 - warrant with product samples and complete supporting data reviewed at the organization manufacturing location']];
-const PPAP_PSW=['Approved','Interim approval','Rejected'];
-function ppapOf(yid){
-  DB.ppap=DB.ppap||{};
-  let r=DB.ppap[yid];
-  if(!r){r={level:'',reason:'',pswDate:'',pswResult:'',pswBy:'',pswNote:'',items:{}};DB.ppap[yid]=r}
-  r.items=r.items||{};
-  return r;
-}
-function ppapSet(yid,idx,field,val){
-  const r=ppapOf(yid);
-  if(idx===null||idx===undefined)r[field]=String(val||'');
-  else{r.items[idx]=r.items[idx]||{};r.items[idx][field]=String(val||'')}
-  save();
-}
-function ppapPic(yid,idx){
-  const f=document.createElement('input');f.type='file';f.accept='image/*';
-  f.onchange=()=>{const file=f.files&&f.files[0];if(!file)return;
-    const r=new FileReader();
-    r.onload=()=>{const im=new Image();im.onload=()=>{
-      const c=document.createElement('canvas'),k=Math.min(1,900/im.width);
-      c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-      const rec=ppapOf(yid);rec.items[idx]=rec.items[idx]||{};
-      rec.items[idx].img=c.toDataURL('image/jpeg',0.72);
-      save();render();
-    };im.src=r.result};
-    r.readAsDataURL(file)};
-  f.click();
-}
-function ppapClearPic(yid,idx){const r=ppapOf(yid);if(r.items[idx]){delete r.items[idx].img;save();render()}}
-function ppapDone(yid){
-  const r=ppapOf(yid);
-  const n=PPAP_ITEMS.filter((x,i)=>String((r.items[i]||{}).status||'').trim()).length;
-  return {n:n,total:PPAP_ITEMS.length};
-}
-function ppapBox(yrec){
-  const yid=yrec.id||rkey(yrec.name), r=ppapOf(yid), done=ppapDone(yid);
-  const cell=(i,k)=>String((r.items[i]||{})[k]||'');
-  const head=`<div class="note">AIAG PPAP 4th edition · <b>${done.n}</b> of ${done.total} carry a status. </div>
-    <div class="form"><label>Submission level</label><select onchange="ppapSet('${esc(yid)}',null,'level',this.value)"><option value="">not chosen</option>${PPAP_LEVELS.map(function(x){return `<option value="${esc(x[0])}"${r.level===x[0]?' selected':''}>${esc(x[1])}</option>`}).join('')}</select></div>
-    <div class="form"><label>Reason for submission</label><input value="${esc(r.reason||'')}" onchange="ppapSet('${esc(yid)}',null,'reason',this.value)" placeholder="new part, change, re-submission"></div>
-    <div class="form"><label>PSW date</label><input type="date" value="${esc(r.pswDate||'')}" onchange="ppapSet('${esc(yid)}',null,'pswDate',this.value)">
-    <label>Signed for the company by</label><select onchange="ppapSet('${esc(yid)}',null,'pswBy',this.value)"><option value="">not signed</option>${peopleNames().map(function(n){return `<option value="${esc(n)}"${r.pswBy===n?' selected':''}>${esc(n)}</option>`}).join('')}</select></div>
-    <div class="form"><label>PSW outcome</label><select onchange="ppapSet('${esc(yid)}',null,'pswResult',this.value)"><option value="">not answered</option>${PPAP_PSW.map(function(x){return `<option value="${esc(x)}"${r.pswResult===x?' selected':''}>${esc(x)}</option>`}).join('')}</select></div>
-    <div class="note">Samples: 1 to 8 hours of production at the site and rate (PPAP 2.1). Interim allows shipment for a limited time or quantity only (PPAP 5.2.2).</div>`;
-  const cur=(ui.ppapItem===undefined||ui.ppapItem===null)?null:ui.ppapItem;
-  if(cur!==null&&cur>=0&&cur<PPAP_ITEMS.length){
-    const it=r.items[cur]||{};
-    return `${head}
-      <div class="btns" style="margin-top:12px"><button class="btn sec" data-ppitem="back">Back to the eighteen</button></div>
-      <div class="h2" style="margin-top:12px">${cur+1}. ${esc(PPAP_ITEMS[cur])}</div>
-      <div class="form"><label>Status</label><select onchange="ppapSet('${esc(yid)}',${cur},'status',this.value)">${PPAP_STATUS.map(function(x){return `<option value="${esc(x)}"${cell(cur,'status')===x?' selected':''}>${x||'-'}</option>`}).join('')}</select></div>
-      <div class="form"><label>Reference</label><input value="${esc(cell(cur,'ref'))}" onchange="ppapSet('${esc(yid)}',${cur},'ref',this.value)" placeholder="document or record number"></div>
-      <div class="form"><label>Date</label><input type="date" value="${esc(cell(cur,'date'))}" onchange="ppapSet('${esc(yid)}',${cur},'date',this.value)"></div>
-      <div class="form"><label>Note</label><input value="${esc(cell(cur,'note'))}" onchange="ppapSet('${esc(yid)}',${cur},'note',this.value)"></div>
-      <div class="form"><label>Document</label><span>${it.img?'<button class="btn sec" onclick="ppapClearPic(\''+esc(yid)+'\','+cur+')">Remove the document</button>':'<button class="btn sec" onclick="ppapPic(\''+esc(yid)+'\','+cur+')">Add a document</button>'}</span></div>
-      ${it.img?`<div class="pic"><img src="${it.img}"></div>`:''}`;
-  }
-  const grid=PPAP_ITEMS.map(function(lbl,i){
-    const st=cell(i,'status'), has=!!(r.items[i]||{}).img;
-    const tone=st?'' : ' style="border-color:rgba(230,180,60,.55)"';
-    return `<button class="btn sec" data-ppitem="${i}"${tone} title="${esc(lbl)}"><b>${i+1}</b> · ${esc(lbl)}<br><span style="font-size:10px;opacity:.85">${esc(st||'no status yet')}${has?' · document':''}</span></button>`;
-  }).join('');
-  return `${head}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:12px">${grid}</div>`;
-}
-function productRecord(yrec){
-  const t=ui.ytab||'data';
-  const tabs=`<div class="tabs" style="margin-top:10px">${[['data','Process route'],['ppap','PPAP']].map(function(x){return `<button data-ytab="${x[0]}" class="${t===x[0]?'on':''}">${x[1]}</button>`}).join('')}</div>`;
-  if(t==='ppap'){
-    /* The eighteen elements and the warrant are one record in one place: the
-       product. The warrant reads this product's work order, so it is drawn here
-       with the product already chosen rather than asking for it again. */
-    ui.ppwProduct=yrec.id;
-    return tabs+`<section class="panel"><div class="phead">PPAP · ${esc(yrec.code||yrec.name||'')}</div><div class="pbody">${ppapBox(yrec)}</div></section>`
-      +`<section class="panel" style="margin-top:10px"><div class="phead">Part submission warrant · ${esc(yrec.code||yrec.name||'')}</div><div class="pbody">${qualityWarrants()}</div></section>`;
-  }
-  return tabs+`<section class="panel"><div class="phead">Process route · ${esc(yrec.name)}</div><div class="pbody">
-    <div class="note">The route of this product, drawn from its steps. The yarn and the customer specification are edited above; the colours that run on it carry their own dye recipes, in Colours &amp; recipes.</div>
-    ${flowRouteBlock(yrec)}</div></section>`;
 }
 function yarnSet(name,field,val){const r=yarnInfo(name,true);if(!r)return;r[field]=String(val||'');save()}
 /* ================= Process route flowchart (ISO 5807) =================
@@ -21476,7 +21362,7 @@ function viewProduction(){
 }
 const SPECIFIC_ROW_IDS={capa:1,instruments:1,pfmeas:1,objs:1,reviews:1,compemps:1,comps:1,training:1,cps:1};
 function onClick(e){
-  const t=e.target.closest('[data-ppitem],[data-ytab],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash],[data-pmiss],[data-permsetall]');
+  const t=e.target.closest('[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash],[data-pmiss],[data-permsetall]');
   if(!t)return;const d=t.dataset;
   if(d.act==='pdt'){ui.pdt=d.v||'data';render();return}
   if(d.pmiss){ui.pnew=false;ui.sel.preg=d.pmiss;ui.pdt='ppap';render();return}
@@ -21486,8 +21372,6 @@ function onClick(e){
   if(d.act==='ppap-del'){ppapAttRemove(d.pid,+d.i);return}
   if(d.act==='prod-cancel'){productDraftClear();ui.prDraft=null;ui.prDraftId=null;ui.pnew=false;ui.pcolours=null;ui.pnewCust='';ui.pnewYarn='';render();return}
   if(d.tab){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.ynew=false;ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();navPush()});return}
-  if(d.ppitem!==undefined){ui.ppapItem=(d.ppitem==='back'?null:+d.ppitem);render();return}
-  if(d.ytab){ui.ytab=d.ytab;render();return}
   if(d.adtab){ui.adtab=d.adtab;render();return}
   if(d.dsub){const[dep,v]=d.dsub.split('|');docSubSet(dep,v);ui.docOpen=null;render();return}
   if(d.covtab){ui.covTab=d.covtab;render();return}
@@ -21713,14 +21597,15 @@ function onClick(e){
     DB.resDec=JSON.parse(JSON.stringify(ui.edit.resDec||[]));
     if(ui.edit)delete ui.edit.resDec;
     save();render();toast('Resource decisions saved');return}
-  if(a==='prem-add'){if(!needUser())return;regAdd('prem',{date:today(),result:''});render();return}
-  if(a==='prem-del'){if(!needUser())return;
-    const _i=+d.i;if(regDraftOf('prem')&&_i===DB.prem.length){regDrop('prem');render();return}
-    DB.prem.splice(_i,1);save();render();return}
-  if(a==='prem-save'){const _r=regCommit('prem','prem','PR-',[],{});
-    if(_r.miss){toast('Nothing to save yet: put something in the row first');return}
-    if(_r.row&&_r.row.id){if(!saveRec('Premises saved','prem-save'))return;toast('Saved as '+_r.row.id);render();return}
-if(!saveRec('Premises saved','prem-save'))return;toast('Saved');render();return}
+  if(a==='prem-add'){if(!needUser())return;premDraftRows().push({date:today(),area:'',check:'',result:'In order',action:'',by:curUser()});render();return}
+  if(a==='prem-del'){if(!needUser())return;const rows=premDraftRows();if(rows[+d.i])rows.splice(+d.i,1);render();return}
+  if(a==='prem-save'){
+    if(!premDraftDirty()){toast('Nothing to save');return}
+    if(!actRec('Premises saved','prem-save'))return;
+    DB.prem=JSON.parse(JSON.stringify(ui.premDraft));
+    DB.prem.forEach(function(r){if(!r.id)r.id=uid('pm')});
+    ui.premDraft=null;save();render();toast('Premises saved');return}
+  if(a==='prem-cancel'){ui.premDraft=null;render();toast('Changes dropped, the checks are as they were saved');return}
   if(a==='xl-add'){if(!needUser())return;regAdd('xl',{on:today()});render();return}
   if(a==='xl-del'){if(!needUser())return;
     const _i=+d.i;if(regDraftOf('xl')&&_i===DB.extLab.length){regDrop('xl');render();return}
@@ -22449,11 +22334,6 @@ if(!saveRec('Communication plan saved','cmr-save'))return;toast('Communication p
     r.statement=String(sd.statement||'');r.products=String(sd.products||'');r.support=JSON.parse(JSON.stringify(sd.support||[]));
     ui.scopeDraft=null;save();render();toast('Scope saved');return}
   if(a==='scope-cancel'){ui.scopeDraft=null;render();return}
-  if(a==='prem-add'){
-    if(!needUser())return;
-    premRows().push({id:uid('pr'),date:today(),wc:(DB.workCenters[0]||{}).id||'',order:'',clean:'',repair:'',note:'',by:curUser()});
-    save();render();return}
-  if(a==='prem-del'){if(!needUser())return;premRows().splice(+d.i,1);save();render();return}
   if(a==='wcc-add'){regAdd('wcc',{wc:'',cond:'',unit:'',min:'',max:'',how:'',freq:'',who:''});render();return}
   if(a==='wcc-form-cancel'){regDrop('wcc');render();return}
   if(a==='wcc-form-save'){
@@ -24458,9 +24338,6 @@ document.addEventListener('input',e=>{
   if(false&&d.scope!==undefined){
     const pp=String(d.scope).split('|');const i=+pp[0],k=pp[1];
     const arr=scopeRec().exclusions;if(!arr[i])return missRow('scope');arr[i][k]=t.value;save();return}
-  if(d.prem!==undefined){
-    const pp=String(d.prem).split('|');const i=+pp[0],k=pp[1];
-    const arr=premRows();if(!arr[i])return missRow('prem');arr[i][k]=t.value;save();return}
   if(false&&(d.wcc!==undefined||d.wcr!==undefined)){
     const parts=String(d.wcc||d.wcr).split('|');const i=+parts[0],k=parts[1];
     const arr=d.wcc!==undefined?wcCondRows():wcReadRows();
@@ -24491,7 +24368,7 @@ document.addEventListener('input',e=>{
   if(false&&d.chn!==undefined){const pp=String(d.chn).split('|');const r=editDraft('trace',chainRec).stages[+pp[0]];if(!r)return missRow('chn');r[pp[1]]=t.value;return}
   if(d.res!==undefined){const pp=String(d.res).split('|');const r=resDecEdit()[+pp[0]];if(!r)return missRow('res');r[pp[1]]=t.value;return}
   if(false&&d.want!==undefined){const pp=String(d.want).split('|');const r=resEdit()[+pp[0]];if(!r)return missRow('res');r[pp[1]]=t.value;return}
-  if(d.prem!==undefined){const pp=String(d.prem).split('|');const r=premRows()[+pp[0]];if(!r)return missRow('prem');r[pp[1]]=t.value;markDirty();return}
+  if(d.prem!==undefined){const pp=String(d.prem).split('|');const r=premDraftRows()[+pp[0]];if(!r)return missRow('prem');r[pp[1]]=t.value;markDirty();return}
   if(d.xl!==undefined){const pp=String(d.xl).split('|');const r=xlRows()[+pp[0]];if(!r)return missRow('xl');r[pp[1]]=t.value;markDirty();return}
   if(d.spa!==undefined){const S=editDraft('spa',spaRec);const pp=String(d.spa).split('|');
     if(pp[0]==='req'){S.req[+pp[1]]=t.value;return}
