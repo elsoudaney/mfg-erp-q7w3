@@ -386,6 +386,20 @@ body.pv #printdoc{display:block}
 .tabpv .a4sheet .kpi b{display:block;font-size:14px}
 .tabpv .a4sheet .kpi span{font-size:8.5px;text-transform:uppercase;color:#555}
 .tabpv .a4sheet .tag{font-size:8.5px;border:1px solid #99a;border-radius:3px;padding:0 3px}
+.lotlab{width:100mm;height:50mm;box-sizing:border-box;padding:4mm;display:flex;gap:5mm;align-items:center;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif}
+#lotlabel{display:none}
+.lotlab-qr{flex:0 0 30mm}
+.lotlab-qr svg{width:30mm;height:30mm;display:block}
+.lotlab-t{flex:1 1 auto;min-width:0}
+.lotlab-t .ll-lot{font-size:20pt;font-weight:800;line-height:1.05;letter-spacing:.02em}
+.lotlab-t .ll-it{font-size:10pt;font-weight:700;margin-top:1.5mm;line-height:1.15;overflow-wrap:anywhere}
+.lotlab-t .ll-sup{font-size:9pt;margin-top:1mm;line-height:1.15;overflow-wrap:anywhere}
+.lotlab-t .ll-date{font-size:9pt;margin-top:1mm}
+.lotlab-t .ll-qty{font-size:11pt;font-weight:700;margin-top:1.5mm}
+@media print{
+  body.printing-label #app,body.printing-label #toast,body.printing-label #undobar,body.printing-label #printdoc{display:none !important}
+  body.printing-label #lotlabel{display:block !important;padding:0;margin:0}
+}
 @media print{body{background:#fff}#app,#toast,#undobar{display:none !important}#printdoc{display:block !important;padding:0;color:#000;font-size:12px;min-width:0}
   body.tabprinting .tabpv{position:static;background:#fff;padding:0;overflow:visible}
   body.tabprinting .pvbar{display:none !important}
@@ -1134,6 +1148,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 }
 </style>
 <div id="printdoc"></div>
+<div id="lotlabel"></div>
 <div id="undobar"></div>
 <div id="toast"></div>
 <script>/* Storage key. Keep this string stable: saved records live under it, and an app
@@ -5966,6 +5981,42 @@ function qtyByUnit(list,unitOf,qtyOf){
 }
 function lotRejectedQty(r){const j=lotRej(r);if(j.qty!=null&&j.qty!=='')return num(j.qty);return null}
 function lotReturnedQty(r){const j=lotRej(r);return (j.returnQty!=null&&j.returnQty!=='')?num(j.returnQty):0}
+/* ---------- The lot label · printed at receipt ----------
+   A lot carries its own record id in a QR, so a scan finds the lot itself rather
+   than a person retyping a number. The code is drawn by the app's own qrSVG, the
+   one the sheets already use. The label is 100 x 50 mm, the common 4 x 2 inch
+   roll: a 30 mm code on the left and five lines on the right - the lot number,
+   the material, the supplier, the day it came in and how much, with its unit.
+   No price, no cost, nothing that has to be scrolled sideways. */
+function lotLabelHtml(id){
+  const r=lotById(id); if(!r)return '';
+  const it=byId(DB.items,r.item)||{};
+  const qty=(qtyFmt(num(r.qty))+' '+ucode(r.unit||it.unit||'')).trim();
+  return '<div class="lotlab">'
+    +'<div class="lotlab-qr">'+qrSVG(String(r.id||''),{ecc:'M',px:240})+'</div>'
+    +'<div class="lotlab-t">'
+    +'<div class="ll-lot">'+esc(r.num||'')+'</div>'
+    +'<div class="ll-it">'+esc(it.name||'')+'</div>'
+    +'<div class="ll-sup">'+esc(supplierName(r.supplier)||'')+'</div>'
+    +'<div class="ll-date">'+esc(fmtD(r.date||''))+'</div>'
+    +'<div class="ll-qty">'+esc(qty)+'</div>'
+    +'</div></div>';
+}
+function lotLabelPrint(id){
+  const r=lotById(id); if(!r){toast('That lot is not on file');return}
+  const box=document.getElementById('lotlabel'); if(!box){toast('The label area is missing from the page');return}
+  box.innerHTML=lotLabelHtml(id);
+  const st=document.createElement('style'); st.id='lotpagesize';
+  st.textContent='@page{size:100mm 50mm;margin:0}';
+  document.head.appendChild(st);
+  document.body.classList.add('printing-label');
+  try{window.print()}finally{
+    setTimeout(function(){
+      document.body.classList.remove('printing-label');
+      const x=document.getElementById('lotpagesize'); if(x)x.remove();
+    },800);
+  }
+}
 function lotsBoardBox(){
   const lots=(DB.receipts||[]).filter(function(r){return r&&r.item});
   const rows=lots.map(function(r){
@@ -6015,7 +6066,7 @@ function lotsBoardBox(){
     const act=x.st.key==='rejected'&&x.onSite>0
       ? '<div class="mini" style="margin-top:4px"><label class="minilbl">Returned on <input type="date" data-retdate="'+esc(r.id)+'" value="'+(j.date||todayStr())+'" style="max-width:150px"></label><label class="minilbl">Quantity sent back <input type="number" step="any" data-retqty="'+esc(r.id)+'" value="'+esc(plainQty(x.onSite))+'" style="width:90px"></label><button class="btn sec" data-act="lot-return" data-lot="'+esc(r.id)+'">Send back to the supplier</button></div>'
       : '';
-    return '<tr><td data-cap="Lot"><b>'+esc(r.num||'')+'</b></td><td data-cap="Material">'+esc(x.it.name||'')+'</td><td data-cap="Supplier">'+esc(supplierName(r.supplier)||'')+'</td>'
+    return '<tr><td data-cap="Lot"><b>'+esc(r.num||'')+'</b><div class="mini" style="margin-top:4px"><button class="btn sec" data-act="lot-label" data-lot="'+esc(r.id)+'">Print the lot label</button></div></td><td data-cap="Material">'+esc(x.it.name||'')+'</td><td data-cap="Supplier">'+esc(supplierName(r.supplier)||'')+'</td>'
       +'<td data-cap="State">'+stateTag+'</td><td data-cap="Received" class="num">'+esc(qtyFmt(num(r.qty)))+' '+esc(ucode(r.unit||x.it.unit||''))+'</td>'
       +'<td data-cap="Rejected">'+esc(rejTxt||'—')+esc(backTxt)+setQty+act+ncBtn+'</td></tr>';
   };
@@ -11094,7 +11145,7 @@ function orderDetail(o,isNew){
           </tbody></table></div>
           ${rcShelf?'<div class="note" style="margin-top:6px">The expiry is worked out from the day the delivery comes in and the item\'s own shelf life, and a date printed by the supplier is typed over it. An item without a shelf life has no expiry here.</div>':''}
           <div class="btns" style="margin-top:8px">${poFullyReceived(o)?'<span class="tag t-OK">Fully received</span><span class="note" style="margin-left:8px">Every line on this order is in stock. Anything beyond it is a new purchase order, so the ordered quantity is never counted twice.</span>':'<button class="btn" data-act="po-receive">Receive into stock</button>'}</div>
-          ${(()=>{const rs=(DB.receipts||[]).filter(r=>r.po===o.id);return rs.length?`<div class="h2" style="margin-top:10px">Lots received on this order</div><div class="scroll fit-reg"><table class="fit-grid fit-lots"><thead><tr><th>Lot</th><th>Invoice</th><th>Batch</th><th class="num">Qty</th><th>Expiry</th><th>Picture</th><th>Certificate</th><th>Arrival check</th></tr></thead><tbody>${rs.map(r=>`<tr><td data-cap="Lot"><b>${esc(r.num)}</b></td><td data-cap="Invoice">${esc(r.invoiceNo||'')}</td><td data-cap="Batch">${r.batchNo?esc(r.batchNo):'<span class="note">not written</span>'}</td><td data-cap="Qty" class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||''))}</td><td data-cap="Expiry">${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td data-cap="Picture">${r.img?`<span class="tag t-OK" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td><td data-cap="Certificate">${r.coa?`<span class="tag t-OK" data-lotcoa="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td><td data-cap="Arrival check">${(()=>{const li=byId(DB.items,r.item)||{};const st=lotState(r,li);return (st.state==='pass'||st.state==='concession')?'<span class="tag t-OK">'+esc(st.label)+'</span>':'<button class="btn sec" data-act="inc-check" data-lot="'+esc(r.id)+'" style="padding:4px 9px">Check the arrival</button>';})()}</td></tr>`).join('')}</tbody></table></div>`:''})()}
+          ${(()=>{const rs=(DB.receipts||[]).filter(r=>r.po===o.id);return rs.length?`<div class="h2" style="margin-top:10px">Lots received on this order</div><div class="scroll fit-reg"><table class="fit-grid fit-lots"><thead><tr><th>Lot</th><th>Invoice</th><th>Batch</th><th class="num">Qty</th><th>Expiry</th><th>Picture</th><th>Certificate</th><th>Arrival check</th></tr></thead><tbody>${rs.map(r=>`<tr><td data-cap="Lot"><b>${esc(r.num)}</b><div class="mini" style="margin-top:4px"><button class="btn sec" data-act="lot-label" data-lot="${esc(r.id)}">Print the lot label</button></div></td><td data-cap="Invoice">${esc(r.invoiceNo||'')}</td><td data-cap="Batch">${r.batchNo?esc(r.batchNo):'<span class="note">not written</span>'}</td><td data-cap="Qty" class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||''))}</td><td data-cap="Expiry">${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td data-cap="Picture">${r.img?`<span class="tag t-OK" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td><td data-cap="Certificate">${r.coa?`<span class="tag t-OK" data-lotcoa="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td><td data-cap="Arrival check">${(()=>{const li=byId(DB.items,r.item)||{};const st=lotState(r,li);return (st.state==='pass'||st.state==='concession')?'<span class="tag t-OK">'+esc(st.label)+'</span>':'<button class="btn sec" data-act="inc-check" data-lot="'+esc(r.id)+'" style="padding:4px 9px">Check the arrival</button>';})()}</td></tr>`).join('')}</tbody></table></div>`:''})()}
         </div></div>`})():''}
         ${soLine&&!isNew&&!['Delivered','Closed'].includes(o.status)?`<div class="panel" style="flex:1 0 100%;min-width:0"><div class="pbody">${deliveryPickView(byId(DB.orders,o.id)||o)}</div></div>`:''}
         <div class="panel" style="container-type:normal"><div class="phead">Next step</div><div class="pbody">
@@ -23607,6 +23658,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     save();ui.stab='Purchase orders';orderOpen(o.id);render();
     toast('Request '+r.num+' is now purchase order '+o.num);return}
   else if(a==='po-open'){const o=byId(DB.orders,d.order);if(!o)return;orderOpen(o.id);render();return}
+  else if(a==='lot-label'){lotLabelPrint(d.lot);return}
   else if(a==='lot-ncr'){const r=lotById(d.lot);if(!r)return;
     const it=byId(DB.items,r.item)||{};
     const st=lotState(r,it);
