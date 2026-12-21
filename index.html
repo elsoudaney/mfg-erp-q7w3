@@ -4426,7 +4426,7 @@ const APP_ROWS=[
 ['8.5.2','Be able to identify the product and trace it back and forward.','full','Warehouse · Traceability traces a delivery note or a sales order back through the lot and the material to the supplier, and forward to every customer; lots ride on issues and receipts.'],
 ['8.5.3','Look after anything the customer owns while it is with you.','full','Warehouse \u00b7 Customer property: one line per item with the customer, item, quantity, date received, where it is kept, its condition on receipt and who checked, a status (held, in use, returned, lost, damaged) and the date the customer was told; a lost or damaged line raises a non-conformity in Quality with one press, and a single button records that the company holds no customer material.'],
  ['8.5.4','Preserve the product while it is stored and moved.','full','Warehouse · Storage and preservation records the condition of product in stock at planned intervals, the store, the container and the environment it sits in, and what was done where it was found deteriorating. Warehouse · Stock holds the stock and its location, and the stock report shows age against shelf life.'],
- ['8.5.5','Cover what happens after delivery: warranty, service, returns.','full','Post-delivery work is carried by Sales · Service, which records what comes back from the customer and the field, and by Sales · VOC for complaints and returns. Warranty terms per product stay typed on the item record.'],
+ ['8.5.5','Cover what happens after delivery: warranty, service, returns.','full','Post-delivery work is carried by Sales · Service, which records what comes back from the customer and the field, and by Sales · VOC for complaints and returns. Warranty terms are typed on the finished product\u2019s own record and nowhere else: a raw material or a bought item has no such field and stores none.'],
  ['8.5.6','Control changes to production so nothing changes quietly.','full','Top Management · Planning of changes holds the change itself, its effect, who authorised it and the actions that came out of the review, each with an owner, a due date and the date it was closed, and the register keeps the record. Production · Production control holds the temporary and alternate process controls with their approvals.'],
 ['8.6','Release the product only when the checks are complete, by a named person.','full','Delivery is refused unless the work order inspection passes and a releaser is named; released by, released on and the acceptance criteria are stored and printed on the note.'],
 ['8.7','Deal with product that does not conform.','full','Quality · Non-conformities: found at, reference, severity, containment, disposition (scrap, rework, repair, use as is, return, regrade), quantity, lot, and the concession block with its number, authorisation, expiry and labelling.'],
@@ -6370,7 +6370,9 @@ function linesForProduct(o,it){
   return (o.lines||[]).filter(l=>l.item===it.id||(!l.item&&k1&&k2&&rkey(l.yarn)===k1&&rkey(l.shade)===k2));
 }
 function finishedBody(it){
-  const form=`<div class="form">${fld('Item Name','name',it.name,{req:1})}${fld('Item Code','code',it.code)}${unitField('Unit','unit',it.unit,it.type)}${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
+  /* A warranty is promised on what this plant makes, not on what it buys, so the
+     field lives on the finished product's form and on no other item's. */
+  const form=`<div class="form">${fld('Item Name','name',it.name,{req:1})}${fld('Item Code','code',it.code)}${unitField('Unit','unit',it.unit,it.type)}${fld('Warranty terms','warranty',it.warranty,{area:1,full:1,note:'what is promised to the customer after delivery: the period and what it covers. The service record points back to this product.'})}${fld('Notes','notes',it.notes,{area:1,full:1})}</div>`;
   const asked=(DB.orders||[]).filter(o=>o.type==='Sales Order').map(o=>({o,ls:linesForProduct(o,it)})).filter(x=>x.ls.length);
   const unitLbl=ucode(stockUnitLabel(it));
   const askedRows=asked.map(({o,ls})=>{const c=byId(DB.customers,o.customer);
@@ -6622,7 +6624,6 @@ function itemDetail(it,isNew){
       ${''/* A colour belongs to the product and to its colour record, not to the stock
         item: it is not shown or edited here. The stored value on items already
         made stays as it is, so nothing that reads it turns blank. */}
-      ${fld('Warranty terms','warranty',it.warranty,{area:1,full:1,note:'what is promised to the customer after delivery: the period and what it covers. The service record points back to this product.'})}
       ${fld('Notes','notes',it.notes,{area:1,full:1})}
     ${packFieldsHtml(it)}</div>`;
   }
@@ -23555,6 +23556,10 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     if(ui.tab==='Products'){it.type='Finished product';it.unit='kg';it.ptype=(DB.productTypes||[])[0]||''}
     ui.draft.stock=it;ui.itab='Details';render()}
   else if(a==='item-save'){if(!actRec('Item saved','item-save'))return;const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
+    /* A bought item or a raw material carries no warranty: the field is not shown
+       on it, and a value left on the record from an earlier type is dropped here
+       so nothing is stored that the screen does not offer. */
+    if(it.type!=='Finished product')delete it.warranty;
     if(num(it.open)<0||num(it.reorder)<0||num(it.cost)<0||num(it.price)<0){toast('Quantities and money cannot be negative');return}
     ['cost','price','open','reorder'].forEach(k=>it[k]=num(it[k]));
     if(ui.sel.stock==='new'){it.id=uid('i');if(!it.code)it.code=nextItemCode(isMade(it));DB.items.push(it);ui.sel.stock=it.id}
