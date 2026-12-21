@@ -941,6 +941,12 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 .pfrow input{flex:1 1 auto;min-width:0}
 .pfrow .btn.del{flex:0 0 auto;padding:4px 8px}
 .regtab{width:100%;border-collapse:collapse;font-size:11px}
+/* The service registers fit their panel. The page is the only thing that
+   scrolls, so the columns take a share of the width, the text wraps inside
+   them and the boxes fill their cell instead of pushing it wider. */
+.svctab{table-layout:fixed;width:100%}
+.svctab th,.svctab td{overflow-wrap:anywhere}
+.svctab td input,.svctab td select{width:100%;min-width:0;box-sizing:border-box}
 .regtab th{background:var(--acc);color:#fff;text-align:left;font-size:10px;font-weight:800;padding:5px 6px;white-space:nowrap}
 .regtab td{border-bottom:1px solid #e3e9f0;padding:3px 4px;white-space:normal;overflow:visible;text-overflow:clip;max-width:none;vertical-align:top}
 .regtab input,.regtab select{width:100%;min-width:0;font-size:11px;font-family:inherit;padding:3px 4px;border:1px solid #c3d2e0;border-radius:4px;background:#fff;color:var(--ink)}
@@ -5917,33 +5923,37 @@ function preservationBox(){
 }
 function serviceBox(){
   const rows=svcRows(), agr=agrRows();
+  /* Every cell carries its own heading, so at a narrow width the row stacks into
+     labelled lines instead of a table, exactly as the other registers do. The
+     table fits its panel: the columns take a share of the width and the text
+     wraps inside them, so nothing scrolls but the page. */
   const body=rows.map(function(p,i){
-    return '<tr><td><input data-svc="'+i+'|date" type="date" value="'+esc(p.date||'')+'"></td>'
-      +'<td><select data-svc="'+i+'|src">'+['Customer','In the field','Service centre'].map(function(o){return '<option'+(p.src===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
-      +'<td>'+pickList('svc',i+'|item',p.item,'the product',(DB.items||[]).map(function(x){return x.name}).filter(Boolean))+'</td>'
-      +'<td><input data-svc="'+i+'|finding" value="'+esc(p.finding||'')+'" placeholder="what was found"></td>'
-      +'<td>'+pickList('svc',i+'|to',p.to,'fed back to',peopleNames())+'</td>'
-      +'<td><input data-svc="'+i+'|action" value="'+esc(p.action||'')+'" placeholder="what was done about it"></td>'
-      +'<td><button class="clr" data-act="svc-del" data-i="'+i+'">\u2715</button></td></tr>';
+    return '<tr><td data-cap="Date"><input data-svc="'+i+'|date" type="date" value="'+esc(p.date||'')+'"></td>'
+      +'<td data-cap="Came from"><select data-svc="'+i+'|src">'+['Customer','In the field','Service centre'].map(function(o){return '<option'+(p.src===o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></td>'
+      +'<td data-cap="Product">'+pickList('svc',i+'|item',p.item,'the product',(DB.items||[]).map(function(x){return x.name}).filter(Boolean))+'</td>'
+      +'<td data-cap="What was found"><input data-svc="'+i+'|finding" value="'+esc(p.finding||'')+'" placeholder="what was found"></td>'
+      +'<td data-cap="Fed back to">'+pickList('svc',i+'|to',p.to,'fed back to',peopleNames())+'</td>'
+      +'<td data-cap="What was done"><input data-svc="'+i+'|action" value="'+esc(p.action||'')+'" placeholder="what was done about it"></td>'
+      +'<td class="acts"><button class="clr" data-act="svc-del" data-i="'+i+'" title="Remove this line">\u2715</button></td></tr>';
   }).join('');
   const agrBody=agr.map(function(p,i){
-    return '<tr><td><input data-agr="'+i+'|centre" value="'+esc(p.centre||'')+'" placeholder="the service centre"></td>'
-      +'<td><input data-agr="'+i+'|tools" value="'+esc(p.tools||'')+'" placeholder="the tools and measuring equipment, and how they were verified"></td>'
-      +'<td><input data-agr="'+i+'|trained" value="'+esc(p.trained||'')+'" placeholder="who was trained, and on what"></td>'
-      +'<td><input data-agr="'+i+'|date" type="date" value="'+esc(p.date||'')+'"></td>'
-      +'<td>'+pickList('agr',i+'|by',p.by,'who checked',peopleNames())+'</td>'
-      +'<td><button class="clr" data-act="agr-del" data-i="'+i+'">\u2715</button></td></tr>';
+    return '<tr><td data-cap="Service centre"><input data-agr="'+i+'|centre" value="'+esc(p.centre||'')+'" placeholder="the service centre"></td>'
+      +'<td data-cap="Tools and equipment"><input data-agr="'+i+'|tools" value="'+esc(p.tools||'')+'" placeholder="the tools and measuring equipment, and how they were verified"></td>'
+      +'<td data-cap="Trained"><input data-agr="'+i+'|trained" value="'+esc(p.trained||'')+'" placeholder="who was trained, and on what"></td>'
+      +'<td data-cap="Checked on"><input data-agr="'+i+'|date" type="date" value="'+esc(p.date||'')+'"></td>'
+      +'<td data-cap="Checked by">'+pickList('agr',i+'|by',p.by,'who checked',peopleNames())+'</td>'
+      +'<td class="acts"><button class="clr" data-act="agr-del" data-i="'+i+'" title="Remove this line">\u2715</button></td></tr>';
   }).join('');
   return '<section class="panel"><div class="phead">What comes back from service \u00b7 IATF 16949 8.5.5.1</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">A service concern, where it came from, and who it was fed back to, so a fault found at the customer reaches manufacturing, engineering or design instead of stopping at the person who heard it.</div>'
-    +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Date</th><th style="width:130px">Came from</th><th style="min-width:170px">Product</th><th style="min-width:240px">What was found</th><th style="min-width:150px">Fed back to</th><th style="min-width:220px">What was done</th><th></th></tr></thead>'
-    +'<tbody>'+(body||'<tr><td colspan="7" class="note">Nothing recorded from service yet.</td></tr>')+'</tbody></table></div>'
+    +'<table class="regtab svctab"><thead><tr><th style="width:12%">Date</th><th style="width:13%">Came from</th><th style="width:19%">Product</th><th style="width:21%">What was found</th><th style="width:14%">Fed back to</th><th style="width:17%">What was done</th><th style="width:40px"></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="7" class="note">Nothing recorded from service yet.</td></tr>')+'</tbody></table>'
     +'<div class="toolbar"><button class="btn" data-act="svc-add">+ Record a service concern</button><button class="btn sec" data-act="svc-save">Save</button></div>'
     +'</div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">The service agreement \u00b7 IATF 16949 8.5.5.2</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">Where there is a service agreement: the service centre checked against the requirements, its tools and measuring equipment verified, and its people trained.</div>'
-    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:180px">Service centre</th><th style="min-width:260px">Tools and equipment</th><th style="min-width:220px">Trained</th><th style="width:120px">Checked on</th><th style="min-width:150px">By</th><th></th></tr></thead>'
-    +'<tbody>'+(agrBody||'<tr><td colspan="6" class="note">No service agreement recorded</td></tr>')+'</tbody></table></div>'
+    +'<table class="regtab svctab"><thead><tr><th style="width:20%">Service centre</th><th style="width:31%">Tools and equipment</th><th style="width:25%">Trained</th><th style="width:13%">Checked on</th><th style="width:11%">Checked by</th><th style="width:40px"></th></tr></thead>'
+    +'<tbody>'+(agrBody||'<tr><td colspan="6" class="note">No service agreement recorded</td></tr>')+'</tbody></table>'
     +'<div class="toolbar"><button class="btn" data-act="agr-add">+ Record a check</button><button class="btn sec" data-act="agr-save">Save</button></div>'
     +'</div></section>';
 }
