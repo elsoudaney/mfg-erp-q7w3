@@ -593,9 +593,7 @@ table.floor th.dayc{min-width:104px}
   justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
 .topbar .hact .badge{display:inline-flex}
  .topbar .hact .btn{flex:0 0 auto}
- .topbar .hact .btn[data-act="tab-print"],
- .topbar .hact .btn[data-act="rec-print"],
- .topbar .hact .btn[data-act="logout"]{flex:0 1 auto;min-width:0;width:auto;padding:7px 5px;font-size:11.5px;white-space:nowrap;text-align:center}
+ .topbar .hact .btn svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .body{flex-direction:column}
 .rail{width:100%;flex:0 0 auto;flex-direction:row;flex-wrap:wrap;justify-content:center;overflow-x:visible;border-right:0;border-bottom:1px solid var(--line);padding:5px;position:static;height:auto}
 .rail button{flex:0 0 58px}
@@ -955,6 +953,9 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 .phead{position:relative}
 .phead .infoi{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:15px;height:15px;border-radius:50%;border:1px solid #43566c;background:transparent;color:#8ea2b7;font-size:9.5px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer;opacity:.5}
 .phead .infoi:hover,.phead .infoi:focus{opacity:1;color:#cfd8e3}
+.phead .infoi.recprint{right:26px;border:0;background:transparent;padding:0;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center}
+.phead .infoi.recprint svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.phead .infoi.recprint:hover,.phead .infoi.recprint:focus{opacity:1;color:#cfd8e3}
 .infopop{position:absolute;right:8px;top:calc(100% - 4px);z-index:80;width:min(520px,94vw);max-height:56vh;overflow:auto;background:#0f1925;border:1px solid #2b3849;border-radius:8px;box-shadow:0 12px 34px rgba(0,0,0,.5);padding:10px 12px;display:none}
 .infopop.on{display:block}
 .infopop .note{margin:0 0 8px}
@@ -1160,7 +1161,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev707';
+const BUILD='rev708';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -2993,12 +2994,12 @@ Products:'<rect x="3" y="4" width="8" height="16" rx="1"/><path d="M14 7h7M14 12
 Recipes:'<path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5"/><circle cx="9" cy="14" r="2"/><path d="M11 14h6"/>',
 QMS:'<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
 Audit:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><circle cx="11" cy="14" r="3"/><path d="M13.2 16.2L16 19"/>',
-Admin:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+Admin:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 Documents:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M9 12h6M9 16h4"/>',
 TopMgmt:'<path d="M4 19h16"/><path d="M7 19V11M12 19V5M17 19v-5"/>',
 Quality:'<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
 Warehouse:'<path d="M3 21V10l9-6 9 6v11"/><path d="M8 21v-6h8v6"/><path d="M8 18h8"/>',
-Maintenance:'<path d="M14 4a4 4 0 015.6 5.6L9 20H4v-5z"/><path d="M13 5l6 6"/>'};
+Maintenance:'<g transform="translate(8.6,8.8) scale(0.60) translate(-12,-12)"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></g><g transform="translate(17.4,16.6) scale(0.40) translate(-12,-12)"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></g>'};
 /* Floor, Orders and Planning are sub-tabs of Production now. A tab saved by an
    older build is folded into the right sub-tab instead of leaving a dead screen. */
 const SUB_TAB={Floor:'Floor',Orders:'Orders',Planning:'Planning',Pipeline:'Orders'};
@@ -9015,6 +9016,27 @@ function currentRecordPanel(){
   if(/select a record|press new/i.test(pn.textContent||''))return null;
   if(!pn.querySelector('table,.form,.h2,.note'))return null;
   return pn;
+}
+/* The header used to carry one Print record for whatever panel was open. The
+   print belongs to the record, so it sits on the record: a small printer in the
+   panel's own head, added only where that panel has no print control of its own,
+   and hidden on paper like every other control. */
+function attachRecordPrint(){
+  const pn=currentRecordPanel();
+  if(!pn)return;
+  if(pn.querySelector('[data-recprint]'))return;
+  if(pn.querySelector('[data-act="rec-print"],[data-act$="-print"],[data-act="doc-print"]'))return;
+  const head=pn.querySelector('.phead');
+  if(!head)return;
+  if(head.querySelector('.infoi.recprint'))return;
+  const b=document.createElement('button');
+  b.className='infoi recprint noprint';
+  b.setAttribute('data-act','rec-print');
+  b.setAttribute('data-recprint','1');
+  b.setAttribute('title','Print this record');
+  b.setAttribute('aria-label','Print this record');
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>';
+  head.appendChild(b);
 }
 function printRecord(){
   const pn=currentRecordPanel();
@@ -20311,7 +20333,7 @@ function render(){try{screenSave()}catch(e){}
       <div class="note">No data was changed. If it happens again, send this message to your assistant.</div></div></section>`;
   }
   const __due=(function(){try{return dueList()}catch(e){return []}})();const __docDue=(function(){try{return docReviewDueList().length}catch(e){return 0}})();
-  $('#app').innerHTML=`${noticeHtml()}${permNotice()}<header class="topbar"><div class="co">${LOGO?'<img class="brand" src="'+LOGO+'" alt="">':''}<span>${esc(DB.settings.company)}</span></div><div class="title">${DB.settings.headerText?'<span>'+esc(DB.settings.headerText)+'</span>':PCR_APP_MARK_HTML}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on">Print</button><button class="btn sec noprint" data-act="rec-print" title="Print the record that is open, on its own sheet">Print record</button><button class="btn sec noprint" data-act="logout" title="Log out: ends this session and returns to the sign-in screen. No record is deleted or changed.">Log out</button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif&&ui.tab==='Home'?notifBox():''}${v}</main></div>`;
+  $('#app').innerHTML=`${noticeHtml()}${permNotice()}<header class="topbar"><div class="co">${LOGO?'<img class="brand" src="'+LOGO+'" alt="">':''}<span>${esc(DB.settings.company)}</span></div><div class="title">${DB.settings.headerText?'<span>'+esc(DB.settings.headerText)+'</span>':PCR_APP_MARK_HTML}</div><div class="hact"><button class="btn sec noprint notif" data-act="srch" title="Search every code and name in the app"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg></button><button class="btn sec noprint notif" data-act="notif" title="What is due: document reviews, calibration, planned jobs, nonconformities"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="ncount${__due.length?' on':''}">${__due.length}</span></button><button class="btn sec noprint" data-act="tab-print" title="Print what this tab shows, with the filters you are on" aria-label="Print what this tab shows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></button><button class="btn sec noprint" data-act="logout" title="Log out: ends this session and returns to the sign-in screen. No record is deleted or changed." aria-label="Log out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg></button></div></header><div class="body"><nav class="rail">${TABS.map(t=>`<button data-tab="${t}" class="${ui.tab===t?'on':''}" title="${t==='Documents'&&__docDue?__docDue+' document'+(__docDue===1?'':'s')+' at or past the review date':''}"><svg viewBox="0 0 24 24">${ICON[t]}</svg>${esc(TAB_LABEL[t]||t)}${t==='Documents'&&__docDue?'<span class="rdot"></span>':''}</button>`).join('')}</nav><main>${ui.search?searchPanel():''}${ui.notif&&ui.tab==='Home'?notifBox():''}${v}</main></div>`;
   fitTitle();
   /* Home is the one screen that fits the window instead of scrolling it. */
   try{const appEl=$('#app');if(appEl)appEl.classList.toggle('homescreen',ui.tab==='Home')}catch(e){}
@@ -20364,6 +20386,7 @@ function render(){try{screenSave()}catch(e){}
   try{dateFirstDay()}catch(e){}
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   try{draftDeleteHints()}catch(e){}
+  try{attachRecordPrint()}catch(e){}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
 }
 /* Every date in this app is day first, as the tables beside the fields are. A
