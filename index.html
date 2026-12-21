@@ -19381,8 +19381,29 @@ function restorePlanBox(){
       <button class="btn sec" data-act="restore-cancel">Cancel</button></span></div>`;
 }
 /* ---------- Admin ---------- */
+function listDraft(key){
+  if(!ui.listDraft)ui.listDraft={};
+  if(!ui.listDraft[key])ui.listDraft[key]=JSON.parse(JSON.stringify(DB[key]||[]));
+  return ui.listDraft[key];
+}
+function listDirty(key){
+  const d=ui.listDraft&&ui.listDraft[key];
+  return !!d&&JSON.stringify(d)!==JSON.stringify(DB[key]||[]);
+}
+/* A list is edited in a working copy and written by its own Save. Typing, adding
+   or removing a line changes nothing in the store until that press: a value that
+   commits on its own is how a list loses a line nobody meant to touch. */
 function listBox(title,key,note){
-  return panel(title,`<div class="pbody">${DB[key].map((v,i)=>`<div class="mini"><input data-lst="${key}|${i}" value="${esc(v)}"><button class="clr" data-lstdel="${key}|${i}">✕</button></div>`).join('')}<div class="mini"><input id="add-${key}" placeholder="Add new…"><button class="btn" data-lstadd="${key}">Add</button></div>${note?`<div class="note">${note}</div>`:''}</div>`);
+  const rows=listDraft(key);
+  const dirty=listDirty(key);
+  const body=rows.map(function(v,i){
+    return '<div class="mini"><input data-lst="'+key+'|'+i+'" value="'+esc(v)+'"><button class="clr" data-lstdel="'+key+'|'+i+'" title="Remove this line">\u2715</button></div>';
+  }).join('');
+  return panel(title,'<div class="pbody">'+body
+    +'<div class="mini"><input id="add-'+key+'" placeholder="Add new\u2026"><button class="btn sec" data-lstadd="'+key+'">Add</button></div>'
+    +'<div class="btns" style="margin-top:8px"><button class="btn" data-act="lstsave" data-k="'+key+'">Save this list</button><button class="btn sec" data-act="lstcancel" data-k="'+key+'">Cancel</button>'
+    +'<span class="note">'+(dirty?'changed, not saved yet':(rows.length+' line'+(rows.length===1?'':'s')))+'</span></div>'
+    +(note?'<div class="note">'+note+'</div>':'')+'</div>');
 }
 /* ---------- Reference: each requirement, where it lives, and whether it is on ----------
    Built from what the app actually holds. A row says "Active" only when the
@@ -21498,18 +21519,17 @@ function onClick(e){
     ask('Remove this stage?','Stage '+(+d.rtdel+1)+((wc&&wc.name)?' ('+wc.name+')':'')+' comes out of the route of '+it.name+', so it is no longer scheduled on a work order.','Remove it',()=>{it.routing.splice(+d.rtdel,1);save();render();undoBar('Stage removed from '+it.name,snap)},{cancel:'Keep it'});return}
   if(d.rtup!==undefined){const p=PR();if(!p)return;const i=+d.rtup,r=p.routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t;save()}render();return}
   if(d.rtdn!==undefined){const p=PR();if(!p)return;const i=+d.rtdn,r=p.routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t;save()}render();return}
-  if(d.lstdel){const[k,i]=d.lstdel.split('|');const v=(DB[k]||[])[+i];if(v===undefined)return;
-    const nm=String(v);const used=listUses(k,nm);const snap=snapDB();
+  if(d.lstdel){const[k,i]=d.lstdel.split('|');const rows=listDraft(k);const v=rows[+i];if(v===undefined)return;
+    const nm=String(v);const used=listUses(k,nm);
     if(used.length){popup('Still in use','"'+nm+'" is '+used.join(' and ')+'. Change those first, then remove it from the list.');return}
-    ask('Remove "'+nm+'"?','It comes out of the '+listName(k)+' list. Records that already hold it keep their own copy.','Remove it',()=>{
-      if(!actRec('Removed from the '+k+' list','lstdel:'+k,nm))return;
-      DB[k].splice(+i,1);save();render();undoBar('"'+nm+'" removed from '+listName(k),snap);
+    ask('Remove "'+nm+'"?','It comes out of this list when the list is saved. Records that already hold it keep their own copy.','Remove it',()=>{
+      rows.splice(+i,1);render();
     },{cancel:'Keep it'});return}
-  if(d.lstadd){const i=$('#add-'+d.lstadd);if(i.value.trim()){const v=i.value.trim();
-    /* Adding to a list is a record action, so it needs the current user and a line
-       in the action log like every other save; it used to write the store alone. */
-    if(!actRec('Added to the '+d.lstadd+' list','lstadd:'+d.lstadd,v))return;
-    DB[d.lstadd].push(v);save();render()}return}
+  if(d.lstadd){const k=d.lstadd;const i=$('#add-'+k);const v=i?String(i.value||'').trim():'';
+    if(!v)return;
+    const rows=listDraft(k);
+    if(rows.some(function(x){return String(x)===v})){toast('That line is already in the list');return}
+    rows.push(v);render();return}
   if(d.wcdel!==undefined){const w=DB.workCenters[+d.wcdel];
     const inRt=(DB.yarnInfo||[]).filter(x=>(x.routing||[]).some(r=>r.wc===w.id));
     const inSteps=DB.orders.filter(o=>(o.steps||[]).some(st=>st.wc===w.id));
@@ -22467,6 +22487,17 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
   if(a&&a.indexOf('doc')===0){docAct(a,d);return}
   if(a==='board-open'){if(!orderOpen(ui.boardPick))return;render();return}
   if(a==='reload'){location.reload();return}
+  if(a==='lstsave'){
+    const k=d.k;const rows=listDraft(k);
+    const clean=rows.map(function(v){return String(v||'').trim()});
+    if(clean.some(function(v){return !v})){toast('A list value cannot be blank: fill it or remove the line');return}
+    const dup=clean.filter(function(v,i){return clean.indexOf(v)!==i});
+    if(dup.length){toast('"'+dup[0]+'" is in the list twice');return}
+    if(!actRec('Saved the '+k+' list','lstsave:'+k,clean.length+' lines'))return;
+    DB[k]=clean.slice();
+    if(ui.listDraft)delete ui.listDraft[k];
+    save();render();toast('List saved');return}
+  if(a==='lstcancel'){const k=d.k;if(ui.listDraft)delete ui.listDraft[k];render();return}
   if(a==='export'){exportData();return}
   if(a==='share'){shareBackup();return}
   if(a==='bk-save'){if(!actRec('Backup restored','bk-save'))return;const i=document.querySelector('[data-bktoken]');const t=i?String(i.value||'').trim():'';if(!t)return bkMsg('Type the token first.');bkSetToken(t);if(i)i.value='';return bkMsg('Token saved in this browser.','ok')}
@@ -24294,14 +24325,10 @@ document.addEventListener('change',e=>{
   if(d.actlog){if(d.actlog==='who')ui.actWho=t.value;else ui.actWhat=t.value;render();return}
   if(d.lst!==undefined){
     const parts=String(d.lst).split('|');const k=parts[0],i=+parts[1];
-    const v=String(t.value||'').trim();
-    if(!v){toast('A list value cannot be blank');render();return}
-    /* Leaving a field you did not change logs nothing, and leaving the same change
-       twice logs once: the stored value is the comparison, because typing no longer
-       writes it. */
-    if(v===String(((DB[k]||[])[i]==null)?'':(DB[k]||[])[i]))return;
-    if(!actRec('Edited the '+k+' list','lstedit:'+k,v))return;
-    DB[k][i]=v;save();render();return;
+    const rows=listDraft(k);
+    if(rows[i]===undefined)return;
+    rows[i]=String(t.value||'');
+    return;
   }
   if(d.sth!==undefined){const o=ui.draft.orders;if(!o||!o.steps||!o.steps[+d.sth])return;
     /* Changing the plan after it was set is a rescheduling decision, not a
