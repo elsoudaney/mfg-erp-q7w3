@@ -20162,11 +20162,8 @@ function viewAdmin(){
   const atabs=`<div class="tabs">${[['company','Company'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']].map(x=>`<button data-adtab="${x[0]}" class="${atab===x[0]?'on':''}">${x[1]}</button>`).join('')}</div>`;
   if(atab==='company')return dtabs+atabs+accountSection+curUserPanel()+set;
   if(atab==='planning')return dtabs+atabs+accountSection+plan+wc;
-  if(atab==='backup'){const stray=straySettings();
-    const orph=stray.length?panel('Values that went nowhere',
-      `<div class="pbody"><div class="note">These are values that were typed into the app and that the app had nowhere to keep: the field belonged to no record, so the value was written here under a cut-down field name instead. Only the last value written to each one survives, and everything before it is overwritten. Nothing here has been deleted by the app, and nothing here is read by any screen.</div>
-      <div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>${stray.map(function(x){const h=FIELD_HINTS[x[0]];return `<tr><td>${esc(h&&h.length?h.join(' or '):x[0])}<div class="note" style="font-size:9px">kept under "${esc(x[0])}"</div></td><td>${esc(String(x[1]))}</td></tr>`}).join('')}</tbody></table></div></div>`):'';
-    return dtabs+atabs+accountSection+data+wipeBox()+orph}
+  if(atab==='backup'){
+    return dtabs+atabs+accountSection+data+wipeBox()}
   return dtabs+atabs+accountSection+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}</div>`;
 }
 /* ---------- shell ---------- */
@@ -21303,11 +21300,25 @@ document.addEventListener('change',function(e){
    app actually draws. */
 const FIELD_HINTS={"Action": ["paAction"], "Doc": ["paDoc"], "Lessons": ["paLessons"], "Nc": ["paNc"], "NcrWhy": ["noNcrWhy"], "Need": ["paNeed"], "Review": ["paReview"], "ace": ["place"], "aceTo": ["traceTo"], "adDays": ["leadDays"], "ade": ["shade"], "ail": ["email"], "air": ["chair"], "alBy": ["evalBy"], "alDate": ["evalDate"], "alResult": ["evalResult"], "aluate": ["evaluate"], "am": ["team"], "andardRef": ["standardRef"], "art": ["start"], "atement": ["statement"], "atus": ["status"], "ause": ["clause"], "b": ["lab"], "cation": ["location"], "ceptanceCriteria": ["acceptanceCriteria"], "ceptedBy": ["acceptedBy"], "ceptedOn": ["acceptedOn"], "chine": ["machine"], "credited": ["accredited"], "d": ["ind"], "de": ["code"], "del": ["model"], "ditee": ["auditee"], "ditorName": ["auditorName"], "dress": ["address"], "e": ["due"], "eatment": ["treatment"], "ecks": ["checks"], "ed": ["need"], "elfLife": ["shelfLife"], "elfUnit": ["shelfUnit"], "eparedBy": ["preparedBy"], "equency": ["frequency"], "erator": ["operator"], "evResults": ["prevResults"], "f": ["ref"], "fect": ["effect"], "foreUse": ["beforeUse"], "ftware": ["software"], "gnedBy": ["signedBy"], "i": ["kpi"], "idence": ["evidence"], "ift": ["shift"], "isedBy": ["raisedBy"], "it": ["unit"], "iteria": ["criteria"], "jective": ["objective"], "le": ["role"], "leaseBy": ["releaseBy"], "leaseCriteria": ["releaseCriteria"], "livDays": ["delivDays"], "livTerms": ["delivTerms"], "liveryPlace": ["deliveryPlace"], "lour": ["colour"], "m": ["num"], "me": ["name"], "mily": ["family"], "mpleSize": ["sampleSize"], "nd": ["kind"], "neOn": ["doneOn"], "ner": ["owner"], "nge": ["range"], "ntact": ["contact"], "nths": ["months"], "oc": ["proc"], "ocess": ["process"], "one": ["phone"], "ope": ["scope"], "oportion": ["proportion"], "owledge": ["knowledge"], "p": ["emp"], "pAudit": ["appAudit"], "pBasis": ["appBasis"], "pBy": ["appBy"], "pReview": ["appReview"], "pScope": ["appScope"], "pSince": ["appSince"], "pe": ["type"], "pires": ["expires"], "piry": ["expiry"], "portDate": ["reportDate"], "portSummary": ["reportSummary"], "portTo": ["reportTo"], "pplier": ["supplier"], "pr": ["appr"], "provedBy": ["approvedBy"], "pt": ["dept"], "rection": ["direction"], "rget": ["target"], "rial": ["serial"], "rn": ["yarn"], "rt": ["cert"], "rtBody": ["certBody"], "rtExpiry": ["certExpiry"], "rtNo": ["certNo"], "rtificate": ["certificate"], "sc": ["desc"], "sessor": ["assessor"], "skAssess": ["riskAssess"], "solution": ["resolution"], "sources": ["resources"], "sposition": ["disposition"], "sson": ["lesson"], "stApproval": ["custApproval"], "stCtrl": ["custCtrl"], "stNotified": ["custNotified"], "stomer": ["customer"], "strument": ["instrument"], "sult": ["result"], "t": ["cat", "lot"], "tOfSpec": ["outOfSpec"], "te": ["date"], "tegrate": ["integrate"], "tendees": ["attendees"], "terial": ["material"], "ternalNcr": ["internalNcr"], "tervalMonths": ["intervalMonths"], "tes": ["notes"], "thod": ["method"], "ting": ["rating"], "tion": ["action"], "tle": ["title"], "tleEn": ["titleEn"], "urce": ["source"], "v": ["rev"], "verity": ["severity"], "view": ["review"], "vision": ["revision"], "x": ["fax"], "xtDue": ["nextDue"], "xtReview": ["nextReview"], "y": ["qty"], "ype": ["ptype"]};
 const SETTINGS_KEYS=['address', 'auditCycleStart', 'bkRepo', 'chainLinkRev', 'compRev', 'company', 'coneMetres', 'currency', 'currentPersonRev', 'currentUser', 'currentUserId', 'dueDays', 'email', 'headerText', 'labourRate', 'logo', 'ncrRev', 'ordersFolder', 'overheadPct', 'paidDays', 'permsNoticed', 'phone', 'picFolder', 'planWeeks', 'poRev', 'printedBy', 'productRoutesRev', 'recipeRev', 'routingRev', 'sampleAnchor', 'sampleMode', 'specNumRev', 'specRowsRev', 'startScreen', 'taxName', 'taxPct', 'techToProductsAt', 'techToProductsCount', 'techToProductsMoved', 'techToProductsRev', 'useTax', 'user', 'vocRev', 'yarnRev'];
+/* Older builds wrote a field that had no record of its own into the settings
+   store under a cut-down field name (FIELD_HINTS maps each one back to the field
+   it came from). Nothing reads any of them now, and the fallback that wrote them
+   is gone: a field with nowhere to go is refused on the screen instead. What is
+   left behind is reported on the console at start-up, never on a screen: it is a
+   diagnostic about an old build, not something he has to look at. */
 function straySettings(){
   const known=SETTINGS_KEYS.concat(Object.keys((emptySeed().settings)||{}));
   const out=[];
   Object.keys(DB.settings||{}).forEach(function(k){if(known.indexOf(k)<0)out.push([k,DB.settings[k]])});
   return out;
+}
+function reportStraySettings(){
+  const stray=straySettings();
+  if(!stray.length)return;
+  try{
+    console.warn('Settings holds '+stray.length+' value'+(stray.length===1?'':'s')+' an older build left behind. Nothing in the app reads them; they are kept, not deleted. Field, key, value:');
+    stray.forEach(function(x){const h=FIELD_HINTS[x[0]];console.warn('  '+(h&&h.length?h.join(' or '):x[0])+'  ('+x[0]+')  '+JSON.stringify(x[1]))});
+  }catch(e){}
 }
 const TAB_IDS=['Home','TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Reference','Admin'];
 function DP(){
@@ -24812,6 +24823,7 @@ function migrateProductsToWarehouse(){
   return report;
 }
 load();
+reportStraySettings();
 /* A draft is what he typed before he pressed Save, so it has to survive a reload
    like everything else. The two Documents drafts are kept in DB.drafts. */
 if(DB.drafts){if(DB.drafts.docGen)ui.docGen=DB.drafts.docGen;if(DB.drafts.docDraft)ui.docDraft=DB.drafts.docDraft}
