@@ -1162,7 +1162,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev713';
+const BUILD='rev714';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -20228,8 +20228,8 @@ function viewAdmin(){
     +'</select></div>';
   const set=panel('Company',`<div class="pbody"><div class="form">${sfCo.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}${startSel}</div><div class="btns"><button class="btn" data-act="set-save">Save the company details</button></div>
 <div class="h2" style="margin-top:12px">Company logo</div>
-<div class="btns"><button class="btn sec" data-act="logo-add">Upload a logo</button>${s.logo?'<button class="btn sec" data-act="logo-del">Remove the logo</button>':''}</div>
-${s.logo?`<div class="pic"><img src="${s.logo}" alt="${esc(s.company||'')}" style="max-height:100px;max-width:100%"></div>`:'<div class="pic">No logo uploaded</div>'}
+<div class="btns"><button class="btn sec" data-act="logo-add">Upload a logo</button>${(DB.settings.logo||'')?'<button class="btn sec" data-act="logo-del">Remove the logo</button>':''}</div>
+${(DB.settings.logo||'')?`<div class="pic"><img src="${DB.settings.logo}" alt="${esc(DB.settings.company||'')}" style="max-height:100px;max-width:100%"></div>`:'<div class="pic">No logo uploaded</div>'}
 <div class="note">The logo is yours: nothing is built into the app. What you upload here is drawn on the app header and at the head of every printed sheet, in place of the company's initials. It is kept with the company details in this browser and it travels in the backup file.</div><div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`);
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn" data-act="set-save">Save the planning values</button></div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
@@ -24429,9 +24429,9 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     DB.workCenters=(DB.workCenters||[]).filter(function(w){return c.some(function(x){return x.id===w.id})});
     if(ui.edit)delete ui.edit.wc;
     save();render();toast('Work centers saved');return}
-  else if(a==='logo-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,400/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);DB.settings.logo=c.toDataURL('image/png');save();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
+  else if(a==='logo-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,400/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);DB.settings.logo=c.toDataURL('image/png');if(ui.setEdit)ui.setEdit.logo=DB.settings.logo;save();render();toast('Logo saved: it shows in the header and on every printed sheet')};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
   else if(a==='logo-del'){if(!DB.settings.logo)return;const snap=snapDB();
-    ask('Remove the company logo?','The logo comes off the screen and off every printed document.','Remove it',()=>{DB.settings.logo='';save();render();undoBar('Logo removed',snap)},{cancel:'Keep it'})}
+    ask('Remove the company logo?','The logo comes off the screen and off every printed document.','Remove it',()=>{DB.settings.logo='';if(ui.setEdit)ui.setEdit.logo='';save();render();undoBar('Logo removed',snap)},{cancel:'Keep it'})}
 }
 
 document.addEventListener('keydown',function(e){
