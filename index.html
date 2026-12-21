@@ -1169,7 +1169,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev719';
+const BUILD='rev720';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -20036,6 +20036,13 @@ function refFindClause(std,cl){
   const ed=E[refEditKey(si,ci)];
   return {pack:p,std:so,clause:c,text:ed?ed.text:(c.text||'')};
 }
+function openClauseText(std,cl){
+  const r=refFindClause(std,cl);
+  if(!r.pack){clauseSheet('No reference pack loaded','No reference pack is loaded, so the app holds no clause text to open.\n\nThe pack is loaded on Coverage, Work standards.');return}
+  if(!r.std){clauseSheet('No text for '+std,'The reference pack holds no copy of '+std+', so there is no clause text to open for this line.');return}
+  if(!r.clause){clauseSheet(std+' '+cl,'The pack holds '+std+' but no clause numbered '+cl+', so there is no text to open for this line.');return}
+  clauseSheet(std+' \u00b7 '+(r.clause.cl||cl)+(r.clause.title?' \u00b7 '+r.clause.title:''),String(r.text||''));
+}
 function clauseSheet(title,text){
   const w=document.createElement('div');
   w.className='popwrap';
@@ -20055,16 +20062,6 @@ function onDblClick(e){
     const r=refFindClause(name,'');
     if(!r.pack||!r.std){toast('No text is loaded for '+name+'. Load the reference pack on this screen to read its clauses.');return}
     ui.refStdOpen=name;ui.refQ='';ui.refEdit=null;render();return;
-  }
-  const rd=e.target.closest('[data-clread]');
-  if(rd){
-    const q=rd.dataset.clread.split('|');
-    const r=refFindClause(q[0],q[1]);
-    if(!r.pack){clauseSheet('No reference pack loaded','No reference pack is loaded, so the app holds no clause text to open.\n\nThe pack is loaded on Coverage, Work standards.');return}
-    if(!r.std){clauseSheet('No text for '+q[0],'The reference pack holds no copy of '+q[0]+'.');return}
-    if(!r.clause){clauseSheet(q[0]+' '+q[1],'The pack holds '+q[0]+' but no clause numbered '+q[1]+'.');return}
-    clauseSheet(q[0]+' \u00b7 '+(r.clause.cl||q[1])+(r.clause.title?' \u00b7 '+r.clause.title:''),String(r.text||''));
-    return;
   }
   const t=e.target.closest('[data-cltext]');
   if(!t)return;
@@ -21574,7 +21571,9 @@ function viewProduction(){
 }
 const SPECIFIC_ROW_IDS={capa:1,instruments:1,pfmeas:1,objs:1,reviews:1,compemps:1,comps:1,training:1,cps:1};
 function onClick(e){
-  const t=e.target.closest('[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash],[data-pmiss],[data-permsetall]');
+  /* Every attribute a click has to route on belongs in this list: a control whose
+     attribute is missing here is drawn, pressed, and nothing happens. */
+  const t=e.target.closest('[data-refstd],[data-clread],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash],[data-pmiss],[data-permsetall]');
   if(!t)return;const d=t.dataset;
   if(d.act==='pdt'){ui.pdt=d.v||'data';render();return}
   if(d.pmiss){ui.pnew=false;ui.sel.preg=d.pmiss;ui.pdt='ppap';render();return}
@@ -21588,6 +21587,7 @@ function onClick(e){
   if(d.dsub){const[dep,v]=d.dsub.split('|');docSubSet(dep,v);ui.docOpen=null;render();return}
   if(d.covtab){ui.covTab=d.covtab;render();return}
   if(d.refstd){ui.refStd=d.refstd;ui.refCl=null;render();return}
+  if(d.clread){const q=String(d.clread).split('|');openClauseText(q[0],q[1]);return}
   if(d.bkpick){guardThen(()=>restoreFromServer(d.bkpick));return}
   if(d.bkrepo!==undefined){ui.bkRepoDraft=String(d.bkrepo||'');render();return}
   if(d.row&&/^preg\|/.test(d.row)){productDraftClear();ui.prDraft=null;ui.prDraftId=null;ui.sel.preg=d.row.split('|')[1];ui.pnew=false;render();return}
