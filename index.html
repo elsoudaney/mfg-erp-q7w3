@@ -18472,7 +18472,7 @@ function posBox(){
   const list=(DB.customerPOs||[]).filter(function(p){return !p.draft||p.id===ui.poOpen}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))});
   if(ui.poOpen){
     const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});
-    if(po)return poForm(po);
+    if(po)return poForm(poDraftOf()||po);
     ui.poOpen=null;
   }
   const unmap={};
@@ -18597,8 +18597,10 @@ function poForm(po){
     <div class="btns"><input type="file" id="po-file" multiple accept="image/*,application/pdf" style="display:none"><button class="btn sec" data-act="po-att">Attach the PO document</button></div>
     ${atts||'<div class="note" id="ponoatt">No document attached yet. Attach the customer\u2019s own paper so it stays with the record.</div>'}
     <div class="note" style="margin-top:10px">Delivery deadline: <b>${esc(fmtD(dl))}</b>${dl?(late?' <span style="color:#d93a3a;font-weight:800">overdue</span>':'')+(poDeadlineDays(po)?' ('+poDeadlineDays(po)+' days from the PO date, as this customer\u2019s terms allow)':' (the earliest delivery date on the lines)'):' — no delivery date on the lines yet'}</div>
+    <div class="note" style="margin-top:10px">Nothing typed on this screen is kept until you press Save the PO: the lines, the customer and the paper all wait on that press.</div>
     <div class="btns" style="margin-top:10px">
       <button class="btn" data-act="po-save">Save the PO</button>
+      ${poDirty()?'<button class="btn sec" data-act="po-cancel">Cancel changes</button>':''}
       <button class="btn sec" data-act="po-print">Print the PO</button>
       ${po.id?'<button class="btn sec" data-act="po-so">Create the sales order</button>':''}
       ${so?'<span class="tag t-OK">Sales order '+esc(so.num)+'</span>':''}
@@ -18620,18 +18622,38 @@ function poCustFields(c){
     contact:[c.contact,c.email,c.phone].filter(Boolean).join(' · '),
     place:c.address||''};
 }
-/* Picking a customer fills the four fields from the record and keeps the pick,
-   so the same name is never typed twice and never spelled two ways. */
+/* The PO on the screen is a working copy of its record: the customer pick, a
+   line added or removed, an attached document and every typed field change the
+   copy only. The screen's own Save is the one press that writes it into the
+   register, and Cancel throws the copy away and leaves the record as it was. */
+function poDraftOf(){
+  const id=ui.poOpen;if(!id)return null;
+  const rec=(DB.customerPOs||[]).find(function(x){return x.id===id});
+  if(!rec)return null;
+  if(!ui.poDraft||ui.poDraft.id!==id)ui.poDraft=JSON.parse(JSON.stringify(rec));
+  return ui.poDraft;
+}
+function poDirty(){
+  const d=ui.poDraft;if(!d)return false;
+  const rec=(DB.customerPOs||[]).find(function(x){return x.id===d.id});
+  return JSON.stringify(d)!==JSON.stringify(rec||null);
+}
+function poCommit(){
+  const d=ui.poDraft;if(!d)return null;
+  DB.customerPOs=DB.customerPOs||[];
+  const copy=JSON.parse(JSON.stringify(d));
+  const i=DB.customerPOs.findIndex(function(x){return x.id===copy.id});
+  if(i>=0)DB.customerPOs[i]=copy;else DB.customerPOs.push(copy);
+  ui.poDraft=null;
+  return DB.customerPOs.find(function(x){return x.id===copy.id})||copy;
+}
+function poDrop(){ui.poDraft=null}
+/* Picking a customer keeps the pick on the working copy, so the same name is
+   never typed twice and never spelled two ways. */
 function poFillCustomer(){
   const sel=document.getElementById('po-cust');if(!sel)return;
-  const c=(DB.customers||[]).find(function(x){return x.id===sel.value});
-  const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});
-  if(c){
-    const f=poCustFields(c);
-    const put=function(id,v){const e=document.getElementById(id);if(e)e.value=v||''};
-    if(po)po.customer=c.id;
-  }
-  if(po){poReadForm(po);save();render()}
+  const po=poDraftOf();if(!po)return;
+  poReadForm(po);render();
 }
 /* The last time this customer item code appeared on one of his POs: that is where
    the description, the unit and the price come from, and its date is shown so he
@@ -18656,7 +18678,7 @@ function poLastNote(code,customer){
   return 'last on '+(u.num?('PO '+u.num):'an earlier PO, no number yet')+when;
 }
 function poFillLine(i){
-  const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;
+  const po=poDraftOf();if(!po)return;
   const codeEl=document.querySelector('[data-pof="code|'+i+'"]');if(!codeEl)return;
   const put=function(k,v){const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');if(e&&v!==undefined&&v!==null&&String(v)!=='')e.value=v};
   const picked=poPickItem(codeEl.value,po.customer);
@@ -21525,7 +21547,7 @@ function onClick(e){
   else if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(d.opendn){const dv=(DB.deliveries||[]).find(x=>x.id===d.opendn);if(dv){printOrder(Object.assign({type:'Delivery Note'},dv),false)}return}
   if(id==='cps'){guardThen(()=>{const p=(DB.controlPlans||[]).find(x=>x.id===rid);if(!p){toast('That plan is no longer in the register');return}ui.sel.cp=p.id;ui.draft.cp=JSON.parse(JSON.stringify(p));render()});return}if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
     if(id==='yarncat'){guardThen(()=>{ui.ycNew=false;ui.ycSel=+rid;render()});return}
-    if(id==='cpos'){ui.poOpen=rid;render();return}
+    if(id==='cpos'){if(ui.poOpen!==rid)poDrop();ui.poOpen=rid;render();return}
     if(id==='shipments'){ui.shipOpen=rid;render();return}
     if(id==='sales'){orderOpen(rid);render();return}
     if(id==='voc'){const vv=String(rid).replace(/^ncr:/,'');ui.sel.voc='ncr:'+vv;
@@ -22552,8 +22574,8 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
   if(a==='ref-import'){const f=$('#refpackfile');if(f)f.click();return}
   if(a==='wb-import'){const f=$('#clausewbfile');if(f)f.click();return}
   if(a==='wb-template'){downloadClauseTemplate();return}
-  if(a==='cpo-new'){const po={id:uid('po'),num:'',date:today(),customer:'',lines:[{code:'',desc:'',qty:'',unit:'',delivDate:''}],atts:[],draft:true};(DB.customerPOs=DB.customerPOs||[]).push(po);ui.poOpen=po.id;render();return}
-  if(a==='po-cust-new'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);save()}ui.poNewCust=true;render();return}
+  if(a==='cpo-new'){poDrop();const po={id:uid('po'),num:'',date:today(),customer:'',lines:[{code:'',desc:'',qty:'',unit:'',delivDate:''}],atts:[],draft:true};(DB.customerPOs=DB.customerPOs||[]).push(po);ui.poOpen=po.id;render();return}
+  if(a==='po-cust-new'){const po=poDraftOf();if(po)poReadForm(po);ui.poNewCust=true;render();return}
   if(a==='po-cust-cancel'){ui.poNewCust=false;render();return}
   if(a==='po-cust-add'){
     const g=function(id){const e=document.getElementById(id);return e?e.value.trim():''};
@@ -22561,7 +22583,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     if(!nm){toast('The customer needs a name');return}
     const c={id:uid('c'),name:nm,code:g('ponc-code'),contact:g('ponc-contact'),email:g('ponc-email'),phone:g('ponc-phone'),address:g('ponc-addr'),terms:'',notes:''};
     DB.customers.push(c);
-    const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});
+    const po=poDraftOf();
     if(po){/* the new record fills the screen at once, so nothing is retyped */
       po.customer=c.id;const f=poCustFields(c);
       po.customerCode=f.code;po.customerAddr=f.addr;po.customerContact=f.contact;po.place=f.place}
@@ -22580,7 +22602,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     dv.releasedBy=g('ship-releasedby');dv.releasedOn=g('ship-releasedon');dv.criteria=g('ship-criteria');
     if(dv.shipStatus==='Delivered'&&!dv.delivDate)dv.delivDate=today();
     save();render();toast('Follow-up saved for '+dv.num);return}
-  if(a==='po-print'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);save();printCPO(po);return}
+  if(a==='po-print'){const po=poDraftOf();if(!po)return;poReadForm(po);printCPO(po);return}
   if(a==='cpo-del'){if(!needUser())return;
     /* A customer purchase order could be created and never removed. It can be
        removed now, unless a sales order was made from it: then the sales order is
@@ -22591,36 +22613,38 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     if(used.length){popup('Delete is blocked','Cannot delete this PO: '+(used.length===1?'a sales order was made from it':'sales orders were made from it')+' ('+used.slice(0,3).map(function(o){return o.num}).join(', ')+'). Remove those first.');return}
     const snap=snapDB();
     ask('Delete this purchase order?',(String(po.num||'').trim()?'PO '+po.num:'This purchase order')+' is removed for good. No sales order was made from it.',
-      'Delete it',function(){DB.customerPOs=(DB.customerPOs||[]).filter(function(x){return x.id!==po.id});ui.poOpen=null;save();render();undoBar('Purchase order removed',snap)},
+      'Delete it',function(){DB.customerPOs=(DB.customerPOs||[]).filter(function(x){return x.id!==po.id});poDrop();ui.poOpen=null;save();render();undoBar('Purchase order removed',snap)},
       {cancel:'Keep it'});return}
-  if(a==='po-back'){ui.poOpen=null;render();return}
-  if(a==='po-addline'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.lines.push({code:'',desc:'',qty:'',unit:'',delivDate:''});save();render()}return}
+  if(a==='po-back'){poDrop();ui.poOpen=null;render();return}
+  if(a==='po-cancel'){poDrop();render();toast('Changes dropped, the PO is as it was saved');return}
+  if(a==='po-addline'){const po=poDraftOf();if(po){poReadForm(po);po.lines=po.lines||[];po.lines.push({code:'',desc:'',qty:'',unit:'',delivDate:''});render()}return}
   if(a==='proc-import'){const f=document.getElementById('procfile');if(f)f.click();return}
   if(a==='po-att'){const f=document.getElementById('po-file');if(f)f.click();return}
-  if(a==='po-att-del'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(po){poReadForm(po);po.atts.splice(Number(d.i||0),1);save();render()}return}
-  if(a==='po-save'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);delete po.draft;
-    if(!String(po.num||'').trim()){
+  if(a==='po-att-del'){const po=poDraftOf();if(po){poReadForm(po);(po.atts||[]).splice(Number(d.i||0),1);render()}return}
+  if(a==='po-save'){const draft=poDraftOf();if(!draft)return;poReadForm(draft);delete draft.draft;
+    if(!String(draft.num||'').trim()){
       /* A purchase order with no number and nothing on it is not a record. It was
          being left in the register after the refusal, looking like one. */
-      const blankPO=!(po.lines||[]).some(function(l){return String((l&&(l.code||l.desc||l.qty||l.unit))||'').trim()});
-      if(blankPO){DB.customerPOs=(DB.customerPOs||[]).filter(function(x){return x.id!==po.id});ui.poOpen=null;save();render()}
+      const blankPO=!(draft.lines||[]).some(function(l){return String((l&&(l.code||l.desc||l.qty||l.unit))||'').trim()});
+      if(blankPO){DB.customerPOs=(DB.customerPOs||[]).filter(function(x){return x.id!==draft.id});poDrop();ui.poOpen=null;save();render()}
       toast('The PO number is needed: it is what a second sales order is refused against');return}
-    if(!saveRec('Purchase order saved','po-save'))return;render();toast('PO '+po.num+' saved');return}
+    if(!actRec('Purchase order saved','po-save'))return;
+    const po=poCommit();save();render();toast('PO '+(po.num||'')+' saved');return}
   if(a==='po-mapall'){DB.poMap=DB.poMap||{};let n=0;
     document.querySelectorAll('[data-pomap]').forEach(function(sel){
       if(!sel.value||!sel.dataset.pocust)return;const p=sel.value.split('|');
       DB.poMap[poScopedMapKey(sel.dataset.pomap,sel.dataset.pocust)]={kind:p[0],key:p[1]};n++;
     });
     save();render();toast(n?('Mapped '+n+' item code'+(n===1?'':'s')):'Nothing chosen');return}
-  if(a==='po-so'){const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});if(!po)return;poReadForm(po);
+  if(a==='po-so'){const draft=poDraftOf();if(!draft)return;poReadForm(draft);
     /* A sales order is made from a purchase order that exists: it needs the
        customer's number, and the number is what a second order is refused
        against. This press used to save the PO on the way past, so a record was
        written by a button that is not Save, and a PO with no number slipped
        past the check Save makes. */
-    if(!String(po.num||'').trim()){toast('The PO number is needed first: it is what a second sales order is refused against');return}
-    if(!(po.lines||[]).length||!(po.lines||[]).some(function(l){return num(l.qty)>0})){toast('Add a line with a quantity before making the sales order');return}
-    delete po.draft;save();
+    if(!String(draft.num||'').trim()){toast('The PO number is needed first: it is what a second sales order is refused against');return}
+    if(!(draft.lines||[]).length||!(draft.lines||[]).some(function(l){return num(l.qty)>0})){toast('Add a line with a quantity before making the sales order');return}
+    delete draft.draft;const po=poCommit();save();
     const existing=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'&&o.customer===po.customer&&o.poNum&&poMapKey(o.poNum)===poMapKey(po.num)});
     if(existing.length){
       ask('This PO already has a sales order','Sales order '+existing.map(function(o){return o.num}).join(', ')+' was made from PO '+po.num+'. A second one is only made when the customer has revised the PO. Make another?','Make a revision',function(){poCreateSO(po);},{cancel:'Do not'});
@@ -24245,10 +24269,13 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     const ed=ui.setEdit;
     if(!ed){toast('Nothing to save');return}
     let changed=0;
+    const same=function(x,y){
+      const ox=(x!==null&&typeof x==='object'), oy=(y!==null&&typeof y==='object');
+      if(ox||oy)return JSON.stringify(x===undefined?null:x)===JSON.stringify(y===undefined?null:y);
+      return String(x===undefined?'':x)===String(y===undefined?'':y)};
     Object.keys(ed).forEach(function(k){
-      const now=DB.settings[k], next=ed[k];
-      if(String(now===undefined?'':now)!==String(next===undefined?'':next))changed++;
-      DB.settings[k]=next;
+      if(!same(DB.settings[k],ed[k]))changed++;
+      DB.settings[k]=ed[k];
     });
     if(!changed){toast('Nothing to save');return}
     ui.setEdit=null;save();render();toast('Settings saved');
@@ -24613,7 +24640,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='clausewbfile'){const f=e.target.files&&e.target.files[0];e.target.value='';clauseWbLoad(f);return}
   if(e.target.id==='po-file'){
     const files=[].slice.call(e.target.files||[]);e.target.value='';
-    const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});
+    const po=poDraftOf();
     if(!po||!files.length)return;
     poReadForm(po);
     let done=0;
@@ -24622,7 +24649,7 @@ document.addEventListener('change',e=>{
       r.onload=function(){
         po.atts=po.atts||[];
         po.atts.push({name:f.name,type:f.type,data:String(r.result||'')});
-        if(++done===files.length){save();render();toast(files.length+' document'+(files.length===1?'':'s')+' attached')}
+        if(++done===files.length){render();toast(files.length+' document'+(files.length===1?'':'s')+' attached, waiting for Save the PO')}
       };
       r.readAsDataURL(f);
     });
@@ -24693,10 +24720,15 @@ document.addEventListener('change',e=>{
     if(k==='value'){const lim=specParseLimits(p.specRows[i]);p.specRows[i].lo=lim.lo;p.specRows[i].hi=lim.hi;if(lim.unparsed)p.specRows[i].vunparsed=1;else delete p.specRows[i].vunparsed}
     save();return}
   if(d.startscr!==undefined){
+    /* The pick sits on the Company panel, so it is part of that panel's working
+       copy: it is kept by "Save the company details", not by the pick itself. */
+    const ed=setEdit();
     const v=String(e.target.value||'');
-    if(!v){delete DB.settings.startScreen;}
-    else{const p=v.split('|');DB.settings.startScreen={tab:p[0],sub:p[1]||''}}
-    save();render();toast(v?('The app will open on '+startScreenLabel(DB.settings.startScreen)):'The app will open on its default screen');return}
+    if(!v)delete ed.startScreen;
+    else{const q=v.split('|');ed.startScreen={tab:q[0],sub:q[1]||''}}
+    render();
+    toast(v?('The app will open on '+startScreenLabel(ed.startScreen)+' once the company details are saved'):'The app will open on its default screen once the company details are saved');
+    return}
   if(d.specm!==undefined){
     const p=PR();if(!p||!p.specRows||!p.specRows[+d.specm])return;
     p.specRows[+d.specm].test=e.target.value||'';
