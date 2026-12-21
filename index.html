@@ -941,10 +941,19 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
 .pfrow input{flex:1 1 auto;min-width:0}
 .pfrow .btn.del{flex:0 0 auto;padding:4px 8px}
 .regtab{width:100%;border-collapse:collapse;font-size:11px}
+/* A Save button that draws the disk instead of the word: the same box as before,
+   wide enough to press with a thumb and never wider than the word was. */
+.btn.svcbtn{padding:6px 10px;display:inline-flex;align-items:center;justify-content:center;min-width:34px}
+.btn.svcbtn svg{display:block}
 /* The service registers fit their panel. The page is the only thing that
    scrolls, so the columns take a share of the width, the text wraps inside
    them and the boxes fill their cell instead of pushing it wider. */
 .svctab{table-layout:fixed;width:100%}
+/* The arrival specification and the lot check fit their panel in both states, so
+   the row being edited never pushes the panel into a sideways scroll. */
+.arrtbl,.lctab{table-layout:fixed;width:100%}
+.arrtbl th,.arrtbl td,.lctab th,.lctab td{overflow-wrap:anywhere}
+.arrtbl td input,.lctab td input{width:100%;min-width:0;box-sizing:border-box}
 .svctab th,.svctab td{overflow-wrap:anywhere}
 .svctab td input,.svctab td select{width:100%;min-width:0;box-sizing:border-box}
 .regtab th{background:var(--acc);color:#fff;text-align:left;font-size:10px;font-weight:800;padding:5px 6px;white-space:nowrap}
@@ -6591,7 +6600,7 @@ function arrivalBox(it){
   const dirty=arrDirty(it);
   return '<div class="h2" style="margin-top:16px">What this material must meet when it arrives ('+rows.length+')</div>'
     +'<div class="note">The properties the supplier guarantees, the limits this plant accepts them between, and the reference each limit comes from: the supplier\u2019s certificate, the standard, or the trial sheet. Nothing here is assumed. A property with no numeric limit gets no pass or fail, and a material with no specification at all cannot be checked, so its lots cannot be issued.</div>'
-    +'<div class="scroll"><table class="paramtbl arrtbl"><thead><tr><th>Property</th><th>Unit</th><th>Low</th><th>High</th><th>Reference</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    +'<div class="scroll"><table class="paramtbl arrtbl"><thead><tr><th style="width:26%">Property</th><th style="width:12%">Unit</th><th style="width:11%">Low</th><th style="width:11%">High</th><th style="width:30%">Reference</th><th style="width:86px"></th></tr></thead><tbody>'+body+'</tbody></table></div>'
     +'<div class="btns" style="margin-top:6px"><button class="btn sec" data-act="arr-new">+ Add a property</button></div>'
     +'<div class="btns" style="margin-top:6px"><button class="btn" data-act="arr-save">Save the specification</button>'
     +(dirty?'<button class="btn sec" data-act="arr-cancel">Cancel the changes</button>':'')
@@ -6633,7 +6642,7 @@ function lotCheckBox(it,lots){
   }).join('');
   const st=lotState(r,it);
   const done=c&&(c.rows||[]).length?'<div class="note" style="margin-top:6px">Checked by <b>'+esc(c.by||'')+'</b> on '+esc(fmtD(c.at||''))+' \u2014 '+esc(st.text)+'.'+(c.concession?(' Accepted under concession by '+esc(c.concession.by||'')+' on '+esc(fmtD(c.concession.at||''))+': '+esc(c.concession.reason||'')):'')+'</div>':'';
-  return head+'<div class="scroll"><table class="paramtbl"><thead><tr><th>Property</th><th>Unit</th><th>Min</th><th>Max</th><th>Reference</th><th>Measured</th><th>Result</th></tr></thead><tbody>'+body+'</tbody></table></div>'+done
+  return head+'<div class="scroll"><table class="paramtbl lctab"><thead><tr><th style="width:24%">Property</th><th style="width:11%">Unit</th><th style="width:10%">Min</th><th style="width:10%">Max</th><th style="width:22%">Reference</th><th style="width:13%">Measured</th><th style="width:10%">Result</th></tr></thead><tbody>'+body+'</tbody></table></div>'+done
     +'<div class="btns" style="margin-top:6px">'
     +(editing
       ?'<button class="btn" data-act="lot-check-save" data-lot="'+esc(r.id)+'">Record the arrival check</button>'
@@ -20435,6 +20444,33 @@ function draftDeleteHints(){
     if(tb&&tb.parentNode)tb.parentNode.insertBefore(n,tb.nextSibling);else panel.appendChild(n);
   });
 }
+/* Every button whose whole label is the word Save draws the disk instead, in the
+   same stroke as the header icons. The word stays in the button's own label for a
+   screen reader and for the tooltip, so nothing is lost by hiding it. A button
+   that says what it saves, like Save the specification, keeps its words: those
+   name a table, not the record. */
+const SAVE_SVG='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path d="M9 3v5h7"/><path d="M8 21v-6h8v6"/></svg>';
+function saveIcons(){
+  const bs=document.querySelectorAll('button');
+  for(let i=0;i<bs.length;i++){
+    const b=bs[i];
+    if(b.getAttribute('data-svcdone')==='1')continue;
+    if(String(b.textContent||'').trim()!=='Save')continue;
+    b.innerHTML=SAVE_SVG;
+    b.setAttribute('title','Save');
+    b.setAttribute('aria-label','Save');
+    b.setAttribute('data-svcdone','1');
+    b.classList.add('svcbtn');
+  }
+}
+/* A dialog is drawn outside the screen, so the same pass runs when one opens. */
+document.addEventListener('DOMContentLoaded',function(){
+  try{
+    new MutationObserver(function(ms){
+      for(let i=0;i<ms.length;i++){if(ms[i].addedNodes&&ms[i].addedNodes.length){saveIcons();return}}
+    }).observe(document.body,{childList:true,subtree:true});
+  }catch(e){}
+});
 function render(){try{screenSave()}catch(e){}
   /* A preview of another screen must never survive a switch. */
   if(NAV_BASE===null)NAV_BASE=navSnap();
@@ -20529,6 +20565,7 @@ function render(){try{screenSave()}catch(e){}
   try{draftDeleteHints()}catch(e){}
   try{attachRecordPrint()}catch(e){}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
+  try{saveIcons()}catch(e){}
 }
 /* Every date in this app is day first, as the tables beside the fields are. A
    date field takes its order from the language it is marked with, so each one is
