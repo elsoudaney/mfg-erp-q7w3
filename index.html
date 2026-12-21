@@ -19332,6 +19332,40 @@ function restorePlanBox(){
       <button class="btn" data-act="restore-go">${esc(label)}</button>
       <button class="btn sec" data-act="restore-cancel">Cancel</button></span></div>`;
 }
+/* ---------- Deleting everything on this device ----------
+   Not a restore and not a backup: this empties the device. It exists because a
+   restore alone does not always get rid of what has gone stale, and the only safe
+   way to clear it is a deliberate one. Everything this app keeps lives under
+   mfgerp.* in this browser: those keys and no others. Nothing on another device
+   and nothing in a file he has already downloaded is touched. */
+const WIPE_WORD='DELETE';
+const WIPE_NOTE_KEY='mfgerp.wipe.v1';
+function wipeKeys(){
+  const out=[];
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('mfgerp.')===0)out.push(k)}}catch(e){}
+  return out;
+}
+function wipeNote(){try{return JSON.parse(localStorage.getItem(WIPE_NOTE_KEY)||'null')}catch(e){return null}}
+function wipeBox(){
+  const n=wipeNote();
+  const groups=wipeKeys().length;
+  return `<section class="panel" style="margin-top:14px;border:1px solid rgba(200,60,50,.5)">
+    <div class="phead" style="color:#ffb3ac">Delete all data on this device</div>
+    <div class="pbody">
+      <div class="note">This is not a restore and it is not a backup. It empties this device, and it is the only control here that removes anything.</div>
+      ${n?`<div class="note">Last cleared by <b>${esc(n.by||'not recorded')}</b> on ${esc(fmtD(String(n.at||'').slice(0,10)))}${String(n.at||'').length>11?' at '+esc(String(n.at).slice(11,16)):''}.</div>`:''}
+      ${ui.wipeAsk?`<div class="note" style="border:1px solid rgba(200,60,50,.55);border-radius:8px;padding:10px 12px">
+        <b>What will go:</b> every record this app keeps on this device - items and stock, orders and work orders, customers and suppliers, people and competences, documents and their pictures, the standards texts, the settings, the action log, and the accounts that sign in. <b>Nothing on any other device is touched</b>, and a backup file you have already downloaded stays where it is.
+        <div style="margin-top:8px">It leaves the app empty, on its first screen, ready to restore from a file.</div>
+        <div style="margin-top:8px"><button class="btn sec" data-act="wipe-backup">Download a backup first</button></div>
+        <div style="margin-top:8px">Type <b>${WIPE_WORD}</b> to allow this: <input data-wipeword="1" value="" style="width:120px"></div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn del" data-act="wipe-go">Delete everything on this device</button>
+          <button class="btn sec" data-act="wipe-cancel">Cancel</button></div>
+      </div>`:`<div class="btns"><button class="btn del" data-act="wipe-ask">Delete all data on this device</button></div>
+        <div class="note">${groups} record group${groups===1?'':'s'} stored in this browser.</div>`}
+    </div></section>`;
+}
 /* ---------- Admin ---------- */
 function listDraft(key){
   if(!ui.listDraft)ui.listDraft={};
@@ -20132,7 +20166,7 @@ function viewAdmin(){
     const orph=stray.length?panel('Values that went nowhere',
       `<div class="pbody"><div class="note">These are values that were typed into the app and that the app had nowhere to keep: the field belonged to no record, so the value was written here under a cut-down field name instead. Only the last value written to each one survives, and everything before it is overwritten. Nothing here has been deleted by the app, and nothing here is read by any screen.</div>
       <div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>${stray.map(function(x){const h=FIELD_HINTS[x[0]];return `<tr><td>${esc(h&&h.length?h.join(' or '):x[0])}<div class="note" style="font-size:9px">kept under "${esc(x[0])}"</div></td><td>${esc(String(x[1]))}</td></tr>`}).join('')}</tbody></table></div></div>`):'';
-    return dtabs+atabs+accountSection+data+orph}
+    return dtabs+atabs+accountSection+data+wipeBox()+orph}
   return dtabs+atabs+accountSection+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}</div>`;
 }
 /* ---------- shell ---------- */
@@ -22599,6 +22633,30 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     }
     applyRestorePlan(mode);return}
   if(a==='restore-cancel'){ui.restorePlan=null;render();return}
+  if(a==='wipe-ask'){ui.wipeAsk=true;render();return}
+  if(a==='wipe-cancel'){ui.wipeAsk=false;render();return}
+  if(a==='wipe-backup'){exportData();toast('The backup file is on its way: keep it, it is the way back');return}
+  if(a==='wipe-go'){
+    const el=document.querySelector('[data-wipeword]');
+    const word=el?String(el.value||'').trim().toUpperCase():'';
+    if(word!==WIPE_WORD){toast('Type '+WIPE_WORD+' in the box before anything is deleted');return}
+    const who=needUser();if(!who)return;
+    const at=new Date().toISOString();
+    const by=String(who||'');
+    const keys=wipeKeys();
+    let removed=0;
+    keys.forEach(function(k){try{localStorage.removeItem(k);removed++}catch(e){}});
+    /* The line that says who cleared it and when has to outlive the wipe it
+       describes, so it is written after the keys are gone, in its own key. */
+    try{localStorage.setItem(WIPE_NOTE_KEY,JSON.stringify({by:by,at:at,keys:removed}))}catch(e){}
+    ui.wipeAsk=false;
+    let reloaded=false;
+    try{location.reload();reloaded=true}catch(e){}
+    if(!reloaded){
+      /* A browser that will not reload: empty the app in place instead. */
+      try{Object.keys(DB).forEach(function(k){delete DB[k]});load();render();authShow()}catch(e){}
+    }
+    return}
   /* The ledger had three handlers and no control that reached them: money was taken
      off every screen on Dec 8, and these were the leftovers. Removed rather than
      given a screen, because a ledger entry form is money back on a screen. The
