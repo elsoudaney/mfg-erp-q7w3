@@ -9383,7 +9383,7 @@ function dropOffscreenDrafts(){
 }
 function scopeDraft(){
   const r=scopeRec();
-  if(!ui.scopeDraft)ui.scopeDraft={statement:String(r.statement||''),products:String(r.products||''),support:JSON.parse(JSON.stringify(r.support||[]))};
+  if(!ui.scopeDraft)ui.scopeDraft={statement:String(r.statement||''),products:String(r.products||''),support:JSON.parse(JSON.stringify(r.support||[])),considered:JSON.parse(JSON.stringify(r.considered||{}))};
   return ui.scopeDraft;
 }
 function scopeBox(){
@@ -12332,7 +12332,11 @@ function smBox(){
 function supEvals(){DB.supEvals=Array.isArray(DB.supEvals)?DB.supEvals:[];DB.supEvals.forEach(function(e){if(!e.id)e.id=uid('se')});return DB.supEvals}
 const EVAL_CYCLES=['Quarter','Month','Half year'];
 const EVAL_VERDICTS=['Approved','Approved with conditions','On hold','Rejected'];
-function evalCycle(){const c=String((DB.settings||{}).evalCycle||'Quarter');return EVAL_CYCLES.indexOf(c)>=0?c:'Quarter'}
+function evalCycle(){
+  /* The cycle on screen is a view choice: it is written into settings by the
+     press that records an evaluation, never by picking it. */
+  const c=String(ui.evalCycle||(DB.settings||{}).evalCycle||'Quarter');
+  return EVAL_CYCLES.indexOf(c)>=0?c:'Quarter'}
 function periodBounds(dateStr){
   const d=new Date((dateStr||today())+'T12:00:00');
   const y=d.getFullYear(),m=d.getMonth(),c=evalCycle();
@@ -19205,7 +19209,8 @@ function bkBox(){
   const list=(ui.bkList||[]).length?`<div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:3">BACKUP ON THE SERVER</span><span style="flex:1">SIZE</span><span style="width:80px"></span></div>`+(ui.bkList||[]).map(function(x){return `<div class="mini"><span style="flex:3">${esc(x.name)}</span><span style="flex:1">${Math.round((x.size||0)/1024)} KB</span><button class="btn sec" data-bkpick="${esc(x.name)}">Restore</button></div>`}).join(''):'';
   return `<div class="h2">Server backup</div>
     <div class="note">A backup can go to a repo of its own on GitHub instead of a file on the phone, and come back from there. Use a separate private repo, never this app's repo: anything in the app repo can be downloaded by anyone with its link. The token is a fine-grained token on that one repo with Contents read and write, and it is kept in this browser only - it is not written into any backup and it is never shown again.</div>
-    <div class="form"><label>Backup repo (owner/name)</label><input data-bkrepo="1" value="${esc((DB.settings&&DB.settings.bkRepo)||'')}" placeholder="owner/private-repo"></div>
+    <div class="form"><label>Backup repo (owner/name)</label><input data-bkrepo="1" value="${esc(ui.bkRepoDraft!==undefined?ui.bkRepoDraft:((DB.settings&&DB.settings.bkRepo)||''))}" placeholder="owner/private-repo"></div>
+    <div class="btns"><button class="btn" data-act="bkrepo-save">Save the backup repo</button>${(ui.bkRepoDraft!==undefined&&ui.bkRepoDraft!==((DB.settings&&DB.settings.bkRepo)||''))?'<button class="btn sec" data-act="bkrepo-cancel">Cancel</button>':''}</div>
     <div class="form"><label>Token ${has?'(saved in this browser)':'not set'}</label><input type="password" data-bktoken="1" placeholder="${has?'stored - type a new one to replace it':'paste the fine-grained token'}"></div>
     <div class="btns"><button class="btn sec" data-act="bk-save">Save token</button><button class="btn sec" data-act="bk-clear">Remove token</button><button class="btn" data-act="bk-up">Backup to server</button><button class="btn sec" data-act="bk-list">Restore from server</button></div>
     ${ui.bkBusy?'<div class="note">Talking to GitHub…</div>':''}${msg}${list}`;
@@ -21377,7 +21382,7 @@ function onClick(e){
   if(d.covtab){ui.covTab=d.covtab;render();return}
   if(d.refstd){ui.refStd=d.refstd;ui.refCl=null;render();return}
   if(d.bkpick){guardThen(()=>restoreFromServer(d.bkpick));return}
-  if(d.bkrepo!==undefined){DB.settings.bkRepo=String(d.bkrepo||'');save();return}
+  if(d.bkrepo!==undefined){ui.bkRepoDraft=String(d.bkrepo||'');render();return}
   if(d.row&&/^preg\|/.test(d.row)){productDraftClear();ui.prDraft=null;ui.prDraftId=null;ui.sel.preg=d.row.split('|')[1];ui.pnew=false;render();return}
   if(d.row&&/^docs\|/.test(d.row)){docOpenId(d.row.split('|')[1]);render();return}
   if(d.row&&/^docreqs\|/.test(d.row))return;
@@ -21818,6 +21823,7 @@ if(!saveRec('Customer scorecard saved','cs-save'))return;toast('Saved');render()
     if(evalsFor(sup.id).some(function(e){return e.key===parts[2]})){
       popup('Not yet',sup.name+' is already evaluated for '+parts[2]+'. A period is evaluated once: open the record on that period rather than writing a second verdict over the first.');return}
     const who=needUser();if(!who)return;
+    if(ui.evalCycle){DB.settings=DB.settings||{};DB.settings.evalCycle=ui.evalCycle;ui.evalCycle=undefined}
     const rec={id:uid('se'),supplier:sup.id,supplierName:String(sup.name||''),from:parts[0],to:parts[1],key:parts[2],
       verdict:verdict,score:scoreVal,reason:reasonVal,
       inputs:evalInputs(sup),decidedBy:who,decidedOn:today(),at:new Date().toISOString(),capa:null};
@@ -22332,6 +22338,7 @@ if(!saveRec('Communication plan saved','cmr-save'))return;toast('Communication p
   if(a==='scope-support-del'){if(!needUser())return;const r=scopeDraft();r.support.splice(+d.i,1);render();return}
   if(a==='scope-save'){if(!actRec('Scope saved','scope-save'))return;const sd=ui.scopeDraft,r=scopeRec();if(!sd){toast('Nothing to save');return}
     r.statement=String(sd.statement||'');r.products=String(sd.products||'');r.support=JSON.parse(JSON.stringify(sd.support||[]));
+    r.considered=JSON.parse(JSON.stringify(sd.considered||{}));
     ui.scopeDraft=null;save();render();toast('Scope saved');return}
   if(a==='scope-cancel'){ui.scopeDraft=null;render();return}
   if(a==='wcc-add'){regAdd('wcc',{wc:'',cond:'',unit:'',min:'',max:'',how:'',freq:'',who:''});render();return}
@@ -22510,6 +22517,12 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       toast('The PO number is needed: it is what a second sales order is refused against');return}
     if(!actRec('Purchase order saved','po-save'))return;
     const po=poCommit();save();render();toast('PO '+(po.num||'')+' saved');return}
+  if(a==='bkrepo-save'){
+    if(ui.bkRepoDraft===undefined){toast('Nothing to save');return}
+    if(!actRec('Backup repo saved','bkrepo-save'))return;
+    DB.settings=DB.settings||{};DB.settings.bkRepo=String(ui.bkRepoDraft||'');ui.bkRepoDraft=undefined;
+    save();render();toast('Backup repo saved');return}
+  if(a==='bkrepo-cancel'){ui.bkRepoDraft=undefined;render();return}
   if(a==='po-mapall'){DB.poMap=DB.poMap||{};let n=0;
     document.querySelectorAll('[data-pomap]').forEach(function(sel){
       if(!sel.value||!sel.dataset.pocust)return;const p=sel.value.split('|');
@@ -24323,7 +24336,10 @@ document.addEventListener('input',e=>{
     q[parts[1]]=t.value;return}
   if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-scopestatement')){scopeDraft().statement=e.target.value;return}
   if(e.target&&e.target.hasAttribute&&e.target.hasAttribute('data-scopeproducts')){scopeDraft().products=e.target.value;return}
-  if(d.scopec!==undefined){const r=scopeRec();r.considered=r.considered||{};r.considered[d.scopec]=t.value;save();return}
+  if(d.scopec!==undefined){
+    /* The considered notes belong to the scope being edited, so they go on its
+       working copy and are kept by the Scope Save like the rest of it. */
+    const r=scopeDraft();r.considered=r.considered||{};r.considered[d.scopec]=t.value;markDirty();return}
   if(false&&d.sup!==undefined){
     const pp=String(d.sup).split('|');const i=+pp[0],k=pp[1];
     const r=scopeDraft();r.support=Array.isArray(r.support)?r.support:[];
@@ -24410,7 +24426,6 @@ document.addEventListener('input',e=>{
     /* Changing a rating updates the score where it stands instead of redrawing the
        screen: a redraw threw away the other dropdown the moment it was opened. */
     if(k==='L'||k==='C'){
-      save();
       const sc=rrScore(rows[i]);
       const hd=document.getElementById('rrHead');
       if(hd)hd.textContent=(rows[i].id||'Entry')+' \u00b7 '+(rows[i].type==='opportunity'?'opportunity':'risk')+(sc?' \u00b7 score '+sc+' ('+riskBand(sc)+')':'');
@@ -24556,7 +24571,7 @@ document.addEventListener('change',e=>{
     const p=ui.draft.people;if(!p)return missRow('perm');
     p.perms=p.perms&&typeof p.perms==='object'?p.perms:{};
     if(e.target.value==='none')delete p.perms[d.perm];else p.perms[d.perm]=e.target.value;
-    save();render();return}
+    render();return}
   if(d.crrow!==undefined){
     const o=ui.draft.orders;if(!o)return missRow('crrow');
     const f=String(d.crrow).split('|'),key=f[0],i=+f[1],field=f[2];
@@ -24587,7 +24602,7 @@ document.addEventListener('change',e=>{
       n.deliveryRef=cands.length===1?cands[0].id:(n.deliveryRef||'');
     }
     if(d.ncrlink==='woRef'){delete n.woRefUnresolved;const wo=byId(DB.orders,n.woRef);if(wo&&!String(n.lot||'').trim())n.lot=wo.num}
-    save();render();return}
+    render();return}
   if(d.specp!==undefined||d.specv!==undefined||d.specu!==undefined||d.specn!==undefined){
     const p=PR();if(!p)return missRow('ncrlink');
     const k=d.specp!==undefined?'property':d.specv!==undefined?'value':d.specu!==undefined?'unit':'notes';
@@ -24595,7 +24610,7 @@ document.addEventListener('change',e=>{
     if(!p.specRows||!p.specRows[i])return;
     p.specRows[i][k]=e.target.value;
     if(k==='value'){const lim=specParseLimits(p.specRows[i]);p.specRows[i].lo=lim.lo;p.specRows[i].hi=lim.hi;if(lim.unparsed)p.specRows[i].vunparsed=1;else delete p.specRows[i].vunparsed}
-    save();return}
+    return}
   if(d.startscr!==undefined){
     /* The pick sits on the Company panel, so it is part of that panel's working
        copy: it is kept by "Save the company details", not by the pick itself. */
@@ -24767,7 +24782,7 @@ document.addEventListener('input',e=>{
     e.corr=e.corr||{};e.corr[pp[1]]=t.value;return}
   if(d.eval!==undefined){
     if(d.eval==='supplier'){ui.evalSup=t.value;ui.evalPeriod=null;ui.draft.eval={};render();return}
-    if(d.eval==='cycle'){DB.settings.evalCycle=t.value;ui.evalPeriod=null;save();render();return}
+    if(d.eval==='cycle'){ui.evalCycle=t.value;ui.evalPeriod=null;render();return}
     if(d.eval==='period'){ui.evalPeriod=t.value;ui.draft.eval={};render();return}
     ui.draft.eval=ui.draft.eval||{};ui.draft.eval[d.eval]=t.value;return}
   if(d.res!==undefined){const pp=String(d.res).split('|');const r=resDecEdit()[+pp[0]];if(!r)return missRow('res');r[pp[1]]=t.value;return}
