@@ -20129,25 +20129,6 @@ function actLogBox(){
    still in this browser, and the test presses made while the app was being
    checked left lines in the action log. This box names both, says exactly what it
    will remove, and removes nothing until the button is pressed. */
-const TEST_LOG_CUTOFF='2026-12-19T19:00:00.000Z';
-function testCleanState(){
-  const log=Array.isArray(DB.actLog)?DB.actLog:[];
-  const test=log.filter(function(x){return String(x.at||'')>=TEST_LOG_CUTOFF});
-  const kept=log.length-test.length;
-  let legacy=null;try{const v=localStorage.getItem('mfgerp.v3');if(v)legacy=v.length}catch(e){}
-  return {test:test,kept:kept,legacy:legacy};
-}
-function testCleanBox(){
-  const st=testCleanState();
-  if(!st.test.length&&st.legacy===null)return '';
-  return panel('Test data left in this browser',
-    '<div class="pbody"><div class="note">Two things here are not his records: the old whole-store copy this browser kept before the app stored one key per collection, and the lines the test presses wrote into the action log. Nothing is removed until the button below is pressed, and the removal is recorded in the action log itself.</div>'
-    +'<div class="sum">'
-    +'<div class="row2"><span>Old whole-store copy</span><b>'+(st.legacy===null?'none':'kept, '+Math.round(st.legacy/1024)+' KB')+'</b></div>'
-    +'<div class="row2"><span>Action-log lines from the test window (after '+esc(fmtD(TEST_LOG_CUTOFF.slice(0,10)))+')</span><b>'+st.test.length+'</b></div>'
-    +'<div class="row2"><span>Action-log lines kept (his own, before that window)</span><b>'+st.kept+'</b></div>'
-    +'</div><div class="btns"><button class="btn del" data-act="testclean">Remove the test data</button></div></div>');
-}
 function viewAdmin(){
   const dsub=docSub('Admin')||'Settings';
   const dtabs=`<div class="tabs">${['Settings','Risk scales','Screen help','Action log'].map(x=>`<button data-dsub="Admin|${x}" class="${dsub===x?'on':''}">${screenName('Admin',x)}</button>`).join('')}</div>`;
@@ -20169,7 +20150,7 @@ function viewAdmin(){
     +'</select></div>';
   const set=panel('Company',`<div class="pbody"><div class="form">${sfCo.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}${startSel}</div><div class="btns"><button class="btn" data-act="set-save">Save the company details</button><button class="btn sec" data-act="logo-add">Browse logo</button><button class="btn sec" data-act="logo-del">Remove logo</button></div>${s.logo?`<div class="pic"><img src="${s.logo}"></div>`:''}<div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`);
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn" data-act="set-save">Save the planning values</button></div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
-  const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}${testCleanBox()}</div>`);
+  const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
   const atab=ui.adtab||'company';
   const atabs=`<div class="tabs">${[['company','Company'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']].map(x=>`<button data-adtab="${x[0]}" class="${atab===x[0]?'on':''}">${x[1]}</button>`).join('')}</div>`;
   if(atab==='company')return dtabs+atabs+accountSection+curUserPanel()+set;
@@ -22486,18 +22467,6 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
   if(a&&a.indexOf('doc')===0){docAct(a,d);return}
   if(a==='board-open'){if(!orderOpen(ui.boardPick))return;render();return}
   if(a==='reload'){location.reload();return}
-  if(a==='testclean'){
-    if(!needUser())return;
-    const st=testCleanState();
-    ask('Remove the test data?','This removes the old whole-store copy'+(st.legacy!==null?' (one key, '+Math.round(st.legacy/1024)+' KB)':'')+' and '+st.test.length+' action-log line'+(st.test.length===1?'':'s')+' recorded after '+fmtD(TEST_LOG_CUTOFF.slice(0,10))+' - the test presses. The '+st.kept+' line'+(st.kept===1?'':'s')+' recorded before that stay.',
-      'Remove it',function(){
-        let gone=0;
-        try{if(localStorage.getItem('mfgerp.v3')){localStorage.removeItem('mfgerp.v3');gone=1}}catch(e){}
-        DB.actLog=(Array.isArray(DB.actLog)?DB.actLog:[]).filter(function(x){return String(x.at||'')<TEST_LOG_CUTOFF});
-        actLog('Test data removed',(gone?'old whole-store copy removed; ':'')+st.test.length+' action-log lines removed','');
-        save();render();
-        toast('Removed: '+(gone?'the old whole-store copy and ':'')+st.test.length+' test log line'+(st.test.length===1?'':'s'));
-      },{cancel:'Keep it'});return}
   if(a==='export'){exportData();return}
   if(a==='share'){shareBackup();return}
   if(a==='bk-save'){if(!actRec('Backup restored','bk-save'))return;const i=document.querySelector('[data-bktoken]');const t=i?String(i.value||'').trim():'';if(!t)return bkMsg('Type the token first.');bkSetToken(t);if(i)i.value='';return bkMsg('Token saved in this browser.','ok')}
