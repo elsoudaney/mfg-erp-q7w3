@@ -9109,7 +9109,19 @@ function printTab(rootOverride,titleOverride,subOverride){
    template as the tab report, so an auditor gets the record and not the list. */
 function currentRecordPanel(){
   const c2=document.querySelector('main .c2');
-  const pn=c2?c2.querySelector('.panel'):null;
+  let pn=c2?c2.querySelector('.panel'):null;
+  /* Some screens draw the record beside the list instead of inside .c2, and then
+     the record could not be printed at all: Print record said there was no
+     record open while one filled the screen. The record is the panel whose own
+     head carries a record number, like NCR-0001 or WO-1001; a list is named in
+     words, so it is never mistaken for one. */
+  if(!pn){
+    const cands=[].slice.call(document.querySelectorAll('main section.panel')).filter(function(p){
+      const h=p.querySelector('.phead');
+      return h&&/^[A-Z][A-Z0-9]{1,5}-\d/.test(String(h.textContent||'').trim());
+    });
+    pn=cands.length?cands[cands.length-1]:null;
+  }
   if(!pn)return null;
   if(/select a record|press new/i.test(pn.textContent||''))return null;
   if(!pn.querySelector('table,.form,.h2,.note'))return null;
