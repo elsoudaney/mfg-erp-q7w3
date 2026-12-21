@@ -11588,7 +11588,7 @@ function yarnsBox(){
       <div class="fld"><label>Colour</label><select id="pre-colour" data-keep="pre-colour"><option value=""></option>${colourOpts.map(function(o){return opt(o[0],colourLabel(o[0]),keepVal('pre-colour',picked.colour))}).join('')}</select></div>
       <div class="fld"><label>Our local code</label><input id="pre-local" data-keep="pre-local" value="${esc(keepVal('pre-local',picked.local))}"></div>
     </div>
-    <div class="btns"><button class="btn" data-act="prod-save">Save</button><button class="btn del" data-act="prod-del">Delete</button></div>`:'';
+    <div class="btns"><button class="btn" data-act="prod-save">Save</button><button class="btn del" data-act="prod-del">Delete</button><span class="note">${prDirty()?'changed, not saved yet':'saved'}</span></div>`:'';
   /* The product opens in four tabs. The one long page is split where its own
      sections begin, so nothing is written twice. */
   const MK_SPEC='<div class="fld full"><label>Quality specifications the customer asks for</label>';
@@ -20991,12 +20991,43 @@ function CR(){
 function PR(){
   /* With a product open, a BOM line, a route step or a specification is written
      against that product. With no product open the yarn record is still edited,
-     which is where a new yarn starts from. */
+     which is where a new yarn starts from.
+     The rows are edited in a working copy: a line added, removed, moved or
+     retyped changes nothing in the store until the product's own Save. */
+  let live=null;
   if(ui.tab==='Products'&&ui.sel&&ui.sel.preg){
     const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
-    if(p)return productTech(p,true);
+    if(p)live=productTech(p,true);
   }
-  const list=DB.productTypes||[];if(ui.ynew)return null;const name=list[ui.ysel];return name?productRec(name,true):null}
+  if(!live){const list=DB.productTypes||[];if(ui.ynew)return null;const name=list[ui.ysel];live=name?productRec(name,true):null}
+  if(!live)return null;
+  if(!ui.prDraft||ui.prDraftId!==live.id){ui.prDraftId=live.id;ui.prDraft=JSON.parse(JSON.stringify(live))}
+  return ui.prDraft;
+}
+/* The product's Save writes the working copy's rows onto the record it belongs
+   to, and then there is no working copy left to drift from it. */
+function prCommit(){
+  if(!ui.prDraft||!ui.prDraftId)return true;
+  let live=null;
+  if(ui.tab==='Products'&&ui.sel&&ui.sel.preg){live=productReg().filter(function(x){return x.id===ui.sel.preg})[0]||null;if(live)productTech(live,true)}
+  if(!live){const list=DB.productTypes||[];const name=list[ui.ysel];live=name?productRec(name,true):null}
+  if(!live)return true;
+  ['bom','routing','specRows','specSource'].forEach(function(k){
+    if(ui.prDraft[k]!==undefined)live[k]=JSON.parse(JSON.stringify(ui.prDraft[k]));
+  });
+  ui.prDraft=null;ui.prDraftId=null;
+  return true;
+}
+function prDirty(){
+  if(!ui.prDraft)return false;
+  let live=null;
+  if(ui.tab==='Products'&&ui.sel&&ui.sel.preg)live=productReg().filter(function(x){return x.id===ui.sel.preg})[0]||null;
+  if(!live){const list=DB.productTypes||[];const name=list[ui.ysel];live=name?productRec(name,false):null}
+  if(!live)return true;
+  return ['bom','routing','specRows'].some(function(k){
+    return JSON.stringify((ui.prDraft[k]||[]))!==JSON.stringify((live[k]||[]));
+  });
+}
 function persistOrder(o){const k=DB.orders.findIndex(x=>x.id===o.id);if(k>=0)DB.orders[k]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render()}
 const D=()=>ui.draft.stock;
 /* The record the visible form edits: the stock/product draft, the quality
@@ -21431,7 +21462,7 @@ function onClick(e){
   if(d.act==='ppap-att'){ppapAttach(d.pid,+d.i);return}
   if(d.act==='ppap-open'){ppapAttOpen(d.pid,+d.i);return}
   if(d.act==='ppap-del'){ppapAttRemove(d.pid,+d.i);return}
-  if(d.act==='prod-cancel'){productDraftClear();ui.pnew=false;ui.pcolours=null;ui.pnewCust='';ui.pnewYarn='';render();return}
+  if(d.act==='prod-cancel'){productDraftClear();ui.prDraft=null;ui.prDraftId=null;ui.pnew=false;ui.pcolours=null;ui.pnewCust='';ui.pnewYarn='';render();return}
   if(d.tab){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.ynew=false;ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();navPush()});return}
   if(d.ppitem!==undefined){ui.ppapItem=(d.ppitem==='back'?null:+d.ppitem);render();return}
   if(d.ytab){ui.ytab=d.ytab;render();return}
@@ -21441,7 +21472,7 @@ function onClick(e){
   if(d.refstd){ui.refStd=d.refstd;ui.refCl=null;render();return}
   if(d.bkpick){guardThen(()=>restoreFromServer(d.bkpick));return}
   if(d.bkrepo!==undefined){DB.settings.bkRepo=String(d.bkrepo||'');save();return}
-  if(d.row&&/^preg\|/.test(d.row)){productDraftClear();ui.sel.preg=d.row.split('|')[1];ui.pnew=false;render();return}
+  if(d.row&&/^preg\|/.test(d.row)){productDraftClear();ui.prDraft=null;ui.prDraftId=null;ui.sel.preg=d.row.split('|')[1];ui.pnew=false;render();return}
   if(d.row&&/^docs\|/.test(d.row)){docOpenId(d.row.split('|')[1]);render();return}
   if(d.row&&/^docreqs\|/.test(d.row))return;
   if(d.ptab){guardThen(()=>{ui.ptab=d.ptab;render()});return}
@@ -21510,15 +21541,15 @@ function onClick(e){
   if(d.itab){ui.itab=d.itab;render();return}
   if(d.bomdel!==undefined){const it=PR();if(!it)return;const b=it.bom[+d.bomdel];if(!b)return;const snap=snapDB();
     const name=it.code||it.name||it.yarn||'this product',material=(byId(DB.items,b.id)||{}).name||'This component';
-    ask('Remove this material?',material+' ('+qtyFmt(b.qty)+' '+ucode(b.unit)+') comes off the bill of materials for '+name+'.','Remove it',()=>{it.bom.splice(+d.bomdel,1);save();render();undoBar('Component removed from '+name,snap)},{cancel:'Keep it'});return}
+    ask('Remove this material?',material+' ('+qtyFmt(b.qty)+' '+ucode(b.unit)+') comes off the bill of materials for '+name+'.','Remove it',()=>{it.bom.splice(+d.bomdel,1);render()},{cancel:'Keep it'});return}
   if(d.crlinedel!==undefined){const r=CR();if(!r)return;const ln=r.lines[+d.crlinedel];if(!ln)return;
     const snap=snapDB();const nm=(byId(DB.items,ln.id)||{}).name||'this line';
     ask('Remove this from the recipe?',nm+' comes out of the recipe of '+activeColour()+'.','Remove it',()=>{r.lines.splice(+d.crlinedel,1);markDirty();render();},{cancel:'Keep it'});return}
   if(d.rtdel!==undefined){const it=PR();if(!it)return;const r=it.routing[+d.rtdel];if(!r)return;const snap=snapDB();
     const wc=(DB.workCenters||[]).find(w=>w.id===r.wc);
-    ask('Remove this stage?','Stage '+(+d.rtdel+1)+((wc&&wc.name)?' ('+wc.name+')':'')+' comes out of the route of '+it.name+', so it is no longer scheduled on a work order.','Remove it',()=>{it.routing.splice(+d.rtdel,1);save();render();undoBar('Stage removed from '+it.name,snap)},{cancel:'Keep it'});return}
-  if(d.rtup!==undefined){const p=PR();if(!p)return;const i=+d.rtup,r=p.routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t;save()}render();return}
-  if(d.rtdn!==undefined){const p=PR();if(!p)return;const i=+d.rtdn,r=p.routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t;save()}render();return}
+    ask('Remove this stage?','Stage '+(+d.rtdel+1)+((wc&&wc.name)?' ('+wc.name+')':'')+' comes out of the route of '+it.name+', so it is no longer scheduled on a work order.','Remove it',()=>{it.routing.splice(+d.rtdel,1);render()},{cancel:'Keep it'});return}
+  if(d.rtup!==undefined){const p=PR();if(!p)return;const i=+d.rtup,r=p.routing;if(i>0){const t=r[i-1];r[i-1]=r[i];r[i]=t}render();return}
+  if(d.rtdn!==undefined){const p=PR();if(!p)return;const i=+d.rtdn,r=p.routing;if(i<r.length-1){const t=r[i+1];r[i+1]=r[i];r[i]=t}render();return}
   if(d.lstdel){const[k,i]=d.lstdel.split('|');const rows=listDraft(k);const v=rows[+i];if(v===undefined)return;
     const nm=String(v);const used=listUses(k,nm);
     if(used.length){popup('Still in use','"'+nm+'" is '+used.join(' and ')+'. Change those first, then remove it from the list.');return}
@@ -23031,6 +23062,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     return}
   else if(a==='prod-new'){productDraftClear();ui.pnew=true;ui.pdupOk=false;ui.ysel=undefined;ui.sel.preg=null;ui.pnewCust='';ui.pnewYarn='';ui.pcolours=[{colour:'',code:'',local:''}];render()}
   else if(a==='prod-save'){if(!actRec('Product saved','prod-save'))return;
+    prCommit();
     const isNew=!!ui.pnew;
     const curRec=isNew?null:(productReg().filter(function(p){return p.id===ui.sel.preg})[0]||null);
     const g=function(id){const e=$('#'+id);return e?String(e.value||'').trim():''};
@@ -23222,7 +23254,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     if(!prop){toast('Type the property first');return}
     p.specRows=p.specRows||[];
     const row={property:prop,value:(($('#specv')||{}).value||'').trim(),unit:(($('#specu')||{}).value||'').trim(),notes:(($('#specn')||{}).value||'').trim(),test:(($('#specm')||{}).value||''),sc:''};const lim=specParseLimits(row);row.sid='sp'+(p.specRows.length+1);row.lo=lim.lo;row.hi=lim.hi;if(lim.unparsed)row.vunparsed=1;p.specRows.push(row);
-    save();render();toast('Specification added')}
+    render();toast('Specification added to the working copy: save the product to keep it')}
   else if(a==='labtest-add'){
     const p=($('#ltp')||{}).value||'',t=($('#ltt')||{}).value||'',mth=($('#ltm')||{}).value||'',u=($('#ltu')||{}).value||'';
     if(!String(p).trim())return toast('Write the property this test measures');
@@ -23234,7 +23266,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     const id=d.labtestdel;const arr=labTests();const i=arr.findIndex(function(x){return String(x.id)===String(id)});
     if(i>=0){arr.splice(i,1);save();render()}return}
   else if(d.specdel!==undefined){const p=PR();if(!p||!p.specRows||!p.specRows[+d.specdel])return;
-    p.specRows.splice(+d.specdel,1);save();render()}
+    p.specRows.splice(+d.specdel,1);render()}
   else if(a==='colour-save'){if(!actRec('Colour saved','colour-save'))return;
     /* The colour name sits directly above this button, so this Save has to honour
        it: a name typed there and left was thrown away while the toast said the
@@ -23339,10 +23371,10 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       DB.paramSpecs.push({id:uid('ps'),product:p.id,step:step,machine:mach,name:row[0],unit:row[1],when:row[2],nominal:'',lo:'',hi:'',suggestion:1});added++;
     });
     save();render();toast(added?('Added '+added+' suggested parameters for '+(step||'the product')+'. They are suggestions, not his standards: edit or delete any row'):'Those suggestions are already there');return}
-  else if(a==='rt-add'){const it=PR();if(!it)return;it.routing=it.routing||[];it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});save();render()}
+  else if(a==='rt-add'){const it=PR();if(!it)return;it.routing=it.routing||[];it.routing.push({wc:$('#rtadd').value,name:'',hours:num($('#rthrs').value)||1});render()}
   else if(a==='rt-newstage'){const n=prompt('Name of the new stage');if(!n||!n.trim())return;
     const w={id:uid('w'),name:n.trim(),hours:8,start:'08:00',color:'#8a94a3'};DB.workCenters.push(w);
-    D().routing.push({wc:w.id,name:'',hours:1});save();render();toast('Stage added to Admin')}
+    PR().routing.push({wc:w.id,name:'',hours:1});render();toast('Stage added to the working copy; the product Save keeps it, the work centre is in Admin')}
   else if(a==='pic-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,320/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const it2=D();it2.pic=c.toDataURL('image/jpeg',.8);commitStock();render()};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
   else if(a==='pic-del'){const it=D();if(!it||!it.pic)return;const snap=snapDB();
     ask('Remove the picture?','The picture on '+it.name+' is removed.','Remove it',()=>{it.pic='';commitStock();render();undoBar('Picture removed',snap)},{cancel:'Keep it'})}
@@ -24668,7 +24700,7 @@ document.addEventListener('change',e=>{
   if(d.specm!==undefined){
     const p=PR();if(!p||!p.specRows||!p.specRows[+d.specm])return;
     p.specRows[+d.specm].test=e.target.value||'';
-    save();render();return}
+    render();return}
   if(d.speclo!==undefined||d.spechi!==undefined){
     const p=PR();if(!p)return missRow('specm');
     const i=+(d.speclo!==undefined?d.speclo:d.spechi);
@@ -24677,12 +24709,12 @@ document.addEventListener('change',e=>{
     const v=(raw!==''&&/^[+-]?\d+(?:[.,]\d+)?$/.test(raw))?Number(raw.replace(',','.')):null;
     p.specRows[i][d.speclo!==undefined?'lo':'hi']=v;
     if(p.specRows[i].lo!=null||p.specRows[i].hi!=null)delete p.specRows[i].vunparsed;
-    save();render();return}
+    render();return}
   if(d.rtwc!==undefined){const p=PR();if(p)p.routing[+d.rtwc].wc=e.target.value;render();return}
   if(d.bomu!==undefined){const p=PR();if(p)p.bom[+d.bomu].unit=e.target.value;render();return}
   if(d.crunit!==undefined){const r=CR();if(r){r.unit=e.target.value;markDirty();render()}return}
   if(d.specsc!==undefined){const p=PR();if(!p||!p.specRows||!p.specRows[+d.specsc])return;
-    p.specRows[+d.specsc].sc=e.target.value;save();render();return}
+    p.specRows[+d.specsc].sc=e.target.value;render();return}
   if(d.cpf!==undefined){const c=ui.draft.cp;if(c){c[d.cpf]=e.target.value;markDirty();render()}return}
   /* The control plan's characteristic rows carry data-cpx, not data-cpr. They
      shared data-cpr with the customer property register, and both listeners run
