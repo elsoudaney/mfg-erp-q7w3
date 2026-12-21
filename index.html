@@ -1161,7 +1161,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev709';
+const BUILD='rev710';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -4448,7 +4448,7 @@ const APP_IATF=[
  ['6.1.2.1','The risk analysis must draw on what has already gone wrong: recalls, product audits, field returns, repairs, complaints, scrap and rework, and the result must be written down.','full','Top Management \u00b7 Risk register: every entry names the lessons-learned source of 6.1.2.1 (product recall, product audit, field return or repair, complaint, scrap, rework) or says it has none, and the register is the retained record of the risk analysis. The PFMEA holds the process side of the same analysis.','21'],
  ['6.1.2.2','Work out what could go wrong, judge whether it needs action, take it, and check it worked.','full','Top Management \u00b7 Risk register: under each risk entry, the six preventive-action fields of 6.1.2.2 a) to f): the potential nonconformity and its cause, why action is needed, the action decided and done, the record of it, the effectiveness review, and the lessons learned applied to similar processes.',''],
  ['6.1.2.3','Have plans for keeping supply going when equipment fails, a supplier stops, a utility goes off, a fire or a labour shortage hits, and test them and review them.','full','Contingency plans holds the seven situations of c) with their impact, steps, notification, test, annual review, revision and the check that the product still conforms after a restart, and What is essential to output now answers a): every work centre and every machine carries whether output stops without it, the processes that stop with it, what could stop it and the plan that answers it, and the outside dependencies that are not equipment, a utility feed, a single-source supplier or a skill one person holds, are named with their risk.','3, 17'],
- ['6.2.2.1','Objectives must be set for the functions, processes and levels that meet customer requirements, at least yearly, and consider what the interested parties want.','partial','Top Management - Objectives: objective, process, owner, indicator, target, direction, frequency (monthly, quarterly or annually), with the actual read from the records each month and a status against the target. Interested parties are a register of their own, each with what it wants, how it is watched and how often. What is missing: nothing on an objective records which interested-party requirement it answers, and the management review has no interested-parties input, so the link the clause asks for is not written down.',''],
+ ['6.2.2.1','Objectives must be set for the functions, processes and levels that meet customer requirements, at least yearly, and consider what the interested parties want.','full','Top Management - Objectives: objective, process, owner, indicator, target, direction, frequency (monthly, quarterly or annually), with the actual read from the records each month and a status against the target, and each objective names which requirement of the interested parties it answers, picked from that register. The management review carries the interested parties as an input of its own: it reads the register, counts the objectives that name one of its requirements, and cannot be signed while that input is empty.',''],
  ['7.1.3.1','Plan the plant, the layout and the equipment with material flow and floor space in mind, assess feasibility for new work, and protect the systems from cyber attack.','full','Top Management · Assumptions and dependencies holds the plant and equipment plan as assumed: the seven areas in process order, raw warehouse, spinning, dyeing, winding, inspection and packing, finished goods and shipping, each with its own line for what it holds and how material enters and leaves, the one-way flow statement, and cyber protection as a personal account per person plus a backup kept off the machine and tested. Every line is editable there and marked ASSUMED.'],
  ['7.1.4.1','Keep the premises in order, clean and in repair, to suit the product and the process.','full','Maintenance - Conditions holds the environment each work centre runs in with its limits and readings, and the premises check below it records order, cleanliness and repair area by area: what was looked at, what was found, what was done and who checked.'],
  ['7.1.5.1.1','Study each measuring system named on the control plan statistically, by the methods in the MSA manual, and keep the result.','full','Laboratory and MSA records a statistical study for each instrument and characteristic: the method from the measurement systems analysis manual, the result, the acceptance criterion and the conclusion, with a line for the customer approval where another method is used.',''],
@@ -8090,6 +8090,7 @@ const OBJ_FREQ=['Monthly','Quarterly','Annually'];
 const MR_INPUTS=[
   {k:'prev',label:'Status of the actions from the previous review'},
   {k:'changes',label:'Changes in external and internal issues'},
+  {k:'parties',label:'The requirements of interested parties, and what they bear on'},
   {k:'customer',label:'Customer satisfaction and feedback'},
   {k:'objectives',label:'The extent to which the quality objectives are met'},
   {k:'process',label:'Process performance and product conformity'},
@@ -8308,6 +8309,15 @@ function objBox(){
   const left=panel('Quality objectives',`<div class="pbody tight">${table('objs',cols,list)}
     <div class="toolbar"><button class="btn" data-act="obj-new">+ New objective</button><span class="note">${list.length} objectives · the actual is read from the app where an indicator is chosen, otherwise it is entered for the month</span></div></div>`);
   const cur=ui.draft.obj;
+  /* The register a party is picked from, read at the moment the screen draws. A
+     party deleted since keeps its place on the objective and is marked, rather
+     than the picker quietly moving the objective to another party. */
+  const ipOpts=[['','\u2014']].concat(prtRows().map(function(r){
+    const lab=(r.name||'a party')+(r.requirement?(' \u00b7 '+String(r.requirement)):'');
+    return [String(r.id||r.name),lab];
+  }));
+  if(cur&&String(cur.ipReq||'')&&!ipOpts.some(function(o){return String(o[0])===String(cur.ipReq)}))
+    ipOpts.push([String(cur.ipReq),String(cur.ipReq)+' \u00b7 not on the interested parties register now']);
   let body=panel('Objective','<div class="empty">No objective is open.</div>');
   if(cur){
     const m=objMet(cur,period);
@@ -8320,6 +8330,7 @@ function objBox(){
       ${fld2('obj','Number','num',cur.num)}${fld2('obj','Process','process',cur.process,{opts:auditProcList(),blank:1})}
       ${fld2('obj','Objective','objective',cur.objective,{area:1,full:1,req:1})}
       ${fld2('obj','Owner','owner',cur.owner,empPick())}
+      ${fld2('obj','Which interested-party requirement this answers','ipReq',cur.ipReq,{opts:ipOpts,full:1})}
       ${fld2('obj','Measured by','kpi',cur.kpi,{full:1})}
       ${fld2('obj','Read from an indicator in this app','ind',cur.ind,{opts:[['','nothing - the figure is entered by hand']].concat(indicators(period).map(r=>[r.k,r.label])),full:1})}
       ${fld2('obj','Target','target',cur.target)}${fld2('obj','Direction','direction',cur.direction,{opts:OBJ_DIRECTIONS})}
@@ -8349,6 +8360,15 @@ function mrNum(){
 }
 function mrAuto(k,period,prev){
   const m=indByKey(period);
+  /* 6.2.2.1: the results of the review of interested parties and their
+     requirements have to be considered when the annual objectives are set, so
+     the review reads the register and counts the objectives that name one. */
+  if(k==='parties'){
+    const prs=prtRows();if(!prs.length)return '';
+    const objs=DB.objectives||[];
+    const named=objs.filter(function(o){return String(o.ipReq||'').trim()}).length;
+    return prs.length+' interested '+(prs.length===1?'party':'parties')+' on the register, and '+named+' of '+objs.length+' objectives name which of their requirements it answers';
+  }
   if(k==='prev'){
     const openA=((prev&&prev.actions)||[]).filter(a=>!a.done);
     if(!prev)return '';
