@@ -4355,7 +4355,7 @@ const APP_ROWS=[
 ['7.1.4','Provide the right conditions where the work is done.','full','Maintenance \u00b7 Conditions: per work centre, the condition that matters, its unit, the required range, how it is measured, how often and who checks; then dated readings judged in or out of range against that range, and an out of range reading raises a non-conformity in Quality with one press, with the link kept on both records.'],
 ['7.1.5','Use measuring equipment that is fit and known to be fit.','full','Quality · Calibration: instrument, model, serial, location, method, range, resolution, calibration interval, and the history with certificate and laboratory.'],
 ['7.1.5.1','Make sure measuring equipment is suitable and maintained.','full','Every instrument carries its range, resolution, method and interval, and each calibration is kept as its own record.'],
-['7.1.5.2','Be able to show measurements are traceable to a known standard.','full','Calibrations record the laboratory and the certificate, and a test that names an instrument shows its calibration state. Warehouse - Traceability states the chain stage by stage and what carries through each one, marked as an assumption because he did not name the stages, and the traceability itself is worked out of the warehouse movements on the same tab.'],
+['7.1.5.2','Be able to show measurements are traceable to a known standard.','full','Calibrations record the laboratory and the certificate, and a test that names an instrument shows its calibration state. Warehouse · Traceability reads the chain out of the records themselves, in the order they happen: the supplier lot, the issue to the work order, that work order and its steps in sequence, the inspection that names it, the packing step, the delivery note and the customer, with a gap named where a record is missing.'],
 ['7.1.6','Keep the knowledge the company needs, so it does not leave with a person.','full','Organizational knowledge is a register: what is known, of what kind, where it lives (a document, a record, a person), who holds it, how it is kept from being lost and what happens when that person leaves. An item with no protection written is counted on the screen, because knowledge held in one head is knowledge the company does not have.'],
 ['7.2','Make sure people can do the work, and keep the evidence.','full','People · Competence: one row per person per competence with date, assessor, result, expiry and evidence. The training plan sits beside it.'],
 ['7.3','Make sure people know the policy, the objectives and why their work matters.','full','Awareness is a competence kind, assessed per person with a date and a result, so it is a record and not an assumption.'],
@@ -5770,42 +5770,91 @@ if(!saveRec('Customer specifications saved','doccsp-form-save'))return;toast('Cu
 
 
 /* ---------- Stock ---------- */
-/* ---------- The traceability chain, written as an assumption ----------
-   The clause asks for the ability to trace output. What a chain needs is the
-   stages and what carries through them, and he has not named them, so the chain
-   below is an assumption: visible, editable, and stated as an assumption. */
-function chainRec(){
-  DB.trace=DB.trace&&typeof DB.trace==='object'?DB.trace:{assumed:true,at:null,stages:[]};
-  DB.trace.stages=Array.isArray(DB.trace.stages)?DB.trace.stages:[];
-  if(!DB.trace.stages.length){
-    DB.trace.stages=[
-      {stage:'Yarn lot received',carries:'the supplier lot on the goods receipt'},
-      {stage:'Dye lot',carries:'the dye lot number on the recipe and the test'},
-      {stage:'Production order',carries:'the work order number on every cone'},
-      {stage:'Cone or roll',carries:'the order number on the cone label'},
-      {stage:'Carton',carries:'the carton number against the order'},
-      {stage:'Delivery to the customer',carries:'the delivery note number'}
-    ];
-    DB.trace.at=today();
+/* ---------- The traceability chain, read from the records ----------
+   The chain is not written down here: it is walked out of the records the plant
+   already keeps, in the order they happen - the supplier's lot, the issue to a
+   work order, that work order's own steps in sequence, the inspection, the
+   packing step, the delivery note and the customer. Where a record is missing the
+   chain says which one is missing instead of filling the gap in. */
+function chainOfLot(lotId){
+  const r=lotById(lotId); if(!r)return [];
+  const it=byId(DB.items,r.item)||{};
+  const rows=[];
+  rows.push({stage:'Supplier lot',rec:(r.num||'')+(r.invoiceNo?(' \u00b7 invoice '+r.invoiceNo):'')+(supplierName(r.supplier)?(' \u00b7 '+supplierName(r.supplier)):''),date:r.date||'',carries:(it.name||'')+' '+qtyFmt(num(r.qty))+' '+ucode(r.unit||it.unit||'')});
+  const iss=issueRowsOfLot(r.id);
+  if(!iss.length){
+    rows.push({stage:'Issue to a work order',rec:'this lot has not been issued to a work order yet, so nothing made from it can be followed',date:'',carries:''});
+    return rows;
   }
-  return DB.trace;
+  iss.forEach(function(x){
+    const wo=(DB.orders||[]).find(o=>o.id===x.wo)||{};
+    const woNum=wo.num||x.woNum||'';
+    rows.push({stage:'Issued to the work order',rec:(woNum||'a work order no longer on file')+' \u00b7 issue '+(x.num||'')+' \u00b7 '+qtyFmt(num(x.qty))+' '+ucode(x.unit||''),date:x.date||'',carries:woNum});
+    const steps=(wo.steps||[]);
+    if(!steps.length){
+      rows.push({stage:'The steps of that work order',rec:'this product has no route on file, so the steps between the issue and the delivery cannot be shown',date:'',carries:''});
+    }else{
+      steps.forEach(function(st,i){
+        const w=byId(DB.workCenters,st.wc)||{};
+        const nm=st.name||w.name||('step '+(i+1));
+        rows.push({stage:'Step '+(i+1)+' \u00b7 '+nm,rec:(st.doneOn?('done by '+(st.doneBy||'not named')+' on '+fmtD(st.doneOn)):'not recorded as done'),date:st.doneOn||st.endDay||st.day||'',carries:woNum});
+      });
+    }
+    const tests=(DB.qmsTests||[]).filter(t=>String(t.ref||'')===String(woNum));
+    if(!tests.length){
+      rows.push({stage:'Inspection',rec:'no test names this work order',date:'',carries:''});
+    }else{
+      tests.forEach(function(t){
+        rows.push({stage:'Inspection'+(t.kind?(' \u00b7 '+t.kind):''),rec:(t.checks||'')+(t.result?(' \u2014 '+t.result):'')+(t.by?(' \u00b7 '+t.by):''),date:t.date||'',carries:woNum});
+      });
+    }
+    const pk=steps.filter(function(st){
+      const w=byId(DB.workCenters,st.wc)||{};
+      return /pack/i.test(String(st.name||'')+' '+String(w.name||''));
+    });
+    if(!pk.length){
+      rows.push({stage:'Packing',rec:'no packing step on this order\'s route',date:'',carries:''});
+    }else{
+      pk.forEach(function(st){
+        rows.push({stage:'Packing',rec:(st.doneOn?('done by '+(st.doneBy||'not named')+' on '+fmtD(st.doneOn)):'not recorded as done'),date:st.doneOn||'',carries:woNum});
+      });
+    }
+    const dvs=(DB.deliveries||[]).filter(d=>(d.lines||[]).some(l=>l.wo===x.wo));
+    if(!dvs.length){
+      rows.push({stage:'Delivery note',rec:'not delivered yet',date:'',carries:''});
+    }else{
+      dvs.forEach(function(d){
+        const c=byId(DB.customers,d.customer)||{};
+        rows.push({stage:'Delivery note',rec:d.num||'',date:d.date||'',carries:(d.num||'')+' to '+(c.name||'a customer no longer on file')});
+        rows.push({stage:'Customer',rec:c.name||'a customer no longer on file',date:d.date||'',carries:d.num||''});
+      });
+    }
+  });
+  return rows;
 }
 function chainBox(){
-  const T=editDraft('trace',chainRec);
-  /* The table is the register: it is read, not typed into. A stage is written in
-     the form below it. */
-  const body=T.stages.map(function(s,i){
-    return '<tr><td class="nw" style="width:40px">'+(i+1)+'</td>'
-      +'<td data-cap="Stage">'+esc(s.stage||'')+'</td>'
-      +'<td data-cap="What carries through it">'+esc(s.carries||'')+'</td>'
-      +'<td data-cap="Action"><button class="clr" data-act="chn-del" data-i="'+i+'" title="Remove this stage">\u2715</button></td></tr>';
+  const lots=(DB.receipts||[]).filter(function(r){return r&&r.item});
+  if(!lots.length){
+    return '<section class="panel"><div class="phead">The chain of traceability \u00b7 ISO 9001 8.5.2</div><div class="pbody"><div class="note">No lot has been received yet, so there is no chain to read. The chain is built from the records: the supplier lot, the issue to a work order, that order\'s steps, the inspection, packing, the delivery note and the customer.</div></div></section>';
+  }
+  const cur=(ui.chainLot&&lotById(ui.chainLot))?ui.chainLot:lots[0].id;
+  const rows=chainOfLot(cur);
+  const opts=lots.map(function(r){
+    const it=byId(DB.items,r.item)||{};
+    return '<option value="'+esc(r.id)+'"'+(r.id===cur?' selected':'')+'>'+esc((r.num||'')+' \u00b7 '+(it.name||'')+' \u00b7 '+(supplierName(r.supplier)||'no supplier'))+'</option>';
   }).join('');
-  return '<section class="panel"><div class="phead">The chain of traceability \u00b7 ISO 9001 7.1.5.2</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0"><b style="color:var(--amber)">This chain is an assumption.</b> He did not name the stages, so it is written from how the plant runs today and marked as assumed. Change a stage or what carries through it and the chain becomes his. Traceability itself is worked out of the warehouse movements below, not from this list: the list says what the chain is meant to be.</div>'
-    +'<div class="scroll"><table class="regtab"><thead><tr><th></th><th style="min-width:220px">Stage</th><th style="min-width:320px">What carries through it</th><th></th></tr></thead>'
-    +'<tbody>'+(body||'<tr><td colspan="4" class="note">No stage named yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="chn-add">+ Add a stage</button><button class="btn" data-act="chn-save">Save the chain</button><span class="note">Marked as assumed'+(T.at?' since '+fmtD(T.at):'')+'</span></div>'
-    +'</div></section>'+chnFormBox();
+  const body=rows.map(function(x,i){
+    return '<tr><td class="nw" style="width:36px">'+(i+1)+'</td>'
+      +'<td data-cap="Stage" style="min-width:190px">'+esc(x.stage||'')+'</td>'
+      +'<td data-cap="The record it comes from" style="min-width:300px">'+esc(x.rec||'')+'</td>'
+      +'<td data-cap="Date" class="nw">'+(x.date?esc(fmtD(x.date)):'')+'</td>'
+      +'<td data-cap="What carries through" style="min-width:140px">'+esc(x.carries||'')+'</td></tr>';
+  }).join('');
+  return '<section class="panel"><div class="phead">The chain of traceability \u00b7 ISO 9001 8.5.2</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">This chain is read from the records in the order they happen: the supplier\'s lot, the issue to a work order, that work order\'s own steps one after another, the inspection, the packing step, the delivery note and the customer. Nothing here is written down separately, so the chain cannot drift from the records. Where a record is missing, the chain names the gap instead of filling it in.</div>'
+    +'<div class="mini" style="margin-top:10px"><label class="minilbl">Follow this lot <select data-chainlot="1" style="min-width:340px">'+opts+'</select></label></div>'
+    +'<div class="scroll" style="margin-top:10px"><table class="regtab"><thead><tr><th></th><th>Stage</th><th>The record it comes from</th><th>Date</th><th>What carries through</th></tr></thead><tbody>'+(body||'<tr><td colspan="5" class="note">Nothing to follow for this lot.</td></tr>')+'</tbody></table></div>'
+    +'</div></section>';
 }
 /* ---------- Preservation, service and alternate controls · IATF 8.5.4.1, 8.5.5, 8.5.6.1.1 ----------
    Three records the clause asks for that had no home: the condition of product in
@@ -22017,19 +22066,6 @@ if(!saveRec('Maintenance objective saved','tpm-form-save'))return;toast('Saved')
   if(a==='orev-close'){ui.orevOpen=null;render();return}
   /* A second, identical man-save handler stood here and could never run: the first
      one returns. Removed so the screen has one Save and a reader is not misled. */
-  if(a==='chn-add'){ui.chnForm={stage:'',carries:''};render();return}
-  if(a==='chn-form-cancel'){ui.chnForm=null;render();return}
-  if(a==='chn-form-save'){
-    const f=ui.chnForm;if(!f)return;
-    const g=function(k){const el=document.querySelector('[data-f="chn'+k+'"]');return el?String(el.value||'').trim():''};
-    const stage=g('stage'),carries=g('carries');
-    if(!stage){toast('Write the stage first');return}
-    chainRec().stages.push({stage:stage,carries:carries});
-    ui.chnForm=null;editDrop('trace');save();render();toast('Stage added to the chain');return}
-  if(a==='chn-del'){chainRec().stages.splice(+d.i,1);save();render();return}
-  if(a==='chn-save'){if(!actRec('Traceability stage saved','chn-save'))return;const d=ui.edit&&ui.edit.trace;if(!d){toast('Nothing to save');return}
-    DB.trace=JSON.parse(JSON.stringify(d));editDrop('trace');save();render();toast('Chain saved, still marked as assumed');return}
-  if(a==='chn-cancel'){editDrop('trace');render();return}
   if(a==='spa-add'){ui.spaForm={who:'',scope:'',comp:'',on:today(),due:''};render();return}
   if(a==='spa-form-cancel'){ui.spaForm=null;render();return}
   if(a==='spa-form-save'){
@@ -24405,6 +24441,7 @@ document.addEventListener('input',e=>{
   if(d.spa!==undefined){const S=editDraft('spa',spaRec);const pp=String(d.spa).split('|');
     if(pp[0]==='req'){S.req[+pp[1]]=t.value;return}
     return}
+  if(d.chainlot!==undefined){ui.chainLot=t.value;render();return}
   if(d.chg!==undefined){
     const pp=String(d.chg).split('|');const i=+pp[0],k=pp[1];
     const rows=chgRows();const r=rows[i];if(!r)return missRow('chg');
@@ -25851,11 +25888,6 @@ function chnFields(){
     {k:'stage',label:'Stage',o:{note:'the stage of the route the trace runs through'}},
     {k:'carries',label:'What carries through it',o:{full:1,note:'the number or record that survives this stage'}}
   ];
-}
-function chnFormBox(){
-  const f=ui.chnForm;
-  if(!f)return '';
-  return regFormPanel('Add a stage to the chain','chn',chnFields(),f,{save:'chn-form-save',saveLabel:'Add the stage',cancel:'chn-form-cancel'});
 }
 
 function prsFields(){
