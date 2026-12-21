@@ -4367,7 +4367,7 @@ const APP_ROWS=[
 ['7.5.3.1','Make sure documents are available and usable where they are needed.','full','Every document prints as a controlled sheet with its code, revision and QR, and the register shows what is current and what is obsolete.'],
 ['7.5.3.2','Control distribution, storage, retention and disposal.','full','Distribution lists, retention with its source, the obsolete record and the archive of superseded revisions are all held per document.'],
 ['8','Run the work that makes and delivers the product.','full','Sales, Purchasing, Production, Quality and Warehouse cover the whole chain from order to delivery, with the records joined by lot and order.'],
-['8.1','Plan and control the work that produces and delivers.','full','Production · Orders and Planning hold the work orders, their steps per work centre, the material balance and the capacity, and Quality holds the control plan behind them.'],
+['8.1','Plan and control the work that produces and delivers.','full','Production · Orders and Planning hold the work orders, their steps per work centre, the material balance and the capacity, and Quality holds the control plan behind them. A change that was not planned is still a record on Top Management · Planning of changes: it is marked unintended, the date its effects were reviewed is kept, and the change cannot be approved until what was done about those effects is written.'],
  ['8.2','Agree with the customer what is being supplied before you supply it.','full','Sales - Order review records, before the company commits to supply, the five things 8.2.3.1 asks to be reviewed, the result of the review and any new requirement (8.2.3.2), the customer waiver where no formal review happened (8.2.3.1.1), the feasibility analysis (8.2.3.1.3), the customer-designated special characteristics (8.2.3.1.2), the language and data format (8.2.1.1), the recycling and environmental requirements (8.2.2.1) and the confidentiality of the customer\u2019s product (8.1.2). A review that says the company can meet it is refused while any of the five lines is empty, and the refusal names the line. Sales orders with no review are counted on the screen.'],
  ['8.2.1','Talk to the customer about the product, the order and complaints.','full','VOC holds the complaints and the feedback with their lifecycle, the customer record shows the count, and the order review records the language and the data format agreed with the customer for the order itself.'],
  ['8.2.2','Work out exactly what the customer is asking for.','full','The order review records what the customer specified, what they did not state but the use needs, what the company specifies, and the statutory and regulatory requirements that apply, which is the whole of 8.2.2 a) and b).'],
@@ -10014,7 +10014,12 @@ function chgNum(){return 'CH-'+String((DB.changes||[]).length+1).padStart(3,'0')
 const CHG_KINDS=['Process','Supplier','Product','Document','System','Organisation','Facility'];
 function chgMissing(c){
   const need=[['what','what changes'],['purpose','the purpose of the change'],['consequence','its potential consequences'],['integrity','the effect on the integrity of the system'],['resources','the resources it needs'],['resp','who takes over what'],['effective','the date it takes effect']];
-  return need.filter(function(x){return !String(c[x[0]]||'').trim()}).map(function(x){return x[1]});
+  const miss=need.filter(function(x){return !String(c[x[0]]||'').trim()}).map(function(x){return x[1]});
+  /* ISO 9001 8.1: a change nobody planned still has to have its consequences
+     reviewed and an action taken to put them right. */
+  if(String(c.origin||'')==='Unintended'&&!String(c.mitigation||'').trim())
+    miss.push('what was done about the effects of the unintended change');
+  return miss;
 }
 function chgBox(){
   const rows=chgRows();
@@ -10036,7 +10041,9 @@ function chgBox(){
     +'<div class="form"><div class="fld"><label>What changes</label><input data-chg="'+ui.chgOpen+'|what" value="'+esc(open.what||'')+'"></div>'
     +'<div class="fld"><label>Kind</label><select data-chg="'+ui.chgOpen+'|kind">'+CHG_KINDS.map(function(k){return '<option'+(k===open.kind?' selected':'')+'>'+esc(k)+'</option>'}).join('')+'</select></div>'
     +'<div class="fld"><label>Date raised</label><input data-chg="'+ui.chgOpen+'|date" type="date" value="'+esc(open.date||'')+'"></div>'
-    +'<div class="fld"><label>Takes effect on</label><input data-chg="'+ui.chgOpen+'|effective" type="date" value="'+esc(open.effective||'')+'"></div></div>'
+    +'<div class="fld"><label>Takes effect on</label><input data-chg="'+ui.chgOpen+'|effective" type="date" value="'+esc(open.effective||'')+'"></div>'
+    +'<div class="fld"><label>Planned, or did it happen to us</label><select data-chg="'+ui.chgOpen+'|origin">'+['Planned','Unintended'].map(function(o){return '<option'+(o===(open.origin||'Planned')?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select></div>'
+    +'<div class="fld"><label>Effects reviewed on</label><input data-chg="'+ui.chgOpen+'|reviewedOn" type="date" value="'+esc(open.reviewedOn||'')+'"></div></div>'
     +F('purpose','a) The purpose of the change','why it is being made, and what it is meant to achieve')
     +F('consequence','a) Its potential consequences','what could go wrong, and what else it touches')
     +F('integrity','b) The effect on the integrity of the system','does the system still hold together: documents, records, controls, responsibilities')
@@ -10045,6 +10052,7 @@ function chgBox(){
     +'<div class="form"><div class="fld"><label>Risk entry it rests on</label>'+pickList('chg',ui.chgOpen+'|risk',open.risk,'the risk entry it answers',riskNames())+'</div>'
     +'<div class="fld"><label>Approved by</label>'+pickList('chg',ui.chgOpen+'|approvedBy',open.approvedBy,'who signs the change',peopleNames())+'</div></div>'
     +F('verify','How the effect is verified after it takes effect','what is measured, when, and by whom')
+    +F('mitigation','8.1 If it was not planned: what was done about the effects','the change nobody planned still has to be answered for: what it did, and what was done to put it right')
     +'<div class="h2" style="margin-top:12px">Actions arising from the review · ISO 9001 8.5.6</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:260px">Action</th><th style="min-width:150px">Owner</th><th>Due</th><th>State</th><th>Closed on</th><th></th></tr></thead><tbody>'
     +(acts.length?acts.map(function(x,j){
