@@ -1162,7 +1162,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev716';
+const BUILD='rev717';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -4475,7 +4475,7 @@ const APP_IATF=[
  ['8.3.3.1','Collect and review what goes into the product design: specifications, special characteristics, interfaces, packaging, alternatives and the statutory requirements.','excluded','Products · Product design input is product design work, excluded by his decision of 15 December. What the process design needs from it, the product design output and its special characteristics, is the first line of the process design record.'],
  ['8.3.3.2','Collect and review what goes into the design of the manufacturing process: productivity, capability, timing and cost targets, technology alternatives, previous experience, new materials, handling and ergonomics, and design for manufacture and assembly.','full','Products · The manufacturing process design inputs are lines on the record: the product design output and its special characteristics, the productivity, capability, timing and cost targets, the technology alternatives, the customer requirements, the experience from previous work, the new materials, the handling and ergonomic requirements, and design for manufacturing and assembly.'],
  ['8.3.3.3','A team must identify the special characteristics, from the customer and from the risk analysis, mark them on the drawings, the FMEA, the control plan and the operator instructions, and control them.','full','The special characteristics are a line on the record and are carried by the control plan and the PFMEA, with the customer-designated ones recorded on the order review as well.'],
- ['8.3.4.1','Measure the design work at set stages and report the summary into the management review, and to the customer where they ask.','partial','Products · Process route and design: every design record carries a measurement line, what is measured at each stage and the summary written for the management review. What is missing: the management review has no input that reads that summary, so the report the clause asks for is written on the design record but never reaches the review.'],
+ ['8.3.4.1','Measure the design work at set stages and report the summary into the management review, and to the customer where they ask.','full','Products · Process route and design: every design record carries a measurement line, what is measured at each stage and the summary written for the management review, and the management review carries that measurement as an input of its own, counting the design records that carry it and refusing to be signed while the input is empty.'],
  ['8.3.4.2','Validate the design against the customer\'s requirements and the applicable standards, at the timing agreed with the customer.','full','Every design record carries a validation line, so the process is shown to make the product to the specification before it is released to production.'],
  ['8.3.4.3','When the customer requires it, run a prototype programme with its own control plan, using production suppliers, tooling and processes where possible.','excluded','Products · No prototype programme is run: the plant dyes and winds to the customer\u2019s specification, and product design is excluded by his decision. A first run is controlled by the control plan and the set-up verification instead.'],
  ['8.3.4.4','Approve the product and the process the way the customer requires, before shipping, and keep the record of the approval.','full','Products \u00b7 Product conformance (the PPAP section) holds the eighteen elements per product with a status and the document for each, and the part submission warrant is signed in the app: the date, the outcome, the approved, interim or rejected disposition the manual uses, and who signed for the company. Sales \u00b7 a delivery is stopped before it is written when the warrant is not approved or nobody signed it, naming the yarn and what is open; where the customer authorised the shipment in writing first, the delivery goes with that exception recorded against the order, with who and why.'],
@@ -8088,6 +8088,7 @@ const MR_INPUTS=[
   {k:'prev',label:'Status of the actions from the previous review'},
   {k:'changes',label:'Changes in external and internal issues'},
   {k:'parties',label:'The requirements of interested parties, and what they bear on'},
+  {k:'design',label:'The measurement of the design work at its stages'},
   {k:'customer',label:'Customer satisfaction and feedback'},
   {k:'objectives',label:'The extent to which the quality objectives are met'},
   {k:'process',label:'Process performance and product conformity'},
@@ -8360,6 +8361,14 @@ function mrAuto(k,period,prev){
   /* 6.2.2.1: the results of the review of interested parties and their
      requirements have to be considered when the annual objectives are set, so
      the review reads the register and counts the objectives that name one. */
+  /* IATF 8.3.4.1: the measurement of the design work at set stages, and the
+     summary of it, has to be reported into the management review. The review now
+     reads the design records and counts the ones that carry it. */
+  if(k==='design'){
+    const rows=(typeof pdRows==='function')?pdRows():[];if(!rows.length)return '';
+    const done=rows.filter(function(r){return String(((r.f||{})['ctl|mon'])||'').trim()}).length;
+    return rows.length+' design record'+(rows.length===1?'':'s')+', and '+done+' of them carry the measurement at each stage with the summary for this review';
+  }
   if(k==='parties'){
     const prs=prtRows();if(!prs.length)return '';
     const objs=DB.objectives||[];
@@ -19509,7 +19518,7 @@ const REF_ROWS=[
 {std:'IATF 16949:2016',cl:'8.4.2.4',req:'Supplier performance monitored on the four indicators (SI 19)',mod:'Purchasing',where:'Purchase orders and incoming tests carry the data; there is no supplier scorecard with the four indicators over a period',probe:()=>refN('orders'),state:'partial',note:'No scorecard: delivered conformity, disruption, schedule performance, premium freight'},
 {std:'IATF 16949:2016',cl:'8.5.1.1',req:'Control plan with the fields the annex lists (SI 25), and its approval',mod:'Quality',where:'Quality · Control plans: one per yarn and colour, built from the route, the customer specifications and the recipe, with the annex fields as columns, a revision, an approval gate and the work order keeping the plan it was issued with',probe:()=>refN('controlPlans')},
 {std:'IATF 16949:2016',cl:'8.5.1.3',req:'Set-up verification, first-off and last-off approval',mod:'Production',where:'No honest home yet. A set-up record per step per shift with first-off and last-off values and who approved production',probe:()=>0,state:'absent',note:'Not built'},
-{std:'IATF 16949:2016',cl:'8.5.2.1',req:'Traceability, and the response time the organisation commits to',mod:'Quality',where:'Traceability runs from a delivery note back to the supplier and forward to every customer; the committed response time is not recorded on the screen',probe:()=>(DB.issues||[]).length,state:'partial',note:'The committed response time and the time a trace took are not stored'},
+{std:'IATF 16949:2016',cl:'8.5.2.1',req:'Traceability, and the response time the organisation commits to',mod:'Quality',where:'Production \u00b7 Production control holds the traceability plan per product: where traceability starts and stops, how the product is identified, the response time the customer or the regulation requires, and how the requirement reaches bought-in parts with safety or regulatory characteristics; Warehouse \u00b7 Traceability runs the chain out of the records',probe:()=>refN('tracePlans')},
 {std:'IATF 16949:2016',cl:'9.2.2.2',req:'Audit programme covering the three-year cycle, with frequency justified',mod:'Audit',where:'Audit · Programme: targets for the 14 processes and the work centres, a year cell per target, and a written reason for each frequency',probe:()=>refN('auditJustify')},
 {std:'IATF 16949:2016',cl:'9.2.2.4',req:'Product audits at the planned frequency',mod:'Audit',where:'Audit type Product exists and product families can be programme targets; whether every product family has one is visible on the programme',probe:()=>(DB.audits||[]).filter(a=>String(a.type||'')==='Product').length,state:'partial',note:'Product families are not yet first-class programme targets'},
 {std:'IATF 16949:2016',cl:'10.2.3',req:'Problem solving that prevents recurrence (SI 20)',mod:'Quality',where:'Non-conformities: containment, root cause with its method, systemic action across similar products, and effectiveness verified with a date and result before closure',probe:()=>refN('ncrs')},
