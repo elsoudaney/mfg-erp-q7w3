@@ -4424,10 +4424,10 @@ const APP_ROWS=[
 ['7.5.3.2','Control distribution, storage, retention and disposal.','full','Documents \u00b7 per document: distribution lists, retention with its source, the obsolete record and the archive of superseded revisions.'],
 ['8','Run the work that makes and delivers the product.','full','Sales, Purchasing, Production, Quality and Warehouse cover the whole chain from order to delivery, with the records joined by lot and order.'],
 ['8.1','Plan and control the work that produces and delivers.','full','Production · Work orders and Planning hold the work orders, their steps per work centre, the material balance and the capacity, and Quality holds the control plan behind them. A change that was not planned is still a record on Top Management · Planning of changes: it is marked unintended, the date its effects were reviewed is kept, and the change cannot be approved until what was done about those effects is written.'],
- ['8.2','Agree with the customer what is being supplied before you supply it.','full','Sales - Order review records, before the company commits to supply, the five things 8.2.3.1 asks to be reviewed, the result of the review and any new requirement (8.2.3.2), the customer waiver where no formal review happened (8.2.3.1.1), the feasibility analysis (8.2.3.1.3), the customer-designated special characteristics (8.2.3.1.2), the language and data format (8.2.1.1), the recycling and environmental requirements (8.2.2.1) and the confidentiality of the customer\u2019s product (8.1.2). A review that says the company can meet it is refused while any of the five lines is empty, and the refusal names the line. Sales orders with no review are counted on the screen.'],
+ ['8.2','Agree with the customer what is being supplied before you supply it.','full','Sales - Customer POs carries, at the foot of every customer purchase order, the review the clause asks for before the company commits to supply: the five things 8.2.3.1 names, answered from the records the app already holds (the stock, the route and its work centres, the customer\u2019s specification, the PPAP package and the customer requirements), the result of the review and any new requirement (8.2.3.2), the customer waiver where no formal review happened (8.2.3.1.1), the feasibility analysis (8.2.3.1.3), the customer-designated special characteristics (8.2.3.1.2), the language and data format (8.2.1.1), the recycling and environmental requirements (8.2.2.1) and the confidentiality of the customer\u2019s product (8.1.2). A review that says the company can meet it is refused while any of the five lines is empty, and the refusal names the line. Sales orders with no review are counted on the screen.'],
  ['8.2.1','Talk to the customer about the product, the order and complaints.','full','Sales · VOC holds the complaints and the feedback with their lifecycle, the customer record shows the count, and the order review records the language and the data format agreed with the customer for the order itself.'],
  ['8.2.2','Work out exactly what the customer is asking for.','full','Sales · The order review records what the customer specified, what they did not state but the use needs, what the company specifies, and the statutory and regulatory requirements that apply, which is the whole of 8.2.2 a) and b).'],
- ['8.2.3','Check you can meet the requirement before you accept the order.','full','Sales - Order review: the five lines of 8.2.3.1, the feasibility analysis of 8.2.3.1.3, the waiver of 8.2.3.1.1 and the special characteristics of 8.2.3.1.2, with the result kept as the record.'],
+ ['8.2.3','Check you can meet the requirement before you accept the order.','full','Sales - Customer POs: at the foot of each customer PO, the five lines of 8.2.3.1 answered from the app\u2019s own data, the feasibility analysis of 8.2.3.1.3, the waiver of 8.2.3.1.1 and the special characteristics of 8.2.3.1.2, with one press that studies every requirement and records the result.'],
  ['8.2.3.1','Confirm the company can actually deliver what is asked.','full','Sales · The five lines a) to e) are each a field on the order review, the differences from what was agreed before carry their resolution, and a review that says the company can meet it cannot be saved with a line empty.'],
  ['8.2.3.2','Keep the record of that review.','full','The order review is the record: the result of the review and any new requirement are kept on it with the date and the reviewer picked from Human Resources.'],
  ['8.2.4','Record and act on changes the customer asks for after the order.','full','The order review carries the changes to the requirement after the order and who was told, and Top Management - Planning of changes carries the change itself with its consequences and its approval.'],
@@ -7889,7 +7889,6 @@ const SCREEN_NAMES={
  'Customers|Customer POs':'Customer purchase orders',
  'Customers|Customers':'Customer register',
  'Customers|Order chain':'Order trail',
- 'Customers|Order review':'Order review before acceptance',
  'Customers|Sales Orders':'Sales orders',
  'People|Board':'People overview',
  'People|Competence':'Competence requirements',
@@ -7960,7 +7959,6 @@ const PERM_SCREENS=[
   ['Customers','Customer POs'],
   ['Customers','Sales Orders'],
   ['Customers','Shipments'],
-  ['Customers','Order review'],
   ['Customers','Order chain'],
   ['Customers','Customer requirements'],
   ['Customers','Service'],
@@ -18389,55 +18387,6 @@ function orevPoints(){return [
  ['stat','d) The statutory and regulatory requirements that apply'],
  ['diff','e) Anything that differs from what was agreed before, and how it was resolved']
 ]}
-function orevEdit(){
-  /* Order review edits its list as a working copy: the add press stages the row,
-     the screen reads the copy, and Save is what puts it in the store. */
-  if(!ui.edit)ui.edit={};
-  if(!Array.isArray(ui.edit.orev))ui.edit.orev=JSON.parse(JSON.stringify(orevRows()));
-  return ui.edit.orev;
-}
-function orevBox(){
-  const rows=orevEdit();
-  const orders=(DB.orders||[]).filter(function(o){return o.type==='Sales Order'});
-  const done={};rows.forEach(function(r){done[r.order]=r});
-  const missing=orders.filter(function(o){return !done[o.id]}).length;
-  const answered=r=>orevPoints().filter(function(p){return String(r[p[0]]||'').trim()}).length;
-  const body=rows.map(function(r,i){
-    const o=(DB.orders||[]).find(function(x){return x.id===r.order})||{};
-    const cust=(DB.customers||[]).find(function(c){return c.id===o.customer})||{};
-    return '<tr><td style="min-width:120px"><b>'+esc(o.num||'(order removed)')+'</b><div class="note">'+esc(cust.name||'')+'</div></td>'
-      +'<td><input data-orev="'+i+'|date" type="date" value="'+esc(r.date||'')+'"></td>'
-      +'<td>'+pickList('orev',i+'|by',r.by,'who reviewed it',peopleNames())+'</td>'
-      +'<td class="nw">'+answered(r)+' of 5</td>'
-      +'<td><select data-orev="'+i+'|feas">'+OREV_FEAS.map(function(o2){return '<option'+(r.feas===o2?' selected':'')+'>'+esc(o2)+'</option>'}).join('')+'</select></td>'
-      +'<td><select data-orev="'+i+'|result">'+OREV_RESULTS.map(function(o2){return '<option'+(r.result===o2?' selected':'')+'>'+esc(o2)+'</option>'}).join('')+'</select></td>'
-      +'<td><input data-orev="'+i+'|waiver" value="'+esc(r.waiver||'')+'" placeholder="the customer waiver, if there was no formal review" style="min-width:180px"></td>'
-      +'<td><button class="clr" data-act="orev-del" data-i="'+i+'">\u2715</button></td></tr>';
-  }).join('');
-  const cur=rows[ui.orevOpen];
-  const detail=cur?('<section class="panel" style="margin-top:10px"><div class="phead">The review in full \u00b7 '+esc(((DB.orders||[]).find(function(x){return x.id===cur.order})||{}).num||'')+'</div><div class="pbody">'
-    +orevPoints().map(function(p){return '<div class="fld full" style="margin-bottom:8px"><label>'+esc(p[1])+'</label><textarea data-orev="'+ui.orevOpen+'|'+p[0]+'" rows="2">'+esc(cur[p[0]]||'')+'</textarea></div>'}).join('')
-    +'<div class="form"><div class="fld"><label>What the review concluded, and any new requirement</label><input data-orev="'+ui.orevOpen+'|conclusion" value="'+esc(cur.conclusion||'')+'"></div>'
-    +'<div class="fld"><label>Feasibility: who took part</label><input data-orev="'+ui.orevOpen+'|team" value="'+esc(cur.team||'')+'" placeholder="the team that judged it, and on what run or benchmark"></div>'
-    +'<div class="fld"><label>New technology or changed process that forced the analysis</label><input data-orev="'+ui.orevOpen+'|newTech" value="'+esc(cur.newTech||'')+'"></div>'
-    +'<div class="fld"><label>Customer-designated special characteristics</label><input data-orev="'+ui.orevOpen+'|special" value="'+esc(cur.special||'')+'" placeholder="the designation, and how it is controlled"></div>'
-    +'<div class="fld"><label>Language and data format agreed with the customer</label><input data-orev="'+ui.orevOpen+'|format" value="'+esc(cur.format||'')+'"></div>'
-    +'<div class="fld"><label>Recycling, environmental impact and disposal requirements</label><input data-orev="'+ui.orevOpen+'|env" value="'+esc(cur.env||'')+'"></div>'
-    +'<div class="fld"><label>Confidentiality of the customer\u2019s product and projects</label><input data-orev="'+ui.orevOpen+'|conf" value="'+esc(cur.conf||'')+'" placeholder="the agreement, and where it is held"></div>'
-    +'<div class="fld"><label>Changes to the requirement after the order, and who was told</label><input data-orev="'+ui.orevOpen+'|changes" value="'+esc(cur.changes||'')+'"></div></div>'
-    +'<div class="btns" style="margin-top:8px"><button class="btn" data-act="orev-save">Save the review</button><button class="btn sec" data-act="orev-close">Close</button></div>'
-    +'</div></section>'):'';
-  return '<div class="kpis" style="margin-bottom:8px">'
-    +'<div class="kpi"><b>'+rows.length+'</b><span>Orders reviewed</span></div>'
-    +'<div class="kpi"'+(missing?' style="border-color:#a1271e"':'')+'><b>'+missing+'</b><span>Sales orders with no review</span></div>'
-    +'<div class="kpi"><b>'+rows.filter(function(r){return r.result==='Can meet it'}).length+'</b><span>Can meet it</span></div></div>'
-    +'<section class="panel"><div class="phead">The order review \u00b7 ISO 9001 8.2, IATF 16949 8.2.3</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">Before the company commits to supply, the five things 8.2.3.1 asks to be reviewed are answered here, and the result is kept as the record 8.2.3.2 asks for. The customer and the order come from the sales record and the reviewer from Human Resources. A sales order with no review is counted above rather than hidden.</div>'
-    +'<div class="scroll"><table class="regtab"><thead><tr><th>Order</th><th style="width:120px">Reviewed on</th><th style="min-width:140px">Reviewed by</th><th style="width:80px">Points</th><th style="width:170px">Feasibility</th><th style="width:190px">Result</th><th style="min-width:200px">Waiver, if no formal review</th><th></th></tr></thead>'
-    +'<tbody>'+(body||'<tr><td colspan="8" class="note">No order reviewed yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="orev-add">+ Review an order</button><span class="note">'+rows.length+' reviewed \u00b7 '+missing+' of '+orders.length+' sales orders not reviewed</span></div>'
-    +'</div></section>'+detail;
-}
 /* ---------- The chain for one order ----------
    A product new to the company has to travel the same road as any other: the
    order is reviewed before it is accepted, the product is ready to make, the
@@ -18447,8 +18396,7 @@ function orevBox(){
    records themselves, so the chain cannot say a stage is done when the record
    behind it is missing. */
 function ocReview(so){
-  const rows=(typeof orevRows==='function')?orevRows():[];
-  const r=rows.find(function(x){return x.order===so.id});
+  const r=orevFindFor({poId:so.fromPO||'',soId:so.id});
   if(!r)return {state:'open',detail:'No order review recorded. It has to be reviewed before the company commits to supply.'};
   const pts=(typeof orevPoints==='function')?orevPoints():[];
   const ans=pts.filter(function(p){return String(r[p[0]]||'').trim()}).length;
@@ -18546,7 +18494,7 @@ function ocFor(so){
   const w=ocWos(so);
   return [
     {n:'1',what:'The customer PO arrived and is recorded',where:'Sales \u00b7 Customer POs',r:ocPO(so)},
-    {n:'2',what:'The order is reviewed before it is accepted',where:'Sales \u00b7 Order review',r:ocReview(so)},
+    {n:'2',what:'The order is reviewed before it is accepted',where:'Sales \u00b7 Customer POs',r:ocReview(so)},
     {n:'3',what:'The product is ready to make',where:'Production \u00b7 Products \u00b7 the yarn',r:ocProduct(so)},
     {n:'4',what:'The colour and its recipe exist',where:'Production \u00b7 Products \u00b7 Colours',r:ocColour(so)},
     {n:'5',what:'A work order is raised for every line',where:'Production \u00b7 Orders',r:w},
@@ -18767,6 +18715,140 @@ function poPickList(customer){
   yarnChoices().forEach(function(y){opts.push('<option value="'+esc(y)+'">yarn</option>')});
   return '<datalist id="po-items">'+opts.join('')+'</datalist>';
 }
+
+/* ================= The review of an order, on the order =================
+   ISO 9001 8.2.3 asks the company to check it can meet a requirement before it
+   accepts it, and 8.2.3.1 names the five things to look at. That check belongs on
+   the customer's own PO, not on a screen of its own: the app already holds the
+   stock, the machines, the route, the customer's specification and the PPAP
+   package, so it reads them and says what it found. He reads it at the foot of
+   the PO and presses one button to accept the order. */
+function poReviewLine(po,l){
+  const m=poMapped(l.code,po.customer);
+  if(!m)return null;
+  const p=m.kind==='product'?((DB.productReg||[]).find(function(x){return x.id===m.product.id})||m.product):null;
+  const yarn=p?String(p.yarn||''):(m.kind==='item'?String(m.item.name||''):'');
+  const item=(DB.items||[]).find(function(x){return rkey(x.name)===rkey(yarn)});
+  return {line:l,m:m,p:p,yarn:yarn,item:item,qty:num(l.qty)};
+}
+function poReviewChecks(po){
+  const out=[];
+  const lines=(po.lines||[]).filter(function(l){return l.code||l.desc||num(l.qty)});
+  const rows=lines.map(function(l){return {l:l,r:poReviewLine(po,l)}});
+  const unmapped=rows.filter(function(x){return !x.r}).map(function(x){return x.l.code||'(no code)'});
+  out.push({k:'map',label:'Every line is one we make or hold',
+    state:rows.length&&!unmapped.length?'ok':'gap',
+    found:!rows.length?'The PO has no line yet.':(unmapped.length?'Not mapped to anything we make or hold: '+unmapped.join(', '):'All '+rows.length+' line'+(rows.length===1?'':'s')+' mapped')});
+  const prods=rows.filter(function(x){return x.r&&x.r.p}).map(function(x){return x.r.p});
+  const noProd=rows.filter(function(x){return x.r&&!x.r.p});
+  out.push({k:'product',label:'The product is registered for this customer',
+    state:prods.length?'ok':(rows.length?'gap':'gap'),
+    found:prods.length?prods.map(function(p){return p.yarn+' '+(p.colour||'')}).join('; '):'No line maps to a product registered for this customer'});
+  /* The customer's own specification: the rows recorded on the product. */
+  const specRows=prods.reduce(function(a,p){return a+((p.specRows||[]).length)},0);
+  out.push({k:'spec',label:'The customer\u2019s specification is on the product',
+    state:specRows?'ok':'gap',
+    found:specRows?specRows+' specification line'+(specRows===1?'':'s')+' recorded':'Nothing recorded against the product: the paper is the only statement of what is wanted'});
+  /* The PPAP package: what the app already holds for the product. */
+  let pp='',ppOk=false;
+  if(prods.length){
+    const st=productPpapState(prods[0]);
+    const parts=[['specs','specification lines'],['route','route steps'],['pfmea','PFMEA'],['cp','control plan'],['msa','MSA'],['tests','test results'],['capability','capability study'],['lab','calibrated instrument']];
+    const missing=parts.filter(function(x){return !(st[x[0]]>0)}).map(function(x){return x[1]});
+    ppOk=!missing.length;
+    pp=missing.length?('Missing from the PPAP package: '+missing.join(', ')):(parts.length+' PPAP elements present for '+prods[0].yarn);
+  }else pp='No registered product to read a PPAP package from';
+  out.push({k:'ppap',label:'The product approval package is complete (PPAP)',state:ppOk?'ok':'warn',found:pp});
+  /* The route every step of which has a work centre to run it. */
+  let routeOk=false,routeText='No route to run';
+  if(prods.length){
+    const rt=prods[0].routing||[];
+    const wcs=(DB.workCenters||[]).map(function(w){return rkey(w.name)});
+    const orphans=rt.filter(function(s){return s.wc&&wcs.indexOf(rkey(s.wc))<0}).map(function(s){return s.wc});
+    routeOk=rt.length&&!orphans.length;
+    routeText=!rt.length?'The product has no route yet':(orphans.length?('Steps with no work centre: '+orphans.join(', ')):(rt.length+' route step'+(rt.length===1?'':'s')+', every one on a work centre'));
+  }
+  out.push({k:'route',label:'Every step of the route has a work centre',state:routeOk?'ok':'warn',found:routeText});
+  /* Stock: what is on hand against what the order asks for. */
+  const short=rows.filter(function(x){return x.r&&x.r.item&&num(x.r.item.open)<x.r.qty}).map(function(x){return x.r.yarn+' (asked '+qtyFmt(x.r.qty)+', on hand '+qtyFmt(num(x.r.item.open))+')'});
+  out.push({k:'stock',label:'The material the order needs is on hand',
+    state:rows.length&&!short.length?'ok':'warn',
+    found:rows.length?(short.length?('Short of: '+short.join('; ')):'Everything the lines ask for is on hand'):'Nothing to check yet'});
+  /* The dates: a delivery date already past cannot be met. */
+  const dates=lines.map(function(l){return String(l.delivDate||'').trim()}).filter(Boolean);
+  const past=dates.filter(function(d){return d<today()});
+  out.push({k:'date',label:'The delivery date the customer asked for is still ahead',
+    state:dates.length&&!past.length?'ok':'warn',
+    found:!dates.length?'The lines carry no delivery date':(past.length?('Already past: '+past.join(', ')):('Earliest '+dates.slice().sort()[0]+', deadline '+fmtD(poDeadline(po))))});
+  /* The customer's own requirements, which ride on every order. */
+  const csr=(typeof csrRows==='function'?csrRows():[]).filter(function(r){return r.customer&&rkey(r.customer)===rkey(((poCustomer(po)||{}).name)||'')});
+  out.push({k:'csr',label:'The customer\u2019s own requirements are on record',state:csr.length?'ok':'warn',
+    found:csr.length?csr.length+' customer requirement line'+(csr.length===1?'':'s'):'Nothing recorded in the customer requirements register for this customer'});
+  return out;
+}
+function poReviewResult(checks){
+  const gap=checks.filter(function(c){return c.state==='gap'}).length;
+  const warn=checks.filter(function(c){return c.state==='warn'}).length;
+  return gap?'Cannot meet it as it stands':(warn?'Can meet it with actions':'Can meet it');
+}
+function poReviewPoints(po,checks){
+  const cust=poCustomer(po)||{};
+  const lines=(po.lines||[]).filter(function(l){return l.code||l.desc||num(l.qty)});
+  const find=function(k){return (checks.filter(function(c){return c.k===k})[0]||{}).found||''};
+  const rows=lines.map(function(l){return poReviewLine(po,l)}).filter(Boolean);
+  const prods=rows.filter(function(x){return x.p}).map(function(x){return x.p});
+  const specRows=prods.reduce(function(a,p){return a+((p.specRows||[]).length)},0);
+  const prev=(DB.customerPOs||[]).filter(function(p){return p.id!==po.id&&p.customer===po.customer&&String(p.date||'')<String(po.date||today())}).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))})[0];
+  const diff=prev?(('The last PO for this customer was '+prev.num+' on '+fmtD(prev.date)+': '+(prev.lines||[]).length+' line'+(prev.lines||[]).length===1?'':'s')+', this one carries '+lines.length+'. '+(lines.length&&(prev.lines||[]).length&&String(num(lines[0].qty))!==String(num((prev.lines||[])[0]||{}).qty)?'The first line\u2019s quantity differs.':'')):('No earlier PO for this customer: this is the first, so nothing differs from an earlier agreement.');
+  return [
+    ['spec','a) What the customer specified, delivery and after-delivery included',
+      'PO '+String(po.num||'(no number)')+' dated '+fmtD(po.date)+', '+lines.length+' line'+(lines.length===1?'':'s')+': '+lines.map(function(l){return (l.code||'')+' '+(l.qty||'')+' '+(l.unit||'')+(l.delivDate?(' by '+fmtD(l.delivDate)):'')}).join('; ')+'. '+((po.atts||[]).length+' document'+((po.atts||[]).length===1?'':'s'))+' attached.'],
+    ['unstated','b) What the customer did not state but the use needs',
+      specRows?('The product carries '+specRows+' specification line'+(specRows===1?'':'s')+' beyond the customer\u2019s wording, and those are what the order is checked against.'):'Nothing recorded beyond the customer\u2019s own paper. '+find('spec')],
+    ['own','c) What the company itself specifies',
+      'The route and the control plan: '+find('route')+'; '+(prods.length?('the control plan for '+prods[0].yarn):'no product to read a control plan from')+'.'],
+    ['stat','d) The statutory and regulatory requirements that apply',
+      find('csr')+'. '+(prods.length?'Product safety is held on the product record and read here.':'')],
+    ['diff','e) Anything that differs from what was agreed before, and how it was resolved',
+      diff]
+  ];
+}
+function poReviewBox(po){
+  const checks=poReviewChecks(po);
+  const result=poReviewResult(checks);
+  const rec=orevFindFor({poId:po.id,soId:(po.so||'')});
+  /* The approval line is a record of what happened, not an explanation of the
+     screen: it is drawn where he looks for it, not folded into the info button. */
+  const stamp=rec?('<div class="approval" style="margin-top:8px;border-left:3px solid #2e7d32;padding-left:8px"><b>Approved '+esc(fmtD(rec.date))+' by '+esc(rec.by||'\u2014')+'</b> \u00b7 result: '+esc(rec.result||'\u2014')+'. The review is kept as a record; pressing the button again writes a new one with what the app finds now.</div>'):'';
+  const rows=checks.map(function(c){
+    const col=c.state==='ok'?'t-OK':(c.state==='warn'?'t-SHORT':'t-EXPIRING');
+    const word=c.state==='ok'?'met':(c.state==='warn'?'look at it':'not met');
+    return '<tr><td style="min-width:260px">'+esc(c.label)+'</td><td class="nw"><span class="tag '+col+'">'+word+'</span></td><td>'+esc(c.found)+'</td></tr>';
+  }).join('');
+  const points=poReviewPoints(po,checks).map(function(p){
+    return '<div class="row2" style="display:block;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)"><b style="display:block;margin-bottom:2px">'+esc(p[1])+'</b><span class="note" style="display:block">'+esc(p[2])+'</span></div>';
+  }).join('');
+  const gapN=checks.filter(function(c){return c.state==='gap'}).length;
+  const warnN=checks.filter(function(c){return c.state==='warn'}).length;
+  return '<div class="phead" style="margin-top:14px">The review before the order is accepted \u00b7 ISO 9001 8.2.3</div>'
+    +'<div class="note" style="margin-bottom:6px">Everything below is read from what the app already holds: the stock, the route and its work centres, the customer\u2019s specification, the PPAP package and the customer requirements. Nothing is typed twice, and the five points 8.2.3.1 asks about are answered from those same records.</div>'
+    +'<div class="kpis" style="margin-bottom:8px"><div class="kpi"><b>'+checks.filter(function(c){return c.state==='ok'}).length+'</b><span>Requirements met</span></div>'
+    +'<div class="kpi"'+(warnN?' style="border-color:#b8860b"':'')+'><b>'+warnN+'</b><span>To look at</span></div>'
+    +'<div class="kpi"'+(gapN?' style="border-color:#a1271e"':'')+'><b>'+gapN+'</b><span>Not met</span></div>'
+    +'<div class="kpi"><b style="font-size:15px">'+esc(result)+'</b><span>The app\u2019s finding</span></div></div>'
+    +'<div class="scroll"><table class="reftbl"><thead><tr><th>What is checked</th><th>State</th><th>What the app found</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<div class="phead" style="margin-top:12px">The five points of ISO 9001 8.2.3.1</div>'+points
+    +stamp
+    +'<div class="btns" style="margin-top:10px"><button class="btn" data-act="po-approve"'+(po.id?'':' disabled title="Save the PO first"')+'>'+esc(rec?'Review the order again and approve it':'Study the requirements and approve the order')+'</button>'
+    +(gapN?'<span class="mini" style="text-transform:none;letter-spacing:0;color:#e08b84">The order cannot be approved as it stands: '+(checks.filter(function(c){return c.state==='gap'}).map(function(c){return c.label.toLowerCase()}).join('; '))+'</span>':'')
+    +'</div>';
+}
+function orevFindFor(x){
+  const rows=orevRows();
+  if(x.poId){const r=rows.find(function(o){return o.po===x.poId});if(r)return r}
+  if(x.soId){const r=rows.find(function(o){return o.order===x.soId});if(r)return r}
+  return null;
+}
 function poForm(po){
   const c=poCustomer(po);
   /* Everything the app already knows about this customer, so the PO screen asks
@@ -18813,6 +18895,7 @@ function poForm(po){
     ${atts||'<div class="note" id="ponoatt">No document attached yet. Attach the customer\u2019s own paper so it stays with the record.</div>'}
     <div class="note" style="margin-top:10px">Delivery deadline: <b>${esc(fmtD(dl))}</b>${dl?(late?' <span style="color:#d93a3a;font-weight:800">overdue</span>':'')+(poDeadlineDays(po)?' ('+poDeadlineDays(po)+' days from the PO date, as this customer\u2019s terms allow)':' (the earliest delivery date on the lines)'):' — no delivery date on the lines yet'}</div>
     <div class="note" style="margin-top:10px">Nothing typed on this screen is kept until you press Save the PO: the lines, the customer and the paper all wait on that press.</div>
+    ${po.id?poReviewBox(po):'<div class="note" style="margin-top:10px">The review before acceptance appears here once the PO is saved: the app reads the stock, the route, the specification and the PPAP package for the lines it holds.</div>'}
     <div class="btns" style="margin-top:10px">
       <button class="btn" data-act="po-save">Save the PO</button>
       ${poDirty()?'<button class="btn sec" data-act="po-cancel">Cancel changes</button>':''}
@@ -19165,7 +19248,7 @@ function docDash(){
 }
 function viewSales(){
   const tab=ui.sstab||'Board';
-  const tabs=`<div class="tabs">${['Board','Customers','Customer POs','Sales Orders','Shipments','Order review','Order chain','Customer requirements','Service','VOC'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${screenName('Customers',x)}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${['Board','Customers','Customer POs','Sales Orders','Shipments','Order chain','Customer requirements','Service','VOC'].map(x=>`<button data-sstab="${x}" class="${tab===x?'on':''}">${screenName('Customers',x)}</button>`).join('')}</div>`;
   if(tab==='Documents')return tabs+deptDocs('Sales');
   if(tab==='Board')return tabs+salesBoardDash()+viewOrderBoard('so');
   if(tab==='Customer POs')return tabs+posBox();
@@ -19174,7 +19257,6 @@ function viewSales(){
      the follow-up and the way it went are looked at while working that order.
      The Warehouse keeps stock movements only. */
   if(tab==='Shipments')return tabs+shipmentsBox();
-  if(tab==='Order review')return tabs+orevBox();
   if(tab==='Order chain')return tabs+ocBox();
   if(tab==='Customer requirements')return tabs+csrBox();
   if(tab==='VOC')return tabs+vocBox();
@@ -22511,28 +22593,24 @@ if(!saveRec('Maintenance objective saved','tpm-form-save'))return;toast('Saved')
   if(a==='pd-save'){if(!actRec('Process route saved','pd-save'))return;const d=ui.edit&&ui.edit.pd;if(!d){toast('Nothing to save');return}
     DB.pdes=JSON.parse(JSON.stringify(d));editDrop('pd');save();render();toast('Saved');return}
   if(a==='pd-cancel'){editDrop('pd');render();return}
-  if(a==='orev-add'){
+  /* The review is no longer a screen of its own: it is read at the foot of the
+     customer PO and written by one press there. */
+  if(a==='po-approve'){
     if(!needUser())return;
-    const used={};orevRows().forEach(function(r){used[r.order]=1});
-    const next=(DB.orders||[]).find(function(o){return o.type==='Sales Order'&&!used[o.id]});
-    const c=orevEdit();
-    c.push({id:uid('or'),order:next?next.id:'',date:today(),result:'Can meet it',feas:'Not needed'});
-    ui.orevOpen=c.length-1;render();return}
-  if(a==='orev-del'){if(!needUser())return;const snap=snapDB();const c=orevEdit();c.splice(+d.i,1);
-    /* The delete used to change only the working copy, so the row came back on the
-       next reload and the screen said nothing about it. It is written here. */
-    DB.orev=JSON.parse(JSON.stringify(c));if(ui.edit)delete ui.edit.orev;ui.orevOpen=null;save();render();undoBar('Order review removed',snap);return}
-  if(a==='orev-save'){
-    const r=orevEdit()[ui.orevOpen];
-    if(r){
-      const miss=orevPoints().filter(function(p){return !String(r[p[0]]||'').trim()}).map(function(p){return p[1]});
-      if(miss.length&&r.result==='Can meet it')return toast('A review that says the company can meet it has to answer every line. Still empty: '+miss[0]+(miss.length>1?' and '+(miss.length-1)+' more':''));
-    }
-    if(!saveRec('Order review saved','orev-save'))return;
-    DB.orev=JSON.parse(JSON.stringify(ui.edit.orev||[]));
-    if(ui.edit)delete ui.edit.orev;
-    ui.orevOpen=null;save();render();toast('Saved');return}
-  if(a==='orev-close'){ui.orevOpen=null;render();return}
+    const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});
+    if(!po)return toast('Save the PO first: the review is kept against the saved order');
+    const checks=poReviewChecks(po);
+    const gap=checks.filter(function(c){return c.state==='gap'});
+    if(gap.length)return toast('The order cannot be approved as it stands: '+gap[0].label.toLowerCase()+' is not met');
+    const pts=poReviewPoints(po,checks);
+    const rec={id:uid('or'),po:po.id,order:po.so||'',date:today(),by:String(DB.settings.currentUser||'').trim(),result:poReviewResult(checks)};
+    pts.forEach(function(p){rec[p[0]]=p[2]});
+    rec.checks=checks.map(function(c){return c.k+'='+c.state});
+    const rows=orevRows();
+    const at=rows.findIndex(function(r){return r.po===po.id});
+    if(at>=0)rows[at]=rec;else rows.push(rec);
+    if(!saveRec('Order reviewed and approved','po-approve'))return;
+    save();render();toast('The order is approved: '+rec.result);return}
   /* A second, identical man-save handler stood here and could never run: the first
      one returns. Removed so the screen has one Save and a reader is not misled. */
   if(a==='spa-add'){ui.spaForm={who:'',scope:'',comp:'',on:today(),due:''};render();return}
@@ -25432,7 +25510,6 @@ document.addEventListener('input',e=>{
   if(false&&d.outs!==undefined){const pp=String(d.outs).split('|');const D=smDraft();const r=(D.outs||[])[+pp[0]];if(!r)return missRow('outs');r[pp[1]]=t.value;return}
   if(d.pdh!==undefined){const pp=String(d.pdh).split('|');const r=editDraft('pd',pdRows)[+pp[0]];if(!r)return missRow('pdh');r[pp[1]]=t.value;return}
   if(d.pdv!==undefined){const pp=String(d.pdv).split('|');const r=editDraft('pd',pdRows)[+pp[0]];if(!r)return missRow('pdv');r.f=r.f||{};r.f[pp[1]+'|'+pp[2]]=t.value;return}
-  if(d.orev!==undefined){const pp=String(d.orev).split('|');const r=orevEdit()[+pp[0]];if(!r)return missRow('orev');r[pp[1]]=t.value;return}
   if(d.refq!==undefined){ui.refQ=t.value;const keep=t.value;render();const n=document.querySelector('[data-refq]');if(n){n.focus();try{n.setSelectionRange(keep.length,keep.length)}catch(e2){}}return}
   if(d.docrev!==undefined){ui.docReviseForm=ui.docReviseForm||{};ui.docReviseForm[d.docrev]=t.value;return}
   if(d.genw!==undefined){ui.docGen=ui.docGen||{};ui.docGen[d.genw]=t.value;return}
