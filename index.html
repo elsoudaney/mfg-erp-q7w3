@@ -1191,7 +1191,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev761';
+const BUILD='rev766';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -6376,14 +6376,81 @@ function expTag(d){
    pop-up: it opens the supplier form and comes back to the item that asked for
    it, with the new supplier already picked. */
 const supAddBtn=()=>'<button type="button" class="addbtn" data-addsupplier="1" title="Add a new supplier">+</button>';
+/* A quantity typed on a purchase order line goes into the order being edited as
+   it is typed, and that order's Save is what stores it. */
+document.addEventListener('input',function(e){
+  const t=e.target;
+  if(!t||!t.dataset||t.dataset.olq===undefined)return;
+  const o=ui.draft&&ui.draft.orders;
+  if(!o||!Array.isArray(o.lines))return;
+  const l=o.lines[+t.dataset.olq];
+  if(l)l.qty=num(t.value);
+},true);
 document.addEventListener('click',function(e){
   const b=(e.target&&e.target.closest)?e.target.closest('[data-addsupplier]'):null;
   if(!b)return;
   e.preventDefault();e.stopPropagation();
+  /* On a purchase order he is building, the + opens a short form in place: going to
+     the supplier register would abandon the order he is in the middle of. */
+  if(ui.draft&&ui.draft.orders&&ui.draft.orders.type==='Purchase Order'){
+    ui.supInline={name:'',contact:'',phone:'',lead:''};render();return}
   ui.supReturn={tab:ui.tab,dsub:(ui.dsub||{}).Stock||'Items'};
   tabGo('Suppliers');ui.stab='Suppliers data';ui.sel.suppliers='new';
   ui.draft.suppliers={id:'',name:'',contact:'',phone:'',email:'',address:'',terms:(DB.payTerms||[])[0]||'',delivTerms:'',delivDays:'',notes:''};
   render();toast('Fill the supplier in, then Save. The item is waiting where you left it.');
+},true);
+/* The shortest supplier that can carry a purchase order, entered where the order
+   is: a name, and the lead time the expected date is worked out from. Everything
+   else is filled in later in the register, and nothing is asked twice. */
+function supInlineForm(){
+  const d=ui.supInline||{};
+  const o=(ui.draft&&ui.draft.orders)||{};
+  const lines=(o.lines||[]).map(function(l){return byId(DB.items||[],l.item)}).filter(Boolean);
+  const cats=(DB.categories||[]).slice();
+  /* The material categories this order needs, so the approval recorded here covers
+     exactly what is being bought. A material with no category is named: without one
+     no approval can cover it, and the order could never be saved. */
+  const need=[];
+  lines.forEach(function(it){const c=String(it.cat||'').trim();if(c&&need.indexOf(c)<0)need.push(c)});
+  const nokat=lines.filter(function(it){return !String(it.cat||'').trim()});
+  const catBoxes=cats.length?cats.map(function(c){
+    const on=(d.scope&&d.scope.length)?d.scope.indexOf(c)>=0:(need.indexOf(c)>=0);
+    return '<label style="display:inline-flex;gap:5px;align-items:center;margin:2px 10px 2px 0"><input type="checkbox" data-supin-cat="'+esc(c)+'"'+(on?' checked':'')+' style="width:auto">'+esc(c)+'</label>';
+  }).join(''):'<span class="note">No material category is set up yet, so no approval can be recorded for a category. Add them in Settings › Lists.</span>';
+  const katPick=nokat.map(function(it){
+    return '<div class="fld"><label>'+esc(it.name||'the material')+' has no category</label><select data-supin-itemcat="'+esc(it.id)+'"><option value="">— choose its category —</option>'+cats.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>'}).join('')+'</select></div>';
+  }).join('');
+  return '<div class="fld full" style="border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:10px 12px">'
+    +'<b>A new supplier, without leaving this order</b>'
+    +'<div class="form" style="margin-top:6px">'
+    +'<div class="fld"><label>Supplier name</label><input data-supin="name" value="'+esc(d.name||'')+'"></div>'
+    +'<div class="fld"><label>Contact person</label><input data-supin="contact" value="'+esc(d.contact||'')+'"></div>'
+    +'<div class="fld"><label>Phone</label><input data-supin="phone" value="'+esc(d.phone||'')+'"></div>'
+    +'<div class="fld"><label>Lead time (working days)</label><input data-supin="lead" type="number" step="any" value="'+esc(d.lead||'')+'"></div>'
+    +'<div class="fld"><label>Approved on</label><input data-supin="approvedOn" type="date" value="'+esc(d.approvedOn||'')+'"></div>'
+    +katPick
+    +'<div class="fld full"><label>What this supplier may supply</label><div>'+catBoxes+'</div>'
+    +'<div class="fldnote">A purchase order cannot be saved for a supplier who is not approved, has no review date, or is not approved for the material on it (IATF 16949 8.4.1.2, 8.4.2.4). Filling these in here is what lets this order go out; nothing is asked twice.</div></div>'
+    +'</div><div class="btns"><button class="btn" data-act="sup-inline-add" type="button">Add it and pick it</button>'
+    +'<button class="btn sec" data-act="sup-inline-cancel" type="button">Cancel</button>'
+    +'<span class="note">The name is all it takes to create the supplier. The approval is what the order needs.</span></div></div>';
+}
+document.addEventListener('input',function(e){
+  const t=e.target;
+  if(!t||!t.dataset||!ui.supInline)return;
+  if(t.dataset.supin!==undefined){ui.supInline[t.dataset.supin]=t.value;return}
+  if(t.dataset.supinItemcat!==undefined){ui.supInline.itemCat=ui.supInline.itemCat||{};ui.supInline.itemCat[t.dataset.supinItemcat]=t.value;return}
+},true);
+document.addEventListener('change',function(e){
+  const t=e.target;
+  if(!t||!t.dataset||!ui.supInline)return;
+  if(t.dataset.supinItemcat!==undefined){ui.supInline.itemCat=ui.supInline.itemCat||{};ui.supInline.itemCat[t.dataset.supinItemcat]=t.value;return}
+  if(t.dataset.supinCat!==undefined){
+    const c=t.dataset.supinCat;
+    ui.supInline.scope=ui.supInline.scope||[];
+    const i=ui.supInline.scope.indexOf(c);
+    if(t.checked){if(i<0)ui.supInline.scope.push(c)}else if(i>=0)ui.supInline.scope.splice(i,1);
+  }
 },true);
 function blankItem(){return {id:'',name:'',code:'',desc:'',type:'',cat:'',unit:'',cost:'',price:'',open:'',reorder:'',supplier:'',expiry:'',shelfLife:'',shelfUnit:'',warranty:'',notes:'',pic:'',recipe:'',shade:'',material:'',ptype:'',bom:[],routing:[]}}
 /* A finished product is asked for by sales orders and built by work orders. The
@@ -11275,7 +11342,8 @@ function poFields(o,sup,p){
         <option value="">— choose supplier —</option>
         ${DB.suppliers.map(x=>`<option value="${esc(x.id)}"${x.id===o.supplier?' selected':''}>${esc(x.name)}${supStateSuffix(x)}</option>`).join('')}
       </select>${supAddBtn()}</div>
-      <div class="fldnote">Who this order goes to. Their lead time is read from their record; add or change them in Purchasing › Suppliers data.</div></div>
+      <div class="fldnote">Who this order goes to. Their lead time is read from their record; the + beside the picker adds one here without leaving the order.</div></div>
+    ${ui.supInline?supInlineForm():''}
     ${fld('Order No.','num',o.num,{note:'Raised by the app. The same number is never given twice.'})}
     ${fld('Date','date',o.date,{type:'date',note:'Today unless the order was placed on another day.'})}
     ${fld('Expected date','',r.due?fmtD(r.due):'',{ro:1,note:r.lead>0?('Worked out from this supplier\'s lead time of '+r.lead+' working day'+(r.lead===1?'':'s')+'. Nothing to type.'):'This supplier has no lead time yet, so the date cannot be worked out. Fill it in Purchasing › Suppliers data and it appears here.'})}
@@ -11319,7 +11387,11 @@ function orderDetail(o,isNew){
     'Purchase Order':['On order','Received']}[o.type]||[];
   /* A purchase order offers only what he buys from the supplier he chose. */
   const poSup=isPO?byId(DB.suppliers,o.supplier):null;
-  const items=isPO?DB.items.filter(i=>i.type!=='Finished product'&&poSup&&i.supplier===poSup.id):yarnChoices();
+  const ownItems=isPO?DB.items.filter(i=>i.type!=='Finished product'&&poSup&&i.supplier===poSup.id):[];
+  /* A supplier with no material linked yet would offer an empty picker, and an empty
+     picker reads as "nothing to buy". With nothing linked, every bought material is
+     offered; once one is linked, only that supplier's own. */
+  const items=isPO?(ownItems.length?ownItems:DB.items.filter(i=>i.type!=='Finished product')):yarnChoices();
   const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER'}[o.type]||o.type;
   const unitOpts=l=>{const it=byId(DB.items,l.item);const u=ucode(l.unit||(it?it.unit:'kg'));const list=['kg','g','mg','pc'];if(u&&list.indexOf(u)<0)list.push(u);return list};
   const editing=ui.editLine;
@@ -11343,7 +11415,7 @@ function orderDetail(o,isNew){
     }
     return `<tr>
       ${nameCells}
-      <td class="num nw">${o.type==='Purchase Order'?esc(qtyFmt(num(l.qty))+' '+ucode(l.unit||(byId(DB.items,l.item)||{}).unit||'')):esc(qtyFmt(num(l.qty)))}</td>
+      <td class="num nw">${o.type==='Purchase Order'?`<input style="width:78px" type="number" step="any" min="0" value="${num(l.qty)}" data-olq="${i}" title="How much is ordered, in the unit beside it"> ${esc(ucode(l.unit||(byId(DB.items,l.item)||{}).unit||''))}`:esc(qtyFmt(num(l.qty)))}</td>
       ${o.type==='Purchase Order'?'':`<td>${esc(l.cone||o.coneLength||'')}</td>`}
       <td>${esc(l.desc||'')}</td>
       <td class="acts">${o.type==='Work Order'?'':`<button class="ic" data-oledit="${i}" title="Edit line">✎</button><button class="clr" data-oldel="${i}" title="Delete line">✕</button>`}</td></tr>`;
@@ -24404,7 +24476,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       if(!cn){toast('Choose the length for this line');return}
       o.lines.push({item:it.id,yarn:v,shade:sh,qty:qn,unit:'',cone:cn,desc:ds,price:num(it.price)||0});ui.editLine=null;commitOrder();render();return}
     toast('Choose the yarn and the colour of the line');return}
-  else if(a==='order-save'){if(!actRec('Order saved','order-save'))return;const o=ui.draft.orders;
+  else if(a==='order-save'){if(!actRec('Order saved','order-save'))return;ui.supInline=null;const o=ui.draft.orders;
     const isPOs=o.type==='Purchase Order';
     /* The expected date is worked out from the supplier's lead time, so the
        stored date follows it: the list, the printed order and the form then all
@@ -24750,6 +24822,10 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
   else if(a==='req-order'){const r=reqs().filter(function(x){return x.id===d.req})[0];if(!r)return;
     const it=byId(DB.items,r.item);if(!it)return toast('That material is no longer on file');
     const o=blankOrder('Purchase Order');o.status='On order';
+    /* The order is pushed into the register here, not through the order Save, so it
+       needs its own id and its own date now: without them nothing on it could ever
+       be stored, and the quantity he typed was lost. */
+    o.id=uid('o');o.date=today();
     o.supplier=it.supplier||'';
     o.lines=[{item:r.item,qty:num(r.qty),unit:r.unit||it.unit||''}];
     const pr=poRead(o,null);o.due=pr.due;o.terms=pr.terms;o.buyer=pr.buyer;
@@ -24758,6 +24834,37 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     actLog('Purchase request turned into an order',r.num+' -> '+o.num+' · '+(it.name||''),o.id);
     save();ui.stab='Purchase orders';orderOpen(o.id);render();
     toast('Request '+r.num+' is now purchase order '+o.num);return}
+  else if(a==='sup-inline-cancel'){ui.supInline=null;render();return}
+  else if(a==='sup-inline-add'){
+    const d=ui.supInline||{};
+    const nm=String(d.name||'').trim();
+    if(!nm){toast('Type the supplier name first');return}
+    const o=ui.draft&&ui.draft.orders;
+    if(!o||o.type!=='Purchase Order'){toast('No purchase order is open');return}
+    if(!actRec('Supplier added from the purchase order',nm))return;
+    /* A material with no category blocks every approval, so the category picked
+       here is written on the material itself, once. */
+    const icat=d.itemCat||{};
+    Object.keys(icat).forEach(function(id){
+      const it=byId(DB.items||[],id);
+      if(it&&String(icat[id]||'').trim())it.cat=String(icat[id]).trim();
+    });
+    let sup=(DB.suppliers||[]).find(function(s){return rkey(s.name)===rkey(nm)});
+    const scope=(d.scope||[]).slice();
+    if(!sup){
+      sup={id:uid('p'),name:nm,contact:String(d.contact||'').trim(),phone:String(d.phone||'').trim(),email:'',address:'',
+        terms:(DB.payTerms||[])[0]||'',delivTerms:'',delivDays:'',leadDays:num(d.lead)||'',notes:'Added from a purchase order'};
+      DB.suppliers.push(sup);
+    }
+    if(num(d.lead)>0)sup.leadDays=num(d.lead);
+    if(String(d.approvedOn||'').trim()){sup.appr='Approved';sup.appReview=String(d.approvedOn).trim()}
+    if(scope.length)sup.appScope=scope.join(',');
+    o.supplier=sup.id;
+    const pr=poRead(o,sup);if(pr.due)o.due=pr.due;
+    ui.supInline=null;save();render();
+    const left=poApprovalGaps(o);
+    toast(left.length?(sup.name+' is on this order. Still missing before it can be saved: '+left[0]):(sup.name+' is on this order'));
+    return}
   else if(a==='po-open'){const o=byId(DB.orders,d.order);if(!o)return;orderOpen(o.id);render();return}
   else if(a==='lot-label'){lotLabelPrint(d.lot);return}
   else if(a==='lot-ncr'){const r=lotById(d.lot);if(!r)return;
@@ -25229,6 +25336,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     ui.sel.orders='new';ui.draft.orders=o;tabGo('Suppliers');ui.stab='Purchase orders';
     render();toast('Fill the order, then Save')}
   else if(a==='po-new'){const o=blankOrder('Purchase Order');o.status='On order';
+    o.date=today();
     const r=poRead(o,null);o.due=r.due;o.terms=r.terms;o.buyer=r.buyer;
     ui.sel.orders='new';ui.draft.orders=o;ui.stab='Purchase orders';render();toast('Pick the supplier, add the lines, then Save')}
   else if(a==='sup-item-add'){const s=ui.draft.suppliers;if(!s||!s.id){toast('Save the supplier first');return}
