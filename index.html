@@ -1191,7 +1191,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev759';
+const BUILD='rev761';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -3062,7 +3062,7 @@ const TABS=TABREG.map(function(t){return t.id});
 /* The Products screens sit inside Production now, after Production's own
    sub-tabs. The rail entry is gone; the screens themselves are untouched, and
    ui.ptab names them the way it names the rest of Production. */
-const PROD_SUBS=['Board','Floor','Orders','Planning','Production control'];
+const PROD_SUBS=['Board','Floor','Orders','Planning','Production control','Process performance'];
 const PRODUCT_SUBS=['Products','Colours','Process design','Conformance'];
 const PROD_TABS=PROD_SUBS.concat(PRODUCT_SUBS);
 const PRODUCT_ALSO=['Products','Colours','Process design','Conformance','Documents','Yarns','Colours & recipes'];
@@ -7977,6 +7977,7 @@ const PERM_SCREENS=[
   ['Production','Orders'],
   ['Production','Planning'],
   ['Production','Production control'],
+  ['Production','Process performance'],
   ['Production','Documents'],
   ['Quality','Board'],
   ['Quality','CAPA'],
@@ -10204,16 +10205,6 @@ function corpBox(){
       +'<td>'+ldIn('ethics|'+i+'|closed',e.closed,'date')+'</td>'
       +'<td><button class="btn sec" data-act="ld-deleth" data-i="'+i+'">Delete</button></td></tr>';
   }).join('');
-  const perfRows=L.perf.map(function(p,i){
-    return '<tr><td>'+procPick('perf|'+i+'|proc',p.proc,'\u2014 pick a process')+'</td>'
-      +'<td>'+ldIn('perf|'+i+'|period',p.period,'','month or year reviewed')+'</td>'
-      +'<td>'+ldIn('perf|'+i+'|eff',p.eff,'','the measure and its result')+'</td>'
-      +'<td>'+ldIn('perf|'+i+'|effy',p.effy,'','the measure and its result')+'</td>'
-      +'<td>'+ldIn('perf|'+i+'|concl',p.concl,'','what top management concluded')+'</td>'
-      +'<td>'+ldIn('perf|'+i+'|action',p.action,'','what is to be improved, and by whom')+'</td>'
-      +'<td>'+ldIn('perf|'+i+'|date',p.date,'date')+'</td>'
-      +'<td><button class="btn sec" data-act="ld-delperf" data-i="'+i+'">Delete</button></td></tr>';
-  }).join('');
   return '<div class="kpis" style="margin-bottom:8px">'
     +'<div class="kpi"><b>'+pol+'/3</b><span>Responsibility policies on record</span></div>'
     +'<div class="kpi"><b>'+ethOpen+'</b><span>Ethics cases open</span></div>'
@@ -10226,10 +10217,6 @@ function corpBox(){
     +'<section class="panel" style="margin-top:10px"><div class="phead">Ethics escalation log \u00b7 IATF 16949 5.1.1.1</div><div class="pbody tight">'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Case</th><th>Raised on</th><th style="min-width:140px">Raised by</th><th style="min-width:120px">Channel</th><th style="min-width:220px">What was raised</th><th>Status</th><th style="min-width:200px">Resolution</th><th>Closed on</th><th></th></tr></thead><tbody>'+(ethRows||'<tr><td colspan="9" class="note">No case recorded.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="ld-addeth">+ Record a case</button><button class="btn" data-act="ld-save">Save</button><button class="btn sec" data-act="ld-cancel">Cancel</button><span class="note">'+ethOpen+' open</span></div></div></section>'
-    +'<section class="panel" style="margin-top:10px"><div class="phead">Process effectiveness and efficiency \u00b7 IATF 16949 5.1.1.2</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">Top management reviews the product realization processes and the support processes for effectiveness and for efficiency, and the result goes into the management review. One line per process per period: the measure used for each, what it came to, the conclusion and the action. The count of reviews done this year is read by Management review as its measures of process efficiency input.</div>'
-    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:150px">Process</th><th>Period</th><th style="min-width:200px">Effectiveness: measure and result</th><th style="min-width:200px">Efficiency: measure and result</th><th style="min-width:190px">Conclusion</th><th style="min-width:190px">Action</th><th>Reviewed on</th><th></th></tr></thead><tbody>'+(perfRows||'<tr><td colspan="8" class="note">No process reviewed yet.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="ld-addperf">+ Review a process</button><button class="btn" data-act="ld-save">Save</button><button class="btn sec" data-act="ld-cancel">Cancel</button><span class="note">'+reviewed+' this year</span></div></div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">The quality policy: review cycle and availability \u00b7 ISO 9001 5.2.1, 5.2.2</div><div class="pbody">'
     +'<div class="form"><div class="fld"><label>The policy as a document</label>'+pickList('ld','policy|doc',L.policy.doc,'the document in the register',docNames())+'</div>'
     +'<div class="fld"><label>Last reviewed on</label>'+ldIn('policy|lastReview',L.policy.lastReview,'date')+'</div>'
@@ -22130,6 +22117,112 @@ function tracePlanBox(){
     +'<div class="toolbar"><button class="btn" data-act="tpl-add">+ Add a plan</button><span class="note">'+rows.length+' products</span></div>'
     +'</div></section>'+tplFormBox();
 }
+/* ---------- Process effectiveness and efficiency · IATF 16949 5.1.1.2 ----------
+   He asked for this screen to be read from the app and to sit in Production, and
+   for nothing on it to be typed row by row. So: one row per process in his own
+   register, the year as the period, effectiveness from the objectives set against
+   the process and their figures, efficiency from the records that process
+   produced this year and whether they are closed, and the conclusion worked out
+   from those two. A process with nothing behind it stays a row that says what is
+   missing and where it is entered; it is never a row that disappears. */
+function procEffYear(){return today().slice(0,4)}
+function procEffObjs(p){
+  const code=rkey(p.code),name=rkey(p.name),al=rkey(p.alias||'');
+  return (DB.objectives||[]).filter(function(o){
+    const k=rkey(o.process);
+    return !!k&&(k===code||(!!name&&k===name)||(!!al&&k===al));
+  });
+}
+function procEffMonths(p){
+  const y=procEffYear(),objs=procEffObjs(p);
+  let withData=0,met=0,missed=0;
+  for(let m=1;m<=12;m++){
+    const per=y+'-'+(m<10?'0':'')+m;
+    let any=false,bad=0;
+    objs.forEach(function(o){
+      const s=objMet(o,per).state;
+      if(s==='met')any=true;
+      else if(s==='not met'){any=true;bad++}
+    });
+    if(any){withData++;if(bad===0)met++;else missed++}
+  }
+  return {objs:objs.length,withData:withData,met:met,missed:missed};
+}
+/* The records this process produced this year: the audits held against it, the
+   findings they carry and the non-conformities raised from them. A record set
+   with nothing in it is left out rather than counted as zero. */
+function procEffRecords(p){
+  const y=procEffYear(),code=String(p.code||'').trim(),sets=[];
+  const audits=(DB.audits||[]).filter(function(a){return String(a.target||'')===code&&String(a.date||'').slice(0,4)===y});
+  if(audits.length){
+    const fnd=[];
+    audits.forEach(function(a){(a.findings||[]).forEach(function(f){fnd.push(f)})});
+    if(fnd.length)sets.push({what:'audit findings',total:fnd.length,closed:fnd.filter(function(f){return !!f.closed}).length});
+    sets.push({what:'audits of this process',total:audits.length,closed:audits.filter(function(a){return String(a.status||'')!=='Open'}).length});
+  }
+  const ids={};
+  audits.forEach(function(a){if(a.id)ids[a.id]=1;if(a.num)ids[a.num]=1});
+  const ncrs=(DB.ncrs||[]).filter(function(n){
+    const rf=n.raisedFrom||{};
+    if(rf.kind!=='audit')return false;
+    return !!ids[String(rf.id||'').split('|')[0]];
+  });
+  if(ncrs.length)sets.push({what:'non-conformities from those audits',total:ncrs.length,closed:ncrs.filter(function(n){return String(n.status||'')==='Closed'}).length});
+  return sets;
+}
+function procEffRows(){
+  const y=procEffYear();
+  const list=(DB.processes||[]).filter(function(p){return String(p.code||'').trim()||String(p.name||'').trim()});
+  return list.map(function(p){
+    const m=procEffMonths(p),sets=procEffRecords(p);
+    const total=sets.reduce(function(a,s){return a+s.total},0);
+    const closed=sets.reduce(function(a,s){return a+s.closed},0);
+    const open=total-closed;
+    let eff,effState;
+    if(!m.objs){eff='No objective is set against this process.';effState='none'}
+    else if(!m.withData){eff=m.objs+' objective'+(m.objs===1?'':'s')+' set, and no figure recorded for '+y+'.';effState='none'}
+    else{eff='Met in '+m.met+' of '+m.withData+' months with a figure, over '+m.objs+' objective'+(m.objs===1?'':'s')+'.';effState=(m.missed?'partly':'met')}
+    let effy,effyState;
+    if(!total){effy='No record this year names this process, so there is nothing to measure it from.';effyState='none'}
+    else{effy='Closed '+closed+' of '+total+': '+sets.map(function(s){return s.what+' '+s.closed+' of '+s.total}).join(' · ')+'.';effyState=(open?'open':'clear')}
+    let concl;
+    if(effState==='met'&&effyState==='clear')concl='Effective and efficient.';
+    else if(effState==='met'&&effyState==='open')concl='Effective; '+open+' record'+(open===1?'':'s')+' still open, so efficiency is not clear.';
+    else if(effState==='met')concl='Effective; efficiency is not measured.';
+    else if(effState==='partly')concl='Effective in part: '+m.missed+' of '+m.withData+' months missed the target.';
+    else if(effState==='none'&&effyState!=='none')concl='Effectiveness is not shown: '+(m.objs?('no figure recorded for '+y):'no objective is set')+'.';
+    else concl='Not shown: nothing is recorded for this process this year.';
+    const gaps=[];
+    if(effState==='none')gaps.push(m.objs?('no figure for '+y):'no objective');
+    if(effyState==='none')gaps.push('no record this year');
+    return {p:p,period:y,eff:eff,effy:effy,concl:concl,gaps:gaps,effState:effState,effyState:effyState,records:total,closed:closed,open:open};
+  });
+}
+function procEffBox(){
+  const rows=procEffRows();
+  const n=rows.length;
+  const effective=rows.filter(function(r){return r.effState==='met'}).length;
+  const measured=rows.filter(function(r){return r.effyState!=='none'}).length;
+  const gaps=rows.filter(function(r){return r.gaps.length}).length;
+  const kpis='<div class="kpis" style="margin-bottom:8px">'
+    +'<div class="kpi"><b>'+n+'</b><span>Processes in the register</span></div>'
+    +'<div class="kpi"><b>'+effective+'</b><span>Effective every month with a figure</span></div>'
+    +'<div class="kpi"><b>'+measured+'</b><span>With a record to measure efficiency from</span></div>'
+    +'<div class="kpi"><b>'+gaps+'</b><span>With a gap</span></div></div>';
+  const body=n?rows.map(function(r){
+    const tag=r.gaps.length?' <span class="tag t-SHORT">gap: '+esc(r.gaps.join(' · '))+'</span>':'';
+    return '<tr><td><b>'+esc(r.p.code||'')+'</b>'+((r.p.code&&r.p.name)?' · ':'')+esc(r.p.name||'')+'</td>'
+      +'<td class="nw">'+esc(r.period)+'</td>'
+      +'<td>'+esc(r.eff)+'</td>'
+      +'<td>'+esc(r.effy)+'</td>'
+      +'<td>'+esc(r.concl)+tag+'</td></tr>';
+  }).join('')
+    :'<tr><td colspan="5" class="note" id="procemptystate">The process register is empty, so there is no process to read. Processes are entered in Quality &gt; Programme, in the audit programme panel; this screen fills itself from that register.</td></tr>';
+  return kpis+'<section class="panel"><div class="phead">Process effectiveness and efficiency · IATF 16949 5.1.1.2</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">One row per process in the register, read from what the app already holds: effectiveness from the objectives set against the process and their monthly figures, efficiency from the records that process produced this year and whether they are closed, the year as the period, and the conclusion worked out from the two. Nothing here is typed, and a process with nothing behind it says what is missing instead of vanishing.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:180px">Process</th><th>Period</th><th style="min-width:230px">Effectiveness: measure and result</th><th style="min-width:230px">Efficiency: measure and result</th><th style="min-width:230px">Conclusion</th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    +'</div></section>';
+}
 function viewProduction(){
   const tab=ui.ptab||'Board';
   const tabs=`<div class="tabs">${PROD_TABS.map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${screenName(PRODUCT_SUBS.indexOf(x)>=0?'Products':'Production',x)}</button>`).join('')}</div>`;
@@ -22142,6 +22235,7 @@ function viewProduction(){
   if(tab==='Orders')return tabs+viewOrders();
   if(tab==='Planning')return tabs+viewPlanning()+schedBasisBox();
   if(tab==='Production control')return tabs+shutdownBox()+tpmBox()+toolingBox()+tracePlanBox()+altBox();
+  if(tab==='Process performance')return tabs+procEffBox();
   return tabs+viewFloor();
 }
 const SPECIFIC_ROW_IDS={capa:1,instruments:1,pfmeas:1,objs:1,reviews:1,compemps:1,comps:1,training:1,cps:1};
@@ -23045,8 +23139,6 @@ if(!saveRec('Change saved','chg-save'))return;toast('Change saved');render();ret
   if(a==='ld-delstop'){if(!needUser())return;const L=leadDraft();if(!confirm('Remove this person from the stop authority list?'))return;L.stop.splice(+d.i,1);save();render();return}
   if(a==='ld-addeth'){if(!needUser())return;const L=leadDraft();L.ethics.push({id:'ET-'+String(L.ethics.length+1).padStart(2,'0'),date:today(),status:'Open'});save();render();return}
   if(a==='ld-deleth'){if(!needUser())return;const L=leadDraft();if(!confirm('Delete this ethics case?'))return;L.ethics.splice(+d.i,1);save();render();return}
-  if(a==='ld-addperf'){if(!needUser())return;const L=leadDraft();L.perf.push({proc:'',period:indMonth(),date:today()});save();render();return}
-  if(a==='ld-delperf'){if(!needUser())return;const L=leadDraft();if(!confirm('Delete this process review?'))return;L.perf.splice(+d.i,1);save();render();return}
   if(a==='ct-add'){if(!needUser())return;
     regAdd('ct',{scenario:'',named:false});ui.ctOpen=DB.cont.length;render();return}
   if(a==='ct-open'){ui.ctOpen=+d.i;render();return}
