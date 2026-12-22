@@ -191,21 +191,20 @@ t   a wall of wrapped rows or text shrunk to nothing. */
 .doc table.stepstbl .clr{width:20px;height:20px;padding:0;font-size:10px;line-height:1}
 .doc table.stepstbl td.acts{white-space:nowrap}
 
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-/* A tile label wraps between its words and never inside one, and on a phone the
-   tiles go two to a row so the words have the room to do it. */
+.kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;overflow-x:auto;overflow-y:hidden}
+/* The counters at the top of a screen are one row, always: three, four or six of
+   them share the width between them and none wraps to a second row. The row
+   scrolls sideways only if the tiles cannot be squeezed any further, so nothing
+   is ever cut off. A tile label wraps between its words and never inside one. */
 .row2 b{overflow-wrap:normal;word-break:normal;hyphens:none}
 .kpi span{overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important}
-/* On a phone a row of six cards gives each one 62 px, which is less than a
-   label needs, so the label is cut. The cards wrap two to a row instead: the
-   number and its name stay whole, and nothing crosses the panel edge. */
+/* On a phone the same row stays one row: the tiles share the width, the labels
+   shrink and wrap between their words, and the numbers keep their size. */
 @media(max-width:430px){
-  .kpis,.kpis6,.kpis.one-row,.kpis6.one-row{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-  .kpi{overflow:visible!important;min-width:0}
+  .kpi{overflow:visible!important;min-width:0;padding:6px 4px}
   .kpi b{font-size:15px!important}
-  .kpi span{font-size:9.5px!important;letter-spacing:0!important;line-height:1.3}
+  .kpi span{font-size:9px!important;letter-spacing:0!important;line-height:1.25}
 }
-@media(max-width:430px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.kpi span{font-size:9.5px!important;letter-spacing:0!important}}
 .kpis.one-row,.kpis6.one-row{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow-x:auto;overflow-y:hidden}
 .kpis.one-row .kpi,.kpis6.one-row .kpi{min-width:0}
 .kpis.one-row .kpi span,.kpis6.one-row .kpi span{white-space:normal;overflow-wrap:break-word;word-break:normal;hyphens:none}
@@ -233,7 +232,7 @@ t   a wall of wrapped rows or text shrunk to nothing. */
 .idetail .scol{flex:0 1 290px;min-width:230px}
 .idetail .scol{display:flex;flex-direction:column;gap:8px;background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:10px}
 .ph{text-align:center;padding:50px 20px}
-.kpis6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.kpis6{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;overflow-x:auto;overflow-y:hidden}
 .kpis6 .kpi b{font-size:15px}
 .kpis6.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .kpis6.n5{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -625,7 +624,9 @@ main table input,main table select,main table textarea{min-width:0;max-width:100
 .docfoot{flex-direction:column}
 .docfoot .totals{flex:1 1 auto;width:100%}
 .idetail{grid-template-columns:1fr}
-.kpis6{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* The counters stay one row on a phone too, so the tiles share the width here
+   exactly as they do on the desktop. */
+.kpis6{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .stages{grid-template-columns:repeat(4,minmax(0,1fr))}
 .ledgrid,.peoplegrid,.repgrid,.plangrid{grid-template-columns:minmax(0,1fr)}
 .doclines{min-width:0;width:100%}
