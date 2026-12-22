@@ -12183,43 +12183,127 @@ function coloursBox(){
 const CONF_KIND=['customer requirement','statutory requirement','regulatory requirement'];
 const CONF_HOW=['control plan','inspection or test record','certificate of analysis','material certificate','third-party test','customer approval'];
 function confRows(){DB.conf=Array.isArray(DB.conf)?DB.conf:[];return DB.conf}
+/* Every row of this register is read from records the app already holds, product
+   by product: the specification lines on the product, the control plan for its
+   yarn and colour, the test records that cover it, and - for what the product is
+   made of - the bill of materials, which is where a bought-in part and a service
+   part are told apart. Nothing here is typed, and a product with no
+   specification, no control plan or no test record says so as a gap instead of
+   going missing from the list. */
+function confSpecText(sr){
+  const lim=(typeof specParseLimits==='function')?specParseLimits(sr):{};
+  let t=String(sr.property||'');
+  if(lim&&lim.lo!==undefined&&lim.lo!==null&&lim.hi!==undefined&&lim.hi!==null&&String(lim.lo)!==String(lim.hi))t+=' '+lim.lo+' to '+lim.hi;
+  else if(String(sr.value||'').trim())t+=' '+String(sr.value).trim();
+  if(String(sr.unit||'').trim())t+=' '+String(sr.unit).trim();
+  return t;
+}
+function confDerived(){
+  const out=[];
+  const prods=(typeof productReg==='function'?productReg():[]);
+  prods.forEach(function(p){
+    const cust=(DB.customers||[]).find(function(c){return c.id===p.customer})||{};
+    const yarn=String(p.yarn||''),colour=String(p.colour||'');
+    const label=[String(p.code||p.local||''),yarn,colour].filter(Boolean).join(' \u00b7 ');
+    const plan=(typeof cpFor==='function')?cpFor(yarn,colour):null;
+    const specs=(p.specRows||[]);
+    if(!specs.length){
+      out.push({product:label||yarn,kind:'product',
+        requirement:'The product has no requirement written down',
+        source:(cust.name?cust.name+' \u00b7 ':'')+'the specification on the product',
+        how:plan?('Control plan '+String(plan.num||'')+' exists, but there is no requirement on the product to check'):'No control plan and no specification for this product',
+        evidence:'',verified:'',
+        gap:'The product carries no specification line, so there is nothing for the register to hold it to'});
+    }
+    specs.forEach(function(sr){
+      const prop=String(sr.property||'');
+      const key=rkey(yarn);
+      const cpRow=plan?((plan.rows||[]).filter(function(r){return rkey(String(r.charName||''))===rkey(prop)})[0]||null):null;
+      let how='';
+      if(cpRow&&String(cpRow.control||'').trim())how='Control plan '+String(plan.num||'')+(cpRow.no?(' row '+cpRow.no):'')+': '+String(cpRow.control).trim();
+      else {
+        const m=(typeof labMethodOf==='function')?labMethodOf(prop):'';
+        if(m)how='Test method '+String(m);
+      }
+      const word=String(prop).toLowerCase().split(/[\s,]+/)[0];
+      const tests=(DB.qmsTests||[]).filter(function(t){
+        const same=(rkey(t.ptype)===key||rkey(t.ref)===key||rkey(t.shade)===rkey(colour));
+        return same&&word&&String(t.checks||'').toLowerCase().indexOf(word)>=0;
+      }).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))});
+      const t=tests[0]||null;
+      const gaps=[];
+      if(!how)gaps.push('nothing recorded says how it is checked: no control plan line and no test method for '+prop);
+      if(!t)gaps.push('no test record covers it');
+      out.push({product:label||yarn,kind:'product',requirement:confSpecText(sr),
+        source:(cust.name?cust.name+' \u00b7 ':'')+'the specification on the product'+(sr.sid?(' ('+sr.sid+')'):''),
+        how:how||'',evidence:t?((String(t.kind||'test')+' ')+(String(t.ref||''))+' on '+fmtD(t.date)+' \u00b7 '+String(t.result||'')):'',
+        verified:t?String(t.date||''):'',gap:gaps.join('; ')});
+    });
+    /* What the product is made of: the bill of materials names the bought-in parts
+       and any service part, so neither is typed here. */
+    (p.bom||[]).forEach(function(b){
+      const it=(DB.items||[]).find(function(x){return x.id===b.id});
+      if(!it)return;
+      const supplier=String(it.supplier||'').trim();
+      const bought=!!supplier||!/finished product/i.test(String(it.type||''));
+      const kind=/service/i.test(String(it.type||''))?'service part':(bought?'outsourced':'product');
+      const arr=(typeof arrivalRows==='function')?arrivalRows(it):[];
+      const lots=(typeof lotsOf==='function')?lotsOf(it.id):[];
+      const checked=lots.filter(function(r){return (typeof lotCheckOf==='function')&&lotCheckOf(r)})
+        .sort(function(a,b){return String(b.date||b.invoiceDate||'').localeCompare(String(a.date||a.invoiceDate||''))});
+      const last=checked[0]||null;
+      const st=last&&typeof lotState==='function'?lotState(last,it):null;
+      const gaps=[];
+      if(!arr.length)gaps.push('the item carries no specification of its own, so its arrival cannot be judged');
+      if(!last)gaps.push('no arrival check is recorded on any lot of it');
+      out.push({product:label||yarn,kind:kind,
+        requirement:String(it.name||'')+' conforms to what the bill of materials says ('+qtyFmt(num(b.qty))+' '+(b.unit||it.unit||'')+' per kg)',
+        source:'the bill of materials on the product'+(supplier?(' \u00b7 supplier '+((DB.suppliers||[]).find(function(s){return s.id===supplier||s.name===supplier})||{}).name||''):''),
+        how:arr.length?('the arrival check on each lot, against its '+arr.length+' specification line'+(arr.length===1?'':'s')):'',
+        evidence:last?('lot '+String(last.num||'')+' on '+fmtD(last.date||last.invoiceDate||'')+(st?(' \u00b7 '+st.label):'')):'',
+        verified:last?String(last.date||last.invoiceDate||''):'',gap:gaps.join('; ')});
+    });
+  });
+  return out;
+}
 function confBox(){
-  const rows=confRows();
-  /* The list was built from records that do not exist (the product types are
-     names), so it came out empty every time. It reads the products he has
-     registered now, with the yarn names after them. */
-  const yns=[].concat(productReg().map(function(p){return p.code||p.local||''}),((DB.productTypes)||[]).map(function(n){return typeof n==='string'?n:(n&&n.name)||''})).filter(Boolean);
-  const svc=rows.filter(function(r){return r.service==='yes'}).length;
-  const out=rows.filter(function(r){return r.outsourced==='yes'}).length;
-  const none=rows.filter(function(r){return !r.how}).length;
-  /* The table is the register: it is read, not typed into. A requirement is
-     written in its own form below, in the shape the work order form uses. */
+  const derived=confDerived();
+  const manual=confRows();
+  const rows=derived.concat(manual.map(function(r){return {product:r.product,kind:r.kind||'added by hand',requirement:r.requirement,source:r.source,how:r.how,evidence:r.evidence,verified:r.verified,manual:true,gap:''}}));
+  const noProof=rows.filter(function(r){return !String(r.evidence||'').trim()}).length;
+  const gaps=rows.filter(function(r){return String(r.gap||'').trim()}).length;
+  const svc=rows.filter(function(r){return r.kind==='service part'}).length;
+  const out=rows.filter(function(r){return r.kind==='outsourced'}).length;
   const body=rows.map(function(r,i){
+    const tag=String(r.gap||'').trim()?' <span class="tag t-SHORT">gap</span>':'';
     return '<tr>'
       +'<td data-cap="Product">'+esc(r.product||'')+'</td>'
-      +'<td data-cap="Kind">'+esc(r.kind||'')+'</td>'
+      +'<td data-cap="Kind">'+esc(r.kind||'')+(r.manual?' <span class="mini" style="text-transform:none;letter-spacing:0">by hand</span>':'')+'</td>'
       +'<td data-cap="The requirement">'+esc(r.requirement||'')+'</td>'
       +'<td data-cap="Where it comes from">'+esc(r.source||'')+'</td>'
-      +'<td data-cap="How conformance is shown">'+esc(r.how||'')+'</td>'
-      +'<td data-cap="Which record proves it">'+esc(r.evidence||'')+'</td>'
-      +'<td data-cap="Service part">'+esc(r.service||'no')+'</td>'
-      +'<td data-cap="Outsourced">'+esc(r.outsourced||'no')+'</td>'
+      +'<td data-cap="How conformance is shown">'+esc(r.how||'')+(r.how?'':tag)+'</td>'
+      +'<td data-cap="Which record proves it">'+(String(r.evidence||'').trim()?esc(r.evidence):('<span class="tag t-SHORT">no proof named</span>'))+(String(r.gap||'').trim()?('<div class="mini" style="text-transform:none;letter-spacing:0;color:#e08b84;margin-top:2px">'+esc(r.gap)+'</div>'):'')+'</td>'
       +'<td data-cap="Last verified">'+esc(r.verified?fmtD(r.verified):'')+'</td>'
-      +'<td data-cap="Action"><button class="clr" data-act="conf-del" data-i="'+i+'" title="Remove this requirement">&#10005;</button></td></tr>';
+      +'<td data-cap="Action">'+(r.manual?('<button class="clr" data-act="conf-del" data-i="'+manual.indexOf(r)+'" title="Remove this line">&#10005;</button>'):'')+'</td></tr>';
   }).join('');
   return '<div class="kpis" style="margin-bottom:8px">'
     +'<div class="kpi"><b>'+rows.length+'</b><span>'+(rows.length===1?'Requirement':'Requirements')+'</span></div>'
+    +'<div class="kpi"'+(noProof?' style="border-color:#a1271e"':'')+'><b>'+noProof+'</b><span>With no proof named</span></div>'
+    +'<div class="kpi"'+(gaps?' style="border-color:#b8860b"':'')+'"><b>'+gaps+'</b><span>Rows with a gap</span></div>'
     +'<div class="kpi"><b>'+svc+'</b><span>Service parts</span></div>'
-    +'<div class="kpi"><b>'+out+'</b><span>Outsourced</span></div>'
-    +'<div class="kpi"><b>'+none+'</b><span>With no proof named</span></div></div>'
+    +'<div class="kpi"><b>'+out+'</b><span>Outsourced</span></div></div>'
     +'<section class="panel"><div class="phead">Product and process conformance \u00b7 IATF 16949 4.4.1.1</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">Every product and process, including service parts and anything bought in, has to conform to the customer\u2019s requirements and to the law. This register is where each product says which requirements apply to it and which record shows that it meets them. A row with no proof named is counted at the top.</div>'
+    +'<div class="note" style="padding:8px 10px 0">Every line here is read from records the app already holds: each specification line on a registered product, the control plan for its yarn and colour, the test record that covers it, and the bill of materials for what is bought in and for service parts. Nothing is typed into this table. A product with no specification, no control plan or no test record shows the gap in its own row rather than disappearing.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr>'
-    +'<th>Product</th><th>Kind</th><th>The requirement</th><th>Where it comes from</th><th>How conformance is shown</th><th>Which record proves it</th><th>Service part</th><th>Outsourced</th><th>Last verified</th><th></th>'
-    +'</tr></thead><tbody>'+(body||'<tr><td colspan="10" class="note">Add the requirements the products that ship to automotive customers carry.</td></tr>')+'</tbody></table></div>'
-    +'<div class="toolbar"><button class="btn" data-act="conf-add">+ Add a requirement</button>'
-    +'<span class="note">'+rows.length+' recorded</span></div>'
-    +'</div></section>'+confFormBox(yns);
+    +'<th>Product</th><th>Kind</th><th>The requirement</th><th>Where it comes from</th><th>How conformance is shown</th><th>Which record proves it</th><th>Last verified</th><th></th>'
+    +'</tr></thead><tbody>'+(body||'<tr><td colspan="8" class="note">No product is registered yet. Register a product under Production \u203a Products and its specification lines land here on their own.</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn sec" data-act="conf-add">+ Add a line by hand</button>'
+    +'<span class="note">'+rows.length+' line'+(rows.length===1?'':'s')+' \u00b7 '+derived.length+' read from the records \u00b7 '+manual.length+' added by hand</span></div>'
+    +'<div class="note" style="padding:0 10px 8px">The manual door is only for a requirement that no record can produce - a statutory or regulatory requirement that belongs to no product specification line. Everything a product carries comes from its own records.</div>'
+    +'</div></section>'+confFormBox(prods2names());
+}
+function prods2names(){
+  return productReg().map(function(p){return String(p.code||p.local||p.yarn||'')}).filter(Boolean);
 }
 /* The form for one requirement: its own panel, its own Save and Cancel, and
    nothing typed into the table itself. */
