@@ -949,6 +949,8 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    scrolls, so the columns take a share of the width, the text wraps inside
    them and the boxes fill their cell instead of pushing it wider. */
 .svctab{table-layout:fixed;width:100%}
+.planttab{table-layout:fixed;width:100%}
+.planttab th,.planttab td{overflow-wrap:anywhere}
 /* The arrival specification and the lot check fit their panel in both states, so
    the row being edited never pushes the panel into a sideways scroll. */
 .arrtbl,.lctab{table-layout:fixed;width:100%}
@@ -4474,7 +4476,7 @@ const APP_IATF=[
  ['6.1.2.2','Work out what could go wrong, judge whether it needs action, take it, and check it worked.','full','Top Management \u00b7 Risk register: under each risk entry, the six preventive-action fields of 6.1.2.2 a) to f): the potential nonconformity and its cause, why action is needed, the action decided and done, the record of it, the effectiveness review, and the lessons learned applied to similar processes.',''],
  ['6.1.2.3','Have plans for keeping supply going when equipment fails, a supplier stops, a utility goes off, a fire or a labour shortage hits, and test them and review them.','full','Contingency plans holds the seven situations of c) with their impact, steps, notification, test, annual review, revision and the check that the product still conforms after a restart, and What is essential to output now answers a): every work centre and every machine carries whether output stops without it, the processes that stop with it, what could stop it and the plan that answers it, and the outside dependencies that are not equipment, a utility feed, a single-source supplier or a skill one person holds, are named with their risk.','3, 17'],
  ['6.2.2.1','Objectives must be set for the functions, processes and levels that meet customer requirements, at least yearly, and consider what the interested parties want.','full','Top Management - Objectives: objective, process, owner, indicator, target, direction, frequency (monthly, quarterly or annually), with the actual read from the records each month and a status against the target, and each objective names which requirement of the interested parties it answers, picked from that register. The management review carries the interested parties as an input of its own: it reads the register, counts the objectives that name one of its requirements, and cannot be signed while that input is empty.',''],
- ['7.1.3.1','Plan the plant, the layout and the equipment with material flow and floor space in mind, assess feasibility for new work, and protect the systems from cyber attack.','partial','Top Management - Assumptions holds the plant and equipment plan as a written assumption: the seven areas in process order, raw warehouse, spinning, dyeing, winding, inspection and packing, finished goods and shipping, and the one-way flow statement, with cyber protection as a personal account per person plus a backup kept off the machine and tested. Every word of it is editable there and marked ASSUMED. What is missing: it is a written statement rather than a record per area with the material flow and floor space as fields, and nothing in the app records the feasibility assessment the clause asks for before new work is taken on.'],
+ ['7.1.3.1','Plan the plant, the layout and the equipment with material flow and floor space in mind, assess feasibility for new work, and protect the systems from cyber attack.','full','Maintenance \u00b7 Plant, area by area: one record per area with its floor space, what it holds, the material flow through it and the equipment standing in it, picked from the machine list. Maintenance \u00b7 Feasibility before new work records the assessment made before a new order, product or job goes onto a machine or a line: what was assessed, what was checked, the result, the actions it needs and who assessed it. The cyber protection the same clause asks for is held as a written assumption on Top Management \u00b7 Assumptions: a personal account per person, and a backup kept off the machine and tested.'],
  ['7.1.4.1','Keep the premises in order, clean and in repair, to suit the product and the process.','full','Maintenance · Conditions: the environment each work centre runs in with its limits and readings, and the premises check below it records order, cleanliness and repair area by area: what was looked at, what was found, what was done and who checked.'],
  ['7.1.5.1.1','Study each measuring system named on the control plan statistically, by the methods in the MSA manual, and keep the result.','full','Quality · Laboratory and MSA: a statistical study for each instrument and characteristic, the method from the measurement systems analysis manual, the result, the acceptance criterion and the conclusion, with a line for the customer approval where another method is used.',''],
  ['7.1.5.2.1','Keep a calibration record for every gauge that matters, including employee, customer and supplier owned equipment, and assess it before use.','full','Quality · Calibration: each instrument carries the interval, the last calibration, the certificate, the laboratory and the next due date, each calibration is its own record, and a test says whether its instrument was in calibration. A calibration record carries what IATF 7.1.5.2.1 names: the revision after an engineering change, the out of specification readings as received, the risk to the product from that condition, the review of previous results, the standard used with its last calibration and next due, the customer notification where suspect product was shipped, and the software version check. The laboratory is picked from the outside laboratories approved on the same tab, so a calibration cannot name a laboratory nobody approved.'],
@@ -9116,6 +9118,10 @@ function currentRecordPanel(){
      head carries a record number, like NCR-0001 or WO-1001; a list is named in
      words, so it is never mistaken for one. */
   if(!pn){
+    /* A register that says of itself that it is the record prints as one. */
+    pn=document.querySelector('main section.panel[data-recpanel]');
+  }
+  if(!pn){
     const cands=[].slice.call(document.querySelectorAll('main section.panel')).filter(function(p){
       const h=p.querySelector('.phead');
       return h&&/^[A-Z][A-Z0-9]{1,5}-\d/.test(String(h.textContent||'').trim());
@@ -10665,8 +10671,88 @@ function pmBox(){
     +'<div class="toolbar"><button class="btn" data-act="pm-add">+ Add a planned job</button><span class="note">'+rows.length+' jobs</span></div>'
     +'</div></section>'+pmFormBox();
 }
-function maintTabs(){const mt=ui.mtab||'Board';return `<div class="tabs">${['Board','Machines','Breakdowns','Spares','Planned jobs','Conditions'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x==='Board'?'Maintenance overview':x}</button>`).join('')}</div>`}
-function viewMaintenance(){const mt=ui.mtab||'Board';if(mt==='Conditions')return maintTabs()+condBox()+premBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintDash()+maintOverview();}
+function maintTabs(){const mt=ui.mtab||'Board';return `<div class="tabs">${['Board','Machines','Breakdowns','Spares','Planned jobs','Plant','Conditions'].map(x=>`<button data-act="mtab" data-v="${x}" class="${mt===x?'on':''}">${x==='Board'?'Maintenance overview':x}</button>`).join('')}</div>`}
+/* ---------- IATF 7.1.3.1 · the plant, its areas and the feasibility of new work ----------
+   The clause asks for the plant, the layout and the equipment to be planned with
+   material flow and floor space in mind, and for the feasibility of new work to be
+   assessed before it is taken on. Both were a written assumption before this; now
+   they are records. One line per area, one line per assessment, each entered in a
+   form below its table and written only by that form's own Save. */
+function plantRows(){DB.plant=Array.isArray(DB.plant)?DB.plant:[];DB.plant.forEach(function(p){if(!p.id)p.id=uid('pa')});return regRowsOf('plant',DB.plant)}
+function feasRows(){DB.feas=Array.isArray(DB.feas)?DB.feas:[];DB.feas.forEach(function(p){if(!p.id)p.id=uid('fe')});return regRowsOf('feas',DB.feas)}
+function plantFields(){
+  return [
+    {k:'area',label:'Area',o:{req:1,note:'the name the floor uses for it'}},
+    {k:'space',label:'Floor space (m\u00b2)',o:{type:'number',step:'any'}},
+    {k:'holds',label:'What it holds',o:{area:1,full:1}},
+    {k:'flow',label:'Material flow through it',o:{area:1,full:1,note:'what comes in, what goes out, and which way it moves'}},
+    {k:'equip',label:'Equipment in it',o:{list:'plantMachines',full:1,note:'pick from the machine list; more than one can be written, separated by commas'}},
+    {k:'notes',label:'Notes',o:{area:1,full:1}}
+  ];
+}
+function feasFields(){
+  return [
+    {k:'date',label:'Assessed on',o:{type:'date'}},
+    {k:'forWhat',label:'New work assessed',o:{full:1,note:'the order, the product or the job being taken on'}},
+    {k:'machine',label:'Machine or line',o:{opts:machineNames(),blank:1}},
+    {k:'result',label:'Result',o:{opts:['Feasible','Feasible with actions','Not feasible'],blank:1}},
+    {k:'checked',label:'What was checked',o:{area:1,full:1,note:'capacity, floor space, material flow, tooling and manpower'}},
+    {k:'actions',label:'Actions it needs',o:{area:1,full:1}},
+    {k:'by',label:'Assessed by',o:{opts:peopleNames(),blank:1}}
+  ];
+}
+function plantFormBox(){
+  const f=regDraftOf('plant');if(!f)return '';
+  return regFormPanel('Record an area','plant',plantFields(),f,{save:'plant-form-save',saveLabel:'Save the area',cancel:'plant-form-cancel'});
+}
+function feasFormBox(){
+  const f=regDraftOf('feas');if(!f)return '';
+  return regFormPanel('Assess new work','feas',feasFields(),f,{save:'feas-form-save',saveLabel:'Save the assessment',cancel:'feas-form-cancel'});
+}
+function plantBox(){
+  const rows=plantRows();
+  const body=rows.map(function(p,i){
+    return '<tr>'
+      +'<td data-cap="Area"><b>'+esc(p.area||'')+'</b></td>'
+      +'<td data-cap="Floor space" class="num">'+(String(p.space||'').trim()?esc(p.space)+' m\u00b2':'<span class="note">not measured</span>')+'</td>'
+      +'<td data-cap="What it holds">'+esc(p.holds||'')+'</td>'
+      +'<td data-cap="Material flow">'+esc(p.flow||'')+'</td>'
+      +'<td data-cap="Equipment">'+esc(p.equip||'')+'</td>'
+      +'<td data-cap="Notes">'+esc(p.notes||'')+'</td>'
+      +'<td class="acts"><button class="clr" data-act="plant-del" data-i="'+i+'" title="Remove this area">\u2715</button></td></tr>';
+  }).join('');
+  const total=rows.reduce(function(a,p){return a+num(p.space)},0);
+  return '<section class="panel" data-recpanel="plant"><div class="phead">The plant, area by area \u00b7 IATF 16949 7.1.3.1</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">One line per area, in the order the material moves through it: the floor space it takes, what it holds, the flow in and out, and the equipment standing in it, picked from the machine list. '
+    +(rows.length?('Floor space recorded: <b>'+qtyFmt(total)+' m\u00b2</b> across '+rows.length+' area'+(rows.length===1?'':'s')+'.'):'No area is recorded yet, so the layout rests on nothing this app can show.')
+    +'</div>'
+    +'<div class="scroll"><table class="regtab planttab"><thead><tr><th style="width:16%">Area</th><th style="width:11%">Floor space</th><th style="width:20%">What it holds</th><th style="width:23%">Material flow</th><th style="width:17%">Equipment</th><th style="width:9%">Notes</th><th style="width:40px"></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="7" class="note">No area recorded</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="plant-add">+ Record an area</button></div>'
+    +'<datalist id="plantMachines">'+machineNames().map(function(m){return '<option value="'+esc(m)+'">'}).join('')+'</datalist>'
+    +'</div></section>'+plantFormBox();
+}
+function feasBox(){
+  const rows=feasRows();
+  const body=rows.map(function(p,i){
+    return '<tr>'
+      +'<td data-cap="Assessed on">'+esc(p.date?fmtD(p.date):'')+'</td>'
+      +'<td data-cap="New work">'+esc(p.forWhat||'')+'</td>'
+      +'<td data-cap="Machine or line">'+esc(p.machine||'')+'</td>'
+      +'<td data-cap="What was checked">'+esc(p.checked||'')+'</td>'
+      +'<td data-cap="Result">'+esc(p.result||'')+'</td>'
+      +'<td data-cap="Actions">'+esc(p.actions||'')+'</td>'
+      +'<td data-cap="Assessed by">'+esc(p.by||'')+'</td>'
+      +'<td class="acts"><button class="clr" data-act="feas-del" data-i="'+i+'" title="Remove this assessment">\u2715</button></td></tr>';
+  }).join('');
+  return '<section class="panel" style="margin-top:10px"><div class="phead">Feasibility before new work is taken on \u00b7 IATF 16949 7.1.3.1</div><div class="pbody tight">'
+    +'<div class="note" style="padding:8px 10px 0">What was assessed before a new order, product or job was put on a machine or a line, what was checked, what came of it and who assessed it. The machine is picked from the machine list, and the person from the people list.</div>'
+    +'<div class="scroll"><table class="regtab planttab"><thead><tr><th style="width:10%">Assessed on</th><th style="width:18%">New work</th><th style="width:13%">Machine or line</th><th style="width:22%">What was checked</th><th style="width:12%">Result</th><th style="width:15%">Actions</th><th style="width:10%">Assessed by</th><th style="width:40px"></th></tr></thead>'
+    +'<tbody>'+(body||'<tr><td colspan="8" class="note">No assessment recorded</td></tr>')+'</tbody></table></div>'
+    +'<div class="toolbar"><button class="btn" data-act="feas-add">+ Assess new work</button></div>'
+    +'</div></section>'+feasFormBox();
+}
+function viewMaintenance(){const mt=ui.mtab||'Board';if(mt==='Plant')return maintTabs()+plantBox()+feasBox();if(mt==='Conditions')return maintTabs()+condBox()+premBox();if(mt==='Machines')return maintTabs()+machinesBox();if(mt==='Breakdowns')return maintTabs()+brkBox();if(mt==='Spares')return maintTabs()+spBox();if(mt==='Planned jobs')return maintTabs()+pmBox();if(mt==='Documents')return maintTabs()+deptDocs('Maintenance');return maintTabs()+maintDash()+maintOverview();}
 /* The machines live here now, not in Admin: one master list, read by the work
    order's machine picker, by the essential-to-output rows and by the breakdown
    and repair history. Work centres stay in Admin. */
@@ -22104,6 +22190,32 @@ if(!saveRec('Customer performance saved','cf-save'))return;toast('Saved');render
   if(a==='ep-del'){if(!needUser())return;
     const _i=+d.i;if(regDraftOf('ep')&&_i===DB.ep.length){regDrop('ep');render();return}
     DB.ep.splice(_i,1);save();render();return}
+  if(a==='plant-add'){if(!needUser())return;regAdd('plant',{});render();return}
+  if(a==='plant-form-cancel'){regDrop('plant');render();return}
+  if(a==='plant-form-save'){
+    if(!needUser())return;
+    const f=regDraftOf('plant');if(!f)return;
+    Object.assign(f,regFormVals('plant',plantFields()));
+    const _r=regCommit('plant','plant','PA-',['area'],{area:'the area name'});
+    if(_r.miss){toast('Fill in '+_r.miss.join(' and ')+' before saving');return}
+    if(!saveRec('Plant area saved','plant-form-save'))return;
+    toast('Area saved as '+_r.row.id);render();return}
+  if(a==='plant-del'){if(!needUser())return;
+    const _i=+d.i;if(regDraftOf('plant')&&_i===DB.plant.length){regDrop('plant');render();return}
+    DB.plant.splice(_i,1);save();render();return}
+  if(a==='feas-add'){if(!needUser())return;regAdd('feas',{date:todayStr()});render();return}
+  if(a==='feas-form-cancel'){regDrop('feas');render();return}
+  if(a==='feas-form-save'){
+    if(!needUser())return;
+    const f=regDraftOf('feas');if(!f)return;
+    Object.assign(f,regFormVals('feas',feasFields()));
+    const _r=regCommit('feas','feas','FA-',['forWhat','result'],{forWhat:'what the new work is',result:'the result of the assessment'});
+    if(_r.miss){toast('Fill in '+_r.miss.join(' and ')+' before saving');return}
+    if(!saveRec('Feasibility saved','feas-form-save'))return;
+    toast('Assessment saved as '+_r.row.id);render();return}
+  if(a==='feas-del'){if(!needUser())return;
+    const _i=+d.i;if(regDraftOf('feas')&&_i===DB.feas.length){regDrop('feas');render();return}
+    DB.feas.splice(_i,1);save();render();return}
   if(a==='wr-add'){if(!needUser())return;regAdd('wr',{month:(ui.rmonth||today().slice(0,7))});render();return}
   if(a==='wr-form-cancel'){regDrop('wr');render();return}
   if(a==='wr-form-save'){
