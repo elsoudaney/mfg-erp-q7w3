@@ -3837,7 +3837,7 @@ function printDocReq(r){
   $('#printdoc').innerHTML=`<div class="phead2">
       <div class="pleft">${coMarkHTML('pcr-comark')}<div class="pname">${esc(s.company)}</div>
         <div class="paddr">${esc(s.address||'')}</div>
-        <div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
+        </div>
       <div class="pright"><div class="ptitle">DOCUMENT REQUEST</div><div class="pnum">${esc(r.dept)}</div></div></div>
     <div class="pstrip"><div class="pcell"><span>Requested on</span><b>${esc(fmtD(r.added))}</b></div>
       ${r.needBy?`<div class="pcell"><span>Needed by</span><b>${esc(fmtD(r.needBy))}</b></div>`:''}
@@ -6978,7 +6978,7 @@ function printOrderReport(so,skip){
   const ncr=(DB.ncrs||[]).filter(n=>n.source==='Customer'&&(n.soRef===so.id||(!n.soRef&&[so.num,...dvs.map(d=>d.num)].includes(String(n.ref||'').trim()))))[0]||null;
   const hhmm=(iso)=>{try{const d=new Date(iso);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}catch(e){return ''}};
   const parts=[];
-  parts.push(`<div class="phead2"><div class="pleft">${coMarkHTML('pcr-comark')}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
+  parts.push(`<div class="phead2"><div class="pleft">${coMarkHTML('pcr-comark')}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div></div>
     <div class="pright"><div class="ptitle">ORDER EVIDENCE REPORT</div><div class="pnum">${esc(so.num)}</div><div class="pnum">Printed ${esc(fmtD(new Date()))} by ${esc(curUser()||'not set')}</div></div></div>`);
   parts.push(`<p class="note">Actor cells print the name of the person the record names. The link between that name and a person record, and the level the person holds on the screen the action belongs to, are shown on the screen, not repeated on the printed page. Every row below is printed from a stored record and names it. A row the trial has no record for says so and says why. ${simulatedOrder(so)?'<b>This order is a marked simulation: no goods were sent, no customer was contacted, and no money is involved.</b>':''}</p>`);
 
@@ -7266,7 +7266,7 @@ function printOrder(o,skip){
   $('#printdoc').innerHTML=`<div class="phead2">
       <div class="pleft">${coMarkHTML('pcr-comark')}<div class="pname">${esc(s.company)}</div>
         <div class="paddr">${esc(s.address||'')}</div>
-        <div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
+        </div>
       <div class="pright"><div class="ptitle">${esc(title)}</div><div class="pnum">${esc(o.num)}</div></div>
     </div>
     <div class="pstrip">${meta.map(([k,v])=>`<div class="pcell"><span>${esc(k)}</span><b>${esc(String(v==null?'':v))}</b></div>`).join('')}</div>
@@ -9096,7 +9096,7 @@ function printTab(rootOverride,titleOverride,subOverride){
   const head=`<div class="pph">
       <div class="pleft">${coMarkHTML('pcr-comark')}<div class="pname">${esc(s.company)}</div>
         <div class="paddr">${esc(s.address||'')}</div>
-        <div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
+        </div>
       <div class="pright"><div class="ptitle">${esc(String(title).toUpperCase())}</div>
         ${sub?`<div class="pnum">${esc(sub)}</div>`:''}<div class="pnum">${esc(stamp)}</div></div></div>
     ${rootOverride?'':`<div class="pfilter">${filters.length?('Filters on this report: '+esc(filters.join(' · '))):'Filters: none — the whole screen as it stands'}</div>`}`;
@@ -9529,7 +9529,7 @@ function scopeSheet(){
       +coMarkHTML('pcr-comark')
       +'<div class="pname">'+esc(s.company)+'</div>'
       +'<div class="paddr">'+esc(s.address||'')+'</div>'
-      +'<div class="paddr">'+esc(s.phone||'')+(s.email?' \u00b7 '+esc(s.email):'')+'</div></div>'
+      +'</div>'
     +'<div class="pright"><div class="ptitle">SCOPE OF THE QUALITY MANAGEMENT SYSTEM</div>'
       +'<div class="pnum">ISO 9001:2015 \u00b7 4.3</div>'
       +'<div class="pnum">'+esc(fmtD(new Date()))+'</div></div></div>'
@@ -11395,7 +11395,7 @@ function orderDetail(o,isNew){
             <div class="docname">${esc(s.company)}</div>
             <div class="docsmall">${esc(APP_SHORT)}</div>
             <div class="docsmall">${esc(s.address||'')}</div>
-            <div class="docsmall">${esc(s.phone||'')} ${esc(s.email||'')}</div>
+
           </div>
           <div class="doctitle">${esc(title)}</div>
         </div>
@@ -14075,7 +14075,7 @@ function printMR(r){
 function printCP(plan){
   const s=DB.settings;
   const sp=cpSpecials(plan);
-  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${coMarkHTML('pcr-comark')}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}</div></div>
+  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${coMarkHTML('pcr-comark')}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div></div>
     <div class="pright"><div class="ptitle">CONTROL PLAN</div><div class="pnum">${esc(plan.num)}</div></div></div>
     <div class="pstrip">
       <div class="pcell"><span>Part number</span><b>${esc(plan.partNo||'')}</b></div>
@@ -16305,7 +16305,7 @@ function docGenHead(d,r){
        ${r&&r.effective?`<div class="a4cd">Effective: ${esc(fmtD(r.effective))}</div>`:''}`
     : `<div class="a4tt">MASTER LIST</div><div class="a4cd">Printed ${esc(fmtD(new Date()))}</div>`;
   const qr=d?`<div class="a4qrw">${qrSVG(docDeepLink(d),{px:120})}<div class="a4qrc">Scan to open</div></div>`:'';
-  return `<div class="a4head"><div class="a4hl">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="a4co">${esc(s.company||'')}</div><div class="a4ad">${esc(s.address||'')}${s.phone?' · '+esc(s.phone):''}</div></div><div class="a4hr"><div class="a4hrt">${right}</div>${qr}</div></div>`;
+  return `<div class="a4head"><div class="a4hl">${s.logo?`<img src="${s.logo}" alt="">`:''}<div class="a4co">${esc(s.company||'')}</div><div class="a4ad">${esc(s.address||'')}</div></div><div class="a4hr"><div class="a4hrt">${right}</div>${qr}</div></div>`;
 }
 function docGenFoot(d,r){
   const st=docGenStamp(d,r);
@@ -19063,7 +19063,7 @@ function printCPO(po){
     const mapped=poMappedLabel(m);
     return '<tr><td>'+esc(l.code||'')+'</td><td>'+esc(l.desc||'')+'</td><td class="num">'+esc(qtyFmt(num(l.qty)))+'</td><td>'+esc(l.unit||'')+'</td><td>'+esc(fmtD(l.delivDate||''))+'</td><td>'+esc(mapped)+'</td></tr>';
   }).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No lines</td></tr>';
-  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${coMarkHTML('pcr-comark')}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div><div class="paddr">${esc(s.phone||'')}${s.email?' · '+esc(s.email):''}</div></div>
+  $('#printdoc').innerHTML=`<div class="phead2"><div class="pleft">${coMarkHTML('pcr-comark')}<div class="pname">${esc(s.company)}</div><div class="paddr">${esc(s.address||'')}</div></div>
       <div class="pright"><div class="ptitle" style="font-size:15px;letter-spacing:.06em;white-space:nowrap">CUSTOMER PURCHASE ORDER</div><div class="pnum">${esc(po.num||'(no number)')}</div></div></div>
     <div class="pstrip">
       <div class="pcell"><span>PO date</span><b>${esc(fmtD(po.date))}</b></div>
@@ -20652,7 +20652,9 @@ function viewAdmin(){
   /* The company block also holds the four values an order reads instead of
      asking for them: the payment days
      a supplier's terms fall back on. */
-  const sfCo=[['Company Name','company'],['Header text','headerText'],['Company Address','address'],['Company Contact','phone'],['Company Email','email']];
+  /* The company's contact and email are gone from the app: nothing printed them
+     in the end, so they were a field he had to fill for no reader. */
+  const sfCo=[['Company Name','company'],['Header text','headerText'],['Company Address','address']];
   const sfPlan=[['Planning Weeks','planWeeks','number'],['Order Due (working days)','dueDays','number']];
   const startSel='<div class="fld"><label>Screen the app opens on</label><select data-startscr="1"><option value="">Default (Home)</option>'
     +startScreenList().map(function(x){const cur=(s.startScreen||{});const on=(cur.tab===x.tab&&cur.sub===x.sub);return '<option value="'+esc(x.tab+'|'+x.sub)+'"'+(on?' selected':'')+'>'+esc(x.label)+'</option>'}).join('')
