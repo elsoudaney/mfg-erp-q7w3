@@ -18763,8 +18763,18 @@ function poReviewChecks(po){
   let routeOk=false,routeText='No route to run';
   if(prods.length){
     const rt=prods[0].routing||[];
-    const wcs=(DB.workCenters||[]).map(function(w){return rkey(w.name)});
-    const orphans=rt.filter(function(s){return s.wc&&wcs.indexOf(rkey(s.wc))<0}).map(function(s){return s.wc});
+    /* A route step names its work centre by the record's id on some screens and by
+       its name on others, so both are accepted; anything else is named back. */
+    const wcs=(DB.workCenters||[]);
+    const known=function(s){
+      const k=rkey(String((s&&s.wc)||''));
+      if(!k)return true;
+      return wcs.some(function(w){return rkey(String(w.name||''))===k||rkey(String(w.id||''))===k});
+    };
+    const orphans=rt.filter(function(s){return !known(s)}).map(function(s){
+      const hit=wcs.filter(function(w){return rkey(String(w.id||''))===rkey(String(s.wc||''))})[0];
+      return hit?hit.name:String(s.wc||'');
+    });
     routeOk=rt.length&&!orphans.length;
     routeText=!rt.length?'The product has no route yet':(orphans.length?('Steps with no work centre: '+orphans.join(', ')):(rt.length+' route step'+(rt.length===1?'':'s')+', every one on a work centre'));
   }
