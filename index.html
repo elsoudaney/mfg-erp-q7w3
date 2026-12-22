@@ -3140,7 +3140,7 @@ function table(id,cols,rows,opts={}){
   /* A column with no heading is a mark, not a list: it is not a sort target, so it
      shows no arrows and never becomes the one thing a reader can click by mistake. */
   const th=cols.map(c=>c.label?`<th class="${c.num?'num ':''}${c.nw?'nw ':''}${s&&s.k===c.k?'sorted':''}" data-sort="${id}|${c.k}">${esc(c.label)}<span class="ar">${s&&s.k===c.k?(s.d>0?'▲':'▼'):'▲▼'}</span></th>`:`<th class="${c.num?'num ':''}${c.nw?'nw ':''}"></th>`).join('');
-  const emptyMsg=rows.length?'No matches':(opts.empty||'No matches');
+  const emptyMsg=rows.length?'No matches':(opts.empty||'Nothing is recorded yet.');
   const body=r.map(x=>`<tr data-row="${id}|${x.id}" class="${ui.sel[id]===x.id?'sel':''}">${cols.map(c=>{const v=c.get?c.get(x):x[c.k];return `<td class="${c.num?'num ':''}${c.nw?'nw':''}" data-cap="${esc(c.label)}">${c.html?c.html(x):esc(c.fmt?c.fmt(v):v)}</td>`}).join('')}</tr>`).join('');
   return `${tb}<div class="scroll"><table><thead><tr>${th}</tr></thead><tbody>${body||`<tr><td colspan="${cols.length}" style="text-align:center;padding:16px">${esc(emptyMsg)}</td></tr>`}</tbody></table></div>`;
 }
@@ -6332,8 +6332,8 @@ function viewStock(){
   const mat=DB.items.filter(x=>x.type!=='Finished product');
   const fin=DB.items.filter(x=>x.type==='Finished product');
   const left=panel('Stock Items',`<div class="pbody tight">${lotsBoardBox()}${tableBar('stock',cols)}
-    <div class="h2">Material</div>${table('stock',cols,mat,{nobar:true})}
-    <div class="h2" style="margin-top:14px">Finished products</div>${table('stock',cols,fin,{nobar:true})}
+    <div class="h2">Material</div>${table('stock',cols,mat,{nobar:true,empty:'No material yet. Press + New Item below to add the first one.'})}
+    <div class="h2" style="margin-top:14px">Finished products</div>${table('stock',cols,fin,{nobar:true,empty:'No finished product yet. Press + New Item below to add the first one.'})}
     <div class="toolbar"><button class="btn" data-act="item-new">+ New Item</button>${reqShortItems().length?'<button class="btn sec" data-act="req-short-all">Ask purchasing for what is short ('+reqShortItems().length+')</button>':''}<span class="note">${DB.items.length} items</span></div></div>`);
   return dtabs+`<div class="cols"><div class="c1">${left}</div><div class="c2">${cur?itemDetail(cur,sel==='new'):panel('Item Details','<div class="empty">No item is open.</div>')}</div></div>`;
 }
@@ -6933,7 +6933,7 @@ function viewOrders(){
   const newMenu=`<div class="toolbar"><span class="lbl">New</span><button class="btn sec" data-newo="Work Order">+ Work Order</button>${ui.pstage?`<button class="btn sec" data-pstage-clear="1">Clear the stage filter</button>`:''}<span class="note">${rows.length} shown${ui.pstage?' · stage: '+esc(ui.pstage):''}</span></div>`;
   /* A purchase order opened on the Purchasing tab must not follow him here. */
   const curOrd=(cur&&cur.type==='Work Order')?cur:null;
-  const left=`<section class="panel"><div class="phead">Work Orders</div><div class="pbody tight">${table('orders',cols,rows)}${newMenu}
+  const left=`<section class="panel"><div class="phead">Work Orders</div><div class="pbody tight">${table('orders',cols,rows,{empty:'No work order yet. Press + Work Order above to raise the first one.'})}${newMenu}
     <div class="note">The production side of every order. Sales orders are on the Sales tab; a sales order becomes a work order with "Make Work Order" on it.</div></div></section>`;
   return `<div class="cols orders"><div class="c1">${left}</div><div class="c2">${curOrd?orderDetail(curOrd,sel==='new'):panel('Order Details','<div class="empty">No work order is open.</div>')}</div></div>`;
 }
@@ -7876,7 +7876,7 @@ function manningBox(){
   return '<section class="panel" style="margin-top:10px"><div class="phead">Manning against the requirement \u00b7 ISO 9001 7.1.2</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">The people each work centre and shift needs, and the people in place, with the reason the requirement is what it is and what is done about a gap. '+short+' line'+(short===1?'':'s')+' short.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:170px">Work centre</th><th style="width:130px">Shift</th><th style="width:100px">Needed</th><th style="width:100px">In place</th><th style="width:90px">Gap</th><th style="min-width:280px">Why, and what is done about a gap</th><th style="min-width:150px">Confirmed by</th><th></th></tr></thead>'
-    +'<tbody>'+(body||'<tr><td colspan="8" class="note">No manning recorded yet.</td></tr>')+'</tbody></table></div>'
+    +'<tbody>'+(body||'<tr><td colspan="8" class="note">No manning recorded yet. Press + Record a line below to add the first one.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="man-add">+ Record a line</button><button class="btn" data-act="man-save">Save</button><button class="btn sec" data-act="man-cancel">Cancel</button></div>'
     +'</div></section>';
 }
@@ -8111,7 +8111,7 @@ function permAllows(screen,level){
 function permNotice(){
   if(!DB||!DB.settings)return '';
   if(permsOn()||DB.settings.permsNoticed)return '';
-  return '<div class="noticebar"><div><b>Permissions are not being applied.</b> Everyone can still do what they did before, whatever levels are written on them. Settings &gt; Accounts &gt; Apply permissions switches them on. Set each person\'s level on each screen in <b>People &gt; People</b>.</div><button class="btn sec" data-act="perm-notice-hide">Dismiss</button></div>';
+  return '<div class="noticebar"><div><b>Permissions are not being applied.</b> Everyone can still do what they did before, whatever levels are written on them. Settings &gt; Accounts &gt; Apply permissions switches them on. Set each person\'s level on each screen in <b>Human Resources &gt; People</b>.</div><button class="btn sec" data-act="perm-notice-hide">Dismiss</button></div>';
 }
 function permEditor(p){
   if(!p||!p.id)return '<div class="fld full"><div class="note">Save the person first, then set their screens.</div></div>';
@@ -13993,7 +13993,7 @@ function cpBox(){
     {k:'status',label:'Status',html:p=>`<span class="tag t-${p.status==='Approved'?'OK':'EXPIRING'}">${esc(p.status||'Draft')}</span>`},
     {k:'spec',label:'Special',get:p=>cpSpecials(p).length},
     {k:'gaps',label:'Missing',get:p=>cpGaps(p).length}];
-  const left=panel('Control plans',`<div class="pbody tight">${table('cps',cols,plans)}
+  const left=panel('Control plans',`<div class="pbody tight">${table('cps',cols,plans,{empty:'No control plan yet. Press + New control plan below to write the first one.'})}
     <div class="toolbar"><button class="btn" data-act="cp-new">+ New control plan</button>
     <span class="note">${plans.length} plan${plans.length===1?'':'s'}</span></div></div>`);
   const sel=ui.sel.cp,cur=ui.draft.cp;
