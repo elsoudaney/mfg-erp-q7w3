@@ -1191,7 +1191,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev758';
+const BUILD='rev759';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -26853,7 +26853,7 @@ function permsLevelsBox(){
   const opts=people.map(function(p){return '<option value="'+esc(p.id)+'"'+(d&&d.id===p.id?' selected':'')+'>'+esc(p.name||'(no name)')+'</option>'}).join('');
   return '<section class="panel" style="margin-bottom:10px"><div class="phead">Screen levels</div><div class="pbody">'
     +'<div class="form"><div class="fld"><label>Person</label><select data-permpick="1"><option value="">\u2014 choose a person \u2014</option>'+opts+'</select></div></div>'
-    +(d?(permEditor(d)+'<div class="btns"><button class="btn" data-act="perm-save" type="button">Save the levels</button></div>')
+    +(d?('<div class="btns" style="margin:2px 0 8px"><button class="btn" data-act="perm-save" type="button">Save the levels</button><span class="note" style="margin-left:8px">Nothing is written until this is pressed.</span></div>'+permEditor(d))
       :'<div class="note">Choose a person to set what they may do, screen by screen.</div>')
     +'</div></section>';
 }
