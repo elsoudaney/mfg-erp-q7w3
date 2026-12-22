@@ -22084,18 +22084,32 @@ function logoPrepare(im){
     stack.push(x+1,y,x-1,y,x,y+1,x,y-1);
   }
   const total=w*h;
+  /* A mark that encloses a piece of its own background - a ring, a letter O - keeps
+     that piece, because the edge fill cannot reach it. Any enclosed patch of the
+     same background colour that is big enough to be background (2% of the picture
+     or more) is taken out as well; a small black detail inside the mark stays. */
+  const seen2=new Uint8Array(w*h);
+  for(let y0=0;y0<h;y0++)for(let x0=0;x0<w;x0++){
+    const p0=y0*w+x0;
+    if(seen2[p0]||d[p0*4+3]===0||!close(p0*4))continue;
+    const region=[];const st=[x0,y0];seen2[p0]=1;
+    while(st.length){
+      const y=st.pop(),x=st.pop();
+      if(x<0||y<0||x>=w||y>=h)continue;
+      const p=y*w+x;
+      if(seen2[p])continue;
+      const i=p*4;
+      if(d[i+3]===0||!close(i))continue;
+      seen2[p]=1;region.push(p);
+      st.push(x+1,y,x-1,y,x,y+1,x,y-1);
+    }
+    if(region.length>total*0.02){region.forEach(function(p){d[p*4+3]=0;cleared++})}
+  }
   if(cleared>total*0.97)return {ok:false,why:'That picture is one solid block of colour: there is no mark in it to keep'};
   if(cleared<total*0.02)return {ok:false,why:'That picture has no even dark background to take out, so it was not saved. Save the mark as a PNG with a transparent background and upload it again'};
-  /* A thin light line round what is left, so the mark reads on the dark header. */
-  const out=new Uint8ClampedArray(d);
-  const solid=function(x,y){return x>=0&&y>=0&&x<w&&y<h&&d[(y*w+x)*4+3]>24};
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const p=y*w+x;if(d[p*4+3]>24)continue;
-    if(solid(x-1,y)||solid(x+1,y)||solid(x,y-1)||solid(x,y+1)){
-      const i=p*4;out[i]=232;out[i+1]=238;out[i+2]=245;out[i+3]=230;
-    }
-  }
-  img.data=out;g.putImageData(img,0,0);
+  /* Nothing is drawn round the mark: the background comes out to plain
+     transparency and the picture is left exactly as it is otherwise. */
+  g.putImageData(img,0,0);
   return {ok:true,keyed:true,dataUrl:c.toDataURL('image/png')};
 }
 function onClick(e){
@@ -25075,7 +25089,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
         DB.settings.logo=res.dataUrl;
         if(ui.setEdit)ui.setEdit.logo=DB.settings.logo;
         save();render();
-        toast(res.keyed?'Logo saved: the solid background was taken out and a light edge kept, so it reads on the header and on every printed sheet':'Logo saved: it shows in the header and on every printed sheet');
+        toast(res.keyed?'Logo saved: the solid background was taken out, so it sits on the header and on every printed sheet with nothing round it':'Logo saved: it shows in the header and on every printed sheet');
       };
       im.onerror=()=>toast('That file could not be read as an image: use a PNG or a JPG');
       im.src=r.result};
