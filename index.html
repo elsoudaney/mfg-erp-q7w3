@@ -22027,6 +22027,77 @@ function viewProduction(){
   return tabs+viewFloor();
 }
 const SPECIFIC_ROW_IDS={capa:1,instruments:1,pfmeas:1,objs:1,reviews:1,compemps:1,comps:1,training:1,cps:1};
+/* ================= The logo =================
+   A JPG has no transparency, so a mark exported on a black background arrives as a
+   black box on the dark header. The upload reads the picture's own pixels: when the
+   edge of it is one solid dark colour, that colour is taken out from the edge
+   inwards - never from the middle, so a black letter inside the mark stays - and a
+   thin light line is drawn round what is left so the mark still reads on a dark
+   header. A file it cannot handle that way is refused out loud instead of being
+   drawn as a black box. */
+function logoPrepare(im){
+  const maxW=400;
+  const k=Math.min(1,maxW/Math.max(1,im.width||maxW));
+  const w=Math.max(1,Math.round((im.width||maxW)*k)),h=Math.max(1,Math.round((im.height||maxW)*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d');
+  if(!g)return {ok:false,why:'This browser could not read the picture'};
+  g.clearRect(0,0,w,h);g.drawImage(im,0,0,w,h);
+  let img;
+  try{img=g.getImageData(0,0,w,h)}catch(e){return {ok:false,why:'That picture could not be read pixel by pixel: save it as a PNG or a JPG and try again'}}
+  const d=img.data;
+  const at=(x,y)=>(y*w+x)*4;
+  /* Is the edge already transparent? Then it is a PNG with its own transparency and
+     nothing needs taking out. */
+  let edgeClear=0,edgeN=0;
+  for(let x=0;x<w;x++){edgeN+=2;[at(x,0),at(x,h-1)].forEach(function(i){if(d[i+3]<24)edgeClear++})}
+  for(let y=0;y<h;y++){edgeN+=2;[at(0,y),at(w-1,y)].forEach(function(i){if(d[i+3]<24)edgeClear++})}
+  if(edgeClear>=edgeN*0.6)return {ok:true,keyed:false,dataUrl:c.toDataURL('image/png')};
+  /* One colour along the edge? The corner blocks are what the background is. */
+  const sample=[];
+  const step=Math.max(1,Math.round(Math.min(w,h)/60));
+  for(let x=0;x<w;x+=step){sample.push(at(x,0),at(x,h-1))}
+  for(let y=0;y<h;y+=step){sample.push(at(0,y),at(w-1,y))}
+  let r=0,gg=0,b=0,n=0,lo=255,hi=0;
+  sample.forEach(function(i){const R=d[i],G=d[i+1],B=d[i+2];r+=R;gg+=G;b+=B;n++;const l=0.299*R+0.587*G+0.114*B;if(l<lo)lo=l;if(l>hi)hi=l});
+  r/=n;gg/=n;b/=n;
+  const dark=Math.max(r,gg,b)<70;
+  const even=(hi-lo)<40;
+  if(!dark||!even)return {ok:true,keyed:false,dataUrl:c.toDataURL('image/png')};
+  /* Take the background out from the edge inwards, one connected region. */
+  const tol=52;
+  const close=function(i){return Math.abs(d[i]-r)<tol&&Math.abs(d[i+1]-gg)<tol&&Math.abs(d[i+2]-b)<tol};
+  const seen=new Uint8Array(w*h);
+  const stack=[];
+  for(let x=0;x<w;x++){stack.push(x,0,x,h-1)}
+  for(let y=0;y<h;y++){stack.push(0,y,w-1,y)}
+  let cleared=0;
+  while(stack.length){
+    const y=stack.pop(),x=stack.pop();
+    if(x<0||y<0||x>=w||y>=h)continue;
+    const p=y*w+x;
+    if(seen[p])continue;seen[p]=1;
+    const i=p*4;
+    if(d[i+3]===0){cleared++;stack.push(x+1,y,x-1,y,x,y+1,x,y-1);continue}
+    if(!close(i))continue;
+    d[i+3]=0;cleared++;
+    stack.push(x+1,y,x-1,y,x,y+1,x,y-1);
+  }
+  const total=w*h;
+  if(cleared>total*0.97)return {ok:false,why:'That picture is one solid block of colour: there is no mark in it to keep'};
+  if(cleared<total*0.02)return {ok:false,why:'That picture has no even dark background to take out, so it was not saved. Save the mark as a PNG with a transparent background and upload it again'};
+  /* A thin light line round what is left, so the mark reads on the dark header. */
+  const out=new Uint8ClampedArray(d);
+  const solid=function(x,y){return x>=0&&y>=0&&x<w&&y<h&&d[(y*w+x)*4+3]>24};
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const p=y*w+x;if(d[p*4+3]>24)continue;
+    if(solid(x-1,y)||solid(x+1,y)||solid(x,y-1)||solid(x,y+1)){
+      const i=p*4;out[i]=232;out[i+1]=238;out[i+2]=245;out[i+3]=230;
+    }
+  }
+  img.data=out;g.putImageData(img,0,0);
+  return {ok:true,keyed:true,dataUrl:c.toDataURL('image/png')};
+}
 function onClick(e){
   /* Every attribute a click has to route on belongs in this list: a control whose
      attribute is missing here is drawn, pressed, and nothing happens. */
@@ -24993,7 +25064,24 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     DB.workCenters=(DB.workCenters||[]).filter(function(w){return c.some(function(x){return x.id===w.id})});
     if(ui.edit)delete ui.edit.wc;
     save();render();toast('Work centers saved');return}
-  else if(a==='logo-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,400/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);DB.settings.logo=c.toDataURL('image/png');if(ui.setEdit)ui.setEdit.logo=DB.settings.logo;save();render();toast('Logo saved: it shows in the header and on every printed sheet')};im.src=r.result};r.readAsDataURL(f.files[0])};f.click()}
+
+  else if(a==='logo-add'){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{
+    const file=f.files&&f.files[0];if(!file)return;
+    const r=new FileReader();
+    r.onload=()=>{const im=new Image();
+      im.onload=()=>{
+        const res=logoPrepare(im);
+        if(!res.ok){toast(res.why);return}
+        DB.settings.logo=res.dataUrl;
+        if(ui.setEdit)ui.setEdit.logo=DB.settings.logo;
+        save();render();
+        toast(res.keyed?'Logo saved: the solid background was taken out and a light edge kept, so it reads on the header and on every printed sheet':'Logo saved: it shows in the header and on every printed sheet');
+      };
+      im.onerror=()=>toast('That file could not be read as an image: use a PNG or a JPG');
+      im.src=r.result};
+    r.onerror=()=>toast('That file could not be read');
+    r.readAsDataURL(file)};
+    f.click()}
   else if(a==='logo-del'){if(!DB.settings.logo)return;const snap=snapDB();
     ask('Remove the company logo?','The logo comes off the screen and off every printed document.','Remove it',()=>{DB.settings.logo='';if(ui.setEdit)ui.setEdit.logo='';save();render();undoBar('Logo removed',snap)},{cancel:'Keep it'})}
 }
