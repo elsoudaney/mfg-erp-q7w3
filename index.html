@@ -21319,7 +21319,9 @@ function fitKpiRows(){
       return box.scrollWidth>box.clientWidth+1;
     };
     if(n>2&&cut()){
-      box.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';
+      /* Two rows, split as evenly as the count allows: six cards go three and
+         three, four go two and two. Never three rows while two will do. */
+      box.style.gridTemplateColumns='repeat('+Math.ceil(n/2)+',minmax(0,1fr))';
       box.style.gridAutoFlow='row';
     }
     box.style.overflowX='visible';
