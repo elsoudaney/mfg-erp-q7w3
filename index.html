@@ -18838,7 +18838,7 @@ function poReviewBox(po){
     return '<tr><td style="min-width:260px">'+esc(c.label)+'</td><td class="nw"><span class="tag '+col+'">'+word+'</span></td><td>'+esc(c.found)+'</td></tr>';
   }).join('');
   const points=poReviewPoints(po,checks).map(function(p){
-    return '<div class="row2" style="display:block;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)"><b style="display:block;margin-bottom:2px">'+esc(p[1])+'</b><span class="note" style="display:block">'+esc(p[2])+'</span></div>';
+    return '<div class="row2" style="display:block;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)"><b style="display:block;margin-bottom:2px">'+esc(p[1])+'</b><span class="ptans" style="display:block;color:#b9c3cf">'+esc(p[2])+'</span></div>';
   }).join('');
   const gapN=checks.filter(function(c){return c.state==='gap'}).length;
   const warnN=checks.filter(function(c){return c.state==='warn'}).length;
