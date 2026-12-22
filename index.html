@@ -191,7 +191,7 @@ t   a wall of wrapped rows or text shrunk to nothing. */
 .doc table.stepstbl .clr{width:20px;height:20px;padding:0;font-size:10px;line-height:1}
 .doc table.stepstbl td.acts{white-space:nowrap}
 
-.kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;overflow-x:auto;overflow-y:hidden}
+.kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 /* The counters at the top of a screen are one row, always: three, four or six of
    them share the width between them and none wraps to a second row. The row
    scrolls sideways only if the tiles cannot be squeezed any further, so nothing
@@ -234,7 +234,7 @@ t   a wall of wrapped rows or text shrunk to nothing. */
 .idetail .scol{flex:0 1 290px;min-width:230px}
 .idetail .scol{display:flex;flex-direction:column;gap:8px;background:#0f1824;border:1px solid var(--line);border-radius:8px;padding:10px}
 .ph{text-align:center;padding:50px 20px}
-.kpis6{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;overflow-x:auto;overflow-y:hidden}
+.kpis6{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .kpis6 .kpi b{font-size:15px}
 .kpis6.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .kpis6.n5{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -21290,24 +21290,39 @@ function fitKpiRows(){
     const n=box.children.length;
     if(!n)continue;
     box.classList.add('one-row');
-    /* One row, always, on a phone as on the desktop: the cards share the width,
-       the numbers keep their size and the labels shrink and wrap between their
-       words. The strip scrolls sideways only if the cards truly cannot be
-       squeezed any further, so nothing is ever cut or dropped to a second line. */
-    /* A card narrower than about 84 px cuts a word like NON-CONFORMITIES, so on a
-       phone the cards keep that width and the strip scrolls sideways: one row, and
-       every label whole. */
-    const wide=innerWidth<=430;
-    box.style.gridTemplateColumns='repeat('+n+',minmax('+(wide?84:0)+'px,1fr))';
-    box.style.gridAutoFlow='column';
-    box.style.gridAutoColumns='minmax(0,1fr)';
-    if(wide)box.style.overflowX='auto';
+    /* The counters are one row wherever the labels fit whole. Where they would be
+       cut - a phone is where that happens, with six cards across 390 px - the row
+       is split in two rather than squeezed or swiped: nothing is cut, and nothing
+       goes sideways. */
+    const one=function(){
+      box.style.gridTemplateColumns='repeat('+n+',minmax(0,1fr))';
+      box.style.gridAutoFlow='column';
+      box.style.gridAutoColumns='minmax(0,1fr)';
+      box.style.overflowX='visible';
+    };
+    one();
     const b=box.querySelector('.kpi b');
     if(b){
       const fs=n>=8?12:(n>=6?13:(n>=5?14:0));
       box.querySelectorAll('.kpi b').forEach(function(x){x.style.fontSize=fs?fs+'px':''});
     }
-    box.style.overflowX=(box.scrollWidth>box.clientWidth+1)?'auto':'hidden';
+    /* A card that cannot show its own label is a card that would be cut: the
+       content is wider than the card. Then the strip goes two to a row. */
+    const cut=function(){
+      const cards=[].slice.call(box.children);
+      for(let k=0;k<cards.length;k++){
+        const c=cards[k];
+        if(c.scrollWidth>c.clientWidth+1)return true;
+        const s=c.querySelector('span');
+        if(s&&s.scrollWidth>s.clientWidth+1)return true;
+      }
+      return box.scrollWidth>box.clientWidth+1;
+    };
+    if(n>2&&cut()){
+      box.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';
+      box.style.gridAutoFlow='row';
+    }
+    box.style.overflowX='visible';
   }
 }
 /* One owner for a panel's info icon and the box behind it, so a panel's
