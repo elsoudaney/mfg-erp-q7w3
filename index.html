@@ -1191,7 +1191,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev754';
+const BUILD='rev755';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -19840,6 +19840,7 @@ function restorePlanBox(){
       <button class="btn sec" data-act="restore-cancel">Cancel</button></span></div>`;
 }
 /* ---------- This device: which build it is running, and a way to force the newest ----------
+   It sits on Settings > Backup & restore, where he asked for the update control to be.
    A device can hold an old copy of the app: the service worker and the browser's
    cache both keep one. This panel says which build is running, and its one press
    clears those cached copies and loads the newest published build. It reads and
@@ -20787,11 +20788,11 @@ ${(DB.settings.logo||'')?`<div class="pic"><img src="${DB.settings.logo}" alt="$
   const atabs='';
   /* The account panels have their own tab: the company details are the company
      details, and an account is not a company setting. */
-  if(atab==='accounts')return dtabs+atabs+accountSection+curUserPanel()+deviceBox();
+  if(atab==='accounts')return dtabs+atabs+accountSection+curUserPanel();
   if(atab==='company')return dtabs+atabs+set;
   if(atab==='planning')return dtabs+atabs+plan+wc;
   if(atab==='backup'){
-    return dtabs+atabs+data+wipeBox()}
+    return dtabs+atabs+data+deviceBox()+wipeBox()}
   return dtabs+atabs+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}</div>`;
 }
 /* ---------- shell ---------- */
