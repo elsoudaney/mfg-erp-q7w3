@@ -3049,7 +3049,7 @@ const TABREG=[
   {id:'Quality',label:'Quality',aliases:['QMS','Audit']},
   {id:'Warehouse',label:'Warehouse',aliases:['Stock','Inventory']},
   {id:'Maintenance',label:'Maintenance'},
-  {id:'People',label:'People',aliases:['HR','Human resources']},
+  {id:'People',label:'Human Resources',aliases:['People','HR','Human resources','Human Resources']},
   {id:'Documents',label:'Documents',aliases:['Document control']},
   {id:'Reference',label:'Coverage',aliases:['Coverage','Standards']},
   {id:'Admin',label:'Settings',aliases:['Settings']}
@@ -3080,7 +3080,7 @@ function tabGo(name){
    longer exists falls back to the default instead of drawing nothing. */
 const START_DEFAULT={tab:'Home',sub:''};
 function startScreenList(){
-  return (typeof PERM_SCREENS!=='undefined'?PERM_SCREENS:[]).map(function(x){return {tab:x[0],sub:x[1],label:(x[0]==='TopMgmt'?'Top Management':x[0])+' \u203a '+x[1]}});
+  return (typeof PERM_SCREENS!=='undefined'?PERM_SCREENS:[]).map(function(x){return {tab:x[0],sub:x[1],label:(TAB_LABEL[x[0]]||x[0])+' \u203a '+x[1]}});
 }
 function startScreenLabel(v){
   if(!v||!v.tab)return 'Default (Products)';
@@ -3886,7 +3886,7 @@ function procTurtleSvg(d){
     rec?('Material: '+rec.ptype+'. Colour: '+rec.shade+(recipe?' Recipe '+recipe.code:'')+'.'):'');
   const outputs=need('outputs','The output this process gives','the Outputs field below',rec?'Finished product: '+rec.name+'.':'');
   const withWhat=need('resources','The equipment and resources it needs','the Resources field below',wcs.length?('Work centres on the route: '+wcs.join(', ')+'.'):'');
-  const withWhom=need('receivers','Who must be competent for it','People > Competence, and the Process owner field',
+  const withWhom=need('receivers','Who must be competent for it','Human Resources > Competence, and the Process owner field',
     typed('owner')?('Process owner: '+typed('owner')+'.'):'');
   const how=typed('interaction')||('Method: this document, '+String(d&&d.code||'')+' Rev '+String(d&&d.rev||'1')+
     '. '+wis.length+' work instruction'+(wis.length===1?'':'s')+' on file.');
@@ -4183,7 +4183,7 @@ const MX_IATF=[
    on the matrix apart from a document's citation so the two are never mistaken. */
 /* No process and no code is baked in. The sections the matrix draws, and the
    codes a compliance block offers, are the processes in his own register
-   (People > Processes), grouped by the department each one is filed under. An
+   (Human Resources > Processes), grouped by the department each one is filed under. An
    empty register draws an empty matrix. */
 const COMPLIANCE_SECTIONS={};
 function procsOfDept(dept){
@@ -4384,7 +4384,7 @@ const APP_ROWS=[
 ['5.2','Have a quality policy that fits the company and is communicated.','full','The policy lives in the document register as a controlled document with revision, approver and dates, Top Management · Documents records per department how it was communicated and when with the awareness assessment that shows it was understood, and Corporate responsibility holds the review date, the interval, the next review due and who it was made available to.'],
 ['5.2.1','Write the policy, dated, approved and available.','full','The policy is a controlled document with a revision, an approver and dates, and Corporate responsibility records when it was last reviewed, the interval, the next review date and whether that date has passed, so a policy going out of date shows itself on the screen.'],
 ['5.2.2','Communicate the policy and make sure it is understood.','full','Top Management \u00b7 Documents, Communicating the quality policy: for every department that holds the policy, how it was communicated and the date, with a recorded or not recorded state; the awareness assessment A-01 gives how many employees hold a valid assessment of the policy and the objectives; and the one line in the communication plan that names the policy is created from the same block.'],
-['5.3','Say who is responsible for what, and who may authorise what.','full','Roles exist and carry competences, and Responsibility names a holder for each of the five duties 5.3 a) to e) and the eight areas IATF 5.3.1 lists, each with the date it was assigned. and Organisation chart shows who reports to whom and the authority each position carries, read from the people in the People module so a name is kept once.'],
+['5.3','Say who is responsible for what, and who may authorise what.','full','Roles exist and carry competences, and Responsibility names a holder for each of the five duties 5.3 a) to e) and the eight areas IATF 5.3.1 lists, each with the date it was assigned. and Organisation chart shows who reports to whom and the authority each position carries, read from the people in the Human Resources module so a name is kept once.'],
 ['6','Plan the system rather than react to it.','full','Top Management \u00b7 Risk register, Objectives and Planning of changes hold the planning of the system: the risks and opportunities with their actions, the objectives with what is done, the resources, who is responsible, when, and how the result is evaluated, and every change to the system with its purpose, its consequences, its effect on the integrity of the system, its resources and who takes over what.'],
 ['6.1','Risks and opportunities are worked out and acted on.','full','Top Management \u00b7 Risk register: every entry is a risk or an opportunity, names which of 6.1.1 a) to d) it serves, the process, where it came from and the lessons-learned source of IATF 6.1.2.1, and carries likelihood and consequence on a scale he edits in Admin.'],
 ['6.1.1','Work out the risks and opportunities that the context and the interested parties point at.','full','Top Management \u00b7 Risk register: each entry records which of a) to d) it serves and where it came from, the 4.1 issue or the 4.2 requirement, with those two lists held on Context and Interested parties and the three considerations on the Scope tab showing the same lists were weighed.'],
@@ -4393,17 +4393,17 @@ const APP_ROWS=[
 ['6.2.1','Set objectives that can be measured.','full','Top Management \u00b7 Objectives: each objective names its indicator, its target, its direction and how often it is read; one saved without a target, or with no figure for the month, shows as such rather than as met.'],
 ['6.2.2','Plan who does what, by when, and how you will know it worked.','full','Top Management \u00b7 Objectives: the action plan carries what is done, an owner and a due date, and each objective records the resources it needs and how its result is evaluated.'],
 ['6.3','Control changes to the system instead of letting them happen.','full','Top Management \u00b7 Planning of changes is a screen of its own: a change to a process, a supplier, a product, a document, the system, the organisation or a facility is a record with its purpose, its potential consequences, its effect on the integrity of the system, the resources it needs and who takes over what. Approval is refused while any of those is empty, and the effect is verified after it takes effect.'],
- ['7','Provide what the system needs: people, equipment, knowledge and information.','full','Every part of the clause is a screen: People with competence and the training plan, awareness and communication, the calibration register and the measurement studies, the conditions and the premises check, the document register with the manual list drawn from it, the laboratory scope and the knowledge register. The four things that were still missing are now records: manning levels against a recorded requirement on People \u00b7 Shift manning, repairs and breakdowns per machine on Maintenance \u00b7 Breakdowns, spare parts with their minimum on Maintenance \u00b7 Spares, and planned maintenance jobs with a worked-out next due date on Maintenance \u00b7 Planned jobs. Measurement traceability is stated stage by stage on Warehouse \u00b7 Traceability.'],
+ ['7','Provide what the system needs: people, equipment, knowledge and information.','full','Every part of the clause is a screen: People with competence and the training plan, awareness and communication, the calibration register and the measurement studies, the conditions and the premises check, the document register with the manual list drawn from it, the laboratory scope and the knowledge register. The four things that were still missing are now records: manning levels against a recorded requirement on Human Resources \u00b7 Shift manning, repairs and breakdowns per machine on Maintenance \u00b7 Breakdowns, spare parts with their minimum on Maintenance \u00b7 Spares, and planned maintenance jobs with a worked-out next due date on Maintenance \u00b7 Planned jobs. Measurement traceability is stated stage by stage on Warehouse \u00b7 Traceability.'],
  ['7.1','Provide the resources the work needs.','full','Work centres, machines, instruments and people are all records, capacity is planned on Production - Planning, and each resource request and the decision on it is a record on Top Management - Responsibility: what was asked for, what it was for, what was granted and by whom, with a refusal kept too.'],
  ['7.1.1','Decide what resources are needed and provide them.','full','The planning screen shows hours against capacity and flags an overload, and Top Management - Responsibility records what was asked for against what was granted, who asked and who decided, so a shortfall that was asked for and refused is visible rather than lost.'],
-['7.1.2','Have enough people, competent for the work.','full','People holds employees and their competences, and monthly hours are recorded. People - Manning sets a requirement for each work centre with the competence the work needs, reads the headcount from People against it, and marks a work centre short or over. The requirement is written as an assumption because he did not name one, and it says so on the screen.'],
+['7.1.2','Have enough people, competent for the work.','full','People holds employees and their competences, and monthly hours are recorded. Human Resources - Manning sets a requirement for each work centre with the competence the work needs, reads the headcount from Human Resources against it, and marks a work centre short or over. The requirement is written as an assumption because he did not name one, and it says so on the screen.'],
 ['7.1.3','Keep the buildings, machines and equipment fit for the work.','full','Maintenance - Machines is the master list, read by the work order and by the essential-to-output rows. Maintenance - Breakdowns and repairs records every stop and repair per machine: the date, the machine, what failed, hours down, who did it, the order and the state, with the hours totalled and the machines with a history counted. Maintenance - Spares holds the parts and their minimum, and Maintenance - Planned jobs holds what is due with its next due date worked out from the interval, so equipment is kept up rather than only repaired.'],
 ['7.1.4','Provide the right conditions where the work is done.','full','Maintenance \u00b7 Conditions: per work centre, the condition that matters, its unit, the required range, how it is measured, how often and who checks; then dated readings judged in or out of range against that range, and an out of range reading raises a non-conformity in Quality with one press, with the link kept on both records.'],
 ['7.1.5','Use measuring equipment that is fit and known to be fit.','full','Quality · Calibration: instrument, model, serial, location, method, range, resolution, calibration interval, and the history with certificate and laboratory.'],
 ['7.1.5.1','Make sure measuring equipment is suitable and maintained.','full','Quality \u00b7 Instruments: every instrument carries its range, resolution, method and interval, and each calibration is kept as its own record.'],
 ['7.1.5.2','Be able to show measurements are traceable to a known standard.','full','Quality · Calibration: calibrations record the laboratory and the certificate, and a test that names an instrument shows its calibration state. Warehouse · Traceability reads the chain out of the records themselves, in the order they happen: the supplier lot, the issue to the work order, that work order and its steps in sequence, the inspection that names it, the packing step, the delivery note and the customer, with a gap named where a record is missing.'],
 ['7.1.6','Keep the knowledge the company needs, so it does not leave with a person.','full','Organizational knowledge is a register: what is known, of what kind, where it lives (a document, a record, a person), who holds it, how it is kept from being lost and what happens when that person leaves. An item with no protection written is counted on the screen, because knowledge held in one head is knowledge the company does not have.'],
-['7.2','Make sure people can do the work, and keep the evidence.','full','People · Competence requirements: one row per person per competence with date, assessor, result, expiry and evidence. The training plan sits beside it.'],
+['7.2','Make sure people can do the work, and keep the evidence.','full','Human Resources · Competence requirements: one row per person per competence with date, assessor, result, expiry and evidence. The training plan sits beside it.'],
 ['7.3','Make sure people know the policy, the objectives and why their work matters.','full','Awareness is a competence kind, assessed per person with a date and a result, so it is a record and not an assumption.'],
 ['7.4','Agree what to communicate, to whom, when and how.','full','Top Management \u00b7 Communication: one line per topic with the audience (a department, or a customer or supplier picked from the records), what is said, when or how often, the channel, the owner, what proves it happened, last done and next due. Lines whose next due date has arrived are counted at the top, and the policy line is written from the 5.2.2 block so it is not typed twice.'],
 ['7.5','Keep the documents and records the system needs, under control.','full','Documents · the controlled register: code, type, department, revision, state, distribution, retention and the printed controlled copy.'],
@@ -4419,7 +4419,7 @@ const APP_ROWS=[
  ['8.2.2','Work out exactly what the customer is asking for.','full','Sales · The order review records what the customer specified, what they did not state but the use needs, what the company specifies, and the statutory and regulatory requirements that apply, which is the whole of 8.2.2 a) and b).'],
  ['8.2.3','Check you can meet the requirement before you accept the order.','full','Sales - Order review: the five lines of 8.2.3.1, the feasibility analysis of 8.2.3.1.3, the waiver of 8.2.3.1.1 and the special characteristics of 8.2.3.1.2, with the result kept as the record.'],
  ['8.2.3.1','Confirm the company can actually deliver what is asked.','full','Sales · The five lines a) to e) are each a field on the order review, the differences from what was agreed before carry their resolution, and a review that says the company can meet it cannot be saved with a line empty.'],
- ['8.2.3.2','Keep the record of that review.','full','The order review is the record: the result of the review and any new requirement are kept on it with the date and the reviewer picked from People.'],
+ ['8.2.3.2','Keep the record of that review.','full','The order review is the record: the result of the review and any new requirement are kept on it with the date and the reviewer picked from Human Resources.'],
  ['8.2.4','Record and act on changes the customer asks for after the order.','full','The order review carries the changes to the requirement after the order and who was told, and Top Management - Planning of changes carries the change itself with its consequences and its approval.'],
  ['8.3','Design the product and the process before you run them.','full','The design of the manufacturing process is a record on Products · Process route and design: the inputs it must meet, the outputs it must produce, the reviews, verification and validation along the way, and the control of changes after approval. Product design is excluded by his decision of 15 December, so the design process the app carries is the process design.'],
  ['8.3.1','Plan the design work.','full','Products · Process route and design holds one record per design, with its plan, its team, its inputs, its outputs and its checks, so the design process exists as a record rather than as a description.'],
@@ -4482,12 +4482,12 @@ const APP_IATF=[
  ['7.1.5.2.1','Keep a calibration record for every gauge that matters, including employee, customer and supplier owned equipment, and assess it before use.','full','Quality · Calibration: each instrument carries the interval, the last calibration, the certificate, the laboratory and the next due date, each calibration is its own record, and a test says whether its instrument was in calibration. A calibration record carries what IATF 7.1.5.2.1 names: the revision after an engineering change, the out of specification readings as received, the risk to the product from that condition, the review of previous results, the standard used with its last calibration and next due, the customer notification where suspect product was shipped, and the software version check. The laboratory is picked from the outside laboratories approved on the same tab, so a calibration cannot name a laboratory nobody approved.'],
  ['7.1.5.3.1','A laboratory of your own must have a written scope and the procedures, competent people and traceability to match it.','full','Quality · Laboratory and MSA: the laboratory scope is a record with each of the six things the clause asks for: the technical procedures, the competence of the personnel, the testing of the product, traceability to the process standard, the customer requirements and the review of the records.',''],
  ['7.1.5.3.2','An outside laboratory must be accredited to ISO/IEC 17025 or approved by the customer, and the certificate must cover the test.','full','Quality · Calibration: each calibration records the laboratory and whether it is accredited, and the same tab holds the outside laboratories approved to do the work: the accreditation body and number, the tests it covers, the date it runs out and who approved it, with an out of date accreditation flagged on the line.'],
- ['7.2.1','Have a written way of finding out what training is needed, giving it, and showing that people are competent for the tasks they are given.','full','People - Competences and Assessments: each role lists the competences it must hold, each person is assessed with a date, an assessor, a result, an expiry and the evidence, and the app counts the gaps and the expired ones.','22'],
- ['7.2.2','Train people on the job when their duties change, including contract and agency staff, to a depth that suits their education and the task.','full','People \u00b7 Training: the plan records the need, where it came from, who it is for, the due date, the completion and the evaluation, an employee carries the contract type, and each action carries its kind: induction, on the job, recurrent, external or an awareness briefing.',''],
+ ['7.2.1','Have a written way of finding out what training is needed, giving it, and showing that people are competent for the tasks they are given.','full','Human Resources - Competences and Assessments: each role lists the competences it must hold, each person is assessed with a date, an assessor, a result, an expiry and the evidence, and the app counts the gaps and the expired ones.','22'],
+ ['7.2.2','Train people on the job when their duties change, including contract and agency staff, to a depth that suits their education and the task.','full','Human Resources \u00b7 Training: the plan records the need, where it came from, who it is for, the due date, the completion and the evaluation, an employee carries the contract type, and each action carries its kind: induction, on the job, recurrent, external or an awareness briefing.',''],
  ['7.2.3','Prove that internal auditors are competent, keep the list of qualified auditors, and hold the minimum competences for each kind of auditor.','full','Audit - Auditors: name, employee, auditor type, certificate and expiry, and the seven competences the clause names, five for any auditor and two more for a process or product auditor, with the count of audits done each year.','4'],
- ['7.2.4','Prove that the people who audit suppliers are competent for it.','full','Quality - Second-party auditors holds the competence required of a supplier auditor, marked as an assumption because he did not name it, and the auditors approved to run those audits with the scope they may audit, the evidence of their competence, the approval date and the review due. The auditor is picked from People.',''],
- ['7.3.1','Show that every employee knows how their work affects quality, what the customer requires and what goes wrong for the customer when it fails.','full','People \u00b7 Competence: awareness is a competence type assessed per person with a date and a result, and the awareness coverage shows every person against every awareness item, with the duty each person holds beside them, and the count of people assessed on every item.'],
- ['7.3.2','Have a written way of motivating people towards the objectives and improvement, and of empowering them.','full','People - Motivation records each action, its kind, the person it was for, what was done, what it answered and what came of it, with the person picked from People and the count of actions that carry a result.',''],
+ ['7.2.4','Prove that the people who audit suppliers are competent for it.','full','Quality - Second-party auditors holds the competence required of a supplier auditor, marked as an assumption because he did not name it, and the auditors approved to run those audits with the scope they may audit, the evidence of their competence, the approval date and the review due. The auditor is picked from Human Resources.',''],
+ ['7.3.1','Show that every employee knows how their work affects quality, what the customer requires and what goes wrong for the customer when it fails.','full','Human Resources \u00b7 Competence: awareness is a competence type assessed per person with a date and a result, and the awareness coverage shows every person against every awareness item, with the duty each person holds beside them, and the count of people assessed on every item.'],
+ ['7.3.2','Have a written way of motivating people towards the objectives and improvement, and of empowering them.','full','Human Resources - Motivation records each action, its kind, the person it was for, what was done, what it answered and what came of it, with the person picked from Human Resources and the count of actions that carry a result.',''],
  ['7.5.1.1','The quality manual, or the set of documents that stands for it, must exist, list what it is made of, and carry the contents the clause names.','full','Documents · Manual list draws the manual from the register itself: one line per controlled document with its code, title, type, revision and what it covers, rebuilt as the register changes, with the covering note written once per document and marked ASSUMED where the app wrote it.'],
  ['7.5.3.2.1','Keep records for the life of the product plus a year, or longer where the customer or the law says so, and write the policy down.','full','Documents \u00b7 Register and retention: the period is computed rather than typed, the IATF floor for product records, the company figure otherwise, a customer term where one is recorded, and the product-life answer decides which applies. Each document shows the period in force and where it came from.',''],
  ['7.5.3.2.2','Review the customer\'s engineering specifications when they arrive, work out the effect, implement it on the customer\'s schedule, and record the date it went into production.','full','Documents - Customer specifications: customer, specification and revision, notice received, review due and done by whom, the effect, whether it reached production, which documents were updated, and the state of each one.',''],
@@ -4500,7 +4500,7 @@ const APP_IATF=[
  ['8.2.3.1.3','Before accepting the work, a team must judge whether the process can make it, to the engineering and capacity requirements the customer set.','full','The order review carries the feasibility judgement, who took part, the new technology or changed process that forced it, and the run or benchmark behind it.'],
  ['8.3.1.1','Design covers the product and the manufacturing process, aims at preventing failure rather than finding it, and the process is written down.','full','Products · Process route and design documents the design and development process as a record, and every record carries an error-proofing line that says what was chosen and how far it goes against the risk, so the emphasis is prevention rather than detection.'],
  ['8.3.2.1','Plan the design work with everyone affected inside the company and in the supply chain, using a recognised project method.','full','Products · Every design record carries a plan line and a team line, the team naming everyone affected inside the plant and the supply chain where it matters, and the review and risk lines carry the FMEA and the control plan the clause names.'],
- ['8.3.2.2','The people who design must be competent in the design tools the work needs.','excluded','Product design is excluded by his decision of 15 December, so nobody here holds product design responsibility and the clause has no subject. The competence of the people who design the process is held on People · Competence requirements.'],
+ ['8.3.2.2','The people who design must be competent in the design tools the work needs.','excluded','Product design is excluded by his decision of 15 December, so nobody here holds product design responsibility and the clause has no subject. The competence of the people who design the process is held on Human Resources · Competence requirements.'],
  ['8.3.2.3','Products with software inside them need a software quality process and a written self-assessment of it.','excluded','Products · No product the plant makes carries embedded software, and product design is excluded by his decision, so there is no software development process to assess.'],
  ['8.3.3.1','Collect and review what goes into the product design: specifications, special characteristics, interfaces, packaging, alternatives and the statutory requirements.','excluded','Products · Product design input is product design work, excluded by his decision of 15 December. What the process design needs from it, the product design output and its special characteristics, is the first line of the process design record.'],
  ['8.3.3.2','Collect and review what goes into the design of the manufacturing process: productivity, capability, timing and cost targets, technology alternatives, previous experience, new materials, handling and ergonomics, and design for manufacture and assembly.','full','Products · The manufacturing process design inputs are lines on the record: the product design output and its special characteristics, the productivity, capability, timing and cost targets, the technology alternatives, the customer requirements, the experience from previous work, the new materials, the handling and ergonomic requirements, and design for manufacturing and assembly.'],
@@ -4520,7 +4520,7 @@ const APP_IATF=[
  ['8.4.2.3','Require suppliers of automotive work to be certified to ISO 9001 and then to this standard, in the sequence the clause gives, unless the customer agrees otherwise.','full','Each supplier record states where its quality management system stands, from not assessed through ISO 9001 by second-party audit, ISO 9001 third-party, up to IATF 16949 third-party, with the certificate, who issued it and when it runs out, so a certificate that lapses shows on the line.'],
  ['8.4.2.3.1','Suppliers of software, or of products with software inside, must have a software quality process and a written self-assessment.','full','Purchasing · Each supplier record carries whether its software capability was assessed, which is the question the clause asks where the product carries software.'],
  ['8.4.2.4','Watch supplier performance on the indicators the clause lists, and write down the process and the criteria.','full','Each supplier record carries the indicators the clause names: delivered conformity, disruptions at receiving including yard holds and stop ships, delivery schedule performance, and premium freight occurrences.'],
- ['8.4.2.4.1','Include second-party audits in how suppliers are managed, with a programme set by risk.','full','Each supplier record carries the last second-party audit, what it was for, what it found, and the criteria for why one was needed and how often one is, with the auditor taken from People.'],
+ ['8.4.2.4.1','Include second-party audits in how suppliers are managed, with a programme set by risk.','full','Each supplier record carries the last second-party audit, what it was for, what it found, and the criteria for why one was needed and how often one is, with the auditor taken from Human Resources.'],
  ['8.4.2.5','Decide which suppliers to develop, and how and when, from their performance, their audit findings, their certification and the risk.','full','Purchasing · Each supplier record carries the development action open on it, its priority, its type, when it is due and whether it is done.'],
  ['8.4.3.1','Pass the statutory and regulatory requirements and the special characteristics down to suppliers, and require them to pass them down the chain.','full','Purchasing · Each supplier record carries the statutory and regulatory requirements passed down to it and its confirmation that they were cascaded down the supply chain, alongside the special characteristics the control plan and the PFMEA hold.'],
  ['8.5.1.1','Have a control plan at the level of the system, the part or the material, following Annex A, kept current, and revised when a change or a complaint calls for it.','full','Quality \u00b7 Control plans: a plan per yarn and colour at Part level, or one plan at Family level covering the yarns and colours it names, or one at System level covering the plant, each with the Annex A.2 fields, the special characteristics, the reaction plan on every row, and approval refused while a row is incomplete. The revision rule is built in: once a plan is approved, a nonconformity or a change against its yarn that comes after the approval marks it Revision due in the list and on the plan, and approving it as it stands is refused until a new revision is issued, which carries the reasons onto the new revision.'],
@@ -4538,20 +4538,20 @@ const APP_IATF=[
  ['8.5.6.1.1','Keep the list of process controls with the back-up or alternate method for each, and control the use of an alternate method.','full','Production · Production control holds the alternate process controls: the primary control and its approved alternate, the severity and risk that allow the swap, who approved it, whether the customer had to approve, whether the alternate is reviewed daily, the restart verification, and the date the line went back to the standard control. The control plan names the controls these lines back up.'],
  ['8.6.1','Release only when the control plan\'s checks are done and recorded, the product is approved, and the records of conformity are kept.','full','Quality · Delivery release records every release with the evidence that the planned checks were done, the name of the person who authorised it and whether the customer had to approve, so a release with no name cannot be read as controlled. The control plan holds the checks the release is measured against, and a change after initial release goes through Planning of changes before the next release.'],
  ['8.6.2','Do a layout inspection of every dimension on the design record and a functional test, at the frequency the control plan sets, and keep the results for the customer.','full','Quality · Delivery release carries the layout inspection and functional verification per product: the date of the complete measurement of every dimension on the design record, the functional verification with the standard it was judged against, and who evaluated it, kept where the customer can see the results.'],
- ['8.6.3','Where the customer calls the part an appearance item, provide the light, the masters, their control, and competent people to judge against them.','full','Quality · Delivery release marks the products the customer calls appearance items, and holds the masters and the lighting they are judged under and the name of the person who evaluated them; the competence to judge appearance behind that name is held as a competence on People · Competence requirements.'],
+ ['8.6.3','Where the customer calls the part an appearance item, provide the light, the masters, their control, and competent people to judge against them.','full','Quality · Delivery release marks the products the customer calls appearance items, and holds the masters and the lighting they are judged under and the name of the person who evaluated them; the competence to judge appearance behind that name is held as a competence on Human Resources · Competence requirements.'],
  ['8.6.4','Accept what is bought in by one of the methods the clause lists, and write the process down.','full','Quality · Delivery release, bought-in product: the method used for each supplier and product, one of the five the clause lists, statistical data from the supplier, receiving inspection, a second or third party audit, evaluation by a designated laboratory, or another method agreed with the customer, with what the check found.'],
  ['8.6.5','Before releasing bought-in product into production, confirm it meets the law in the country it was made in and in the customer\'s destination country.','full','Quality · Delivery release, bought-in product: each line states whether the statutory and regulatory conformity of the country it was made in, and the country the customer ships it to, was confirmed before the material entered production.'],
  ['8.6.6','Set the acceptance criteria, get the customer\'s approval where required, and accept attribute samples only at zero defects.','full','Quality · Delivery release, bought-in product: the acceptance criteria are written on the line, with zero defects stated as the acceptance level where the sampling is attribute data, and the customer approval is recorded on the release line itself.'],
  ['8.7.1.1','Get the customer\'s concession before processing product that differs from what was approved, and before use-as-is or rework.','full','Quality · A non-conformity carries its disposition, and Use as is opens the concession block: number, the date the customer authorised it, the expiry, the quantity and whether the product was labelled. The record cannot close until the number, the authorisation date and either the expiry or the authorised quantity are filled.','9'],
  ['8.7.1.2','Follow the customer\'s own controls for nonconforming product.','full','Quality · Non-conformities, the disposition section under the list carries a column naming the customer’s own written control for nonconforming product against each line, so the customer-specific control is a named document on the record rather than a general statement.'],
- ['8.7.1.3','Treat product of unknown or suspect status as nonconforming, and train the people who contain it.','full','Quality · Non-conformities, the disposition section under the list treats product of unknown or suspect status as nonconforming, holds the containment, and People · Competence requirements carries a named requirement for the training of the people who contain suspect and nonconforming product.'],
+ ['8.7.1.3','Treat product of unknown or suspect status as nonconforming, and train the people who contain it.','full','Quality · Non-conformities, the disposition section under the list treats product of unknown or suspect status as nonconforming, holds the containment, and Human Resources · Competence requirements carries a named requirement for the training of the people who contain suspect and nonconforming product.'],
  ['8.7.1.4','Judge the risk of rework before deciding on it, get the customer\'s approval where required, and confirm the rework against the control plan.','full','Quality · Non-conformities, the disposition section under the list, rework: the risk analysis is recorded as done before the decision, the customer approval where the customer requires it, the re-inspection after the work, and the quantity, disposition and date with the traceability of the lot.'],
  ['8.7.1.5','Judge the risk of repair before deciding on it, get the customer\'s approval, and confirm the repair.','full','Quality · Non-conformities, the disposition section under the list, repair: the risk analysis before the decision, the customer authorisation for concession recorded on the line, the re-inspection after the repair, and the quantity, disposition, date and traceability kept.'],
  ['8.7.1.6','Tell the customer at once if nonconforming product has been shipped, and follow it with the written detail.','full','Quality · Non-conformities, the disposition section under the list carries whether the customer was told when nonconforming product had already shipped, on the same line as the disposition, so the notification is not a separate memory.'],
  ['8.7.1.7','Have a written way of disposing of product that is neither reworked nor repaired, make scrapped product unusable, and do not divert it without the customer\'s approval.','full','Quality · Non-conformities, the disposition section under the list covers scrap and return: the decision, who made it, the date, and whether the scrapped product was made unusable before disposal. Diversion to service or another use needs the customer approval recorded on the line.'],
  ['9.1.1.1','Study every new manufacturing process to show its capability, including for the special characteristics, and use an alternate method where capability cannot be shown.','full','Quality · Process capability (Cpk) records the study behind every new or changed process, tool change and machine repair: the capability result, whether the process is stable or not capable, the check that the flow diagram, PFMEA and control plan are in use on the line, the reaction plan with containment and 100 percent inspection where a characteristic is unstable, the corrective action with its owner, and the effective date of the change.'],
  ['9.1.1.2','Decide which statistical tools are used where, and carry that decision into the APQP, the FMEA and the control plan.','full','Quality · Process capability (Cpk), second panel: the statistical tool chosen for each characteristic, where it is required, the PFMEA, the control plan or the APQP, and who uses it.'],
- ['9.1.1.3','The people who collect and use the data must understand variation, stability, capability and over-adjustment.','full','Quality · Process capability (Cpk) names the person trained to use each statistical tool, and People · Competence requirements holds the training behind it. The panel states what the clause wants understood: variation, stability, capability and over-adjustment.'],
+ ['9.1.1.3','The people who collect and use the data must understand variation, stability, capability and over-adjustment.','full','Quality · Process capability (Cpk) names the person trained to use each statistical tool, and Human Resources · Competence requirements holds the training behind it. The panel states what the clause wants understood: variation, stability, capability and over-adjustment.'],
  ['9.1.2.1','Measure customer satisfaction on objective indicators, including the quality delivered, the disruptions caused, the field returns, the delivery performance, the premium freight and the complaints.','full','Top Management · Indicators, customer performance panel: the customer’s own figures month by month, delivered quality, disruptions, field returns and warranty, delivery performance including premium freight, and the notifications that come with a special status, with the scorecard marked as reviewed.'],
  ['9.1.3.1','Compare the trends with progress towards the objectives, and let that set the priority of the actions.','full','Top Management · Indicators: the twelve-month trend against the target is drawn for every indicator, and the customer performance panel carries the column the clause asks for, what the trend led to and which action came first.'],
  ['9.2.2.1','Have a written internal audit process and a programme covering the whole system, with system, manufacturing process and product audits, prioritised by risk.','full','Audit - Programme: every process and every work centre is a target, each with a year in the three-year cycle and a written reason for its frequency, and the audits themselves are records with type, status, findings and closure.',''],
@@ -5348,12 +5348,12 @@ function curUserPanel(){
     ${(()=>{
       const people=DB.employees||[],p=signedInPerson(),name=String((DB.settings||{}).currentUser||'').trim();
       const opts=people.map(e=>`<option value="${esc(e.id)}"${p&&p.id===e.id?' selected':''}>${esc(e.name||'')}</option>`).join('');
-      if(!people.length)return `<div class="noticebar"><div><b>Nobody is in People yet.</b> The name below is still recorded on everything, but a person record is what carries permissions. Add ${name?esc(name):'yourself'} to People to start setting them.</div><button class="btn" data-act="curuser-adopt">Add ${name?esc(name):'me'} to People</button></div>`;
+      if(!people.length)return `<div class="noticebar"><div><b>Nobody is in Human Resources yet.</b> The name below is still recorded on everything, but a person record is what carries permissions. Add ${name?esc(name):'yourself'} to Human Resources to start setting them.</div><button class="btn" data-act="curuser-adopt">Add ${name?esc(name):'me'} to Human Resources</button></div>`;
       const linked=p?`<div class="note">Signed in as <b>${esc(p.name||'')}</b>${personPermCount(p)?(' · '+personPermCount(p)+' of '+PERM_SCREENS.length+' screens set'):' · no screen levels set yet'}.</div>`
         :`<div class="noticebar"><div><b>${name?esc(name):'The name on this device'} is not a person record.</b> Until then nothing is refused.</div></div>`;
       return `<div class="form"><div class="fld"><label>Signed-in person</label><select data-curpick="1"><option value="">— not chosen —</option>${opts}</select></div>
         <div class="fld"><label>Or type a name</label><input id="curuser" value="${esc(curUser())}" placeholder="your name" autocomplete="off"></div></div>${linked}
-        ${!p&&name?`<div class="btns"><button class="btn" data-act="curuser-adopt">Add ${esc(name)} to People</button></div>`:''}`;
+        ${!p&&name?`<div class="btns"><button class="btn" data-act="curuser-adopt">Add ${esc(name)} to Human Resources</button></div>`:''}`;
     })()}
     <div class="note">${curUser()?('Recorded as '+esc(curUser())+' right now.'):'Nobody is named yet. A screen that has to record an action asks for this name before it will write.'}</div>
   </div></section>`;
@@ -5451,7 +5451,7 @@ function rvPane(d,r,open){
   const ppl=`<datalist id="rvppl">${(DB.employees||[]).map(e=>`<option value="${esc(e.name||'')}">`).join('')}</datalist>`;
   const dis=open?'':' disabled';
   const rows=l.map((x,i)=>`<tr>
-    <td><input data-rv="${i}|name" list="rvppl" value="${esc(x.name||'')}" placeholder="pick from People or type a name"${dis}></td>
+    <td><input data-rv="${i}|name" list="rvppl" value="${esc(x.name||'')}" placeholder="pick from Human Resources or type a name"${dis}></td>
     <td><input data-rv="${i}|role" value="${esc(x.role||'')}" placeholder="role"${dis}></td>
     <td><input data-rv="${i}|org" value="${esc(x.org||'')}" placeholder="Internal, or the customer"${dis}></td>
     <td><input data-rv="${i}|requested" type="date" value="${esc(x.requested||'')}"${dis}></td>
@@ -5492,7 +5492,7 @@ function rdPane(d){
   const r=rdCurRev(d), l=rdList(d);
   const ppl=`<datalist id="rdppl">${(DB.employees||[]).map(e=>`<option value="${esc(e.name||'')}">`).join('')}</datalist>`;
   const rows=l.map((h,i)=>{const s=rdState(d,h);
-    return `<tr><td><input data-rd="${i}|name" list="rdppl" value="${esc(h.name||'')}" placeholder="pick from People or type"></td>
+    return `<tr><td><input data-rd="${i}|name" list="rdppl" value="${esc(h.name||'')}" placeholder="pick from Human Resources or type"></td>
     <td><select data-rd="${i}|dept"><option value="">\u2014</option>${depts().map(x=>`<option value="${esc(x)}"${h.dept===x?' selected':''}>${esc(x)}</option>`).join('')}</select></td>
     <td>${h.ack?esc('Rev '+h.ack.rev):'\u2014'}</td>
     <td class="nw">${h.ack?esc(fmtD(h.ack.on))+'<div class="note" style="margin:0;font-size:10px">recorded by '+esc(h.ack.by||'')+'</div>':'\u2014'}</td>
@@ -7570,7 +7570,7 @@ const today=()=>ymd(new Date());
    is not finished when the training happens, it is finished when somebody looks
    at the work and says it worked.
    The point of the whole thing is the gap: a person with a competence missing,
-   expired or failed is named on the People list before an auditor asks. */
+   expired or failed is named on the Human Resources list before an auditor asks. */
 const COMP_KINDS=['Competence','Awareness'];
 const COMP_METHODS=['Assessment','Observation','Test','Interview'];
 const ASSESS_RESULTS=['Competent','Not yet competent'];
@@ -7672,9 +7672,9 @@ function awBox(){
     +'<div class="kpi"'+(covered<emps.length?' style="border-color:#a1271e"':'')+'><b>'+covered+'</b><span>Assessed on every awareness item</span></div>'
     +'<div class="kpi"><b>'+items.length+'</b><span>Awareness items</span></div></div>'
     +'<section class="panel"><div class="phead">Awareness coverage \u00b7 IATF 16949 7.3.1</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">Every person against every awareness item, with the duty they hold beside them, so awareness is tied to the work and not to a signature. An item is a competence of the kind Awareness in People - Competence; a person is covered when the item has an assessment on a date that has not run out.</div>'
-    +(items.length?'<div class="scroll"><table class="regtab"><thead><tr><th>Person</th><th>The duty they hold</th>'+head+'</tr></thead><tbody>'+(rows||'<tr><td colspan="3" class="note">Nobody in People yet.</td></tr>')+'</tbody></table></div>'
-      :'<div class="note">No awareness item yet. Add one in People - Competence with the kind Awareness, and it appears here as a column.</div>')
+    +'<div class="note" style="padding:8px 10px 0">Every person against every awareness item, with the duty they hold beside them, so awareness is tied to the work and not to a signature. An item is a competence of the kind Awareness in Human Resources - Competence; a person is covered when the item has an assessment on a date that has not run out.</div>'
+    +(items.length?'<div class="scroll"><table class="regtab"><thead><tr><th>Person</th><th>The duty they hold</th>'+head+'</tr></thead><tbody>'+(rows||'<tr><td colspan="3" class="note">Nobody in Human Resources yet.</td></tr>')+'</tbody></table></div>'
+      :'<div class="note">No awareness item yet. Add one in Human Resources - Competence with the kind Awareness, and it appears here as a column.</div>')
     +'</div></section>';
 }
 function compBox(){
@@ -7922,8 +7922,8 @@ function screenName(mod,key){return SCREEN_NAMES[mod+'|'+key]||key}
 const PERM_SCREENS=[
   ['Home','Home'],
   ['TopMgmt','Indicators'],
-  ['TopMgmt','Responsibility'],
-  ['TopMgmt','Organisation chart'],
+  ['People','Responsibility'],
+  ['People','Organisation chart'],
   ['TopMgmt','Corporate responsibility'],
   ['TopMgmt','Objectives'],
   ['TopMgmt','Management review'],
@@ -8088,7 +8088,7 @@ function permEmptyScreen(tab){
 function permAllows(screen,level){
   if(!permsOn())return true;                  /* the switch is off: unchanged behaviour */
   const p=currentPerson();
-  if(!p){toast('Set the signed-in person in People first, then this action can be checked');return false}
+  if(!p){toast('Set the signed-in person in Human Resources first, then this action can be checked');return false}
   const has=permLevelOf(p,screen);
   if(PERM_RANK[has]>=PERM_RANK[level])return true;
   toast(p.name+' has '+has+' on '+screen+', so cannot '+(level==='full'?'approve, release or close there':'change it'));
@@ -8119,7 +8119,7 @@ function permEditor(p){
 
 function viewPeople(){
   const dsub=docSub('People')||'Board';
-  const dtabs=`<div class="tabs">${['Board','People','Competence','Manning','Resources','Training plan','Knowledge','Motivation'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${screenName('People',x)}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Board','People','Competence','Manning','Resources','Responsibility','Organisation chart','Training plan','Knowledge','Motivation'].map(x=>`<button data-dsub="People|${x}" class="${dsub===x?'on':''}">${screenName('People',x)}</button>`).join('')}</div>`;
   if(dsub==='Board')return dtabs+trainDash();
   if(dsub==='Knowledge')return dtabs+knowBox();
   if(dsub==='Documents')return dtabs+deptDocs('People');
@@ -8128,6 +8128,8 @@ function viewPeople(){
   if(dsub==='Competence')return dtabs+compBox()+awBox();
   if(dsub==='Manning')return dtabs+manBox();
   if(dsub==='Resources')return dtabs+resourceBox()+manningBox();
+  if(dsub==='Responsibility')return dtabs+respBox()+resBox();
+  if(dsub==='Organisation chart')return dtabs+orgBox();
   const sel=ui.sel.people,cur=ui.draft.people;
   const cols=[{k:'name',label:'Employee Name'},{k:'role',label:'Role'},
     {k:'wc',label:'Work Center',get:e=>{const w=byId(DB.workCenters,e.wc);return w?w.name:''}},
@@ -9555,8 +9557,11 @@ function dropOffscreenDrafts(){
   if(!(ui.tab==='Quality'&&ui.qtab==='Second-party auditors'))editDrop('spa');
   if(!(ui.tab==='Suppliers'&&ui.stab==='Supplier management'))editDrop('sm');
   {
-    const top=(ui.tab==='TopMgmt')?(docSub('TopMgmt')||'Indicators'):'';
-    if(!(top==='Responsibility'||top==='Corporate responsibility'||top==='Organisation chart'))editDrop('lead');
+    /* The responsibilities and the chart live under People now, and corporate
+       responsibility still sits on Top Management: one draft serves all three,
+       so it survives a move between the two tabs. */
+    const leadSub=(ui.tab==='TopMgmt')?(docSub('TopMgmt')||'Indicators'):((ui.tab==='People')?(docSub('People')||'Board'):'');
+    if(!(leadSub==='Responsibility'||leadSub==='Corporate responsibility'||leadSub==='Organisation chart'))editDrop('lead');
   }
   if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Contingency plans'))editDrop('ess');
   if(!(ui.tab==='Products'&&(docSub('Products')||'Products')==='Process design'))editDrop('pd');
@@ -9739,7 +9744,7 @@ function commBox(){
   const emps=DB.employees||[];
   const valid=comp?emps.filter(e=>compState(e.id,comp.id).state==='valid').length:0;
   const awLine=comp
-    ? `Awareness ${esc(comp.code)} \u201c${esc(comp.name)}\u201d: <b>${valid}</b> of <b>${emps.length}</b> employees hold a valid assessment${emps.length-valid?' \u00b7 '+(emps.length-valid)+' missing, expired or not competent':''}. That assessment is the record that says the policy was understood, and it is kept per person on People \u00b7 Competences.`
+    ? `Awareness ${esc(comp.code)} \u201c${esc(comp.name)}\u201d: <b>${valid}</b> of <b>${emps.length}</b> employees hold a valid assessment${emps.length-valid?' \u00b7 '+(emps.length-valid)+' missing, expired or not competent':''}. That assessment is the record that says the policy was understood, and it is kept per person on Human Resources \u00b7 Competences.`
     : 'No awareness competence is defined, so nothing here can show the policy was understood.';
   if(!pols.length)return `<section class="panel"><div class="phead">Communicating the quality policy \u00b7 5.2.2</div><div class="pbody"><div class="empty">No policy document in the register yet. Communication is recorded against the policy document, so this block fills itself once one is written.</div></div></section>`;
   const HOWS=['','briefing meeting','printed copy','notice board','email','induction','training session','team meeting'];
@@ -10014,12 +10019,12 @@ function empSelect(path,val,ph){
   const opts=['<option value="">'+esc(ph||'\u2014 not named')+'</option>'].concat(list.map(function(n){
     return '<option value="'+esc(n)+'"'+(n===cur?' selected':'')+'>'+esc(n)+'</option>';
   }));
-  if(cur&&list.indexOf(cur)<0)opts.push('<option value="'+esc(cur)+'" selected>'+esc(cur)+' (not in People)</option>');
+  if(cur&&list.indexOf(cur)<0)opts.push('<option value="'+esc(cur)+'" selected>'+esc(cur)+' (not in Human Resources)</option>');
   return '<select data-ld="'+path+'" style="min-width:180px">'+opts.join('')+'</select>';
 }
 /* ---------- Picks that read from another record ----------
    One helper for every field whose value already lives somewhere else in the
-   app: a person from People, a document from the register, a risk from the
+   app: a person from Human Resources, a document from the register, a risk from the
    risk register, a plan from the contingency plans. The attribute decides
    which handler writes the value back, so the same list works in every screen. */
 function pickList(attr,path,val,ph,names){
@@ -10038,7 +10043,7 @@ const planNames=function(){return (DB.cont||[]).map(function(c){return String(c.
    The clauses ask top management to decide what resources the system needs and to
    provide them, and they ask for the decision to be a record rather than a line in
    minutes. Each row is one request: what was asked for, why, who asked, what was
-   decided, what was granted and by whom. The person is picked from People. */
+   decided, what was granted and by whom. The person is picked from Human Resources. */
 const RES_KINDS=['People','Machine','Measuring equipment','Software','Training','Facility','External service','Other'];
 const RES_STATES=['Granted','Granted in part','Refused','Deferred'];
 function resRows(){resSplit();DB.res.forEach(function(r){if(!r.id)r.id=uid('rs')});return DB.res}
@@ -10175,14 +10180,14 @@ function corpBox(){
     +'<div class="fld"><label>Next review due</label><input value="'+(next?esc(fmtD(next)):'')+'" readonly></div></div>'
     +'<div class="form"><div class="fld"><label>Signed by \u00b7</label>'+empSelect('policy|signer',L.policy.signer,'\u2014 no name chosen yet')+'</div>'
     +'<div class="fld"><label>What the sheet prints in the signature block</label><input value="'+(L.policy.signer?esc(L.policy.signer):'')+'" readonly></div></div>'
-    +'<div class="note">The signature block on the policy sheet takes this name, so it stays right when the person changes: pick the person from the People list and the sheet prints that name, with his role beside it. Until a name is chosen the block is left blank.</div>'
+    +'<div class="note">The signature block on the policy sheet takes this name, so it stays right when the person changes: pick the person from the Human Resources list and the sheet prints that name, with his role beside it. Until a name is chosen the block is left blank.</div>'
     +'<div class="form"><div class="fld full"><label>Available to interested parties: who was given it, and when</label>'+ldIn('policy|parties',L.policy.parties,'','customers and other interested parties who asked, and where it was sent')+'</div></div>'
     +'<div class="toolbar"><button class="btn" data-act="ld-save">Save</button><span class="note">'+(next?(over?'the next review date has passed':'next review '+fmtD(next)):'set the last review date to start the cycle')+'</span></div></div></section>';
 }
 
 /* ---------- Organisation chart · ISO 9001 5.3 ----------
    Who reports to whom, and the authority each position carries. The people come
-   from the People module: a person is entered there once, and this screen reads
+   from the Human Resources module: a person is entered there once, and this screen reads
    the same record, so no name is kept twice. */
 function orgRec(){const L=leadCur();L.org=L.org||{};L.org.byId=L.org.byId||{};return L.org}
 function orgOf(id){const O=orgRec();O.byId[id]=O.byId[id]||{};return O.byId[id]}
@@ -10233,14 +10238,14 @@ function orgBox(){
   let chart=tops.map(function(t){return line(t,0)}).join('');
   const stray=emps.filter(function(e){return !drawn[e.id]});
   if(stray.length)chart+='<div class="note" style="color:#a3241b">'+stray.length+' people sit under somebody who reports back to them, so the chart cannot draw them: '+stray.map(function(e){return esc(e.name||'')}).join(', ')+'</div>';
-  if(!emps.length)chart='<div class="empty">The People module holds no employee yet. People are added on People › People.</div>';
+  if(!emps.length)chart='<div class="empty">The Human Resources module holds no employee yet. People are added on Human Resources › People.</div>';
   return '<div class="kpis" style="margin-bottom:8px">'
     +'<div class="kpi"><b>'+withMgr+'/'+emps.length+'</b><span>People with somebody named above them</span></div>'
     +'<div class="kpi"><b>'+withAuth+'/'+emps.length+'</b><span>Positions with the authority written</span></div>'
     +'<div class="kpi"><b>'+tops.length+'</b><span>At the top of the chart</span></div></div>'
     +'<section class="panel"><div class="phead">Organisation chart \u00b7 ISO 9001 5.3</div><div class="pbody">'
-    +'<div class="note">The people are read from the People module, so a name is entered once and this screen follows it. For each person: who they report to, and the authority the position carries, which is what the clause asks to be assigned, communicated and understood. The outline below is the chart itself: each person at the top, and the people under them indented beneath. A person with nobody above them is a top of the chart, and the count above says how many there are.</div>'
-    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:200px">Person</th><th>Reports to</th><th style="min-width:320px">Authority this position carries</th><th>Direct</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="note">No employee in the People module yet.</td></tr>')+'</tbody></table></div>'
+    +'<div class="note">The people are read from the Human Resources module, so a name is entered once and this screen follows it. For each person: who they report to, and the authority the position carries, which is what the clause asks to be assigned, communicated and understood. The outline below is the chart itself: each person at the top, and the people under them indented beneath. A person with nobody above them is a top of the chart, and the count above says how many there are.</div>'
+    +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:200px">Person</th><th>Reports to</th><th style="min-width:320px">Authority this position carries</th><th>Direct</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="note">No employee in the Human Resources module yet.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="org-save">Save</button><button class="btn sec" data-act="org-cancel">Cancel</button><span class="note">'+withMgr+' of '+emps.length+' report to somebody</span></div>'
     +'</div></section>'
     +'<section class="panel" style="margin-top:10px"><div class="phead">The chart, drawn</div><div class="pbody">'+chart+'</div></section>';
@@ -10454,7 +10459,7 @@ function plantBox(){
 }
 function viewTopMgmt(){
   const dsub=docSub('TopMgmt')||'Indicators';
-  const dtabs=`<div class="tabs">${['Indicators','Responsibility','Organisation chart','Corporate responsibility','Objectives','Management review','Context','Scope','Interested parties','Communication','Risk register','Contingency plans','Planning of changes','Assumptions','Documents'].map(x=>`<button data-dsub="TopMgmt|${x}" class="${dsub===x?'on':''}">${screenName('TopMgmt',x)}</button>`).join('')}</div>`;
+  const dtabs=`<div class="tabs">${['Indicators','Corporate responsibility','Objectives','Management review','Context','Scope','Interested parties','Communication','Risk register','Contingency plans','Planning of changes','Assumptions','Documents'].map(x=>`<button data-dsub="TopMgmt|${x}" class="${dsub===x?'on':''}">${screenName('TopMgmt',x)}</button>`).join('')}</div>`;
   /* The People register, once for the whole tab: every field that names a person
      offers the names already in it and still takes a name that is not there yet,
      so a picker never stands in the way of a record. */
@@ -10471,8 +10476,6 @@ function viewTopMgmt(){
   if(dsub==='Contingency plans')return head+dtabs+contBox()+essBox();
   if(dsub==='Planning of changes')return head+dtabs+chgBox();
   if(dsub==='Assumptions')return head+dtabs+assumedBox()+plantBox();
-  if(dsub==='Responsibility')return head+dtabs+respBox()+resBox();
-  if(dsub==='Organisation chart')return head+dtabs+orgBox();
   if(dsub==='Corporate responsibility')return head+dtabs+corpBox();
   return head+dtabs+indBox();
 }
@@ -10528,7 +10531,7 @@ function custPropBox(){
    and is put right is the history that shows it: what failed, what was done,
    how long it was down and who did it, kept per machine so the next failure has
    something to be read against. The machine comes from the master list in this
-   same tab group, the person from People. */
+   same tab group, the person from Human Resources. */
 const BRK_KINDS=['Breakdown','Repair','Preventive','Calibration stop','Changeover'];
 const BRK_STATES=['Open','In hand','Closed'];
 function brkRows(){DB.brk=Array.isArray(DB.brk)?DB.brk:[];DB.brk.forEach(function(b){if(!b.id)b.id=uid('bk')});return DB.brk}
@@ -10568,7 +10571,7 @@ function brkBox(){
     +'<div class="kpi"><b>'+(Math.round(down*10)/10)+'</b><span>Hours down in total</span></div>'
     +'<div class="kpi"><b>'+Object.keys(byMach).length+'</b><span>Machines with a history</span></div></div>'
     +'<section class="panel"><div class="phead">Breakdowns and repairs \u00b7 ISO 9001 7.1.3, IATF 16949 8.5.1.5</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">Every stop and every repair, kept per machine. The machine is picked from the master list beside this tab and the person from People, so a history is read per machine without anybody typing a name twice. Hours down is what the maintenance measure on the Overview is built from.</div>'
+    +'<div class="note" style="padding:8px 10px 0">Every stop and every repair, kept per machine. The machine is picked from the master list beside this tab and the person from Human Resources, so a history is read per machine without anybody typing a name twice. Hours down is what the maintenance measure on the Overview is built from.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Date</th><th style="min-width:150px">Machine</th><th style="width:120px">Kind</th><th style="min-width:260px">What failed, or what was done</th><th style="width:90px">Hours down</th><th style="min-width:140px">Done by</th><th style="width:120px">Order</th><th style="width:100px">State</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="9" class="note">No breakdown or repair recorded yet. The first entry is the one that shows the history is being kept.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="brk-add">+ Record a breakdown or a repair</button><button class="btn" data-act="brk-save">Save</button><button class="btn sec" data-act="brk-cancel">Cancel</button><span class="note">'+(perMachine||'no machine has a history yet')+'</span></div>'
@@ -10789,7 +10792,7 @@ const COND_FACTORS=['Temperature','Heat','Humidity','Light','Airflow','Hygiene',
 /* ---------- The premises check · IATF 16949 7.1.4.1 ----------
    Order, cleanliness and repair, checked area by area on a date, with what was
    found and what was done about it. The area comes from the work centres, the
-   checker from People. */
+   checker from Human Resources. */
 function premRows(){DB.prem=Array.isArray(DB.prem)?DB.prem:[];DB.prem.forEach(function(p){if(!p.id)p.id=uid('pm')});return regRowsOf('prem',DB.prem)}
 /* The checks are edited in a working copy: a row added, removed or retyped
    changes nothing in the store until the screen's own Save. */
@@ -10818,7 +10821,7 @@ function premBox(){
     +'<div class="kpi"><b>'+rows.length+'</b><span>Checks recorded</span></div>'
     +'<div class="kpi"'+(bad?' style="border-color:#a1271e"':'')+'><b>'+bad+'</b><span>Found not in order</span></div></div>'
     +'<section class="panel"><div class="phead">Premises: order, cleanliness and repair \u00b7 IATF 16949 7.1.4.1</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">The clause asks the premises to be kept in order, clean and in repair. This is the check that shows it: the area, what was looked at, what was found, what was done, and who checked. The area is picked from the work centres and the checker from People.</div>'
+    +'<div class="note" style="padding:8px 10px 0">The clause asks the premises to be kept in order, clean and in repair. This is the check that shows it: the area, what was looked at, what was found, what was done, and who checked. The area is picked from the work centres and the checker from Human Resources.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Date</th><th style="min-width:160px">Area</th><th style="min-width:240px">What was checked</th><th style="width:140px">Result</th><th style="min-width:220px">What was done</th><th style="min-width:140px">Checked by</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="7" class="note">No check recorded yet.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="prem-add">+ Record a check</button><button class="btn" data-act="prem-save">Save</button>'
@@ -10906,7 +10909,7 @@ function maintOverview(){
     <div class="note" style="margin-top:8px">Read from Admin. A work order names its machine from this list, and every repair, spare part and planned job hangs off the same name.</div></div></section></div></div>
   <section class="panel" style="margin-top:12px"><div class="phead">What this tab records</div><div class="pbody tight">
     <div class="scroll"><table><thead><tr><th style="width:150px">Record</th><th>What it holds</th></tr></thead><tbody>${links.map(function(x){return '<tr><td><b>'+esc(x[0])+'</b></td><td>'+esc(x[1])+'</td></tr>'}).join('')}</tbody></table></div>
-    <div class="note">Each is its own tab beside this one. Nothing here is typed twice: a machine comes from the master list, a person from People, and a next due date from the interval and the last date.</div></div></section>`;
+    <div class="note">Each is its own tab beside this one. Nothing here is typed twice: a machine comes from the master list, a person from Human Resources, and a next due date from the interval and the last date.</div></div></section>`;
 }
 /* ---------- Planning ---------- */
 function demandWeeks(){
@@ -13034,7 +13037,7 @@ const empOpts=()=>((DB.employees||[]).map(e=>e.name).filter(Boolean));
 /* A person, not a role: the clause wants the name. While the employee list is
    still empty the field takes a typed name instead, so a record is never
    blocked from closing for want of a list. */
-/* A name is picked, never typed. The list holds every person in People and every
+/* A name is picked, never typed. The list holds every person in Human Resources and every
    name already stored on a record, so an old record keeps its name and the
    screen shows which names are not people yet. The plus button goes straight to
    People to add one. */
@@ -13057,7 +13060,7 @@ function actorNames(){
 }
 function empPick(extra){
   const opts=actorNames().map(function(n){return [n,n]});
-  return Object.assign({opts:opts,blank:1,add:'<button type="button" class="addbtn" data-act="goto-people" title="Add this person in People">+</button>'},extra||{});
+  return Object.assign({opts:opts,blank:1,add:'<button type="button" class="addbtn" data-act="goto-people" title="Add this person in Human Resources">+</button>'},extra||{});
 }
 
 function nextNcrNum(){
@@ -14281,7 +14284,7 @@ function motFormBox(){
    The clause asks for enough people, competent for the work. A level can only be
    compared to a requirement, and he has not named one, so the requirement here is
    an assumption: marked as one on the screen, editable, and never presented as
-   something he supplied. The headcount beside it is read from People, so only the
+   something he supplied. The headcount beside it is read from Human Resources, so only the
    requirement is ever typed. */
 function manRec(){
   /* The requirement and the shift manning are two different records and never
@@ -14324,7 +14327,7 @@ function manBox(){
     +'<div class="kpi"><b>'+over+'</b><span>Above it</span></div>'
     +'<div class="kpi"><b>'+M.rows.filter(function(r){return r.assumed}).length+'</b><span>Still an assumption</span></div></div>'
     +'<section class="panel"><div class="phead">Manning \u00b7 ISO 9001 7.1.2</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0"><b style="color:var(--amber)">The requirement column is an assumption.</b> He did not name manning levels, so each work centre starts at the number of people it has today, which makes the first reading level by definition. Change a number and the comparison becomes real. The headcount is read from People every time this is drawn: nobody types a name or a count here.</div>'
+    +'<div class="note" style="padding:8px 10px 0"><b style="color:var(--amber)">The requirement column is an assumption.</b> He did not name manning levels, so each work centre starts at the number of people it has today, which makes the first reading level by definition. Change a number and the comparison becomes real. The headcount is read from Human Resources every time this is drawn: nobody types a name or a count here.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Work centre</th><th style="width:70px">Have</th><th style="width:90px">Required</th><th style="min-width:240px">Competence the work needs</th><th style="min-width:200px">Why this number</th><th style="width:110px">Against it</th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="6" class="note">No work centres yet. Work centres are created in Admin.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="man-save">Save the requirement</button><button class="btn sec" data-act="man-cancel">Cancel</button><span class="note">Marked as assumed'+(M.at?' since '+fmtD(M.at):'')+'. It stays an assumption until he replaces it.</span></div>'
@@ -14413,7 +14416,7 @@ function knowBox(){
    A second-party audit is one the company runs at a supplier. The clause asks
    that the people who run it are competent, and that the competence is written
    down. The requirement list below is an assumption: marked as one, editable.
-   The auditors themselves are picked from People. */
+   The auditors themselves are picked from Human Resources. */
 const SPA_ASSUMED=[
  'Training in the standard being audited, with the certificate on file',
  'Experience in the process being audited, at least two audits as an observer',
@@ -14448,7 +14451,7 @@ function spaBox(){
     +'<div class="kpi"><b>'+S.rows.length+'</b><span>Approved second-party auditors</span></div>'
     +'<div class="kpi"><b>'+S.req.length+'</b><span>Requirements, assumed</span></div></div>'
     +'<section class="panel"><div class="phead">Second-party auditors \u00b7 IATF 16949 7.2.4</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">A second-party audit is one the company runs at a supplier. The requirement list is <b style="color:var(--amber)">an assumption</b>: he did not name it, so it is written here, marked, and editable. The auditor is picked from People, so the name is not typed twice.</div>'
+    +'<div class="note" style="padding:8px 10px 0">A second-party audit is one the company runs at a supplier. The requirement list is <b style="color:var(--amber)">an assumption</b>: he did not name it, so it is written here, marked, and editable. The auditor is picked from Human Resources, so the name is not typed twice.</div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">'
     +'<div><div class="mini" style="color:var(--amber);font-weight:800;padding:6px 0">THE COMPETENCE REQUIRED \u00b7 ASSUMED</div><table class="regtab"><tbody>'+req+'</tbody></table>'
     +'<div class="btns"><button class="btn sec" data-act="spa-reqadd">+ Add a requirement</button></div></div>'
@@ -18318,7 +18321,7 @@ function csrFormBox(){
    Every one of the 8.2 requirements meets at the same moment: before the company
    commits to supply. So it is one record per order, and the five things 8.2.3.1
    asks to be reviewed are five lines on it, each answered rather than assumed.
-   The customer and the order come from the sales record, the reviewer from People. */
+   The customer and the order come from the sales record, the reviewer from Human Resources. */
 const OREV_RESULTS=['Can meet it','Can meet it with conditions','Cannot meet it'];
 const OREV_FEAS=['Not needed','Feasible','Feasible with conditions','Not feasible'];
 function orevRows(){DB.orev=Array.isArray(DB.orev)?DB.orev:[];DB.orev.forEach(function(o){if(!o.id)o.id=uid('or')});return DB.orev}
@@ -18373,7 +18376,7 @@ function orevBox(){
     +'<div class="kpi"'+(missing?' style="border-color:#a1271e"':'')+'><b>'+missing+'</b><span>Sales orders with no review</span></div>'
     +'<div class="kpi"><b>'+rows.filter(function(r){return r.result==='Can meet it'}).length+'</b><span>Can meet it</span></div></div>'
     +'<section class="panel"><div class="phead">The order review \u00b7 ISO 9001 8.2, IATF 16949 8.2.3</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">Before the company commits to supply, the five things 8.2.3.1 asks to be reviewed are answered here, and the result is kept as the record 8.2.3.2 asks for. The customer and the order come from the sales record and the reviewer from People. A sales order with no review is counted above rather than hidden.</div>'
+    +'<div class="note" style="padding:8px 10px 0">Before the company commits to supply, the five things 8.2.3.1 asks to be reviewed are answered here, and the result is kept as the record 8.2.3.2 asks for. The customer and the order come from the sales record and the reviewer from Human Resources. A sales order with no review is counted above rather than hidden.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th>Order</th><th style="width:120px">Reviewed on</th><th style="min-width:140px">Reviewed by</th><th style="width:80px">Points</th><th style="width:170px">Feasibility</th><th style="width:190px">Result</th><th style="min-width:200px">Waiver, if no formal review</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="8" class="note">No order reviewed yet.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="orev-add">+ Review an order</button><span class="note">'+rows.length+' reviewed \u00b7 '+missing+' of '+orders.length+' sales orders not reviewed</span></div>'
@@ -19657,8 +19660,8 @@ const REF_ROWS=[
 {std:'ISO 9001:2015',cl:'6.1',req:'Risks and opportunities addressed and their actions evaluated',mod:'Top Management',where:'Top Management \u00b7 Risk register: risk or opportunity, the clause of 6.1.1 it serves, the process, where it came from, likelihood and consequence on his own scale, owner, due date, status, last and next review, and the treatment with its action and effectiveness',probe:()=>refN('risks')},
 {std:'ISO 9001:2015',cl:'6.2',req:'Quality objectives with targets, plans and who answers for them',mod:'Objectives',where:'Top Management · Objectives: objective, process, owner, KPI, indicator, target, direction, unit, frequency, actions, and the actual read each period',probe:()=>refN('objectives')},
 {std:'ISO 9001:2015',cl:'7.1.5',req:'Resources for monitoring and measuring, fit for purpose, maintained',mod:'Quality',where:'Quality · Instruments: code, name, model, serial, location, method, range, resolution, calibration interval, and the calibration history with certificate and laboratory',probe:()=>refN('instruments')},
-{std:'ISO 9001:2015',cl:'7.2',req:'Competence of persons whose work affects quality, and evidence of it',mod:'People',where:'People · Competences and Assessments: one row per person per competence with date, assessor, result, expiry and evidence',probe:()=>refN('assess')},
-{std:'ISO 9001:2015',cl:'7.3',req:'Awareness of the policy, objectives, contribution and implications of not conforming',mod:'People',where:'Competence records of kind Awareness, assessed per person with a date and result',probe:()=>(DB.competences||[]).filter(c=>String(c.kind||'').toLowerCase()==='awareness').length},
+{std:'ISO 9001:2015',cl:'7.2',req:'Competence of persons whose work affects quality, and evidence of it',mod:'Human Resources',where:'Human Resources · Competences and Assessments: one row per person per competence with date, assessor, result, expiry and evidence',probe:()=>refN('assess')},
+{std:'ISO 9001:2015',cl:'7.3',req:'Awareness of the policy, objectives, contribution and implications of not conforming',mod:'Human Resources',where:'Competence records of kind Awareness, assessed per person with a date and result',probe:()=>(DB.competences||[]).filter(c=>String(c.kind||'').toLowerCase()==='awareness').length},
 {std:'ISO 9001:2015',cl:'7.5.1',req:'Documented information required by the standard and by the system is available',mod:'Documents',where:'Documents register: 74 lines with code, type, department, revision and state; the sheet prints the controlled copy',probe:()=>refN('docs')},
 {std:'ISO 9001:2015',cl:'7.5.2',req:'Creating and updating: identification, format and media, review and approval',mod:'Documents',where:'Each document carries code, type, revision, prepared/reviewed/approved names and dates, effective date and distribution; approval is refused until the required sections are filled',probe:()=>refN('docs')},
 {std:'ISO 9001:2015',cl:'7.5.3',req:'Control of documented information: availability, protection, distribution, storage, retention, change control',mod:'Documents',where:'Revision history per document, obsolete record with reason and author, distribution list, retention computed with its source, and the QR link back to the record',probe:()=>refN('docs')},
@@ -19678,8 +19681,8 @@ const REF_ROWS=[
 {std:'IATF 16949:2016',cl:'7.1.3.1',req:'Cyber protection of equipment and systems supporting manufacturing (SI 18)',mod:'Maintenance',where:'No honest home yet. An equipment-register field plus the IT control list as a controlled document would carry it',probe:()=>0,state:'absent',note:'Not built'},
 {std:'IATF 16949:2016',cl:'7.1.5.1.1',req:'Measurement system analysis: statistical studies for each measurement system',mod:'Quality',where:'Quality \u00b7 Laboratory and MSA: one study per instrument and characteristic with the method from the measurement systems analysis manual, the result, the acceptance criterion, the conclusion, and the customer approval where another method is used',probe:()=>refN('msa')},
 {std:'IATF 16949:2016',cl:'7.1.5.2.1',req:'Calibration and verification of measuring equipment, records and the due date',mod:'Quality',where:'Quality · Instruments: calibration history per instrument with date, certificate, laboratory and next due, and each calibration carries the fields 7.1.5.2.1 names; the instrument shows calibrated or overdue',probe:()=>refN('calibrations')},
-{std:'IATF 16949:2016',cl:'7.2.1',req:'Competence for the roles that affect conformity, including awareness (SI 22)',mod:'People',where:'Competence per role and per person, assessed with date, assessor, result, expiry and evidence',probe:()=>refN('assess')},
-{std:'IATF 16949:2016',cl:'7.2.2',req:'Training on the job, in the plant, and the plan that carries it',mod:'People',where:'People · Training: need, source of the need, person or role, action, due date, completion, and the effectiveness evaluation with its date and result',probe:()=>refN('training')},
+{std:'IATF 16949:2016',cl:'7.2.1',req:'Competence for the roles that affect conformity, including awareness (SI 22)',mod:'Human Resources',where:'Competence per role and per person, assessed with date, assessor, result, expiry and evidence',probe:()=>refN('assess')},
+{std:'IATF 16949:2016',cl:'7.2.2',req:'Training on the job, in the plant, and the plan that carries it',mod:'Human Resources',where:'Human Resources · Training: need, source of the need, person or role, action, due date, completion, and the effectiveness evaluation with its date and result',probe:()=>refN('training')},
 {std:'IATF 16949:2016',cl:'7.2.3',req:'Auditor competence, including manufacturing process and product auditors (SI 4)',mod:'Audit',where:'Audit · Auditors: name, employee, auditor type, certificate, expiry, knowledge date, and the two-a-year count; the app refuses an audit where the auditor owns the process',probe:()=>refN('auditors')},
 {std:'IATF 16949:2016',cl:'7.5.3.2.1',req:'Record retention: product life plus one year, or the customer or regulator term',mod:'Documents',where:'Retention is computed, not typed: the IATF floor for product records, the company figure otherwise, a customer term above the floor, and the source printed under the figure',probe:()=>refN('docs')},
 {std:'IATF 16949:2016',cl:'7.5.3.2.2',req:'Customer engineering specifications reviewed and implemented on the customer schedule',mod:'Documents',where:'Documents \u00b7 Customer specifications: customer, specification and revision, notice date, review due in 10 working days, reviewed by and on, effect (design change 8.3.6, process change 8.5.6.1, production part approval), date implemented in production and the documents updated; the state follows the dates',probe:()=>(DB.custSpecs||[]).length},
@@ -19854,7 +19857,7 @@ function refPackLoad(file){
    list with its status, joined to the module and the record count where this
    screen already knew them. The counts at the top are counted from the same
    rows the table draws, so they cannot drift apart again. */
-const MODULE_NAMES=['Top Management','Products','Sales','Purchasing','Production','Quality','Warehouse','Maintenance','People','Documents','Audit','Reports'];
+const MODULE_NAMES=['Top Management','Products','Sales','Purchasing','Production','Quality','Warehouse','Maintenance','Human Resources','Documents','Audit','Reports'];
 function covModule(how){
   const t=String(how||'').toLowerCase();
   let best='',at=-1;
@@ -20346,8 +20349,8 @@ function riskScaleBox(){
    that matter, and where its records come from and go. Written for a first-time
    reader. A screen with nothing useful to say is not listed. */
 const HELP_PAGES=[
-  ['Top Management › Responsibility','Who answers for what, one row per responsibility, with the person who holds it and the authority they carry. A row with nobody named is a gap in the system, not a blank field: name the holder and the row stops being a gap.'],
-  ['Top Management › Organisation chart','The reporting lines between people. People are added on People › People first; the chart only draws who reports to whom. A person who is not on the chart still exists in the app, they simply have no line.'],
+  ['Human Resources › Responsibility','Who answers for what, one row per responsibility, with the person who holds it and the authority they carry. A row with nobody named is a gap in the system, not a blank field: name the holder and the row stops being a gap.'],
+  ['Human Resources › Organisation chart','The reporting lines between people. People are added on Human Resources › People first; the chart only draws who reports to whom. A person who is not on the chart still exists in the app, they simply have no line.'],
   ['Products › Product register','Every finished product the factory makes, one row each, with its customer, its code and its PPAP status. Open a product by its name to change it. A product is the record a work order reads its inspection limits from.'],
   ['Products › Yarns','Every yarn the factory works with, one row each, with its counts, its tests and its PPAP package. Add one with + New yarn. Open a yarn by its name; its PPAP package opens from the yarn row.'],
   ['Products › Colours','Every colour with its own code and its own dye recipe. Open a colour to enter the dyes and chemicals it takes; the recipe is what the dyehouse issues against.'],
@@ -20372,9 +20375,9 @@ const HELP_PAGES=[
   ['Warehouse › Stock','What is in stock now, by item and by lot, with the quantity and the expiry where one applies. The lots nearest their expiry are listed first.'],
   ['Warehouse › Traceability','The chain of stages a product passes through, and the trace itself: a delivery note, a sales order or a customer name followed back through the batch and the material issued, to the supplier\'s invoice.'],
   ['Maintenance › Maintenance overview','The maintenance picture: breakdowns and repairs by month, and the machines that stop most. Every column is pressable.'],
-  ['People › People','Every person in the app, with their role, their work center and their competences, and the screens they may use and at what level. A person is added here first; permissions are set on their record.'],
-  ['People › Manning','How many people each work center needs on each shift, and who is available to fill it. Work centers are created in Admin.'],
-  ['People › Training plan','The training actions: what each one covers, who takes it, when it is due and whether it has been evaluated. A finished action that has not been evaluated stays visible as outstanding.'],
+  ['Human Resources › People','Every person in the app, with their role, their work center and their competences, and the screens they may use and at what level. A person is added here first; permissions are set on their record.'],
+  ['Human Resources › Manning','How many people each work center needs on each shift, and who is available to fill it. Work centers are created in Admin.'],
+  ['Human Resources › Training plan','The training actions: what each one covers, who takes it, when it is due and whether it has been evaluated. A finished action that has not been evaluated stays visible as outstanding.'],
   ['Documents › Documents','The controlled documents of the whole company, their codes, revisions and review dates, with the manual list, the register and the clause matrix beside them. A document opens on its own sheet and prints from there.'],
   ['Documents › Document requests','Requests for a new document or a change to one, who asked, and where each request stands. A request is answered on the Documents tab; nothing leaves the app on its own.'],
   ['Coverage › Matrix','Which clause of ISO 9001 and IATF 16949 each part of the app answers, and which document is cited for it. A tick opens the document behind the clause; a clause number carries its own summary.'],
@@ -21715,7 +21718,7 @@ function shutdownBox(){
       +'<td><button class="clr" data-act="sd-del" data-i="'+i+'" title="Remove this shutdown">\u2715</button></td></tr>';
   }).join('');
   return '<section class="panel"><div class="phead">After a shutdown \u00b7 IATF 16949 8.5.1.4</div><div class="pbody tight">'
-    +'<div class="note" style="padding:8px 10px 0">A planned or unplanned stop is a row, with what was checked before the line ran again, who verified it and what happened to the product made before and after. The line comes from the machine list and the person from People.</div>'
+    +'<div class="note" style="padding:8px 10px 0">A planned or unplanned stop is a row, with what was checked before the line ran again, who verified it and what happened to the product made before and after. The line comes from the machine list and the person from Human Resources.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="width:120px">Date</th><th style="width:120px">Kind</th><th style="min-width:150px">Line or machine</th><th style="min-width:280px">What was checked before the restart</th><th style="min-width:150px">Verified by</th><th style="width:150px">The product</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="7" class="note">No shutdown recorded yet.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="sd-add">+ Record a shutdown</button><span class="note">'+rows.length+' recorded</span></div>'
@@ -23917,7 +23920,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     return}
   else if(a==='curuser-adopt'){
     const name=String((DB.settings||{}).currentUser||'').trim();
-    if(!name){toast('Type the name first, then add it to People');return}
+    if(!name){toast('Type the name first, then add it to Human Resources');return}
     let p=personByName(name);
     if(!p){p={id:uid('emp'),name:name,role:'',wc:'',start:'',phone:'',notes:'Added from the current user name'};DB.employees=DB.employees||[];DB.employees.push(p)}
     DB.settings.currentUserId=p.id;save();toast(name+' is now a person record and is signed in');render();return}
@@ -25019,7 +25022,18 @@ document.addEventListener('input',e=>{
   if(d.copq!==undefined){const r=ui.draft.review;if(r){r.copq=r.copq||{};r.copq[d.copq]=t.value}markDirty();return}
   if(d.ncf!==undefined){const r=ncrDraft();if(r){const f=String(d.ncf).split('.');if(f[1]){r[f[0]]=r[f[0]]||{};r[f[0]][f[1]]=t.value}else r[f[0]]=t.value}markDirty();return}
   if(d.q!==undefined){ui.q[d.q]=t.value;render();return}
-  if(d.f){const isSet=d.f.startsWith('s:');
+  if(d.f){
+    /* A register form below a table keeps what is typed in its own working copy,
+       so the value survives a redraw and that form's Save is what writes it. */
+    if(ui.regDraft){
+      for(const _k in ui.regDraft){
+        const _dr=ui.regDraft[_k];
+        if(_dr&&_dr.__draft!==undefined&&d.f.indexOf(_k)===0&&d.f.length>_k.length){
+          _dr[d.f.slice(_k.length)]=t.value;markDirty();return;
+        }
+      }
+    }
+    const isSet=d.f.startsWith('s:');
     const o=isSet?null:((ui.tab==='Warehouse'||ui.tab==='Stock')?D():DP());
     if(!o){if(isSet){const ed=setEdit();ed[d.f.slice(2)]=t.type==='number'?num(t.value):t.value}
       else{console.error('No draft is open for field',d.f,'on',ui.tab,'/',ui.qtab);toast('This field has nowhere to go on this screen: nothing was kept')}
@@ -26048,7 +26062,7 @@ function authShow(which){
       const A=authEnsure();
       A.requests.push({id:'req'+authRandomHex(6),name:name,dept:dept,role:role,note:note,askedAt:new Date().toISOString(),status:'waiting'});
       save();
-      authShell('<div class="authtitle">Request sent</div><div class="note">'+esc(name)+' · '+esc(dept)+' · '+esc(role)+'. The administrator sees it in People and gives you your first password.</div>'
+      authShell('<div class="authtitle">Request sent</div><div class="note">'+esc(name)+' · '+esc(dept)+' · '+esc(role)+'. The administrator sees it in Human Resources and gives you your first password.</div>'
         +'<div class="btns"><button class="btn sec" id="rqDone">Back to sign in</button></div>');
       document.querySelector('#rqDone').onclick=()=>authShow('signin');
     };
@@ -26285,7 +26299,7 @@ function authGrantPerm(reqId){
   const r=(A.permRequests||[]).filter(function(x){return x&&x.id===reqId})[0];
   if(!r)return;
   const p=r.personId?byId(DB.employees,r.personId):personByName(r.person);
-  if(!p){toast('That person is not in People any more');return}
+  if(!p){toast('That person is not in Human Resources any more');return}
   const lvl=PERM_LEVELS.indexOf(r.want)>=0?r.want:'view';
   p.perms=p.perms&&typeof p.perms==='object'?p.perms:{};
   PERM_SCREENS.filter(function(x){return x[0]===r.tab}).forEach(function(x){p.perms[x[1]]=lvl});
@@ -26441,7 +26455,7 @@ function pmFields(){
     {k:'machine',label:'Machine',opts:machineNames(),o:{blank:1,note:'picked from the machine list'}},
     {k:'interval',label:'Every (days)',o:{note:'how often it comes round'}},
     {k:'last',label:'Last done',o:{type:'date',note:'the next due date is worked out from this and the interval'}},
-    {k:'by',label:'Who does it',opts:peopleNames(),o:{blank:1,note:'picked from People'}}
+    {k:'by',label:'Who does it',opts:peopleNames(),o:{blank:1,note:'picked from Human Resources'}}
   ];
 }
 function pmFormBox(){
@@ -26457,7 +26471,7 @@ function brkFields(){
     {k:'kind',label:'Kind',opts:BRK_KINDS,o:{blank:1}},
     {k:'what',label:'What failed, or what was done',o:{full:1}},
     {k:'hours',label:'Hours down',o:{note:'how long it stood, if it did'}},
-    {k:'by',label:'Who did it',opts:peopleNames(),o:{blank:1,note:'picked from People'}},
+    {k:'by',label:'Who did it',opts:peopleNames(),o:{blank:1,note:'picked from Human Resources'}},
     {k:'order',label:'Order or job',o:{note:'the work order or job number, if there was one'}},
     {k:'state',label:'State',opts:BRK_STATES,o:{blank:1}}
   ];
@@ -26477,7 +26491,7 @@ function wccFields(){
     {k:'max',label:'To',o:{type:'number'}},
     {k:'how',label:'How it is measured',o:{note:'the instrument or the method'}},
     {k:'freq',label:'How often',o:{note:'each shift, daily, weekly'}},
-    {k:'who',label:'Who checks',o:{note:'picked from People, or the role'}}
+    {k:'who',label:'Who checks',o:{note:'picked from Human Resources, or the role'}}
   ];
 }
 function wccFormBox(){
@@ -26504,7 +26518,7 @@ function knFields(){
     {k:'topic',label:'What is known',o:{req:1,note:'the method, the experience or the lesson, in a line'}},
     {k:'kind',label:'Kind',opts:['Technical','Experience','Customer','Supplier','Lesson learned','Standard'],o:{req:1,blank:1}},
     {k:'heldIn',label:'Held in',opts:docNames(),o:{blank:1,note:'the document from the register that carries it, if there is one'}},
-    {k:'holder',label:'Held by',opts:peopleNames(),o:{blank:1,note:'picked from People'}},
+    {k:'holder',label:'Held by',opts:peopleNames(),o:{blank:1,note:'picked from Human Resources'}},
     {k:'protected',label:'How it is kept',o:{note:'what stops it being lost: the file, the training, the second person who knows it'}},
     {k:'handover',label:'If the holder leaves',o:{full:1,note:'what happens to it then'}}
   ];
@@ -26521,7 +26535,7 @@ function resFields(){
     {k:'what',label:'The decision',o:{full:1,note:'what top management decided to give the system'}},
     {k:'kind',label:'What of',opts:['People','Machine','Time','Training','Layout','Other'],o:{blank:1}},
     {k:'commit',label:'What it commits',o:{note:'in people, machines or time'}},
-    {k:'by',label:'Decided by',opts:peopleNames(),o:{blank:1,note:'picked from People'}},
+    {k:'by',label:'Decided by',opts:peopleNames(),o:{blank:1,note:'picked from Human Resources'}},
     {k:'where',label:'Where it is written',o:{note:'the minutes or the meeting'}},
     {k:'state',label:'State',opts:['Decided','In place','Not yet'],o:{blank:1}}
   ];
@@ -26553,7 +26567,7 @@ function sdFields(){
     {k:'kind',label:'Kind',opts:['Planned','Unplanned'],o:{blank:1}},
     {k:'line',label:'Line or machine',opts:machineNames(),o:{blank:1,note:'picked from the machine list'}},
     {k:'checked',label:'What was checked before the restart',o:{full:1}},
-    {k:'by',label:'Who verified it',opts:peopleNames(),o:{blank:1,note:'picked from People'}},
+    {k:'by',label:'Who verified it',opts:peopleNames(),o:{blank:1,note:'picked from Human Resources'}},
     {k:'result',label:'What happened to the product',opts:['Product released','Product held','Rejected'],o:{blank:1}}
   ];
 }
@@ -26617,7 +26631,7 @@ function altFields(){
     {k:'primary',label:'Primary control',o:{note:'the control the plan normally uses'}},
     {k:'alt',label:'Approved alternate',o:{note:'the control that stands in for it'}},
     {k:'basis',label:'Why it is allowed',o:{full:1,note:'the severity and the risk that allow it'}},
-    {k:'by',label:'Approved by',opts:peopleNames(),o:{blank:1,note:'picked from People'}},
+    {k:'by',label:'Approved by',opts:peopleNames(),o:{blank:1,note:'picked from Human Resources'}},
     {k:'cust',label:'Customer',opts:['','Not needed','Approved','Refused']},
     {k:'daily',label:'Daily review',opts:['','Yes','No']},
     {k:'restart',label:'Restart verification',o:{note:'what is checked before the primary is used again'}},
@@ -26636,7 +26650,7 @@ function cspFields(){
     {k:'spec',label:'Specification',o:{note:'the standard or specification and its title'}},
     {k:'rev',label:'Rev',o:{note:'the revision or its date'}},
     {k:'received',label:'Notice received',o:{type:'date',note:'the day the notice reached us: the 10 working days are counted from it'}},
-    {k:'reviewedBy',label:'Reviewed by',opts:peopleNames(),o:{blank:1,note:'picked from People'}},
+    {k:'reviewedBy',label:'Reviewed by',opts:peopleNames(),o:{blank:1,note:'picked from Human Resources'}},
     {k:'reviewedOn',label:'Reviewed on',o:{type:'date'}},
     {k:'effect',label:'Effect',opts:CSP_EFFECT,o:{blank:1}},
     {k:'implemented',label:'Implemented',o:{type:'date',note:'the day the change reached production'}},
