@@ -1191,7 +1191,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev720';
+const BUILD='rev754';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -19845,14 +19845,47 @@ function restorePlanBox(){
    clears those cached copies and loads the newest published build. It reads and
    writes nothing of his: no record, no setting, no file. */
 function deviceUpdatedAt(){try{return sessionStorage.getItem('mfgerp.updatedAt')||''}catch(e){return ''}}
+/* Which build this file is, and which build the server is publishing.
+   BUILD is written by the release step on every deploy, so it always names the
+   revision that was actually deployed: nobody types it by hand.
+   build.json sits beside the app and carries the build that is published now. It
+   is read on a fresh address every time, so a cached answer cannot make this
+   screen say the device is current when it is not. Neither call reads or writes
+   anything of his. */
+function buildNo(s){const m=/^rev(\d+)$/.exec(String(s||''));return m?parseInt(m[1],10):0}
+let buildAsked=false;
+function publishedBuild(){
+  if(buildAsked)return; buildAsked=true;
+  try{
+    if(!window.fetch||location.protocol!=='https:')return;
+    fetch('./build.json?t='+Date.now(),{cache:'no-store'})
+      .then(function(r){return r.ok?r.json():null})
+      .then(function(j){
+        const b=j&&j.build?String(j.build):'';
+        if(!b||ui.publishedBuild===b)return;
+        ui.publishedBuild=b;
+        try{render()}catch(e){}
+      }).catch(function(){});
+  }catch(e){}
+}
 function deviceBox(){
   const when=deviceUpdatedAt();
   const working=ui.updateState==='working';
+  const pub=String(ui.publishedBuild||'');
+  const hereN=buildNo(BUILD),pubN=buildNo(pub);
+  const behind=!!pub&&pubN>hereN;
+  const pubNote=!pub?''
+    :(behind
+      ?'<div class="note" id="buildstate" style="border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:10px 12px"><b>Build '+esc(pub)+' is published.</b> This device is on '+esc(BUILD)+'. Press Update the app now: it loads the published build, and it touches nothing that is stored in the app.</div>'
+      :(pubN<hereN
+        ?'<div class="note" id="buildstate">The published build still reads <b>'+esc(pub)+'</b>. This device is on <b>'+esc(BUILD)+'</b>, which is newer.</div>'
+        :'<div class="note" id="buildstate">The published build is <b>'+esc(pub)+'</b>. This device has it.</div>'));
   return `<section class="panel" style="margin-top:12px">
     <div class="phead">This device</div>
     <div class="pbody">
       <div class="note">This device is running build <b>${esc(BUILD)}</b>${when?' - last updated '+esc(when):''}.</div>
-      ${working?'<div class="note"><b>Updating now:</b> the cached copy of the app is being removed and the newest build is being fetched. Nothing stored in this app is touched.</div>':''}
+      ${pubNote}
+      ${working?'<div class="note" id="updatestate"><b>Updating now:</b> the cached copy of the app is being removed and the newest build is being fetched. Nothing stored in this app is touched.</div>':''}
       <div class="btns"><button class="btn" data-act="app-update">Update the app now</button></div>
       <div class="note">Use this when the app on this device looks out of date. It unregisters the service worker that holds the old copy, deletes the app's cached files, and loads the newest published build from the server. Every record, setting and file in the app stays exactly as it is: only the app's own cached copy is removed.</div>
     </div></section>`;
@@ -23460,11 +23493,18 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     const stamp=function(){
       try{sessionStorage.setItem('mfgerp.updatedAt',new Date().toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}))}catch(e){}
     };
+    let went=false;
     const go=function(){
+      if(went)return; went=true;
       stamp();
       const url=location.pathname+'?v='+Date.now();
       try{location.replace(url)}catch(e){try{location.href=url}catch(e2){}}
     };
+    /* The press must always end in the newest file. Clearing the old copy can
+       stall on a phone that is half asleep, so the reload happens anyway after
+       two and a half seconds: a press that appears to do nothing is worse than a
+       cached copy that is cleaned up on the next load. */
+    setTimeout(go,2500);
     const jobs=[];
     try{
       if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)
@@ -26833,6 +26873,9 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
 }
 /* The account is asked for before anything else is shown. */
 try{authBoot()}catch(e){}
+/* And the published build is asked for once, so Settings can say whether this
+   device is behind. If the answer cannot be had, nothing is claimed. */
+try{publishedBuild()}catch(e){}
 function chnFields(){
   return [
     {k:'stage',label:'Stage',o:{note:'the stage of the route the trace runs through'}},
