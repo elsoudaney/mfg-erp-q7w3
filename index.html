@@ -1191,7 +1191,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev755';
+const BUILD='rev756';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -19877,16 +19877,16 @@ function deviceBox(){
   const behind=!!pub&&pubN>hereN;
   const pubNote=!pub?''
     :(behind
-      ?'<div class="note" id="buildstate" style="border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:10px 12px"><b>Build '+esc(pub)+' is published.</b> This device is on '+esc(BUILD)+'. Press Update the app now: it loads the published build, and it touches nothing that is stored in the app.</div>'
+      ?'<div class="note" id="buildpubstate" style="border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:10px 12px"><b>Build '+esc(pub)+' is published.</b> This device is on '+esc(BUILD)+'. Press Update the app now: it loads the published build, and it touches nothing that is stored in the app.</div>'
       :(pubN<hereN
-        ?'<div class="note" id="buildstate">The published build still reads <b>'+esc(pub)+'</b>. This device is on <b>'+esc(BUILD)+'</b>, which is newer.</div>'
-        :'<div class="note" id="buildstate">The published build is <b>'+esc(pub)+'</b>. This device has it.</div>'));
+        ?'<div class="note" id="buildpubstate">The published build still reads <b>'+esc(pub)+'</b>. This device is on <b>'+esc(BUILD)+'</b>, which is newer.</div>'
+        :'<div class="note" id="buildpubstate">The published build is <b>'+esc(pub)+'</b>. This device has it.</div>'));
   return `<section class="panel" style="margin-top:12px">
     <div class="phead">This device</div>
     <div class="pbody">
-      <div class="note">This device is running build <b>${esc(BUILD)}</b>${when?' - last updated '+esc(when):''}.</div>
+      <div class="note" id="buildnowstate">This device is running build <b>${esc(BUILD)}</b>${when?' - last updated '+esc(when):''}.</div>
       ${pubNote}
-      ${working?'<div class="note" id="updatestate"><b>Updating now:</b> the cached copy of the app is being removed and the newest build is being fetched. Nothing stored in this app is touched.</div>':''}
+      ${working?'<div class="note" id="buildworkingstate"><b>Updating now:</b> the cached copy of the app is being removed and the newest build is being fetched. Nothing stored in this app is touched.</div>':''}
       <div class="btns"><button class="btn" data-act="app-update">Update the app now</button></div>
       <div class="note">Use this when the app on this device looks out of date. It unregisters the service worker that holds the old copy, deletes the app's cached files, and loads the newest published build from the server. Every record, setting and file in the app stays exactly as it is: only the app's own cached copy is removed.</div>
     </div></section>`;
