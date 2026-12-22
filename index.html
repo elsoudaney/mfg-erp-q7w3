@@ -2806,7 +2806,7 @@ function openAddChoice(listKey,target){
     const list=DB[listKey]||(DB[listKey]=[]);
     if(list.some(x=>String(x).toLowerCase()===v.toLowerCase())){err.textContent='That is already in the list';return}
     list.push(v);
-    if(listKey==='colours'){colourRecipe(v,true);if(ui.tab==='Products')ui.csel=(DB.colours||[]).length-1;}
+    if(listKey==='colours'){colourRecipe(v,true);if(onProducts())ui.csel=(DB.colours||[]).length-1;}
     pickValue(target,v);
     save();render();w.remove();toast('Added '+v);
   };
@@ -3044,7 +3044,6 @@ const SUB_TAB={Floor:'Floor',Orders:'Orders',Planning:'Planning',Pipeline:'Order
 const TABREG=[
   {id:'Home',label:'Home'},
   {id:'TopMgmt',label:'Top Management',aliases:['Top Management','Management','Reports']},
-  {id:'Products',label:'Products',aliases:['Recipes','Product master']},
   {id:'Customers',label:'Sales',aliases:['Sales','Customer']},
   {id:'Suppliers',label:'Purchasing',aliases:['Purchasing','Purchases','Supplier']},
   {id:'Production',label:'Production'},
@@ -3057,6 +3056,14 @@ const TABREG=[
   {id:'Admin',label:'Settings',aliases:['Settings']}
 ];
 const TABS=TABREG.map(function(t){return t.id});
+/* The Products screens sit inside Production now, after Production's own
+   sub-tabs. The rail entry is gone; the screens themselves are untouched, and
+   ui.ptab names them the way it names the rest of Production. */
+const PROD_SUBS=['Board','Floor','Orders','Planning','Production control'];
+const PRODUCT_SUBS=['Products','Colours','Process design','Conformance'];
+const PROD_TABS=PROD_SUBS.concat(PRODUCT_SUBS);
+const PRODUCT_ALSO=['Products','Colours','Process design','Conformance','Documents','Yarns','Colours & recipes'];
+function onProducts(){return ui.tab==='Production'&&PRODUCT_ALSO.indexOf(String(ui.ptab||''))>=0}
 /* The name the app gives a screen. Null when nothing is called that: the caller
    decides, and a route that names a screen nobody has is refused out loud. */
 function tabId(name){
@@ -3078,19 +3085,20 @@ function tabGo(name){
 }
 /* The screen the app opens on. The choice is stored with the data, so it
    survives a reload and another device opening the backup; the default is what
-   the app has always opened on, the Products tab. A stored screen that no
+   the app has always opened on, the home screen. A stored screen that no
    longer exists falls back to the default instead of drawing nothing. */
 const START_DEFAULT={tab:'Home',sub:''};
 function startScreenList(){
   return (typeof PERM_SCREENS!=='undefined'?PERM_SCREENS:[]).map(function(x){return {tab:x[0],sub:x[1],label:(TAB_LABEL[x[0]]||x[0])+' \u203a '+x[1]}});
 }
 function startScreenLabel(v){
-  if(!v||!v.tab)return 'Default (Products)';
+  if(!v||!v.tab)return 'Default (Home)';
   const hit=startScreenList().filter(function(x){return x.tab===v.tab&&x.sub===v.sub})[0];
-  return hit?hit.label:('Default (Products)');
+  return hit?hit.label:('Default (Home)');
 }
 function applyStartScreen(){
-  const s=(DB.settings||{}).startScreen;
+  let s=(DB.settings||{}).startScreen;
+  if(s&&s.tab==='Products')s={tab:'Production',sub:(PRODUCT_ALSO.indexOf(String(s.sub||''))>=0?s.sub:'Products')};
   if(!s||!s.tab)return false;
   if(TABS.indexOf(s.tab)<0)return false;
   const rail=[].slice.call(document.querySelectorAll('nav.rail button')).filter(function(b){return b.getAttribute('data-tab')===s.tab})[0];
@@ -4423,12 +4431,12 @@ const APP_ROWS=[
  ['8.2.3.1','Confirm the company can actually deliver what is asked.','full','Sales · The five lines a) to e) are each a field on the order review, the differences from what was agreed before carry their resolution, and a review that says the company can meet it cannot be saved with a line empty.'],
  ['8.2.3.2','Keep the record of that review.','full','The order review is the record: the result of the review and any new requirement are kept on it with the date and the reviewer picked from Human Resources.'],
  ['8.2.4','Record and act on changes the customer asks for after the order.','full','The order review carries the changes to the requirement after the order and who was told, and Top Management - Planning of changes carries the change itself with its consequences and its approval.'],
- ['8.3','Design the product and the process before you run them.','full','The design of the manufacturing process is a record on Products · Process route and design: the inputs it must meet, the outputs it must produce, the reviews, verification and validation along the way, and the control of changes after approval. Product design is excluded by his decision of 15 December, so the design process the app carries is the process design.'],
- ['8.3.1','Plan the design work.','full','Products · Process route and design holds one record per design, with its plan, its team, its inputs, its outputs and its checks, so the design process exists as a record rather than as a description.'],
+ ['8.3','Design the product and the process before you run them.','full','The design of the manufacturing process is a record on Production · Process route and design: the inputs it must meet, the outputs it must produce, the reviews, verification and validation along the way, and the control of changes after approval. Product design is excluded by his decision of 15 December, so the design process the app carries is the process design.'],
+ ['8.3.1','Plan the design work.','full','Production · Process route and design holds one record per design, with its plan, its team, its inputs, its outputs and its checks, so the design process exists as a record rather than as a description.'],
  ['8.3.2','Plan the stages, the checks and who is responsible.','full','The plan, the team, the review at each stage and the measurement at each stage are four lines of every design record, and the team line names everyone affected inside the plant and the supply chain where it matters.'],
  ['8.3.3','Define what goes into the design.','full','The twelve inputs of ISO 8.3.3 and IATF 8.3.3.2 are twelve lines on the record, including the statutory requirements, the consequences of failure and the conflicting inputs with their resolution.'],
  ['8.3.4','Check the design as it develops.','full','Review, verification, validation and the measurement at each stage are lines on the record, and the outputs are checked against the inputs on the same record rather than in a separate note.'],
-['8.3.5','Produce the design output that the work will follow.','full','Products · the yarn and its customer specification, the colour and its dye recipe, the route with its steps, the control plan and the operating documents.'],
+['8.3.5','Produce the design output that the work will follow.','full','Production · the yarn and its customer specification, the colour and its dye recipe, the route with its steps, the control plan and the operating documents.'],
  ['8.3.6','Control changes to the design.','full','Changes after approval carry their impact on fit, form, function, performance and durability, their validation against the customer requirements, the customer approval or waiver, and the software and hardware revision where the product carries software. Top Management · Planning of changes carries the change itself.'],
 ['8.4','Control what you buy, and who you buy it from.','full','Purchasing · Supplier register holds approval status and date, the quality certificate with its body and expiry, and who approved it; purchase orders are raised from the supplier record.'],
 ['8.4.1','Decide how you will judge a supplier and keep the evidence.','full','Purchasing · The supplier record carries its approval, the certificate and its expiry, and purchase orders are only raised from an approved supplier.'],
@@ -4467,7 +4475,7 @@ const APP_ROWS=[
 const APP_IATF=[
  ['4.3.1','The scope must include supporting functions wherever they sit, and product design is the only part that can be left out, with the reason written down.','full','Top Management \u00b7 Scope of the system: a list of the supporting functions and sites inside the scope, on site or remote, and an exclusion picker held to ISO 9001 8.3 alone with the reason required. The screen states that manufacturing process design may not be excluded and is not.',''],
  ['4.3.2','The customer\'s own requirements have to be worked out and brought inside the scope.','full','Sales \u00b7 Customer requirements: one row per requirement with the customer, the requirement, the source document and its revision, who evaluated it and when, whether it is inside the scope, and the process that carries it out. The scope screen shows the count inside the scope.',''],
- ['4.4.1.1','Everything the company makes or buys in must conform, including service parts and outsourced work, to the customer\'s and the law\'s requirements.','full','Products \u00b7 Product conformance: one row per product per requirement, marked customer, statutory or regulatory, with where it comes from, how conformance is shown, the record that proves it, a service part flag, an outsourced flag and the date it was last verified. Rows with no proof named are counted at the top.','23'],
+ ['4.4.1.1','Everything the company makes or buys in must conform, including service parts and outsourced work, to the customer\'s and the law\'s requirements.','full','Production \u00b7 Product conformance: one row per product per requirement, marked customer, statutory or regulatory, with where it comes from, how conformance is shown, the record that proves it, a service part flag, an outsourced flag and the date it was last verified. Rows with no proof named are counted at the top.','23'],
  ['4.4.1.2','Products that carry a safety risk need a written process: the legal safety requirements, the customer being told, safety characteristics marked and controlled, and everyone trained.','full','Quality \u00b7 Product safety: one record per safety-related product carrying all thirteen items of the clause, a) to m), each with how it is done and the record that proves it, and a count of the elements still empty.','2'],
  ['5.1.1.1','The company must write and apply its own rules on bribery, conduct and reporting wrongdoing.','full','Top Management · Corporate responsibility holds the three policies the clause names as rows that cannot be missed: an anti-bribery policy, an employee code of conduct and an ethics escalation policy. Each carries its document, the day it was approved, the day it was communicated and the record of who acknowledged it, and an ethics escalation log carries each case from the day it was raised through its status to its resolution and closing date.',''],
  ['5.1.1.2','Top management must review how well the processes work and how efficiently, and bring the result to the management review.','full','Top Management · Corporate responsibility records a review of each process for effectiveness and for efficiency, with the measure used, the result, the conclusion and the action, and Management review reads the count of reviews done this year as its measures of process efficiency input, so a process nobody reviewed shows in the review.','12'],
@@ -4500,20 +4508,20 @@ const APP_IATF=[
  ['8.2.3.1.1','Keep the customer\'s written waiver when a requirement is not going to be reviewed in the formal way.','full','Sales · The order review carries the customer waiver on its own column, so a review that did not happen is a recorded waiver rather than a gap.'],
  ['8.2.3.1.2','Follow what the customer requires for designating, approving and controlling special characteristics.','full','Sales · The order review records the customer-designated special characteristics with how they are controlled, and the control plan carries them into the work.'],
  ['8.2.3.1.3','Before accepting the work, a team must judge whether the process can make it, to the engineering and capacity requirements the customer set.','full','The order review carries the feasibility judgement, who took part, the new technology or changed process that forced it, and the run or benchmark behind it.'],
- ['8.3.1.1','Design covers the product and the manufacturing process, aims at preventing failure rather than finding it, and the process is written down.','full','Products · Process route and design documents the design and development process as a record, and every record carries an error-proofing line that says what was chosen and how far it goes against the risk, so the emphasis is prevention rather than detection.'],
- ['8.3.2.1','Plan the design work with everyone affected inside the company and in the supply chain, using a recognised project method.','full','Products · Every design record carries a plan line and a team line, the team naming everyone affected inside the plant and the supply chain where it matters, and the review and risk lines carry the FMEA and the control plan the clause names.'],
+ ['8.3.1.1','Design covers the product and the manufacturing process, aims at preventing failure rather than finding it, and the process is written down.','full','Production · Process route and design documents the design and development process as a record, and every record carries an error-proofing line that says what was chosen and how far it goes against the risk, so the emphasis is prevention rather than detection.'],
+ ['8.3.2.1','Plan the design work with everyone affected inside the company and in the supply chain, using a recognised project method.','full','Production · Every design record carries a plan line and a team line, the team naming everyone affected inside the plant and the supply chain where it matters, and the review and risk lines carry the FMEA and the control plan the clause names.'],
  ['8.3.2.2','The people who design must be competent in the design tools the work needs.','excluded','Product design is excluded by his decision of 15 December, so nobody here holds product design responsibility and the clause has no subject. The competence of the people who design the process is held on Human Resources · Competence requirements.'],
- ['8.3.2.3','Products with software inside them need a software quality process and a written self-assessment of it.','excluded','Products · No product the plant makes carries embedded software, and product design is excluded by his decision, so there is no software development process to assess.'],
- ['8.3.3.1','Collect and review what goes into the product design: specifications, special characteristics, interfaces, packaging, alternatives and the statutory requirements.','excluded','Products · Product design input is product design work, excluded by his decision of 15 December. What the process design needs from it, the product design output and its special characteristics, is the first line of the process design record.'],
- ['8.3.3.2','Collect and review what goes into the design of the manufacturing process: productivity, capability, timing and cost targets, technology alternatives, previous experience, new materials, handling and ergonomics, and design for manufacture and assembly.','full','Products · The manufacturing process design inputs are lines on the record: the product design output and its special characteristics, the productivity, capability, timing and cost targets, the technology alternatives, the customer requirements, the experience from previous work, the new materials, the handling and ergonomic requirements, and design for manufacturing and assembly.'],
+ ['8.3.2.3','Products with software inside them need a software quality process and a written self-assessment of it.','excluded','Production · No product the plant makes carries embedded software, and product design is excluded by his decision, so there is no software development process to assess.'],
+ ['8.3.3.1','Collect and review what goes into the product design: specifications, special characteristics, interfaces, packaging, alternatives and the statutory requirements.','excluded','Production · Product design input is product design work, excluded by his decision of 15 December. What the process design needs from it, the product design output and its special characteristics, is the first line of the process design record.'],
+ ['8.3.3.2','Collect and review what goes into the design of the manufacturing process: productivity, capability, timing and cost targets, technology alternatives, previous experience, new materials, handling and ergonomics, and design for manufacture and assembly.','full','Production · The manufacturing process design inputs are lines on the record: the product design output and its special characteristics, the productivity, capability, timing and cost targets, the technology alternatives, the customer requirements, the experience from previous work, the new materials, the handling and ergonomic requirements, and design for manufacturing and assembly.'],
  ['8.3.3.3','A team must identify the special characteristics, from the customer and from the risk analysis, mark them on the drawings, the FMEA, the control plan and the operator instructions, and control them.','full','The special characteristics are a line on the record and are carried by the control plan and the PFMEA, with the customer-designated ones recorded on the order review as well.'],
- ['8.3.4.1','Measure the design work at set stages and report the summary into the management review, and to the customer where they ask.','full','Products · Process route and design: every design record carries a measurement line, what is measured at each stage and the summary written for the management review, and the management review carries that measurement as an input of its own, counting the design records that carry it and refusing to be signed while the input is empty.'],
+ ['8.3.4.1','Measure the design work at set stages and report the summary into the management review, and to the customer where they ask.','full','Production · Process route and design: every design record carries a measurement line, what is measured at each stage and the summary written for the management review, and the management review carries that measurement as an input of its own, counting the design records that carry it and refusing to be signed while the input is empty.'],
  ['8.3.4.2','Validate the design against the customer\'s requirements and the applicable standards, at the timing agreed with the customer.','full','Every design record carries a validation line, so the process is shown to make the product to the specification before it is released to production.'],
- ['8.3.4.3','When the customer requires it, run a prototype programme with its own control plan, using production suppliers, tooling and processes where possible.','excluded','Products · No prototype programme is run: the plant dyes and winds to the customer\u2019s specification, and product design is excluded by his decision. A first run is controlled by the control plan and the set-up verification instead.'],
- ['8.3.4.4','Approve the product and the process the way the customer requires, before shipping, and keep the record of the approval.','full','Products \u00b7 Product conformance (the PPAP section) holds the eighteen elements per product with a status and the document for each, and the part submission warrant is signed in the app: the date, the outcome, the approved, interim or rejected disposition the manual uses, and who signed for the company. Sales \u00b7 a delivery is stopped before it is written when the warrant is not approved or nobody signed it, naming the yarn and what is open; where the customer authorised the shipment in writing first, the delivery goes with that exception recorded against the order, with who and why.'],
- ['8.3.5.1','The design output must be checkable against the input and must carry the risk analysis, the reliability results, the special characteristics and the product definition.','excluded','Product design output is product design work, excluded by his decision. The process design output is on Products · Process route and design.'],
- ['8.3.5.2','The manufacturing process design output must be written so it can be checked against its input, and must carry the specifications, the special characteristics, the process variables, the tooling, the capability studies and the reaction plans.','full','Products · The fourteen outputs of IATF 8.3.5.2 are fourteen lines on the record, from the specifications and the special characteristics through the flow, the capacity analysis, the PFMEA, the control plan, standard work, the acceptance criteria, the error-proofing and the rapid detection of a nonconformity.'],
- ['8.3.6.1','Judge every design change after the first approval for its effect on fit, form, function, performance and durability, validate it, and get the customer\'s approval where required.','full','Products · Changes after approval carry their impact on fit, form, function, performance and durability, their validation against the customer requirements, the customer approval or waiver, and the software and hardware revision where the product carries software.'],
+ ['8.3.4.3','When the customer requires it, run a prototype programme with its own control plan, using production suppliers, tooling and processes where possible.','excluded','Production · No prototype programme is run: the plant dyes and winds to the customer\u2019s specification, and product design is excluded by his decision. A first run is controlled by the control plan and the set-up verification instead.'],
+ ['8.3.4.4','Approve the product and the process the way the customer requires, before shipping, and keep the record of the approval.','full','Production \u00b7 Product conformance (the PPAP section) holds the eighteen elements per product with a status and the document for each, and the part submission warrant is signed in the app: the date, the outcome, the approved, interim or rejected disposition the manual uses, and who signed for the company. Sales \u00b7 a delivery is stopped before it is written when the warrant is not approved or nobody signed it, naming the yarn and what is open; where the customer authorised the shipment in writing first, the delivery goes with that exception recorded against the order, with who and why.'],
+ ['8.3.5.1','The design output must be checkable against the input and must carry the risk analysis, the reliability results, the special characteristics and the product definition.','excluded','Product design output is product design work, excluded by his decision. The process design output is on Production · Process route and design.'],
+ ['8.3.5.2','The manufacturing process design output must be written so it can be checked against its input, and must carry the specifications, the special characteristics, the process variables, the tooling, the capability studies and the reaction plans.','full','Production · The fourteen outputs of IATF 8.3.5.2 are fourteen lines on the record, from the specifications and the special characteristics through the flow, the capacity analysis, the PFMEA, the control plan, standard work, the acceptance criteria, the error-proofing and the rapid detection of a nonconformity.'],
+ ['8.3.6.1','Judge every design change after the first approval for its effect on fit, form, function, performance and durability, validate it, and get the customer\'s approval where required.','full','Production · Changes after approval carry their impact on fit, form, function, performance and durability, their validation against the customer requirements, the customer approval or waiver, and the software and hardware revision where the product carries software.'],
  ['8.4.1.1','Count everything bought in that affects the customer as externally provided, including sub-assembly, sequencing, sorting, rework and calibration services.','full','Purchasing · The outsourced processes register covers every process handed to an outside provider that affects what the customer receives, subassembly, sorting, rework and calibration included, each with the control applied to it.'],
  ['8.4.1.2','Choose suppliers by a written process that weighs their risk, their quality and delivery, their system, a team decision and their software capability.','full','Each supplier record carries the risk it carries to product conformity and to supply, its delivered conformity and schedule performance, its quality management system and certificate, who took the decision to keep it and when, and whether its software capability was assessed.'],
  ['8.4.1.3','Buy from the sources the customer directs you to, and control them like any other supplier apart from the selection step.','full','Purchasing · Each supplier record says whether it is a customer-directed source and which customer directed it, so a directed source is a fact on the record rather than a note in a file.'],
@@ -7894,6 +7902,10 @@ const SCREEN_NAMES={
  'Production|Floor':'Shop floor',
  'Production|Orders':'Work orders',
  'Production|Planning':'Capacity planning',
+ 'Production|Conformance':'Product conformance',
+ 'Production|Process design':'Process route and design',
+ 'Production|Products':'Product register',
+ 'Production|Colours':'Colours',
  'Products|Conformance':'Product conformance',
  'Products|Process design':'Process route and design',
  'Products|Products':'Product register',
@@ -7938,11 +7950,11 @@ const PERM_SCREENS=[
   ['TopMgmt','Planning of changes'],
   ['TopMgmt','Assumptions'],
   ['TopMgmt','Documents'],
-  ['Products','Products'],
-  ['Products','Colours'],
-  ['Products','Process design'],
-  ['Products','Conformance'],
-  ['Products','Documents'],
+  ['Production','Products'],
+  ['Production','Colours'],
+  ['Production','Process design'],
+  ['Production','Conformance'],
+  ['Production','Documents'],
   ['Customers','Board'],
   ['Customers','Customers'],
   ['Customers','Customer POs'],
@@ -8725,7 +8737,6 @@ function tabSubNow(){
   if(t==='People')return docSub('People')||'People';
   if(t==='Suppliers')return ui.stab||'Board';
   if(t==='TopMgmt')return docSub('TopMgmt')||'Indicators';
-  if(t==='Products')return docSub('Products')||'Products';
   if(t==='Admin')return docSub('Admin')||'Settings';
   if(t==='Customers')return ui.sstab||'Board';
   return '';
@@ -9163,7 +9174,11 @@ function attachRecordPrint(){
   REC_PANELS=recordPanels();
   REC_PANELS.forEach(function(pn,idx){
   if(pn.querySelector('[data-recprint]'))return;
-  if(pn.querySelector('[data-act="rec-print"],[data-act$="-print"],[data-act="doc-print"]'))return;
+  /* A record that already prints itself from a button of its own (a work order,
+     a purchase order, a shipment, a management review, a control plan) keeps that
+     button and its sheet: the printer in the head presses the same control, so
+     there is one sheet per record and never two different ones. */
+  const own=pn.querySelector('[data-act$="-print"]:not([data-act="rec-print"]):not([data-act="tab-print"])');
   const head=pn.querySelector('.phead');
   if(!head)return;
   if(head.querySelector('.infoi.recprint'))return;
@@ -9172,6 +9187,7 @@ function attachRecordPrint(){
   b.setAttribute('data-act','rec-print');
   b.setAttribute('data-recprint','1');
   b.setAttribute('data-rp',String(idx));
+  if(own)b.setAttribute('data-rpact',own.getAttribute('data-act'));
   b.setAttribute('title','Print this record');
   b.setAttribute('aria-label','Print this record');
   b.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>';
@@ -9586,7 +9602,7 @@ function dropOffscreenDrafts(){
     if(!(leadSub==='Responsibility'||leadSub==='Corporate responsibility'||leadSub==='Organisation chart'))editDrop('lead');
   }
   if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Contingency plans'))editDrop('ess');
-  if(!(ui.tab==='Products'&&(docSub('Products')||'Products')==='Process design'))editDrop('pd');
+  if(!(onProducts()&&(docSub('Products')||'Products')==='Process design'))editDrop('pd');
   if(!(ui.tab==='TopMgmt'&&(docSub('TopMgmt')||'Indicators')==='Scope'))ui.scopeDraft=null;
   if(!(ui.tab==='Admin'&&(docSub('Admin')||'Settings')==='Risk scales'))ui.riskScaleDraft=null;
   if(!(ui.tab==='Documents'&&ui.docTab==='Register'))ui.docRulesDraft=null;
@@ -11919,7 +11935,7 @@ function yarnsBox(){
   return techMoveNote()+(()=>{const held=oldPpapHeld();if(!held.length)return '';
       return '<section class="panel" style="margin-bottom:8px"><div class="phead">Older PPAP records, still held against a yarn</div><div class="pbody"><div style="line-height:1.6">These were recorded before the package belonged to the product. They are kept exactly as they are: '
         +held.map(function(h){return '<b>'+esc(yarnLabel(h.yarn)||h.yarn)+'</b> ('+h.pics+' picture'+(h.pics===1?'':'s')+', '+h.states+' element'+(h.states===1?'':'s')+' with a status)'}).join('; ')
-        +'. Nothing has been deleted and nothing has been moved.</div></div></section>'})()+panel('Products',`<div class="pbody tight">
+        +'. Nothing has been deleted and nothing has been moved.</div></div></section>'})()+panel('Product register',`<div class="pbody tight">
 
     ${table('preg',cols,rows,{empty:'No product registered yet.'})}
     <div class="note">This is the product master every other screen reads: a sales order takes the yarn and the colour from it, production runs it, and quality inspects against the specification held on the product. Its process is Process Design and Improvement: the yarn and its customer specification, the colour and its dye recipe, the route and its steps, and the risk read against each step.</div>
@@ -12309,30 +12325,30 @@ function pdBox(){
     +'<div class="toolbar"><button class="btn" data-act="pd-add">+ New design record</button><span class="note">'+rows.length+' record'+(rows.length===1?'':'s')+'</span></div>'
     +'</div></section>'+detail;
 }
-function viewProducts(){
+function productsBody(){
   /* One product table now. The yarns list and the products list were the same
      subject, so they are one table and the old tab name reads as the new one. */
   const dsub=docSub('Products')||'Products';
-  const dtabs=`<div class="tabs">${['Products','Colours','Process design','Conformance'].map(x=>`<button data-dsub="Products|${x}" class="${dsub===x?'on':''}">${screenName('Products',x)}</button>`).join('')}</div>`;
-  /* The tab is Products. The process it runs sits inside it: Process Design and
-     Improvement, which is what his own process list calls this work. */
-  const head='';
-  if(dsub==='Process design')return head+dtabs+pdBox();
-  if(dsub==='Conformance')return head+dtabs+confBox();
-  if(dsub==='Documents')return head+dtabs+deptDocs('Products');
+  /* The process it runs sits inside it: Process Design and Improvement, which is
+     what his own process list calls this work. */
+  if(dsub==='Process design')return pdBox();
+  if(dsub==='Conformance')return confBox();
+  if(dsub==='Documents')return deptDocs('Products');
   /* A colour and the dye recipe that makes it are one record, so they are one
      tab. The products that carry the colour are listed inside that record. */
-  if(dsub==='Colours'||dsub==='Colours & recipes')return head+dtabs+coloursBox();
+  if(dsub==='Colours'||dsub==='Colours & recipes')return coloursBox();
   /* The shelf: the types and counts of thread he has, apart from the product
      records that say what is made for a customer. */
-  if(dsub==='Yarns')return head+dtabs+yarnsBox();
+  if(dsub==='Yarns')return yarnsBox();
   /* The product table. The record behind a row is the yarn, which is where the
      customer specification, the bill of materials and the route live; the stock
      line the warehouse holds and Sales ships is a stock item, on Warehouse, Items. */
   /* The old product page is gone: the product opens in its own four tabs, and
      nothing here can draw the old single page again. */
-  return head+dtabs+yarnsBox();
+  return yarnsBox();
 }
+/* Kept as the name a stored route or an old link may still call. */
+function viewProducts(){return productsBody()}
 /* ================= The dye recipe belongs to the colour =================
    He works the other way round from a bill of materials: the colour is the
    foundation (Black, G11001) and it carries one recipe. A product is a yarn
@@ -18531,8 +18547,8 @@ function ocFor(so){
   return [
     {n:'1',what:'The customer PO arrived and is recorded',where:'Sales \u00b7 Customer POs',r:ocPO(so)},
     {n:'2',what:'The order is reviewed before it is accepted',where:'Sales \u00b7 Order review',r:ocReview(so)},
-    {n:'3',what:'The product is ready to make',where:'Products \u00b7 the yarn',r:ocProduct(so)},
-    {n:'4',what:'The colour and its recipe exist',where:'Products \u00b7 Colours',r:ocColour(so)},
+    {n:'3',what:'The product is ready to make',where:'Production \u00b7 Products \u00b7 the yarn',r:ocProduct(so)},
+    {n:'4',what:'The colour and its recipe exist',where:'Production \u00b7 Products \u00b7 Colours',r:ocColour(so)},
     {n:'5',what:'A work order is raised for every line',where:'Production \u00b7 Orders',r:w},
     {n:'6',what:'The steps are run',where:'Production \u00b7 the work order',r:ocSteps(w.wos)},
     {n:'7',what:'The result is measured against the specification',where:'Production \u00b7 the work order, inspection',r:ocInsp(w.wos)},
@@ -19223,7 +19239,7 @@ function viewParty(kind){
   <div class="form">${fld('Name','name',cur.name,{req:1})}${fld('Our code for him','code',cur.code)}${fld('Contact person','contact',cur.contact)}${fld('Phone','phone',cur.phone)}${fld('Email','email',cur.email)}${fld('Address','address',cur.address)}${kind==='customers'?fld('Days allowed for delivery','delivDays',cur.delivDays,{type:'number',note:'the deadline on a sales order is counted from his PO date by these days'}):''}</div>
 ${kind==='customers'?'':buyBlock}
 ${kind==='customers'?`<div class="h2">The products this customer orders \u00b7 ${esc(cur.name||'')}</div>
-  <div class="note">Read from the product register. Each product is registered on the Products tab with the customer, his code, the yarn, the colour and our local code, and this list is that register seen from the customer. Nothing is typed here.</div>
+  <div class="note">Read from the product register. Each product is registered on Production › Products with the customer, his code, the yarn, the colour and our local code, and this list is that register seen from the customer. Nothing is typed here.</div>
   <div class="scroll"><table><thead><tr><th>Yarn</th><th>Colour</th><th>Customer Code</th><th>Our local code</th><th class="num">Supplied this year</th><th class="num">Deliveries</th></tr></thead><tbody>
     ${(function(){
       const mine=productRegOfCustomer(cur.id||'');
@@ -19231,7 +19247,7 @@ ${kind==='customers'?`<div class="h2">The products this customer orders \u00b7 $
       return mine.map(function(p){
         const t=tot.filter(function(x){return x.id===p.id})[0]||{qty:0,ord:{}};
         return '<tr><td>'+(p.yarn?esc(yarnLabel(p.yarn)):'\u2014')+'</td><td>'+(p.colour?esc(colourLabel(p.colour)):'\u2014')+'</td><td>'+esc(p.code||'\u2014')+'</td><td>'+esc(p.local||'\u2014')+'</td><td class="num">'+esc(qtyFmt(t.qty))+'</td><td class="num">'+String(Object.keys(t.ord||{}).length)+'</td></tr>';
-      }).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No product registered for this customer yet. Register one on the Products tab.</td></tr>';
+      }).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No product registered for this customer yet. Register one under Production › Products.</td></tr>';
     })()}
   </tbody></table></div>`:''}
   <div class="btns"><button class="btn" data-act="party-save">Save</button>${sel==='new'?'':'<button class="btn del" data-act="party-del">Delete</button>'}</div>${sel==='new'?'':`<div class="h2">Summary</div><div class="sum">${partySummary(kind,cur).map(r=>`<div class="row2"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`}</div></section>`:panel(one+' Details','<div class="empty">No row is open.</div>');
@@ -19897,7 +19913,7 @@ function refPackLoad(file){
    list with its status, joined to the module and the record count where this
    screen already knew them. The counts at the top are counted from the same
    rows the table draws, so they cannot drift apart again. */
-const MODULE_NAMES=['Top Management','Products','Sales','Purchasing','Production','Quality','Warehouse','Maintenance','Human Resources','Documents','Audit','Reports'];
+const MODULE_NAMES=['Top Management','Sales','Purchasing','Production','Quality','Warehouse','Maintenance','Human Resources','Documents','Audit','Reports'];
 function covModule(how){
   const t=String(how||'').toLowerCase();
   let best='',at=-1;
@@ -20391,11 +20407,6 @@ function riskScaleBox(){
 const HELP_PAGES=[
   ['Human Resources › Responsibility','Who answers for what, one row per responsibility, with the person who holds it and the authority they carry. A row with nobody named is a gap in the system, not a blank field: name the holder and the row stops being a gap.'],
   ['Human Resources › Organisation chart','The reporting lines between people. People are added on Human Resources › People first; the chart only draws who reports to whom. A person who is not on the chart still exists in the app, they simply have no line.'],
-  ['Products › Product register','Every finished product the factory makes, one row each, with its customer, its code and its PPAP status. Open a product by its name to change it. A product is the record a work order reads its inspection limits from.'],
-  ['Products › Yarns','Every yarn the factory works with, one row each, with its counts, its tests and its PPAP package. Add one with + New yarn. Open a yarn by its name; its PPAP package opens from the yarn row.'],
-  ['Products › Colours','Every colour with its own code and its own dye recipe. Open a colour to enter the dyes and chemicals it takes; the recipe is what the dyehouse issues against.'],
-  ['Products › Turtle diagram','The turtle diagram and the risk evaluation for one product, drawn from that product\'s route. It fills itself once the product is chosen; with no route there is nothing to draw.'],
-  ['Products › PPAP','The production part approval package for a product: the elements the standard asks for, which are present and which are missing. Each element opens on its own.'],
   ['Sales › Board','The month by month picture of sales: orders, the customer purchase orders behind them and the shipments made against them. Every column is pressable and opens the records in that month.'],
   ['Sales › Orders','Every sales order, with its customer, its lines, its due date and its stage. Open an order by its row; a work order made from it stays linked to it, and the customer is changed on the sales order only, so the two can never disagree.'],
   ['Purchasing › Board','The month by month picture of purchasing: what was ordered, what is still open and what is late. Every column is pressable.'],
@@ -20404,6 +20415,11 @@ const HELP_PAGES=[
   ['Production › Work orders','Every work order, with its customer, its product, its route and its stage. Open one by its row. A work order carries its own copy of the product\'s inspection limits, taken when it was created, so a later change to the product does not rewrite a record already measured.'],
   ['Production › Shop floor','The work orders on a time line, by day and by work center. A bar opens its work order; dragging a bar moves it to another day or work center.'],
   ['Production › Production control','The work orders at each stage of the route, and how many sit at each one. A stage opens the work orders standing at it.'],
+  ['Production › Product register','Every finished product the factory makes, one row each, with its customer, its code and its PPAP status. Open a product by its name to change it. A product is the record a work order reads its inspection limits from.'],
+  ['Production › Yarns','Every yarn the factory works with, one row each, with its counts, its tests and its PPAP package. Add one with + New yarn. Open a yarn by its name; its PPAP package opens from the yarn row.'],
+  ['Production › Colours','Every colour with its own code and its own dye recipe. Open a colour to enter the dyes and chemicals it takes; the recipe is what the dyehouse issues against.'],
+  ['Production › Turtle diagram','The turtle diagram and the risk evaluation for one product, drawn from that product\'s route. It fills itself once the product is chosen; with no route there is nothing to draw.'],
+  ['Production › PPAP','The production part approval package for a product: the elements the standard asks for, which are present and which are missing. Each element opens on its own.'],
   ['Quality › Board','The quality picture: non-conformities by month and the ones still open, and the clause coverage behind them. Every column is pressable.'],
   ['Quality › Control plans','The control plans, one per yarn and colour, with the revision, the date it was approved, what is due for revision and whether any characteristic is missing. A work order points at the plan for its yarn and colour.'],
   ['Quality › Lab tests','Every test with its date, what was checked, its measurements and its result. A reading records the instrument it was taken on; if that instrument was out of calibration on the day, the test says so.'],
@@ -21013,10 +21029,10 @@ function searchIndex(){
     else if(o.type==='Work Order')push('Work order',o.num,(o.yarn||''),{tab:'Production',ptab:'Orders',order:o.id});
     else push('Purchase order',o.num,((byId(DB.suppliers,o.supplier)||{}).name||''),{tab:'Production',ptab:'Orders',order:o.id});
   });
-  (DB.productTypes||[]).forEach(function(y,i){push('Yarn',y,'',{tab:'Products',yarn:y})});
+  (DB.productTypes||[]).forEach(function(y,i){push('Yarn',y,'',{tab:'Production',ptab:'Products',yarn:y})});
   (DB.items||[]).forEach(function(it){push('Stock item',it.code,it.name,{tab:'Warehouse',item:it.id})});
-  (DB.colours||[]).forEach(function(c,i){push('Colour',c,'',{tab:'Products',colours:i})});
-  (DB.recipes||[]).forEach(function(r){push('Recipe',r.code,r.shade,{tab:'Products',colours:0})});
+  (DB.colours||[]).forEach(function(c,i){push('Colour',c,'',{tab:'Production',ptab:'Colours',colours:i})});
+  (DB.recipes||[]).forEach(function(r){push('Recipe',r.code,r.shade,{tab:'Production',ptab:'Colours',colours:0})});
   (DB.docs||[]).forEach(function(d){push('Document',d.code,docTitle(d),{tab:'Documents',doc:d.id})});
   covUnified().forEach(function(r){push('Clause',r.cl,r.req,{tab:'Reference',refStd:r.std,refCl:r.cl})});
   (DB.instruments||[]).forEach(function(i){push('Instrument',i.serial||i.code||'',i.name||'',{tab:'Quality',qtab:'Calibration'})});
@@ -21070,8 +21086,8 @@ function searchGo(g){
   if(g.supplier)pick('suppliers',g.supplier);
   if(g.customer)pick('customers',g.customer);
   if(g.item)pick('stock',g.item);
-  if(g.yarn!==undefined){const i=(DB.productTypes||[]).indexOf(g.yarn);if(i>=0)ui.ysel=i;ui.ynew=false;docSubSet('Products','Products')}
-  if(g.colours!==undefined){ui.csel=g.colours;docSubSet('Products','Colours')}
+  if(g.yarn!==undefined){const i=(DB.productTypes||[]).indexOf(g.yarn);if(i>=0)ui.ysel=i;ui.ynew=false;docSubSet('Products','Products');ui.ptab='Products'}
+  if(g.colours!==undefined){ui.csel=g.colours;docSubSet('Products','Colours');ui.ptab='Colours'}
   if(g.refStd)ui.refStd=g.refStd;
   if(g.refCl)ui.refCl=g.refCl;
   if(g.tab)ui.tab=g.tab;
@@ -21367,7 +21383,7 @@ function PR(){
      The rows are edited in a working copy: a line added, removed, moved or
      retyped changes nothing in the store until the product's own Save. */
   let live=null;
-  if(ui.tab==='Products'&&ui.sel&&ui.sel.preg){
+  if(onProducts()&&ui.sel&&ui.sel.preg){
     const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
     if(p)live=productTech(p,true);
   }
@@ -21381,7 +21397,7 @@ function PR(){
 function prCommit(){
   if(!ui.prDraft||!ui.prDraftId)return true;
   let live=null;
-  if(ui.tab==='Products'&&ui.sel&&ui.sel.preg){live=productReg().filter(function(x){return x.id===ui.sel.preg})[0]||null;if(live)productTech(live,true)}
+  if(onProducts()&&ui.sel&&ui.sel.preg){live=productReg().filter(function(x){return x.id===ui.sel.preg})[0]||null;if(live)productTech(live,true)}
   if(!live){const list=DB.productTypes||[];const name=list[ui.ysel];live=name?productRec(name,true):null}
   if(!live)return true;
   ['bom','routing','specRows','specSource'].forEach(function(k){
@@ -21393,7 +21409,7 @@ function prCommit(){
 function prDirty(){
   if(!ui.prDraft)return false;
   let live=null;
-  if(ui.tab==='Products'&&ui.sel&&ui.sel.preg)live=productReg().filter(function(x){return x.id===ui.sel.preg})[0]||null;
+  if(onProducts()&&ui.sel&&ui.sel.preg)live=productReg().filter(function(x){return x.id===ui.sel.preg})[0]||null;
   if(!live){const list=DB.productTypes||[];const name=list[ui.ysel];live=name?productRec(name,false):null}
   if(!live)return true;
   return ['bom','routing','specRows'].some(function(k){
@@ -21709,9 +21725,9 @@ function reportStraySettings(){
     stray.forEach(function(x){const h=FIELD_HINTS[x[0]];console.warn('  '+(h&&h.length?h.join(' or '):x[0])+'  ('+x[0]+')  '+JSON.stringify(x[1]))});
   }catch(e){}
 }
-const TAB_IDS=['Home','TopMgmt','Products','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Reference','Admin'];
+const TAB_IDS=['Home','TopMgmt','Customers','Suppliers','Production','Quality','Warehouse','Maintenance','People','Documents','Reference','Admin'];
 function DP(){
-  if(['Stock','Warehouse','Products'].includes(ui.tab))return ui.draft.stock;
+  if(['Stock','Warehouse'].includes(ui.tab)||onProducts())return ui.draft.stock;
   if(ui.tab==='Customers'){const st=ui.sstab||'Customers';
     return st==='Sales Orders'?ui.draft.orders:(st==='VOC'?ui.draft.voc:ui.draft[ui.tab.toLowerCase()])}
   /* The Quality tab was called QMS once. Both names are answered here, and the
@@ -21830,7 +21846,11 @@ function tracePlanBox(){
 }
 function viewProduction(){
   const tab=ui.ptab||'Board';
-  const tabs=`<div class="tabs">${['Board','Floor','Orders','Planning','Production control'].map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${screenName('Production',x)}</button>`).join('')}</div>`;
+  const tabs=`<div class="tabs">${PROD_TABS.map(x=>`<button data-ptab="${x}" class="${tab===x?'on':''}">${screenName(PRODUCT_SUBS.indexOf(x)>=0?'Products':'Production',x)}</button>`).join('')}</div>`;
+  /* The Products screens are the last four sub-tabs here, in the order they had
+     when they had a tab of their own: the product register, the colours and
+     their recipes, the process design and conformance. */
+  if(onProducts()){docSubSet('Products',PRODUCT_ALSO.indexOf(String(tab))>=0?tab:'Products');return tabs+productsBody()}
   if(tab==='Documents')return tabs+deptDocs('Production');
   if(tab==='Board')return tabs+prodDash()+'<section class="panel"><div class="phead">Pipeline</div><div class="pbody">'+pipeStrip()+'</div></section>';
   if(tab==='Orders')return tabs+viewOrders();
@@ -21873,7 +21893,9 @@ function onClick(e){
   if(d.act==='order-open'){guardThen(()=>{const o=byId(DB.orders,d.id);if(!o){toast('That order is no longer in the register');return}orderOpen(o.id);render()});return}
   if(d.act==='dn-open'){guardThen(()=>{const dv=byId(DB.deliveries,d.dn);if(!dv){toast('That delivery note is no longer in the register');return}printOrder(Object.assign({type:'Delivery Note'},dv),false)});return}
   if(d.act==='tab-print'){guardThen(()=>printTab());return}
-  if(d.act==='rec-print'){const _rp=REC_PANELS[+d.rp];guardThen(()=>printPanel(_rp||currentRecordPanel()));return}
+  if(d.act==='rec-print'){const _rp=REC_PANELS[+d.rp];guardThen(()=>{
+    if(d.rpact&&_rp){const c=_rp.querySelector('[data-act="'+d.rpact+'"]');if(c){c.click();return}}
+    printPanel(_rp||currentRecordPanel())});return}
   if(d.act==='tabpv-close'){closeTabPrint();return}
   if(d.act==='tabpv-print'){document.body.classList.add('tabprinting');printAndClear();setTimeout(()=>document.body.classList.remove('tabprinting'),800);return}
   if(d.act==='docpv-close'){const w=document.getElementById('docpv');if(w)w.remove();return}
@@ -22724,7 +22746,7 @@ if(!saveRec('Contingency plan saved','ct-save'))return;toast('Contingency plan s
         (rec.count||'This count')+' is on '+holders.length+' yarn record'+(holders.length===1?'':'s')+' in the product table, so it stays on the list until those change. ',
         holders.slice(0,8).map(function(n){return {label:n,go:function(){
           const i=(DB.productTypes||[]).indexOf(n);
-          if(i>=0){ui.ynew=false;ui.ysel=i;tabGo('Products');ui.dsub={Products:'Products'};render()}}}}));
+          if(i>=0){ui.ynew=false;ui.ysel=i;tabGo('Production');ui.ptab='Products';docSubSet('Products','Products');render()}}}}));
       return}
     const snap=snapDB();
     rows.splice(ui.ycSel,1);ui.ycSel=undefined;
@@ -23169,7 +23191,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
   else if(a==='wo-pull-route'){const o=ui.draft.orders;if(!o)return;
     const pr=orderTechnical(o);
     const rt=(pr&&pr.routing)||[];
-    if(!rt.length){toast('Set the route in Products > PPAP > Process flow diagram first');return}
+    if(!rt.length){toast('Set the route in Production > Products > PPAP > Process flow diagram first');return}
     if(registeredWork(o)){const button=document.querySelector('[data-act=wo-schedule]');if(button)button.click();return}
     if((o.steps||[]).length){toast('This work order already has steps. Delete them first if you mean to replace them');return}
     o.steps=rt.map(function(r){const wc=byId(DB.workCenters,r.wc);return {name:wc?wc.name:(r.name||''),wc:r.wc,hours:num(r.hours)||1,done:false}});
@@ -23254,7 +23276,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       if(repairing&&ui.legacyScheduleConfirmed!==o.id){ask('Correct this legacy schedule?','Proceed only if no production step has actually started. This replaces the old overlapping plan and leaves the existing material issues and work order intact.','Correct schedule',()=>{ui.legacyScheduleConfirmed=o.id;document.querySelector('[data-act=wo-schedule]')?.click()},{cancel:'Keep the record'});return}
       delete ui.legacyScheduleConfirmed;
       const p=orderTechnical(o);
-      if(!p||!(p.routing||[]).length){toast('Give the registered product a route in Products > PPAP > Process flow diagram first');return}
+      if(!p||!(p.routing||[]).length){toast('Give the registered product a route in Production > Products > PPAP > Process flow diagram first');return}
       const src=o.fromSales?byId(DB.orders,o.fromSales):null;
       if(src&&!acceptanceValid(src)){toast('Record acceptance on '+src.num+' before scheduling this work order');return}
       if(!needUser())return;
@@ -23400,7 +23422,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     if(!o.id){toast('Save the work order first');return}
     const who=needUser();if(!who)return;
     const pri=orderTechnical(o);const sp=(pri&&pri.specRows)||[];
-    if(!sp.length){toast('Add the customer specification to the product in Products > PPAP > Design records first');return}
+    if(!sp.length){toast('Add the customer specification to the product in Production > Products > PPAP > Design records first');return}
     const rows=sp.map((r,i)=>{const el=document.querySelector('[data-insmeas="'+i+'"]');const m=el?el.value.trim():'';
       const n=(m!==''&&/^[+-]?\d+(?:[.,]\d+)?$/.test(m))?Number(m.replace(',','.')):null;
       const v=specRowVerdict(r,m);
@@ -23681,7 +23703,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     },{cancel:'Keep it'})}
   else if(a==='yarn-new'){ui.ynew=true;ui.ysel=undefined;render()}
   else if(a==='yarn-save'){
-    if(ui.tab==='Products'&&ui.sel&&ui.sel.preg){
+    if(onProducts()&&ui.sel&&ui.sel.preg){
       const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
       if(p){productTech(p,true);p.notes=(($('#y-notes')||{}).value||'');if(!saveRec('Yarn saved','yarn-save'))return;render();toast('Saved the technical record for '+prodLabel(p));return}
     }
@@ -23825,7 +23847,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     ui.cnew=false;ui.csel=(DB.colours||[]).length-1;
     save();render();toast('Colour '+name+' saved')}
   else if(a==='item-new'){ui.sel.stock='new';const it=blankItem();
-    if(ui.tab==='Products'){it.type='Finished product';it.unit='kg';it.ptype=(DB.productTypes||[])[0]||''}
+    if(onProducts()){it.type='Finished product';it.unit='kg';it.ptype=(DB.productTypes||[])[0]||''}
     ui.draft.stock=it;ui.itab='Details';render()}
   else if(a==='item-save'){if(!actRec('Item saved','item-save'))return;const it=D();if(!it.name.trim()||!it.type){toast('Name and Type are required');return}
     /* A bought item or a raw material carries no warranty: the field is not shown
@@ -24443,7 +24465,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       if(r.instrument){const st=calState(r.instrument);r.calAtTest=st.state;r.calNext=r.instrument?calNextOf(r.instrument):''}
     }
     if(k==='qmsTests'&&!r.shade){toast('Choose the colour this test was made on');return}
-    if(k==='qmsTests'&&r.shade&&!(DB.colours||[]).some(c=>rkey(c)===rkey(r.shade))){toast('That colour is not in the colour list. Add it under Products first.');return}
+    if(k==='qmsTests'&&r.shade&&!(DB.colours||[]).some(c=>rkey(c)===rkey(r.shade))){toast('That colour is not in the colour list. Add it under Production › Colours first.');return}
     if(k==='ncrs'){
       if(!String(r.num||'').trim())r.num=nextNcrNum();
       if(r.status==='Closed'){
@@ -25277,7 +25299,7 @@ document.addEventListener('change',e=>{
   if(d.olcone!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olcone]){o.lines[+d.olcone].cone=e.target.value;commitOrder();render()}return}
   if(d.olyarn!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olyarn]){const l=o.lines[+d.olyarn];l.yarn=e.target.value;const p=pairItem(l.yarn,l.shade,true);if(p)l.item=p.id;commitOrder();render()}return}
   if(d.olshade!==undefined){const o=ui.draft.orders;if(o&&o.lines[+d.olshade]){const l=o.lines[+d.olshade];l.shade=e.target.value;const p=pairItem(l.yarn,l.shade,true);if(p)l.item=p.id;commitOrder();render()}return}
-  if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&['Stock','Products'].includes(ui.tab)&&['type','unit','open','reorder','material','shade','ptype'].includes(d.f)))render();
+  if(d.olq!==undefined||d.olp!==undefined||d.bomq!==undefined||d.rth!==undefined||(d.f&&(['Stock'].includes(ui.tab)||onProducts())&&['type','unit','open','reorder','material','shade','ptype'].includes(d.f)))render();
 });
 /* Every product that pointed at a yarn record is pointed at the warehouse raw
    yarn instead, and the record that carries its bill of materials, route and
@@ -25795,7 +25817,8 @@ upgradeSampleRouting();
 });
 try{migrateDispositions()}catch(e){}
 save();
-const h=decodeURIComponent(location.hash.slice(1)).split('/');if(SUB_TAB[h[0]]){ui.ptab=SUB_TAB[h[0]];h[0]='Production'}h[0]=ROUTE_ALIAS[h[0]]||h[0];if(TABS.includes(h[0])){ui.tab=h[0];/* #Production/Orders names the sub-tab, so a saved work-order link lands on the work order and not on the floor. */if(h[0]==='Production'&&h[1]&&['Floor','Orders','Planning'].includes(h[1]))ui.ptab=h[1];if(h[1]&&h[0]==='Warehouse'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}if(h[0]==='Production'&&h[1]&&(ui.ptab||'Floor')==='Orders'){const o=DB.orders.find(x=>x.num===h[1]);if(o){pick('orders',o.id);if(h[2]==='print'){document.body.classList.add('pv');setTimeout(()=>{printOrder(o,true)},50)}}}}
+const h=decodeURIComponent(location.hash.slice(1)).split('/');if(SUB_TAB[h[0]]){ui.ptab=SUB_TAB[h[0]];h[0]='Production'}/* An old link that named the Products tab by name lands on the same screen inside Production. */if(h[0]==='Products'){ui.ptab=(PRODUCT_ALSO.indexOf(String(h[1]||''))>=0?h[1]:'Products');h[0]='Production'}h[0]=ROUTE_ALIAS[h[0]]||h[0];if(TABS.includes(h[0])){ui.tab=h[0];/* #Production/Orders names the sub-tab, so a saved work-order link lands on the work order and not on the floor. */if(h[0]==='Production'&&h[1]&&['Floor','Orders','Planning'].includes(h[1]))ui.ptab=h[1];
+  if(h[0]==='Production'&&h[1]&&PRODUCT_ALSO.indexOf(String(h[1]))>=0){ui.ptab=h[1];docSubSet('Products',h[1])}if(h[1]&&h[0]==='Warehouse'){const it=DB.items.find(x=>x.name===h[1]);if(it)pick('stock',it.id);if(h[2])ui.itab=h[2]}if(h[0]==='Production'&&h[1]&&(ui.ptab||'Floor')==='Orders'){const o=DB.orders.find(x=>x.num===h[1]);if(o){pick('orders',o.id);if(h[2]==='print'){document.body.classList.add('pv');setTimeout(()=>{printOrder(o,true)},50)}}}}
 if(h[1]&&(h[0]==='Customers'||h[0]==='Suppliers')){const k=h[0].toLowerCase();const p=DB[k].find(x=>x.name===h[1]);if(p)pick(k,p.id)}
 /* A refresh, or the reload from the new-build bar, puts him back on the screen he
    was on: the area and the sub-tab. A tab he opens fresh, or one left open since
