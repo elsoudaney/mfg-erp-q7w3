@@ -950,6 +950,8 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    them and the boxes fill their cell instead of pushing it wider. */
 .svctab{table-layout:fixed;width:100%}
 .planttab{table-layout:fixed;width:100%}
+.commtab{table-layout:fixed;width:100%}
+.commtab th,.commtab td{overflow-wrap:anywhere}
 .planttab th,.planttab td{overflow-wrap:anywhere}
 /* The arrival specification and the lot check fit their panel in both states, so
    the row being edited never pushes the panel into a sideways scroll. */
@@ -9813,39 +9815,57 @@ function commLinePanel(rows){
     +'</div><div class="btns"><button class="btn" data-act="cmr-save">Save this line</button><button class="btn sec" data-act="cmr-open" data-i="'+i+'">Close</button>'
     +'<span class="note">Saved with the list, under the current user, with a line in the action log.</span></div></div></section>';
 }
+function commFields(){
+  const CH=['meeting','briefing meeting','notice board','email','training session','letter','phone call','report'];
+  return [
+    {k:'topic',label:'Topic',o:{req:1,full:1,note:'what it is about, in one line'}},
+    {k:'audience',label:'Audience',o:{list:'cmraud',note:'a department, a customer or a supplier: pick from what the app already holds, or type it'}},
+    {k:'what',label:'What is said',o:{area:1,full:1}},
+    {k:'when',label:'When or how often',o:{note:'on the first day of the shift, monthly'}},
+    {k:'channel',label:'Channel',o:{opts:CH,blank:1}},
+    {k:'owner',label:'Owner',o:{list:'tppl',note:'who sends it'}},
+    {k:'evidence',label:'What proves it happened',o:{full:1}},
+    {k:'last',label:'Last done',o:{type:'date'}},
+    {k:'next',label:'Next due',o:{type:'date'}}
+  ];
+}
+function commLinePanel(rows){
+  const f=regDraftOf('cmr');
+  if(!f)return '';
+  return regFormPanel(f.__editIndex!=null?'Edit this line':'Record a line','cmr',commFields(),f,{save:'cmr-form-save',saveLabel:'Save the line',cancel:'cmr-form-cancel'});
+}
 function commRegBox(){
-  const rows=commRows();
-  const dirty=JSON.stringify(rows)!==JSON.stringify(regSavedList('commPlan'));
-  const list=`<datalist id="cmraud">${commAudienceList().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
+  const all=commRows();
+  const rows=all.filter(function(r){return !r.__draft});
   const internal=rows.filter(r=>depts().indexOf(String(r.audience||''))>=0).length;
   const due=rows.filter(r=>r.next&&r.next<=today()).length;
-  const CH=['','meeting','briefing meeting','notice board','email','training session','letter','phone call','report'];
+  const list=`<datalist id="cmraud">${commAudienceList().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
   const body=rows.map((r,i)=>`<tr>
-      <td><input data-cmr="${i}|topic" value="${esc(r.topic||'')}" placeholder="what it is about, in one line"></td>
-      <td><input data-cmr="${i}|audience" list="cmraud" value="${esc(r.audience||'')}" placeholder="pick or type"></td>
-      <td><input data-cmr="${i}|what" value="${esc(r.what||'')}" placeholder="what is said"></td>
-      <td><input data-cmr="${i}|when" value="${esc(r.when||'')}" placeholder="when or how often"></td>
-      <td>${regSel('data-cmr',i,'channel',r.channel,CH.slice(1))}</td>
-      <td><input data-cmr="${i}|owner" list="tppl" value="${esc(r.owner||'')}" placeholder="who sends it"></td>
-      <td><input data-cmr="${i}|evidence" value="${esc(r.evidence||'')}" placeholder="what proves it happened"></td>
-      <td><input data-cmr="${i}|last" type="date" value="${esc(r.last||'')}"></td>
-      <td><input data-cmr="${i}|next" type="date" value="${esc(r.next||'')}"></td>
-      <td class="nw"><button class="btn sec" data-act="cmr-open" data-i="${i}" title="Open this line on its own">${ui.cmrOpen===i?'Editing':'Open'}</button> <button class="clr" data-act="cmr-del" data-i="${i}" title="Remove this line">&#10005;</button></td>
-    </tr>`).join('');
+      <td data-cap="Topic"><b>${esc(r.topic||'')}</b></td>
+      <td data-cap="Audience">${esc(r.audience||'')}</td>
+      <td data-cap="What is said">${esc(r.what||'')}</td>
+      <td data-cap="When or how often">${esc(r.when||'')}</td>
+      <td data-cap="Channel">${esc(r.channel||'')}</td>
+      <td data-cap="Owner">${esc(r.owner||'')}</td>
+      <td data-cap="What proves it">${esc(r.evidence||'')}</td>
+      <td data-cap="Last done">${esc(r.last?fmtD(r.last):'')}</td>
+      <td data-cap="Next due">${esc(r.next?fmtD(r.next):'')}</td>
+      <td class="acts"><button class="btn sec" data-act="cmr-open" data-i="${i}">Edit</button> <button class="clr" data-act="cmr-del" data-i="${i}" title="Remove this line">\u2715</button></td>
+    </tr>`).join('')
+    ||'<tr><td colspan="10" style="text-align:center;padding:10px" class="note">Nothing is recorded yet. Press + Add a line below, fill the form and save it.</td></tr>';
   return `${list}<div class="kpis" style="margin-bottom:8px">
       <div class="kpi"><b>${rows.length}</b><span>${rows.length===1?'Line recorded':'Lines recorded'}</span></div>
       <div class="kpi"><b>${internal}</b><span>To our own departments</span></div>
       <div class="kpi"><b>${rows.length-internal}</b><span>To customers and suppliers</span></div>
       <div class="kpi"><b>${due}</b><span>Due now</span></div></div>
     <section class="panel"><div class="phead">Communication \u00b7 7.4</div><div class="pbody tight">
-      <div class="note" style="padding:8px 10px 0">What the company communicates, to whom, when and how, and what proves it happened. The audience is a department, a customer or a supplier taken from the records that already exist, so the same name is not typed twice. A line whose next due date has arrived is counted above, so a plan that is not carried out shows itself.</div>
-      <div class="scroll"><table class="regtab"><thead><tr>
-        <th style="min-width:180px">Topic</th><th style="min-width:140px">Audience</th><th style="min-width:170px">What is said</th><th style="min-width:130px">When or how often</th><th>Channel</th><th style="min-width:110px">Owner</th><th style="min-width:150px">Evidence it happened</th><th>Last done</th><th>Next due</th><th></th>
+      <div class="note" style="padding:8px 10px 0">What the company communicates, to whom, when and how, and what proves it happened. The audience is a department, a customer or a supplier taken from the records that already exist, so the same audience is not written three ways.</div>
+      <div class="scroll"><table class="regtab commtab"><thead><tr>
+        <th style="width:15%">Topic</th><th style="width:11%">Audience</th><th style="width:16%">What is said</th><th style="width:11%">When or how often</th><th style="width:9%">Channel</th><th style="width:9%">Owner</th><th style="width:12%">What proves it</th><th style="width:8%">Last done</th><th style="width:8%">Next due</th><th style="width:96px"></th>
       </tr></thead><tbody>${body}</tbody></table></div>
       <div class="toolbar"><button class="btn" data-act="cmr-add">+ Add a line</button>
-        <button class="btn sec" data-act="cmr-save">Save the list</button>
-        <span class="note">${rows.length} line${rows.length===1?'':'s'} \u00b7 ${dirty?'changed, not saved yet':'saved'}</span></div>
-    </div></section>`+commLinePanel(rows);
+        <span class="note">${rows.length} line${rows.length===1?'':'s'} \u00b7 each line is written by its own Save</span></div>
+    </div></section>`+commLinePanel(all);
 }
 /* ---------- Contingency plans · IATF 16949 6.1.2.3 ----------
    The clause names seven situations a plan has to exist for, asks each plan to
@@ -22715,9 +22735,27 @@ if(!saveRec('Context list saved','cx-save'))return;toast('Context list saved');r
     if(_r.row&&_r.row.id){if(!saveRec('Interested parties saved','ip-save'))return;toast('Saved as '+_r.row.id);render();return}
 if(!saveRec('Interested parties saved','ip-save'))return;toast('Interested parties saved');return}
   if(a==='cm-save'){if(!saveRec('Policy communication saved','cm-save'))return;toast('Policy communication saved');render();return}
-  if(a==='cmr-open'){ui.cmrOpen=(ui.cmrOpen===+d.i)?null:+d.i;render();return}
-  if(a==='cmr-add'){regAdd('cmr',{topic:'',audience:'',what:'',when:'',channel:'',owner:'',evidence:'',last:'',next:''});render();return}
-  if(a==='cmr-del'){commRows().splice(+d.i,1);render();return}
+  if(a==='cmr-open'){const _i=+d.i;if(ui.cmrOpen===_i){regDrop('cmr');ui.cmrOpen=null;render();return}
+    const _r=(DB.commPlan||[])[_i];if(!_r)return;
+    const _d=regAdd('cmr',JSON.parse(JSON.stringify(_r)));_d.__editIndex=_i;ui.cmrOpen=_i;render();return}
+  if(a==='cmr-add'){const _d=regAdd('cmr',{topic:'',audience:'',what:'',when:'',channel:'',owner:'',evidence:'',last:'',next:''});ui.cmrOpen='new';render();return}
+  if(a==='cmr-form-cancel'){regDrop('cmr');ui.cmrOpen=null;render();return}
+  if(a==='cmr-form-save'){
+    if(!needUser())return;
+    const f=regDraftOf('cmr');if(!f)return;
+    const vals=regFormVals('cmr',commFields());
+    if(!String(vals.topic||'').trim()){toast('Write what the line is about before saving');return}
+    if(f.__editIndex!=null&&DB.commPlan[f.__editIndex]){
+      Object.assign(DB.commPlan[f.__editIndex],vals);
+      if(!saveRec('Communication line saved','cmr-form-save'))return;
+      ui.cmrOpen=null;regDrop('cmr');render();toast('Line saved');return}
+    Object.assign(f,vals);
+    const _r=regCommit('cmr','commPlan','CM-',['topic'],{topic:'the topic'});
+    if(_r.miss){toast('Fill in '+_r.miss.join(' and ')+' before saving');return}
+    if(!saveRec('Communication line saved','cmr-form-save'))return;
+    ui.cmrOpen=null;render();toast('Line saved as '+_r.row.id);return}
+  if(a==='cmr-del'){const _i=+d.i;const _r=(DB.commPlan||[])[_i];if(!_r)return;
+    DB.commPlan.splice(_i,1);save();ui.cmrOpen=null;regDrop('cmr');render();toast('Line removed');return}
   if(a==='cmr-save'){const _r=regCommit('cmr','commPlan','CM-',[],{});
     if(_r.miss){toast('Nothing to save yet: put something in the row first');return}
     if(_r.row&&_r.row.id){if(!saveRec('Communication plan saved','cmr-save'))return;toast('Saved as '+_r.row.id);render();return}
