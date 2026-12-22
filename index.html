@@ -1191,7 +1191,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev757';
+const BUILD='rev758';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -8112,7 +8112,7 @@ function permAllows(screen,level){
 function permNotice(){
   if(!DB||!DB.settings)return '';
   if(permsOn()||DB.settings.permsNoticed)return '';
-  return '<div class="noticebar"><div><b>Permissions are not being applied.</b> Everyone can still do what they did before, whatever levels are written on them. Settings &gt; Accounts &gt; Apply permissions switches them on. Set each person\'s level on each screen in <b>Human Resources &gt; People</b>.</div><button class="btn sec" data-act="perm-notice-hide">Dismiss</button></div>';
+  return '<div class="noticebar"><div><b>Permissions are not being applied.</b> Everyone can still do what they did before, whatever levels are written on them. Settings &gt; Accounts &gt; Apply permissions switches them on. Set each person\'s level on each screen in <b>Settings &gt; Accounts</b>.</div><button class="btn sec" data-act="perm-notice-hide">Dismiss</button></div>';
 }
 function permEditor(p){
   if(!p||!p.id)return '<div class="fld full"><div class="note">Save the person first, then set their screens.</div></div>';
@@ -8156,7 +8156,7 @@ function viewPeople(){
     <div class="pbody"><div class="form">
       ${fld('Employee Name','name',cur.name,{req:1,full:1})}
       ${fld('Role','role',cur.role,{opts:DB.roles,blank:1,add:addListButton('roles','role')})}${fld('Work Center','wc',cur.wc,{opts:DB.workCenters.map(w=>[w.id,w.name]),blank:1,add:`<button type="button" class="addbtn" data-addwc="1" data-addtarget="wc" title="Add a new work center">+</button>`})}
-      </div>${permEditor(cur)}</div></section>`
+      </div></div></section>`
     :panel('Employee Details','<div class="empty">No person is open.</div>');
   return dtabs+`<div class="peoplegrid"><div class="pg1">${left}</div><div class="pg2">${mid}</div></div>`;
 }
@@ -20764,7 +20764,7 @@ function viewAdmin(){
   if(dsub==='Screen help')return dtabs+helpBox();
   /* His account and the account requests sit with the app's settings, not among
      the people records: People holds the people themselves. */
-  const accountSection=(typeof authAdminBox==='function'?authAdminBox()+authPermRequestsBox()+authAccountsBox()+permsSwitchBox()+authSignOutBox():'');
+  const accountSection=(typeof authAdminBox==='function'?authAdminBox()+authPermRequestsBox()+authAccountsBox()+permsSwitchBox()+permsLevelsBox()+authSignOutBox():'');
   const s=setEdit();
   const wc=panel('Work Centers',`<div class="pbody"><div class="mini" style="font-size:10px;color:var(--amber);font-weight:800"><span style="flex:2">WORK CENTER</span><span style="flex:1">HOURS PER DAY</span><span style="flex:1">STARTS AT</span><span style="width:26px"></span></div>${wcEdit().map((w,i)=>`<div class="mini"><input style="flex:2" data-wcn="${i}" value="${esc(w.name)}"><input style="flex:1" type="number" data-wch="${i}" value="${w.hours}"><input style="flex:1" type="time" data-wcst="${i}" value="${esc(w.start||'08:00')}" title="The hour this work centre opens"><button class="clr" data-wcdel="${i}">✕</button></div>`).join('')}<div class="btns"><button class="btn" data-act="wc-add">+ Add Work Center</button><button class="btn sec" data-act="wc-save">Save the work centers</button></div></div>`);
   /* The company block also holds the four values an order reads instead of
@@ -24374,15 +24374,25 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
   else if(d.permsetall!==undefined){
     const lvl=String(d.permsetall||'');
     if(PERM_LEVELS.indexOf(lvl)<0)return;
-    const p=ui.draft.people;if(!p)return;
+    const p=ui.permDraft;if(!p)return;
     p.perms=p.perms&&typeof p.perms==='object'?p.perms:{};
     PERM_SCREENS.forEach(function(x){if(lvl==='none')delete p.perms[x[1]];else p.perms[x[1]]=lvl});
-    /* The levels are written onto the person's own record as well, so pressing the
-       button is the same as setting every screen by hand and saving. */
-    const rec=p.id?byId(DB.employees,p.id):null;
-    if(rec)rec.perms=JSON.parse(JSON.stringify(p.perms));
-    save();render();
-    toast(lvl==='none'?'Every screen cleared':('Every screen set to '+lvl));
+    /* The levels are set on the working copy only: the panel's Save is what writes
+       them, so a set-all pressed by mistake is one screen away from being undone. */
+    render();
+    toast(lvl==='none'?'Every screen cleared. Press Save the levels to keep it.':('Every screen set to '+lvl+'. Press Save the levels to keep it.'));
+    return}
+  else if(a==='perm-save'){
+    const dft=ui.permDraft;
+    if(!dft||!dft.id){toast('Choose a person first');return}
+    const rec=byId(DB.employees,dft.id);
+    if(!rec){toast('That person is not in Human Resources any more');return}
+    if(!actRec('Screen levels saved','perm-save'))return;
+    rec.perms=JSON.parse(JSON.stringify((dft.perms&&typeof dft.perms==='object')?dft.perms:{}));
+    save();
+    ui.permDraft=JSON.parse(JSON.stringify(rec));
+    render();
+    toast('Levels saved for '+String(rec.name||'this person')+': '+personPermCount(rec)+' of '+PERM_SCREENS.length+' screens set');
     return}
   else if(a==='curuser-adopt'){
     const name=String((DB.settings||{}).currentUser||'').trim();
@@ -25605,8 +25615,12 @@ document.addEventListener('change',e=>{
     if(p){DB.settings.currentUserId=p.id;DB.settings.currentUser=String(p.name||'').trim();save();toast('Signed in as '+p.name);render()}
     else{DB.settings.currentUserId='';save();render()}
     return}
+  if(d.permpick!==undefined){
+    const p=byId(DB.employees,e.target.value);
+    ui.permDraft=p?JSON.parse(JSON.stringify(p)):null;
+    render();return}
   if(d.perm!==undefined){
-    const p=ui.draft.people;if(!p)return missRow('perm');
+    const p=ui.permDraft;if(!p)return missRow('perm');
     p.perms=p.perms&&typeof p.perms==='object'?p.perms:{};
     if(e.target.value==='none')delete p.perms[d.perm];else p.perms[d.perm]=e.target.value;
     render();return}
@@ -26823,6 +26837,24 @@ function permsSwitchBox(){
       :'Every screen is open to everyone, whatever levels are written on them.')+'</div></div>'
     +'<button class="btn'+(on?'':' sec')+'" data-act="perms-toggle" type="button">'+(on?'Switch permissions off':'Switch permissions on')+'</button></div>'
     +(anyLevel?'':'<div class="note" style="margin-top:8px">No one has a level on any screen yet, so switching it on now would show everyone empty screens until levels are set.</div>')
+    +'</div></section>';
+}
+/* The levels themselves, beside the switch that makes them mean anything.
+   They live here and nowhere else: one home for the whole permission model, and
+   nothing in Human Resources carries them any more. A pick goes into a working
+   copy and this panel's Save is what writes it, so a level moved by mistake
+   changes nothing until Save is pressed. */
+function permsLevelsBox(){
+  if(!DB||!DB.settings)return '';
+  const people=DB.employees||[];
+  if(!people.length)return '<section class="panel" style="margin-bottom:10px"><div class="phead">Screen levels</div><div class="pbody">'
+    +'<div class="note">Nobody is in Human Resources yet, so there is no one to set a level for. A person record is what carries permissions; add one there and it appears here.</div></div></section>';
+  const d=(ui.permDraft&&ui.permDraft.id&&byId(DB.employees,ui.permDraft.id))?ui.permDraft:null;
+  const opts=people.map(function(p){return '<option value="'+esc(p.id)+'"'+(d&&d.id===p.id?' selected':'')+'>'+esc(p.name||'(no name)')+'</option>'}).join('');
+  return '<section class="panel" style="margin-bottom:10px"><div class="phead">Screen levels</div><div class="pbody">'
+    +'<div class="form"><div class="fld"><label>Person</label><select data-permpick="1"><option value="">\u2014 choose a person \u2014</option>'+opts+'</select></div></div>'
+    +(d?(permEditor(d)+'<div class="btns"><button class="btn" data-act="perm-save" type="button">Save the levels</button></div>')
+      :'<div class="note">Choose a person to set what they may do, screen by screen.</div>')
     +'</div></section>';
 }
 function authSignOutBox(){
