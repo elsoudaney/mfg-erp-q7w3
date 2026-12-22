@@ -20632,7 +20632,15 @@ function actLogBox(){
    will remove, and removes nothing until the button is pressed. */
 function viewAdmin(){
   const dsub=docSub('Admin')||'Settings';
-  const dtabs=`<div class="tabs">${['Settings','Risk scales','Screen help','Action log'].map(x=>`<button data-dsub="Admin|${x}" class="${dsub===x?'on':''}">${screenName('Admin',x)}</button>`).join('')}</div>`;
+  const atabNow=ui.adtab||'company';
+  /* One row, not two: the settings' own screens (Company, Accounts, Planning,
+     Backup, Lists) sit on the same line as the risk scales, the screen help and
+     the action log, and the word "Settings" is gone - the rail already says it. */
+  const dtabs=`<div class="tabs">`
+    +[['company','Company'],['accounts','Accounts'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']]
+        .map(x=>`<button data-adtab="${x[0]}" class="${dsub==='Settings'&&atabNow===x[0]?'on':''}">${x[1]}</button>`).join('')
+    +['Risk scales','Screen help','Action log'].map(x=>`<button data-dsub="Admin|${x}" class="${dsub===x?'on':''}">${screenName('Admin',x)}</button>`).join('')
+    +`</div>`;
   if(dsub==='Action log')return dtabs+actLogBox();
   if(dsub==='Risk scales')return dtabs+riskScaleBox();
   if(dsub==='Screen help')return dtabs+helpBox();
@@ -20657,7 +20665,7 @@ ${(DB.settings.logo||'')?`<div class="pic"><img src="${DB.settings.logo}" alt="$
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn" data-act="set-save">Save the planning values</button></div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
   const atab=ui.adtab||'company';
-  const atabs=`<div class="tabs">${[['company','Company'],['accounts','Accounts'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']].map(x=>`<button data-adtab="${x[0]}" class="${atab===x[0]?'on':''}">${x[1]}</button>`).join('')}</div>`;
+  const atabs='';
   /* The account panels have their own tab: the company details are the company
      details, and an account is not a company setting. */
   if(atab==='accounts')return dtabs+atabs+accountSection+curUserPanel()+deviceBox();
@@ -22030,7 +22038,7 @@ function onClick(e){
   if(d.act==='ppap-del'){ppapAttRemove(d.pid,+d.i);return}
   if(d.act==='prod-cancel'){productDraftClear();ui.prDraft=null;ui.prDraftId=null;ui.pnew=false;ui.pcolours=null;ui.pnewCust='';ui.pnewYarn='';render();return}
   if(d.tab){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.ynew=false;ui.tab=d.tab;localStorage.setItem('mfgerp.tab',d.tab);render();navPush()});return}
-  if(d.adtab){ui.adtab=d.adtab;render();return}
+  if(d.adtab){ui.adtab=d.adtab;docSubSet('Admin','Settings');render();return}
   if(d.dsub){const[dep,v]=d.dsub.split('|');docSubSet(dep,v);ui.docOpen=null;render();return}
   if(d.covtab){ui.covTab=d.covtab;render();return}
   if(d.refstd){ui.refStd=d.refstd;ui.refCl=null;render();return}
