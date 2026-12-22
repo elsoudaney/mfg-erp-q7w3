@@ -9141,9 +9141,27 @@ function currentRecordPanel(){
    print belongs to the record, so it sits on the record: a small printer in the
    panel's own head, added only where that panel has no print control of its own,
    and hidden on paper like every other control. */
+/* Every panel that holds a record carries a printer of its own: a record is the
+   panel with a record number in its head, a panel that says it is the record, or a
+   panel holding a form. A settings form is not a record and is marked cfg, so it
+   gets none. The button remembers which panel it belongs to, so pressing it
+   prints that record and not whichever panel happens to be first. */
+let REC_PANELS=[];
+function recordPanels(){
+  const out=[];
+  [].slice.call(document.querySelectorAll('main section.panel')).forEach(function(p){
+    if(p.getAttribute('data-noprint')||p.classList.contains('cfg'))return;
+    const h=p.querySelector('.phead');if(!h)return;
+    const numHead=/^[A-Z][A-Z0-9]{1,5}-\d/.test(String(h.textContent||'').trim());
+    const marked=p.hasAttribute('data-recpanel');
+    const formy=!!p.querySelector('.form');
+    if(numHead||marked||formy)out.push(p);
+  });
+  return out;
+}
 function attachRecordPrint(){
-  const pn=currentRecordPanel();
-  if(!pn)return;
+  REC_PANELS=recordPanels();
+  REC_PANELS.forEach(function(pn,idx){
   if(pn.querySelector('[data-recprint]'))return;
   if(pn.querySelector('[data-act="rec-print"],[data-act$="-print"],[data-act="doc-print"]'))return;
   const head=pn.querySelector('.phead');
@@ -9153,13 +9171,15 @@ function attachRecordPrint(){
   b.className='infoi recprint noprint';
   b.setAttribute('data-act','rec-print');
   b.setAttribute('data-recprint','1');
+  b.setAttribute('data-rp',String(idx));
   b.setAttribute('title','Print this record');
   b.setAttribute('aria-label','Print this record');
   b.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>';
   head.appendChild(b);
+  });
 }
-function printRecord(){
-  const pn=currentRecordPanel();
+function printRecord(){printPanel(currentRecordPanel())}
+function printPanel(pn){
   if(!pn){toast('Open a record first, then print it');return}
   const head=pn.querySelector('.phead');
   /* The panel title carries an info button whose glyph is a "!", and the title
@@ -20362,7 +20382,7 @@ function riskScaleBox(){
     <div class="mini" style="color:var(--amber);font-weight:800;margin-top:14px">BANDS</div>${bands}
     <div class="note">A band covers every score up to its own number: up to 4, up to 9, up to 15, up to 25. The numbers stay; the names are yours.</div>
     <div class="btns"><button class="btn" data-act="rs-save">Save the scales</button><button class="btn sec" data-act="rs-cancel">Cancel</button><button class="btn sec" data-act="rs-reset">Put the proposed wording back</button></div>
-  </div>`);
+  </div>`, 'cfg');
 }
 
 /* What each screen is for, in the app's own voice: what it holds, the actions
@@ -20445,7 +20465,7 @@ function actLogBox(){
     +'<div class="kpi"><b>'+all.length+'</b><span>Actions recorded</span></div>'
     +'<div class="kpi"><b>'+people.length+'</b><span>People who did them</span></div>'
     +'<div class="kpi"><b>'+rows.length+'</b><span>Shown after the filter</span></div></div>';
-  return kpis+'<section class="panel"><div class="phead">Action log \u00b7 who did what, and to which record</div><div class="pbody tight">'
+  return kpis+'<section class="panel" data-noprint="1"><div class="phead">Action log \u00b7 who did what, and to which record</div><div class="pbody tight">'
     +'<div class="note" style="padding:8px 10px 0">Every save that records an action writes a line here: the person, what was saved, the register it belongs to and the row it names. A change to a view or a setting is not an action and is not recorded.</div>'
     +'<div class="toolbar"><span class="lbl">Who</span>'+sel('who',who,people,'Anyone')
     +'<span class="lbl">What</span>'+sel('what',what,acts,'Any action')+'</div>'
@@ -20480,7 +20500,7 @@ function viewAdmin(){
 <div class="h2" style="margin-top:12px">Company logo</div>
 <div class="btns"><button class="btn sec" data-act="logo-add">Upload a logo</button>${(DB.settings.logo||'')?'<button class="btn sec" data-act="logo-del">Remove the logo</button>':''}</div>
 ${(DB.settings.logo||'')?`<div class="pic"><img src="${DB.settings.logo}" alt="${esc(DB.settings.company||'')}" style="max-height:100px;max-width:100%"></div>`:'<div class="pic">No logo uploaded</div>'}
-<div class="note">The logo is yours: nothing is built into the app. What you upload here is drawn on the app header and at the head of every printed sheet, in place of the company's initials. It is kept with the company details in this browser and it travels in the backup file.</div><div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`);
+<div class="note">The logo is yours: nothing is built into the app. What you upload here is drawn on the app header and at the head of every printed sheet, in place of the company's initials. It is kept with the company details in this browser and it travels in the backup file.</div><div class="note">The header text is what the middle of the screen header shows; leave it empty and the middle stays empty. It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`, 'cfg');
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn" data-act="set-save">Save the planning values</button></div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
   const atab=ui.adtab||'company';
@@ -21853,7 +21873,7 @@ function onClick(e){
   if(d.act==='order-open'){guardThen(()=>{const o=byId(DB.orders,d.id);if(!o){toast('That order is no longer in the register');return}orderOpen(o.id);render()});return}
   if(d.act==='dn-open'){guardThen(()=>{const dv=byId(DB.deliveries,d.dn);if(!dv){toast('That delivery note is no longer in the register');return}printOrder(Object.assign({type:'Delivery Note'},dv),false)});return}
   if(d.act==='tab-print'){guardThen(()=>printTab());return}
-  if(d.act==='rec-print'){guardThen(()=>printRecord());return}
+  if(d.act==='rec-print'){const _rp=REC_PANELS[+d.rp];guardThen(()=>printPanel(_rp||currentRecordPanel()));return}
   if(d.act==='tabpv-close'){closeTabPrint();return}
   if(d.act==='tabpv-print'){document.body.classList.add('tabprinting');printAndClear();setTimeout(()=>document.body.classList.remove('tabprinting'),800);return}
   if(d.act==='docpv-close'){const w=document.getElementById('docpv');if(w)w.remove();return}
