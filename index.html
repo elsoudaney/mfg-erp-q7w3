@@ -18746,8 +18746,10 @@ function poReviewChecks(po){
     found:prods.length?prods.map(function(p){return p.yarn+' '+(p.colour||'')}).join('; '):'No line maps to a product registered for this customer'});
   /* The customer's own specification: the rows recorded on the product. */
   const specRows=prods.reduce(function(a,p){return a+((p.specRows||[]).length)},0);
+  /* The customer's own paper is the requirement; a product with no specification
+     line recorded is something to put right, not a reason to refuse the order. */
   out.push({k:'spec',label:'The customer\u2019s specification is on the product',
-    state:specRows?'ok':'gap',
+    state:specRows?'ok':'warn',
     found:specRows?specRows+' specification line'+(specRows===1?'':'s')+' recorded':'Nothing recorded against the product: the paper is the only statement of what is wanted'});
   /* The PPAP package: what the app already holds for the product. */
   let pp='',ppOk=false;
