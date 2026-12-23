@@ -1201,7 +1201,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev771';
+const BUILD='rev772';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -6801,6 +6801,7 @@ function lotCheckBox(it,lots){
         +(has?'<button class="btn sec" data-act="lot-edit-cancel">Cancel the changes</button>':'')
       :'<button class="btn sec" data-act="lot-edit" data-lot="'+esc(r.id)+'">Edit the check</button>')
     +(st.state==='fail'?'<button class="btn" data-act="lot-ncr" data-lot="'+esc(r.id)+'">Raise a nonconformity for this lot</button>':'')
+    +(st.state==='fail'?'<input id="lotRecheckWhy" placeholder="reason for checking this lot again" style="min-width:240px" title="A failed lot can be checked again when the first reading was wrong. Say what was wrong: the correction is recorded beside the first check.">':'')
     +(st.state==='pass'?'':'<button class="btn sec" data-act="lot-concession" data-lot="'+esc(r.id)+'">Accept this lot under concession</button>')
     +'<button class="btn sec" data-act="lot-close">Close</button></div>';
 }
@@ -18091,7 +18092,7 @@ function issueCardHtml(o){
       <td data-cap="Still to issue" class="num">${left>0.0001?esc(qtyFmt(left)+' '+ucode(stockUnitLabel(it))):'<span class="tag t-OK">done</span>'}</td>
       <td data-cap="Take it from this lot">${lotSel(it)}</td><td data-cap="Qty" class="num"><input data-issqty="${esc(it.id)}" type="number" step="any" value="${left>0.0001?esc(plainQty(proposedQty(it,left))):''}" style="width:78px"${can?'':' disabled'}></td>
       <td data-cap="Action" class="acts">${left>0.0001
-        ?(can?`<button class="btn" data-act="iss-issue" data-issi="${esc(it.id)}">Issue</button>`
+        ?(can?`<button class="btn" data-act="iss-issue" data-issi="${esc(it.id)}">Issue</button><button class="btn sec" data-act="iss-auto" data-item="${esc(it.id)}" title="Draw what is still to issue across the lots: a lot that passed first, then the soonest expiry, then the oldest receipt">Issue across the lots</button>`
               :`<span class="note">No lot of this material is in stock. Receive it in Warehouse and record its arrival check, then it can be issued here.</span>`)
         :'<span class="tag t-OK">done</span>'}</td></tr>`}).join('');
   const withLots=(DB.items||[]).filter(it=>openLots(it).length);
@@ -18164,7 +18165,11 @@ function woShortages(o){
   const short=[];
   if(!o)return short;
   woNeed(o).forEach(n=>{const net=woIssuedNet(o.id,n.item.id);
-    if(net+1e-9<num(n.need))short.push({item:n.item.name,need:num(n.need),issued:net,ever:issueRows(o.id).some(x=>x.item===n.item.id)})});
+    /* Quantities are summed from decimals, so an exact issue can land a crumb
+       under its requirement. The comparison carries a tolerance, or a fully
+       issued material is reported short for ever. */
+    const tol=Math.max(1e-6,Math.abs(num(n.need))*1e-6);
+    if(net+tol<num(n.need))short.push({item:n.item.name,need:num(n.need),issued:net,ever:issueRows(o.id).some(x=>x.item===n.item.id)})});
   return short;
 }
 function batchPosted(o){return !!o&&(num(o.receivedQty)>0||batchDelivered(o.id)>0)}
@@ -24759,6 +24764,14 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       if(pg.length){popup('Not approved to buy this','IATF 16949 8.4.1.2 and 8.4.2.4: nothing is bought from a supplier whose approval does not cover the material. Still missing: '+pg.join('; ')+'. Record the approval on Purchasing > Suppliers data, or take the material off the order.');return}}
     const doSave=()=>{
       ['num','status','yarn','shade','recipe','machine','coneLength','date','due','notes','customer','supplier'].forEach(k=>{if(o[k]===undefined)o[k]=''});
+      /* The release fields are shown filled in, so they must be stored filled in.
+         A box that shows a person and saves nothing left the delivery gate asking
+         who released it with the answer sitting on the screen. */
+      if(o.type==='Sales Order'){
+        if(!String(o.releaseBy||'').trim()){const el=document.querySelector('[data-f=releaseBy]');o.releaseBy=String((el&&el.value)||curUser()||'').trim()}
+        if(!String(o.releaseCriteria||'').trim()){const el=document.querySelector('[data-f=releaseCriteria]');o.releaseCriteria=String((el&&el.value)||DEFAULT_CRITERIA||'').trim()}
+        if(!String(o.shipCarrier||'').trim()){const el=document.querySelector('[data-f=shipCarrier]');o.shipCarrier=String((el&&el.value)||'').trim()}
+      }
       /* A sales order shows no due date any more. The boards still place a card
          by a date, so an order without one keeps its own date for that only. */
       if(o.type==='Sales Order'&&!o.due)o.due=o.date||'';
@@ -25194,6 +25207,17 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     const rows=spec.map(function(s,i){const el=document.querySelector('[data-lc="'+i+'"]');const m=String((el||{}).value||'').trim();
       return {property:s.property||'',unit:s.unit||'',lo:s.lo,hi:s.hi,ref:s.ref||'',measured:m,result:arrivalResult(s,m)};});
     const bad=rows.filter(function(x){return x.result==='FAIL'||x.result==='NOT A NUMBER'||x.result==='NOT MEASURED'});
+    /* A reading typed wrong is not a lot to throw away. A lot whose first check
+       failed is checked again only with a reason, and the check it replaces is
+       kept beside it, so the correction is on the record and nothing is erased. */
+    const prev=r.check;
+    if(prev&&prev.verdict==='fail'){
+      const why=String(((document.getElementById('lotRecheckWhy')||{}).value)||'').trim();
+      if(!why){toast('This lot failed its first check. Type the reason for checking it again beside Edit the check: what was wrong with the first reading');return}
+      r.checkHistory=Array.isArray(r.checkHistory)?r.checkHistory:[];
+      r.checkHistory.push(Object.assign({},prev,{replacedAt:todayStr(),replacedBy:U,reason:why}));
+      r.recheckWhy=why;
+    }
     r.check={at:todayStr(),by:U,rows:rows,verdict:bad.length?'fail':'pass'};
     docLogAdd({id:r.id,code:r.num},'Recorded the arrival check of lot '+r.num,rows.map(function(x){return x.property+' '+x.measured+' against '+arrivalText(x)+' = '+String(x.result||'not computed')}).join('; '));
     ui.lotEdit=null;save();render();
@@ -25209,6 +25233,38 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
         docLogAdd({id:r.id,code:r.num},'Accepted lot '+r.num+' under concession',why);
         save();render();toast('Concession recorded on lot '+r.num+' by '+by);
       },'Record the concession');return}
+  else if(a==='iss-auto'){if(!permAllows('Items','full'))return;const o=ui.draft.orders;
+    if(!o||o.type!=='Work Order'||!o.id)return toast('Save the work order first');
+    const itemId=d.item,it=byId(DB.items,itemId);
+    if(!it)return toast('That material is no longer in the list');
+    const nr=woNeed(o).filter(function(x){return x.item.id===itemId})[0];
+    let left=nr?nr.need-woIssuedNet(o.id,itemId):0;
+    if(!(left>1e-6))return toast('Nothing is outstanding for '+it.name);
+    /* Same order the picker uses: a lot that can pass first, then the soonest
+       expiry, then the oldest receipt. The shortfall is drawn across them in one
+       press, one issue document per lot, so a requirement bigger than any single
+       lot no longer takes a dozen rounds. */
+    const rank=function(r){const s=lotState(r,it).state;return s==='pass'?0:(s==='concession'?1:2)};
+    const lots=lotsOf(itemId).filter(function(r){return lotRemaining(r)>0.0001}).slice().sort(function(a,b){
+      const rk=rank(a)-rank(b);if(rk)return rk;
+      const ea=String(a.expiry||''),eb=String(b.expiry||'');
+      if(ea&&!eb)return -1;if(!ea&&eb)return 1;if(ea&&eb&&ea!==eb)return ea<eb?-1:1;
+      return String(a.date||a.invoiceDate||'').localeCompare(String(b.date||b.invoiceDate||''))});
+    const made=[],blocked=[];
+    lots.forEach(function(r){
+      if(!(left>1e-6))return;
+      const lb=lotBlocked(r,it);if(lb){blocked.push(r.num);return}
+      const rem=lotRemaining(r);if(!(rem>0))return;
+      const q=Math.min(rem,left);
+      DB.issues=DB.issues||[];
+      DB.issues.push({id:uid('i'),num:nextIssueNum(),date:todayStr(),wo:o.id,woNum:o.num,item:it.id,receipt:r.id,qty:q,unit:r.unit||it.unit,notes:'drawn across the lots'});
+      left-=q;made.push(r.num+' '+qtyFmt(q)+' '+ucode(r.unit||it.unit));
+    });
+    if(!made.length){toast('No lot of '+it.name+' can be issued'+(blocked.length?(': '+blocked.join(', ')+' did not pass its arrival check'):''));return}
+    docLogAdd({id:o.id,code:o.num},'Issued '+it.name+' across the lots',made.join('; ')+(left>1e-6?(' · still short '+qtyFmt(left)):'')+(blocked.length?(' · refused lots: '+blocked.join(', ')):''));
+    save();render();
+    toast('Issued '+made.join(', ')+(left>1e-6?('; still short '+qtyFmt(left)+' '+ucode(stockUnitLabel(it))):'; the requirement is covered')+(blocked.length?(' ('+blocked.join(', ')+' could not be issued)'):''));
+    return}
   else if(a==='iss-issue'){if(!permAllows('Items','full'))return;const o=ui.draft.orders;
     if(!o||o.type!=='Work Order'||!o.id)return toast('Save the work order first');
     const extra=!d.issi;
