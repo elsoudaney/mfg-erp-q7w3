@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev794';
+const BUILD='rev795';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -7230,7 +7230,7 @@ function printOrderReport(so,skip){
         const lots=warrantLots(w).filter(l=>l.item===r.item);
         const issued=lots.reduce(function(a,l){return a+num(l.kg)},0);
         const variance=(r.required==null)?'':(Math.round((num(r.required)-issued)*100)/100);
-        bomRows.push([r.name,itCode(r.item),bomPerKg(pr,r.item),num(w.plannedKg),r.required==null?'':r.required,qtyFmt(issued),variance,
+        bomRows.push([r.name,itCode(r.item),bomPerKg(pr,r.item),num(w.plannedKg),r.required==null?'':r.required,qtyFmt(issued),(variance===''?'':(variance<0?String(variance)+' \u00b7 '+overIssueNote(w.id,r.item):String(variance))),
           lots.length?(lots.length+' lot'+(lots.length===1?'':'s')):'no lot issued','','','','work order '+w.num]);
         lots.forEach(function(l){
           /* The lot is the material's own number; the issue document is a different
@@ -7378,7 +7378,7 @@ function printOrderReport(so,skip){
     const mat=(a.matRows||warrantMaterialRows(pr,w));
     /* One row per material here too, with the same variance the bill of materials
        prints: required minus issued, computed once. */
-    wparts.push(tbl(['Material','Required kg','Issued kg','Variance kg (required \u2212 issued)','Lots'],[].concat(mat.map(r=>[r.name,r.required==null?'not on the BOM':r.required,r.issued,(r.required==null?'':Math.round((num(r.required)-num(r.issued))*100)/100),r.lots.join(', ')||'—']))));
+    wparts.push(tbl(['Material','Required kg','Issued kg','Variance kg (required \u2212 issued)','Lots'],[].concat(mat.map(r=>[r.name,r.required==null?'not on the BOM':r.required,r.issued,(function(v){const note=(r.required!=null&&v<0)?overIssueNote(w.id,r.item):'';return r.required==null?'':(note?String(v)+' \u00b7 '+note:String(v))})(Math.round((num(r.required)-num(r.issued))*100)/100),r.lots.join(', ')||'—']))));
     const perf=a.perfRows||warrantPerfRows(w);
     wparts.push(tbl(['Performance test','Limits','Measured','Unit','Result','Inspector','Date'],[].concat((perf.rows||[]).map(r=>[r.property,r.limits||(String(r.required||'').trim()?String(r.required).trim()+' (written, not numeric)':'no numeric limits stored'),(r.measNum!=null?r.measNum:r.measured),r.unit,String(r.result||'not computed').toUpperCase(),perf.by||'',fmtD(perf.date)]))));
     const rt=a.routeRows||warrantRouteRows(pr);
@@ -18024,6 +18024,18 @@ function lotIssues(receiptId){return (DB.issues||[]).filter(x=>x.receipt===recei
    so the lot's net figure falls by both, while the original link stays. */
 function lotIssued(receiptId){return lotIssues(receiptId).reduce((a,x)=>a+(x.reversal?-num(x.qty):num(x.qty)),0)}
 function issueRows(woId){return issuesOf(woId).filter(x=>!x.reversal)}
+/* More material issued to an order than its bill of materials calls for. The
+   reason is typed by the person who issues it, and it is read back beside the
+   variance on every sheet, so an over-issue is never a silent number. */
+function overIssuesOf(woId,itemId){
+  return issuesOf(woId).filter(function(x){return !x.reversal&&x.over&&String(x.over.reason||'').trim()&&(itemId==null||x.item===itemId)});
+}
+function overIssueNote(woId,itemId){
+  const list=overIssuesOf(woId,itemId);
+  if(!list.length)return '';
+  const x=list[list.length-1];
+  return 'issued over the requirement: '+String(x.over.reason||'')+' ('+(x.over.by||'no name')+(x.over.at?', '+fmtD(x.over.at):'')+')';
+}
 function issueRowsOfLot(receiptId){return lotIssues(receiptId).filter(x=>!x.reversal)}
 function isReversed(issueId){return (DB.issues||[]).some(y=>y.reversal&&y.reverses===issueId)}
 function woIssuedNet(woId,itemId){return issuesOf(woId).filter(x=>x.item===itemId).reduce((a,x)=>a+(x.reversal?-num(x.qty):num(x.qty)),0)}
@@ -25963,12 +25975,31 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     const rem=lotRemaining(r);
     if(q>rem+1e-9)return toast('Lot '+r.num+' has only '+qtyFmt(rem)+' '+ucode(r.unit||it.unit)+' left');
     DB.issues=DB.issues||[];
-    const rec={id:uid('i'),num:nextIssueNum(),date:todayStr(),wo:o.id,woNum:o.num,item:it.id,receipt:r.id,qty:q,unit:r.unit||it.unit,notes:''};
-    DB.issues.push(rec);
-    /* The raw balance goes down here, and only here. */
-    it.open=num(it.open)-q;
-    save();ui.draft.orders=JSON.parse(JSON.stringify(o));render();
-    toast('Issued '+qtyFmt(q)+' '+ucode(rec.unit)+' of '+it.name+' from lot '+r.num+' to '+o.num)}
+    /* Issuing more than the order needs is allowed, but never silently: the person
+       issuing it types the reason, and a repeat on the same material is said out
+       loud before the second one is committed. */
+    const commitIssue=function(over){
+      const rec={id:uid('i'),num:nextIssueNum(),date:todayStr(),wo:o.id,woNum:o.num,item:it.id,receipt:r.id,qty:q,unit:r.unit||it.unit,notes:''};
+      if(over)rec.over=over;
+      DB.issues.push(rec);
+      /* The raw balance goes down here, and only here. */
+      it.open=num(it.open)-q;
+      save();ui.draft.orders=JSON.parse(JSON.stringify(o));render();
+      toast('Issued '+qtyFmt(q)+' '+ucode(rec.unit)+' of '+it.name+' from lot '+r.num+' to '+o.num+(over?' \u00b7 over-issue reason recorded':''))
+    };
+    const needRow=woNeed(o).filter(function(x){return x.item.id===it.id})[0];
+    const tol=Math.max(1e-6,Math.abs(num(needRow?needRow.need:0))*1e-6);
+    const overQty=needRow?(woIssuedNet(o.id,it.id)+q-num(needRow.need)):0;
+    if(needRow&&overQty>tol){
+      const before=overIssuesOf(o.id,it.id);
+      askReason('More '+it.name+' issued than the order needs',
+        'This issue takes '+o.num+' past its requirement: '+qtyFmt(num(needRow.need))+' needed, '+qtyFmt(woIssuedNet(o.id,it.id)+q)+' issued, '+qtyFmt(overQty)+' '+ucode(r.unit||it.unit)+' over. '
+        +(before.length?('This is a repeat: '+it.name+' has already been issued over the requirement on this order ('+String(before[before.length-1].over.reason||'')+'). '):'')
+        +'The reason is recorded with your name and printed beside the variance on the order report.',
+        function(by,why){commitIssue({by:by,at:todayStr(),reason:why,qty:Math.round(overQty*1000)/1000})},'Record the over-issue');
+      return;
+    }
+    commitIssue(null)}
   else if(a==='iss-del'){const o=ui.draft.orders;const x=(DB.issues||[]).find(y=>y.id===d.issdel);if(!x)return;
     if(x.reversal)return toast('This row is a reversal; it cannot be reversed again');
     if(isReversed(x.id))return toast('This issue has already been reversed');
