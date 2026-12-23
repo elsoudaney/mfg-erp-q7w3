@@ -1201,7 +1201,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev772';
+const BUILD='rev773';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -6768,7 +6768,9 @@ function lotCheckBox(it,lots){
   const spec=arrivalRows(it);
   const c=lotCheckOf(r);
   const head='<div class="h2" id="lotCheckBox" style="margin-top:12px">Arrival check \u00b7 lot '+esc(r.num)+(r.invoiceNo?' \u00b7 invoice '+esc(r.invoiceNo):'')+(r.batchNo?' \u00b7 supplier batch '+esc(r.batchNo):' \u00b7 no supplier batch written')+(r.receivedBy?' \u00b7 received by '+esc(r.receivedBy):'')+'</div>'
-    +(r.coa?'<div class="btns"><button class="btn sec" data-act="lot-coa" data-lot="'+esc(r.id)+'">See the certificate of analysis</button></div>':'');
+    +'<div class="btns">'+(r.coa?'<button class="btn sec" data-act="lot-coa" data-lot="'+esc(r.id)+'">See the certificate of analysis</button>':'')
+      +'<button class="btn sec" data-act="lot-coa-add" data-lot="'+esc(r.id)+'" title="'+esc(r.coa?'Replace the certificate on this lot with another file':'Attach the mill\'s certificate for this lot: a photo or a PDF, kept with the lot and printed with the delivery note')+'">'+(r.coa?'Replace the certificate':'Attach the mill\'s certificate')+'</button>'
+      +(r.coaMeta&&r.coaMeta.name?'<span class="note">'+esc(r.coaMeta.name)+(r.coaMeta.at?' · '+esc(fmtD(r.coaMeta.at)):'')+'</span>':'')+'</div>';
   if(!spec.length){
     return head+'<div class="note">This material has no arrival specification recorded, so there is nothing to measure the lot against. The lot cannot be issued to a work order until the specification is written above and the lot is checked against it.</div>'
       +'<div class="btns"><button class="btn sec" data-act="lot-close">Close</button></div>';
@@ -7344,8 +7346,79 @@ function printOrderReport(so,skip){
   print.querySelectorAll('table.plines').forEach(t=>{t.classList.add('order-report-table');const labels=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());t.querySelectorAll('tbody tr').forEach(tr=>[...tr.cells].forEach((c,i)=>{if(c.colSpan===1)c.dataset.reportLabel=labels[i]||''}))});
   if(!skip)printAndClear();
 }
+/* The dimensional rows of the product specification, as measured on one work
+   order. The same rows the warrant reads, so the sheet and the warrant cannot
+   disagree about a dimension. */
+function dimRowsOf(w){
+  return (((w||{}).inspection||{}).rows||[]).filter(isDimRow);
+}
+function printDimReport(w){
+  if(!w)return;
+  const s=DB.settings,rows=dimRowsOf(w),insp=w.inspection||{};
+  const pr=orderTechnical(w),cust=byId(DB.customers,w.customer);
+  const cell=function(r){
+    const lim=specLimitsOf(r);
+    return '<tr><td>'+esc(r.property||'')+'</td><td>'+esc(r.required||r.value||'')+'</td>'
+      +'<td class="num">'+(lim.lo==null?'':esc(lim.lo))+'</td><td class="num">'+(lim.hi==null?'':esc(lim.hi))+'</td>'
+      +'<td>'+esc(r.unit||'')+'</td><td class="num">'+esc(r.measured||'')+'</td>'
+      +'<td>'+esc(String(r.result||'').toUpperCase())+'</td></tr>';
+  };
+  $('#printdoc').innerHTML='<div class="phead2"><div class="pleft">'+coMarkHTML('pcr-comark')
+    +'<div class="pname">'+esc(s.company||'')+'</div><div class="paddr">'+esc(s.address||'')+'</div></div>'
+    +'<div class="pright"><div class="ptitle">DIMENSIONAL RESULTS</div><div class="pnum">'+esc(w.num||'')+'</div></div></div>'
+    +'<div class="pstrip">'
+      +'<div class="pcell"><span>Product</span><b>'+esc(pr?(pr.code||pr.yarn||''):'')+'</b></div>'
+      +'<div class="pcell"><span>Customer</span><b>'+esc(cust?cust.name:'')+'</b></div>'
+      +'<div class="pcell"><span>Work order</span><b>'+esc(w.num||'')+'</b></div>'
+      +'<div class="pcell"><span>Inspected</span><b>'+esc(insp.date?fmtD(insp.date):'not recorded')+'</b></div>'
+      +'<div class="pcell"><span>By</span><b>'+esc(insp.by||'not recorded')+'</b></div>'
+    +'</div>'
+    +'<div class="psec">The dimensions the product specification asks for, measured on this order</div>'
+    +'<table class="plines"><thead><tr><th>Characteristic</th><th>Requirement</th><th class="num">Min</th><th class="num">Max</th><th>Unit</th><th class="num">Measured</th><th>Result</th></tr></thead><tbody>'
+    +(rows.length?rows.map(cell).join(''):'<tr><td colspan="7" style="text-align:center;padding:10px">No dimensional characteristic was measured on this order</td></tr>')
+    +'</tbody></table>'
+    +'<div class="psec">Result</div>'
+    +'<div class="ptext">'+esc(rows.length?(rows.every(function(r){return r.result==='pass'})?'Every dimension is inside its limit.':'Not every dimension is inside its limit: '+rows.filter(function(r){return r.result!=='pass'}).map(function(r){return r.property}).join(', ')+'.'):'Nothing to report.')+'</div>'
+    +'<div class="psign"><span>Measured by: '+esc(insp.by||'____________')+'</span><span>Checked by: ____________</span><span>Date: '+esc(insp.date?fmtD(insp.date):'____________')+'</span></div>'
+    +'<div class="pfoot"><span>'+esc(s.company||'')+'</span><span>Dimensional results · '+esc(w.num||'')+'</span><span>Printed '+esc(fmtD(new Date()))+' · page 1</span></div>';
+  printAndClear();
+}
 function itCode(id){return (byId(DB.items,id)||{}).code||''}
 function bomPerKg(p,itemId){const b=((p&&p.bom)||[]).find(x=>x.id===itemId);return b?b.qty:''}
+/* What went into this delivery, lot by lot, with the mill certificate of each.
+   A delivery note that names its lots and carries their certificates is the
+   record a customer's incoming inspection asks for. */
+function dnCertBlock(dv){
+  const seen={},rows=[],pics=[];
+  ((dv&&dv.lines)||[]).forEach(function(l){
+    const w=byId(DB.orders,l.wo);if(!w)return;
+    warrantLots(w).forEach(function(x){
+      const r=lotById(x.receipt);if(!r||seen[r.id])return;seen[r.id]=1;
+      rows.push([r.num||'',x.itemName||'',r.invoiceNo||'',r.batchNo||'',(r.coaMeta&&r.coaMeta.name)||(r.coa?'attached':'none')]);
+      if(r.coa&&/^data:image/.test(String(r.coa)))pics.push([r.num,r.coa]);
+    });
+  });
+  if(!rows.length)return '';
+  let html='<div class="psec">Material certificates behind this delivery</div>'
+    +'<table class="plines"><thead><tr><th>Lot</th><th>Material</th><th>Invoice</th><th>Supplier batch</th><th>Certificate</th></tr></thead><tbody>'
+    +rows.map(function(x){return '<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td><td>'+esc(x[2])+'</td><td>'+esc(x[3])+'</td><td>'+esc(x[4])+'</td></tr>'}).join('')
+    +'</tbody></table>';
+  /* The certificates themselves follow the note, one to a page. */
+  pics.forEach(function(p){
+    html+='<div class="psec">Certificate of analysis · lot '+esc(p[0])+'</div><img class="docpic" src="'+p[1]+'" alt="Certificate of analysis for lot '+esc(p[0])+'">';
+  });
+  return html;
+}
+function printDeliveryNote(dv){
+  if(!dv)return;
+  const o=Object.assign({type:'Delivery Note'},dv);
+  printOrder(o,true);
+  const pd=document.getElementById('printdoc');
+  if(pd){const foot=pd.querySelector('.pfoot');
+    const block=dnCertBlock(dv);
+    if(block){const d=document.createElement('div');d.innerHTML=block;const frag=document.createDocumentFragment();while(d.firstChild)frag.appendChild(d.firstChild);foot?pd.insertBefore(frag,foot):pd.appendChild(frag)}}
+  printAndClear();
+}
 function printOrder(o,skip){
   /* Every printed document is built the same way: the company block, the
      document title and number, the dates, the party, the lines, the totals that
@@ -11608,7 +11681,7 @@ function orderDetail(o,isNew){
               <div class="btns"><button class="btn" data-act="wo-carry">Show the limits and carry them in</button></div>`;
           }
           return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th><th>Method used</th><th>Measured</th><th>Result</th><th>Samples</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td data-cap="Property">${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td data-cap="Min">${specLimitsOf(r).lo==null?'<span class="tag t-SHORT">none</span>':esc(specLimitsOf(r).lo)}</td><td data-cap="Max">${specLimitsOf(r).hi==null?'<span class="tag t-SHORT">none</span>':esc(specLimitsOf(r).hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td><td data-cap="Method used">${(()=>{const t=labTestFor(r.property);return t?('<span style="text-transform:none;letter-spacing:0">'+esc(String(t.method||'no method written'))+'</span>'):'<span class="tag t-SHORT">no test in the lab</span>'})()}</td><td data-cap="Measured"><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td data-cap="Result">${insCell(r,g)}</td><td data-cap="Samples"><input data-inssamp="${i}" type="number" step="1" min="0" inputmode="numeric" value="${esc(g.samples!=null?g.samples:'')}" style="width:64px" placeholder="n"></td></tr>`}).join('')}</tbody></table></div>
-          <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}${['Done','Closed','Received'].indexOf(String(o.status||''))>=0?`<input id="woInspWhy" placeholder="reason for changing a finished order's inspection" style="min-width:280px">`:''}</div>${(o.inspection&&o.inspection.override)?`<div class="note" style="margin-top:4px">Corrected after the order was finished by ${esc(o.inspection.override.by||'')} on ${esc(fmtD(o.inspection.override.at||''))}: ${esc(o.inspection.override.reason||'')}</div>`:''}`})()}</div>`:''}
+          <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button><button class="btn sec" data-act="wo-dimprint" title="Print the dimensional results of this order: the dimensions from the product specification, with their limits and what was measured">Print the dimensional results</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}${['Done','Closed','Received'].indexOf(String(o.status||''))>=0?`<input id="woInspWhy" placeholder="reason for changing a finished order's inspection" style="min-width:280px">`:''}</div>${(o.inspection&&o.inspection.override)?`<div class="note" style="margin-top:4px">Corrected after the order was finished by ${esc(o.inspection.override.by||'')} on ${esc(fmtD(o.inspection.override.at||''))}: ${esc(o.inspection.override.reason||'')}</div>`:''}`})()}</div>`:''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const T=stepTimes(o);
           const wcOpts=(DB.workCenters||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
@@ -22639,7 +22712,7 @@ function onClick(e){
   /* A linked record is named and opened, never copied: the sales order names its
      work orders and its delivery notes, and each one opens on its own screen. */
   if(d.act==='order-open'){guardThen(()=>{const o=byId(DB.orders,d.id);if(!o){toast('That order is no longer in the register');return}orderOpen(o.id);render()});return}
-  if(d.act==='dn-open'){guardThen(()=>{const dv=byId(DB.deliveries,d.dn);if(!dv){toast('That delivery note is no longer in the register');return}printOrder(Object.assign({type:'Delivery Note'},dv),false)});return}
+  if(d.act==='dn-open'){guardThen(()=>{const dv=byId(DB.deliveries,d.dn);if(!dv){toast('That delivery note is no longer in the register');return}printDeliveryNote(dv)});return}
   if(d.act==='tab-print'){guardThen(()=>printTab());return}
   if(d.act==='rec-print'){const _rp=REC_PANELS[+d.rp];guardThen(()=>{
     if(d.rpact&&_rp){const c=_rp.querySelector('[data-act="'+d.rpact+'"]');if(c){c.click();return}}
@@ -22679,7 +22752,7 @@ function onClick(e){
      The generic branch below must never consume them, whatever order the code
      sits in: a new table is added to this list, not placed above a line. */
   if(d.row&&SPECIFIC_ROW_IDS[d.row.split('|')[0]]){/* falls through to its own handler */}
-  else if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(d.opendn){const dv=(DB.deliveries||[]).find(x=>x.id===d.opendn);if(dv){printOrder(Object.assign({type:'Delivery Note'},dv),false)}return}
+  else if(d.row){let[id,rid]=d.row.split('|');guardThen(()=>{if(d.opendn){const dv=(DB.deliveries||[]).find(x=>x.id===d.opendn);if(dv){printDeliveryNote(dv)}return}
   if(id==='cps'){guardThen(()=>{const p=(DB.controlPlans||[]).find(x=>x.id===rid);if(!p){toast('That plan is no longer in the register');return}ui.sel.cp=p.id;ui.draft.cp=JSON.parse(JSON.stringify(p));render()});return}if(id==='colours'){guardThen(()=>{ui.cnew=false;ui.cnewTyped=false;ui.csel=+rid;render()});return}if(id==='yarns'){guardThen(()=>{ui.ynew=false;ui.ysel=+rid;render()});return}if(id==='pos'){pick('orders',rid);render();return}
     if(id==='yarncat'){guardThen(()=>{ui.ycNew=false;ui.ycSel=+rid;render()});return}
     if(id==='cpos'){if(ui.poOpen!==rid)poDrop();ui.poOpen=rid;render();return}
@@ -23773,7 +23846,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     ui.poNewCust=false;save();render();toast('Customer added to the register');return}
   if(a==='ship-open'){ui.shipOpen=d.id;render();return}
   if(a==='ship-back'){ui.shipOpen=null;render();return}
-  if(a==='ship-print'){const dv=(DB.deliveries||[]).find(function(x){return x.id===ui.shipOpen});if(!dv)return;printOrder(Object.assign({type:'Delivery Note'},dv),false);return}
+  if(a==='ship-print'){const dv=(DB.deliveries||[]).find(function(x){return x.id===ui.shipOpen});if(!dv)return;printDeliveryNote(dv);return}
   if(a==='ship-save'){if(!actRec('Shipment saved','ship-save'))return;const dv=(DB.deliveries||[]).find(function(x){return x.id===ui.shipOpen});if(!dv)return;
     const g=function(id){const e=document.getElementById(id);return e?e.value.trim():''};
     dv.method=g('ship-method');dv.carrier=g('ship-carrier');dv.trackNo=g('ship-track');
@@ -24156,7 +24229,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     DB.orders[DB.orders.findIndex(x=>x.id===stored.id)]=stored;
     ui.draft.orders=JSON.parse(JSON.stringify(stored));
     save();render();
-    printOrder(Object.assign({type:'Delivery Note'},dv),true);
+    printDeliveryNote(dv);
     toast('Delivery '+dv.num+' recorded; finished goods taken out of stock')}
   else if(a==='ppw-save'){if(!permAllows('PPAP','full'))return;if(!actRec('Product warrant saved','ppw-save'))return;saveProductWarrant()}
   else if(a==='wo-nolimits-open'){
@@ -24187,6 +24260,10 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     docLogAdd({id:o.id,code:o.num},'Carried the limits into the order',sp.length+' limit'+(sp.length===1?'':'s')+' from '+(tpr.name||tpr.code||'the product'));
     ui.draft.orders=JSON.parse(JSON.stringify(o));
     save();render();toast('The limits are now this order’s own');return}
+  else if(a==='wo-dimprint'){const o=ui.draft.orders;
+    if(!o||!o.id)return toast('Save the work order first');
+    if(!dimRowsOf(o).length)return toast('No dimension has been measured on this order yet: record the inspection against the product specification first, then print the dimensional results');
+    printDimReport(o);return}
   else if(a==='wo-inspect'){
     if(!permAllows('Orders','edit')){toast('Recording an inspection needs edit level on Orders');return}
     const o=ui.draft.orders;
@@ -25178,6 +25255,23 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     },60);
     return}
   else if(a==='lot-coa'){const r=lotById(d.lot);if(!r||!r.coa)return;openCoa(r.coa,'Certificate of analysis · lot '+r.num);return}
+  else if(a==='lot-coa-add'){const r=lotById(d.lot);if(!r)return;
+    const f=document.createElement('input');f.type='file';f.accept='image/*,application/pdf';
+    f.onchange=function(){const file=f.files&&f.files[0];if(!file)return;
+      const meta={name:String(file.name||'certificate'),type:String(file.type||''),size:file.size,at:todayStr(),by:curUser()};
+      const fr=new FileReader();
+      fr.onerror=function(){toast('That file could not be read')};
+      fr.onload=function(){
+        let data=String(fr.result||'');
+        if(/^image\//.test(meta.type)&&typeof docShrink==='function'){
+          /* A phone picture is bigger than a sheet needs: it is shrunk once, on the
+             way in, so the certificate prints on one page and the store stays small. */
+          docShrink(file,function(small){r.coa=small;r.coaMeta=meta;docLogAdd({id:r.id,code:r.num},'Attached the mill certificate to lot '+r.num,meta.name);save();render();toast('Certificate attached to lot '+r.num)});
+          return;
+        }
+        r.coa=data;r.coaMeta=meta;docLogAdd({id:r.id,code:r.num},'Attached the mill certificate to lot '+r.num,meta.name);save();render();toast('Certificate attached to lot '+r.num)};
+      fr.readAsDataURL(file)};
+    f.click();return}
   else if(a==='lot-rejqty'){
     const r=lotById(d.lot);if(!r)return;
     const el=document.querySelector('[data-rejqty="'+d.lot+'"]');
