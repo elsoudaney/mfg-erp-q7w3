@@ -11569,7 +11569,8 @@ function orderDetail(o,isNew){
              product's list as it stands today. */
           const curId=pr?String(pr.id||''):'';
           const plan=insp.plan||[];
-          const sp=(plan.length&&String(insp.planFrom||'')===curId)?plan:[];
+          const sp=(plan.length&&String(insp.planFrom||'')===curId)?plan:(got.length?got.map(function(r){
+            return {property:r.property,value:r.required,lo:(r.lo==null?null:r.lo),hi:(r.hi==null?null:r.hi),unit:r.unit,notes:r.notes,sc:r.sc}})  :[]);
           const liveSp=(pr&&pr.specRows)||[];
           const cp=cpFor(yc0.y,yc0.c);
           const cpLine=cp?`<div class="note">Control plan <b>${esc(cp.num)}</b> <button class="lnk" data-act="cp-open" data-cp="${esc(cp.id)}">open</button></div>`:'';
@@ -24068,7 +24069,8 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       return {property:r.property||'',required:r.value||'',unit:r.unit||'',notes:r.notes||'',sc:r.sc||'',sid:r.sid||'',method:method,measured:m,measNum:n,result:v.result,limits:specLimitsText(r),unresolved:(v.why||''),samples:(smp!==''?Number(smp):null),lo:(r.lo==null?null:r.lo),hi:(r.hi==null?null:r.hi)}});
     const bad=rows.filter(r=>r.result==='fail').length;
     if(o.inspection){o.inspectionHistory=o.inspectionHistory||[];o.inspectionHistory.push(o.inspection)}
-    o.inspection={date:ymd(new Date()),by:who,rows};
+    const prevInsp=o.inspection||{};
+    o.inspection={date:ymd(new Date()),by:who,rows,plan:(prevInsp.plan||[]),planFrom:(prevInsp.planFrom||'')};
     if(frozen&&why)o.inspection.override={by:who,at:today(),reason:why};
     docLogAdd({id:o.id,code:o.num},'Recorded inspection',(bad?String(bad)+' outside specification':rows.every(r=>r.result==='pass')?'All passed':'Not all results verified')+(frozen&&why?(' · corrected on a finished order: '+why):''));
     const k=DB.orders.findIndex(x=>x.id===o.id);if(k>=0)DB.orders[k]=o;
