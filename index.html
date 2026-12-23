@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev799';
+const BUILD='rev800';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -21479,35 +21479,68 @@ function probReportHtml(){
 function probReport(){
   const rows=probRows();
   if(!rows.length){toast('No problem has been recorded yet');return}
+  /* The export is pinned to the notes that were in it: these ids, and only these,
+     are what Clear may ever remove. A note written after this moment is not in
+     the report, so it is not the export's to delete. */
+  const exported=rows.map(function(p){return p.id});
   const body=probReportHtml();
-  const pd=document.getElementById('printdoc');if(!pd)return;
-  pd.innerHTML='<div class="phead2"><div class="pleft"><div class="pname">'+esc((DB.settings||{}).company||'')+'</div></div>'
-    +'<div class="pright"><div class="ptitle">PROBLEMS RECORDED</div><div class="pnum">'+rows.length+' recorded</div></div></div>'
-    +'<div class="pbody2">'+body+'</div>';
-  try{docPreview()}catch(e){printAndClear();return}
-  /* The export: the same report as a file, so it can be sent as it is. */
+  const pd=document.getElementById('printdoc');
+  let shown=false,why='';
+  if(!pd){why='the print sheet is not on the screen'}
+  else{
+    pd.innerHTML='<div class="phead2"><div class="pleft"><div class="pname">'+esc((DB.settings||{}).company||'')+'</div></div>'
+      +'<div class="pright"><div class="ptitle">PROBLEMS RECORDED</div><div class="pnum">'+rows.length+' recorded</div></div></div>'
+      +'<div class="pbody2">'+body+'</div>';
+    try{
+      docPreview();
+      const pv=document.getElementById('docpv');
+      shown=!!(pv&&String(pv.textContent||'').indexOf('PROBLEMS RECORDED')>=0);
+      if(!shown)why='the preview did not come up';
+    }catch(e){shown=false;why='the preview failed ('+String((e&&e.message)||e)+')'}
+  }
+  /* Handing a file to the browser is not proof that it was saved, so the file is
+     checked for what can be checked - a real blob address and a name - and a
+     refusal or an error is reported as a failure instead of being passed off as
+     an export. */
+  let filed=false;
   try{
     const html='<!doctype html><meta charset="utf-8"><title>Problems recorded</title><body>'+body+'</body>';
     const blob=new Blob([html],{type:'text/html;charset=utf-8'});
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob);
     a.download='problems-'+todayStr()+'.html';
+    if(!a.href||a.href.indexOf('blob:')!==0)throw new Error('the file address was not created');
+    if(!a.download)throw new Error('the file was given no name');
     document.body.appendChild(a);a.click();
-    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
-  }catch(e){}
-  /* Clearing is asked for, never done on its own, and the count is said out loud. */
-  const n=rows.length;
+    setTimeout(function(){try{URL.revokeObjectURL(a.href);a.remove()}catch(e){}},1500);
+    filed=true;
+  }catch(e){filed=false;if(!why)why='the file could not be handed to the browser ('+String((e&&e.message)||e)+')'}
+  /* Both legs have to hold before anything may be removed: the report on the
+     screen, and the file actually handed over. One of them failing is an export
+     that did not happen, and it is said plainly instead of being passed off. */
+  if(!shown||!filed){
+    const what=!shown&&!filed?('the report did not come up ('+why+') and the file could not be handed to the browser')
+      :(!shown?('the report did not come up ('+why+')')
+      :('the file could not be handed to the browser ('+why+')'));
+    popup('The export failed: nothing was cleared',
+      'Nothing has been exported and nothing has been cleared: '+what+'. Clear is not offered, because a report that was never made cannot be the record of what is safe to remove. Try again, and if it keeps failing tell me what the screen showed.');
+    return;
+  }
+  const n=exported.length;
   const w=document.createElement('div');w.className='popwrap';w.id='probclear';
   w.innerHTML='<div class="popbox"><div class="phead">Export ready: '+n+' problem'+(n===1?'':'s')+'</div><div class="pbody">'
-    +'<div class="popmsg">The report of '+n+' recorded problem'+(n===1?'':'s')+' is on screen, and the file has been handed to the browser to save. Clear them now so the next report carries only new ones? Nothing is cleared unless you say so here.</div>'
-    +'<div class="btns"><button class="btn" data-prob-clear="1">Clear the '+n+' recorded problem'+(n===1?'':'s')+'</button><button class="btn sec" data-prob-keep="1">Keep them</button></div></div></div>';
+    +'<div class="popmsg">The report of '+n+' recorded problem'+(n===1?'':'s')+' is on screen'+(filed?', and the file was handed to the browser to save':', though the file could not be handed to the browser ('+esc(why)+')')+'. '
+    +'Clear removes exactly those '+n+', and only those: anything written down since this export stays, because it is not in the report. Nothing is cleared unless you press Clear here.</div>'
+    +'<div class="btns"><button class="btn" data-prob-clear="1">Clear the '+n+' exported problem'+(n===1?'':'s')+'</button><button class="btn sec" data-prob-keep="1">Keep them</button></div></div></div>';
   w.addEventListener('click',function(e){
     if(e.target.hasAttribute('data-prob-keep')||e.target===w){w.remove();return}
     if(e.target.hasAttribute('data-prob-clear')){
-      const had=probRows().length;
-      DB.problems=[];save();w.remove();
-      docLogAdd({id:'problems',code:'Problems'},'Problems cleared after the export',had+' problem'+(had===1?'':'s')+' cleared');
-      toast(had+' problem'+(had===1?'':'s')+' cleared');
+      const before=probRows().length;
+      DB.problems=probRows().filter(function(p){return exported.indexOf(p.id)<0});
+      const removed=before-probRows().length,kept=probRows().length;
+      save();w.remove();
+      docLogAdd({id:'problems',code:'Problems'},'Problems cleared after the export',removed+' problem'+(removed===1?'':'s')+' cleared'+(kept?', '+kept+' kept because '+(kept===1?'it was':'they were')+' written after the export':''));
+      toast(removed+' problem'+(removed===1?'':'s')+' cleared'+(kept?(' · '+kept+' kept, written after the export'):''));
     }
   });
   document.body.appendChild(w);
