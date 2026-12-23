@@ -1222,7 +1222,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev775';
+const BUILD='rev776';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -7296,7 +7296,17 @@ function printOrderReport(so,skip){
   parts.push(sec('6. Part submission warrant and the evidence it read',wparts.length?wparts.join(''):empty('No warrant on file','no part submission warrant is stored for this product and work order.')));
 
   /* 7. delivery, batch, stock movement */
-  const dvRows=dvs.flatMap(d=>(d.lines||[]).map(l=>[d.num,fmtD(d.date),so.num,l.batch||'—',(byId(DB.orders,l.wo)||{}).num||'—',num(l.qty),l.poUnit||'cones',d.releasedBy?actorCell(d.releasedBy,'Sales Orders'):'not recorded',(d.criteriaRows||[]).length?(criteriaRows(d.criteriaRows).filter(r=>r.met).length+' of '+criteriaRows(d.criteriaRows).length+' met'):'no criteria rows','delivery '+d.num]));
+  /* A note made before the criteria travelled still has to answer: the order is
+     the record that owns them, so the row reads the order's own rows rather than
+     saying there are none. */
+  const orderCrit=criteriaRows(so.releaseRows);
+  const dvRows=dvs.flatMap(d=>(d.lines||[]).map(function(l){
+    const own=criteriaRows(d.criteriaRows);
+    const use=own.length?own:orderCrit;
+    const crit=use.length?(use.filter(function(r){return r.met}).length+' of '+use.length+' met'):(String(so.releaseCriteria||'').trim()?'stated on the order':'none recorded');
+    const src=own.length?('delivery '+d.num):('sales order '+so.num+(String(so.releaseCriteria||'').trim()?' · words':'')); 
+    return [d.num,fmtD(d.date),so.num,l.batch||'—',(byId(DB.orders,l.wo)||{}).num||'—',num(l.qty),l.poUnit||'cones',d.releasedBy?actorCell(d.releasedBy,'Sales Orders'):'not recorded',crit,src];
+  }));
   parts.push(sec('7. Delivery',dvRows.length?tbl(['Delivery note','Date','Against order','Batch','Work order','Qty','Unit','Released by','Criteria','Source'],dvRows):empty('No delivery','no delivery note is stored against this order.')));
 
   /* 8. stock movements */
@@ -7348,19 +7358,31 @@ function printOrderReport(so,skip){
   if(!(wos.some(w=>(w.setups&&Object.keys(w.setups).length))))missing.push('set-up and first-off');
   if(!(wos.some(w=>warrantStored((pr||{}).id,warrantMode(w)))))missing.push('a part submission warrant');
   if(!ncr)missing.push('a customer complaint');
-  parts.push(sec('10. Records this order has none of',tbl(['Record','State','Why'],
-    [['Customer signature or written authority',simulatedOrder(so)?'empty':'empty','the trial records the customer PO number, not a signed document; nothing is claimed here'],
-     ['Customer PO document',(po&&(po.atts||[]).length)?'attached':'empty',(po&&(po.atts||[]).length)?'attached to the customer PO record':'the PO is stored as a reference number only, with no file'],
-     ['Process FMEA record',(DB.pfmeas||[]).length?'see the warrant':'empty','no PFMEA record exists in the app for this product'],
-     ['Dimensional measurement','see section 6','a measurement is printed only when numbers were recorded'],
-     ['Real customer contact dates','empty for a simulation','a marked simulation records its own dated entries and leaves the real receipt, acknowledgement and answer dates empty'],
+  /* Each row asks the record that owns it, and names what it read. The PFMEA is
+     the one the warrant points at, read by the same rule the warrant uses, not the
+     count of every FMEA in the app. */
+  const pfThis=(function(){
+    try{
+      const all=(DB.pfmeas||[]).filter(function(x){
+        return !x.product||(pr&&x.product===pr.id)||((pr&&pr.yarn)?rkey(x.yarn)===rkey(pr.yarn):(line.yarn?rkey(x.yarn)===rkey(line.yarn):false));
+      });
+      return all[0]||null;
+    }catch(e){return null}
+  })();
+  const pfLabel=pfThis?((pfThis.num||pfThis.id)+(pfThis.rev?(' rev '+pfThis.rev):'')+(pfThis.date?(' · '+fmtD(pfThis.date)):'')+' · Quality > PFMEA'):'';
+  parts.push(sec('11. Records this order has none of',tbl(['Record','State','Why'],
+    [['Customer signature or written authority',acceptanceValid(so)?'recorded on the order':'empty',acceptanceValid(so)?('the order carries the acceptance: '+actorCell(so.acceptedBy,'Sales Orders')+' · '+fmtD(so.acceptedOn)):'the trial records the customer PO number, not a signed document; nothing is claimed here'],
+     ['Customer PO document',(po&&(po.atts||[]).length)?'attached':'empty',(po&&(po.atts||[]).length)?'attached to the customer PO record':(po?('customer PO '+po.num+' carries no file'):'no customer PO record is stored against this order')],
+     ['Process FMEA record',pfThis?'stored':'empty',pfThis?pfLabel:('Quality > PFMEA holds no process FMEA for '+((pr&&(pr.name||pr.code))||line.yarn||'this product'))],
+     ['Dimensional measurement',insRows.length?'see section 4':'empty',insRows.length?('section 4 prints '+insRows.length+' measured row'+(insRows.length===1?'':'s')+' from the work order inspection'):'the work order inspection holds no measured row for this order'],
+     ['Real customer contact dates',simulatedOrder(so)?'empty for a simulation':(so.acceptedOn?'see section 1':'empty'),simulatedOrder(so)?'a marked simulation records its own dated entries and leaves the real receipt, acknowledgement and answer dates empty':'the order carries no dated acknowledgement of its own'],
      ['Prices, costs and totals','not printed','money is not printed anywhere in this app by instruction']])));
   if(missing.length)parts.push(`<p class="note">Also not recorded on this order: ${esc(missing.join(', '))}.</p>`);
 
   /* 11. the audit trail of these records */
   const codes=[so.num,...wos.map(w=>w.num),...dvs.map(d=>d.num),(ncr?ncr.num:'')].filter(Boolean);
   const log=(DB.docLog||[]).filter(l=>codes.includes(String(l.code||''))).slice().sort((a,b)=>String(a.at).localeCompare(String(b.at)));
-  parts.push(sec('11. What the app logged, in order',log.length?tbl(['Time','Action','Record','By','Detail'],log.map(l=>[fmtD(new Date(l.at))+' '+hhmm(l.at),l.action||'',l.code||'',l.by||'',l.detail||''])):empty('No log entries','the app has logged nothing against these records.')));
+  parts.push(sec('12. What the app logged, in order',log.length?tbl(['Time','Action','Record','By','Detail'],log.map(l=>[fmtD(new Date(l.at))+' '+hhmm(l.at),l.action||'',l.code||'',l.by||'',l.detail||''])):empty('No log entries','the app has logged nothing against these records.')));
 
   parts.push(`<div class="pfoot"><span>${esc(s.company)}</span><span>Order evidence report ${esc(so.num)}</span><span>Printed ${esc(fmtD(new Date()))} · page 1</span></div>`);
   const print=$('#printdoc');print.innerHTML=parts.join('');PRINTING=false;
@@ -24369,7 +24391,11 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     const criteria=String(stored.releaseCriteria||'').trim()||DEFAULT_CRITERIA;
     const dv={id:uid('d'),num:nextDeliveryNum(),soId:stored.id,date:ymd(new Date()),simulation:simulatedOrder(stored),
       against:stored.num,customer:stored.customer,lines:outLines,notes:simulatedOrder(stored)?'SIMULATION ONLY · no goods or customer communication sent.':'',
-      releasedBy:releasedBy,releasedOn:ymd(new Date()),criteria:criteria,carrier:carrier,method:String(stored.shipMethod||'')};
+      releasedBy:releasedBy,releasedOn:ymd(new Date()),criteria:criteria,carrier:carrier,method:String(stored.shipMethod||''),
+      /* The criteria the order was released against travel with the delivery: the
+         note is what the customer and the auditor read, so it carries the same
+         rows rather than an empty box of its own. */
+      criteriaRows:(stored.releaseRows||[]).map(function(r){return {text:String((r&&r.text)||''),met:!!(r&&r.met),evidence:String((r&&r.evidence)||'')}})};
     (DB.deliveries=DB.deliveries||[]).push(dv);
     /* The finished goods leave the warehouse: the stock row of the delivered
        item goes down by what was delivered. */
