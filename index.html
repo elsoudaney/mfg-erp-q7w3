@@ -148,6 +148,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
    serial handed out once. It sits beside the title on screen and beside the
    document name on the sheet. */
 .formcode{display:inline-block;margin-left:8px;padding:1px 7px;border:1px solid #43566c;border-radius:9px;font-size:10px;font-weight:800;letter-spacing:.06em;color:#cfd8e3;vertical-align:middle}
+/* A code that a controlled document also holds is marked where it is read; the
+   number itself is never changed. */
+.formcode.clash{border-color:#a3241b;color:#ffb3aa;background:rgba(163,36,27,.18);cursor:help}
 .pform{display:inline-block;margin-top:4px;padding:1px 8px;border:1px solid #12395f;border-radius:9px;font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#12395f}
 @media print{.pactions{display:none!important}}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
@@ -1222,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev776';
+const BUILD='rev777';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -21434,6 +21437,13 @@ const FORM_DEPT_BY_SHEET={'delivery-note':'Sales','sales-order':'Sales','custome
   'non-conformity':'Quality','supplier-evaluation':'Purchasing','training-record':'Human Resources'};
 const FORM_DEPT_FALLBACK={Sales:'SA',Purchasing:'EP',Production:'PR',Quality:'QC',Warehouse:'WH',
   Maintenance:'MN','Human Resources':'HR','Top Management':'TM',Documents:'AD',Administration:'AD'};
+/* A screen that prints a document carries that document's code, not a second
+   code of its own: the delivery note has one number on the screen and on paper. */
+const FORM_SHEET_BY_SCREEN={'Customers|Shipments':'delivery-note','Customers|Sales Orders':'sales-order',
+  'Customers|Customer POs':'customer-po','Suppliers|Purchase orders':'purchase-order',
+  'Production|Orders':'work-order','Quality|Control plans':'control-plan','Quality|PFMEA':'process-fmea',
+  'Quality|PPAP':'part-submission-warrant','TopMgmt|Management review':'management-review',
+  'Quality|Non-conformities':'non-conformity'};
 function formScopeGlobal(){return String(((DB.settings||{}).formCodeScope)||'dept')==='global'}
 function formDeptCodeFor(dept){
   let own='';
@@ -21441,22 +21451,91 @@ function formDeptCodeFor(dept){
   if(own)return own;
   return FORM_DEPT_FALLBACK[dept]||'AD';
 }
+/* The canonical order of the app's forms. The serial is the form's own place in
+   that order, not the order somebody happened to open a screen: the third Sales
+   form is SA-F-003 on every profile, on the first day and on the last. The
+   documents come first, alphabetically, then the screens, so a new screen added
+   later cannot shift a document's number. */
+function formHash(str){
+  let h=5381;const t=String(str||'');
+  for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;
+  return h;
+}
+function formCanon(){
+  const rows=[];
+  Object.keys(FORM_DEPT_BY_SHEET).sort().forEach(function(sl){
+    rows.push({key:'doc:'+sl,dept:FORM_DEPT_BY_SHEET[sl]||'Administration'});
+  });
+  try{
+    (typeof PERM_SCREENS!=='undefined'?PERM_SCREENS:[]).map(function(x){return String(x[0])+'|'+String(x[1])}).sort().forEach(function(sn){
+      rows.push({key:'screen:'+sn,dept:(FORM_DEPT_BY_TAB[String(sn).split('|')[0]]||'Administration')});
+    });
+  }catch(e){}
+  return rows;
+}
+function formSerialOf(key,dept){
+  const rows=formCanon();let n=0;
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i];
+    if(!formScopeGlobal()&&r.dept!==dept)continue;
+    n++;
+    if(r.key===key)return n;
+  }
+  /* A form the canonical list does not know yet: its number comes from its own
+     name, so it is the same on every profile too. */
+  return 900+(formHash(String(key))%100);
+}
+/* Every code the controlled document register holds, retired ones included: a
+   superseded document keeps its code and a form may not take it. */
+function formTakenCodes(){
+  const m={};
+  try{
+    (DB.docs||[]).forEach(function(d){
+      const c=String(d.code||'').trim().toUpperCase();
+      if(c&&!m[c])m[c]='controlled document '+String(d.code||'')+(d.title?(' ('+d.title+')'):'')+(String(d.status||'')==='Superseded'?' [superseded]':'');
+    });
+  }catch(e){}
+  return m;
+}
+function formCodeEntry(key){
+  DB.settings=DB.settings||{};DB.settings.formCodes=DB.settings.formCodes||{};
+  return DB.settings.formCodes[String(key||'')]||null;
+}
 function formCodeFor(key,dept){
   DB.settings=DB.settings||{};
   DB.settings.formCodes=DB.settings.formCodes||{};
   const reg=DB.settings.formCodes;
-  if(reg[key]&&reg[key].code)return reg[key].code;
   const k=String(key||'');
-  const d=dept||(k.indexOf('doc:')===0?(FORM_DEPT_BY_SHEET[k.slice(4)]||FORM_DEPT_BY_TAB[ui.tab]||'Administration'):(FORM_DEPT_BY_TAB[k.split('|')[0]]||'Administration'));
+  const screenKey=k.indexOf('screen:')===0?k.slice(7):k;
+  const d=dept||(k.indexOf('doc:')===0?(FORM_DEPT_BY_SHEET[k.slice(4)]||FORM_DEPT_BY_TAB[ui.tab]||'Administration'):(FORM_DEPT_BY_TAB[screenKey.split('|')[0]]||'Administration'));
+  if(reg[k]&&reg[k].code){
+    /* A code that has been printed is never renumbered. If a document in the
+       register turns out to hold it too, the clash is written down and shown, and
+       the code stays as it is. */
+    const taken=formTakenCodes();
+    const hit=taken[String(reg[k].code).toUpperCase()];
+    if(hit&&!reg[k].clash){
+      reg[k].clash={with:reg[k].code,src:hit,at:new Date().toISOString()};
+      try{(DB.docLog=DB.docLog||[]).push({at:new Date().toISOString(),action:'Form code clash reported',code:reg[k].code,by:curUser()||'',detail:'the code is also held by '+hit+'; the form keeps its number'});}catch(e){}
+      try{save()}catch(e){}
+    }
+    return reg[k].code;
+  }
   const pre=formDeptCodeFor(d);
-  let n=0;
-  Object.keys(reg).forEach(function(k){
-    const c=String((reg[k]||{}).code||'');
-    const m=formScopeGlobal()?/-F-(\d+)$/.exec(c):new RegExp('^'+pre+'-F-(\\d+)$').exec(c);
-    if(m){const v=+m[1];if(v>n)n=v}
+  const taken=formTakenCodes();
+  Object.keys(reg).forEach(function(kk){
+    const c=String((reg[kk]||{}).code||'').toUpperCase();
+    if(c&&!taken[c])taken[c]='form '+(reg[kk].key||kk);
   });
-  const code=pre+'-F-'+String(n+1).padStart(3,'0');
-  reg[key]={code:code,dept:d,at:todayStr(),by:curUser()};
+  let n=formSerialOf(k,d);
+  let code=pre+'-F-'+String(n).padStart(3,'0');
+  let note='';
+  for(let guard=0;guard<500&&taken[code.toUpperCase()];guard++){
+    n++;code=pre+'-F-'+String(n).padStart(3,'0');
+    note='moved off a code the controlled document register already holds';
+  }
+  reg[k]={key:k,code:code,dept:d,at:todayStr(),by:curUser()};
+  if(note)reg[k].note=note;
   try{save()}catch(e){}
   return code;
 }
@@ -21473,7 +21552,11 @@ function formKeyNow(){
   else if(t==='Warehouse'){try{sub=docSub('Stock')||''}catch(e){sub=''}}
   else if(t==='People'||t==='Maintenance'||t==='TopMgmt'||t==='Documents'||t==='Coverage')sub=ui.qtab||ui.dtab||'';
   else sub=ui.itab||'';
-  return t+'|'+String(sub||'');
+  const sk=t+'|'+String(sub||'');
+  /* A screen that prints a document answers with that document's own key, so the
+     number on the screen and the number on the sheet are one number. */
+  if(FORM_SHEET_BY_SCREEN[sk])return 'doc:'+FORM_SHEET_BY_SCREEN[sk];
+  return 'screen:'+sk;
 }
 /* The document a sheet is: read from its own title, so the delivery note keeps
    one code whatever screen it was printed from. */
@@ -21504,6 +21587,16 @@ function showFormCode(){
   let chip=head.querySelector('.formcode');
   if(!chip){chip=document.createElement('span');chip.className='formcode';head.appendChild(chip)}
   if(chip.textContent!==code)chip.textContent=code;
+  /* A clash found after the fact is shown where the code is read, and the number
+     is not changed. */
+  const ent=formCodeEntry(key);
+  if(ent&&ent.clash){
+    chip.classList.add('clash');
+    chip.setAttribute('title','This code is also held by '+String(ent.clash.src||'a controlled document')+' - reported, not changed');
+  }else{
+    chip.classList.remove('clash');
+    chip.removeAttribute('title');
+  }
 }
 function dateFirstDay(){
   document.querySelectorAll('input[type="date"]').forEach(function(e){
