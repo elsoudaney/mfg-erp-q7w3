@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev786';
+const BUILD='rev787';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -7232,7 +7232,9 @@ function printOrderReport(so,skip){
         bomRows.push([r.name,itCode(r.item),bomPerKg(pr,r.item),num(w.plannedKg),r.required==null?'':r.required,qtyFmt(issued),variance,
           lots.length?(lots.length+' lot'+(lots.length===1?'':'s')):'no lot issued','','','','work order '+w.num]);
         lots.forEach(function(l){
-          bomRows.push(['· lot '+String(l.issueNum||l.receiptNum||''),'','','','',qtyFmt(num(l.kg)),'',l.issueNum?('lot of issue '+l.issueNum):'',l.receiptNum||'',l.invoice||'',fmtD(l.date||''),'issue '+String(l.issueNum||'')]);
+          /* The lot is the material's own number; the issue document is a different
+             record and keeps its own column. */
+          bomRows.push(['· lot '+String(l.receiptNum||'not on file'),'','','','',qtyFmt(num(l.kg)),'',l.receiptNum?('lot '+l.receiptNum):'no lot number',l.issueNum?('issue '+l.issueNum):'no issue document',l.invoice||'',fmtD(l.date||''),'issue '+String(l.issueNum||'')]);
         });
       });
     });
@@ -7392,14 +7394,16 @@ function printOrderReport(so,skip){
      the record that owns them, so the row reads the order's own rows rather than
      saying there are none. */
   const orderCrit=criteriaRows(so.releaseRows);
-  const dvRows=dvs.flatMap(d=>(d.lines||[]).map(function(l){
+  /* Only this work order's own lines: a note that carries two work orders is two
+     blocks, each with its own batch and its own quantity, not the whole note twice. */
+  const dvRows=dvs.flatMap(d=>(d.lines||[]).filter(function(l){return l.wo===w.id}).map(function(l){
     const own=criteriaRows(d.criteriaRows);
     const use=own.length?own:orderCrit;
-    const crit=use.length?(use.filter(function(r){return r.met}).length+' of '+use.length+' met'):(String(so.releaseCriteria||'').trim()?'stated on the order':'none recorded');
-    const src=own.length?('delivery '+d.num):('sales order '+so.num+(String(so.releaseCriteria||'').trim()?' · words':'')); 
-    return [d.num,fmtD(d.date),so.num,l.batch||'—',(byId(DB.orders,l.wo)||{}).num||'—',num(l.qty),l.poUnit||'cones',d.releasedBy?actorCell(d.releasedBy,'Sales Orders'):'not recorded',crit,src];
+    const crit=use.length?use.map(function(r){return String(r.text||'').trim()+(r.met?' (met)':' (not met)')+(String(r.evidence||'').trim()?(' · '+String(r.evidence).trim()):'')}).filter(function(x){return String(x).replace(/ \((met|not met)\)/,'').trim()}).join('; '):(String(so.releaseCriteria||'').trim()||'none recorded');
+    const src=own.length?('delivery '+d.num):('sales order '+so.num);
+    return [d.num,fmtD(d.date),l.batch||'—',num(l.qty),l.poUnit||'cones',String(d.carrier||'').trim()||'not recorded',String(d.method||'').trim()||'not recorded',String(d.trackNo||'').trim()||'—',d.releasedBy?actorCell(d.releasedBy,'Sales Orders'):'not recorded',crit,src];
   }));
-  block.push(sec(P+'.8 Delivery of this work order',dvRows.length?tbl(['Delivery note','Date','Against order','Batch','Work order','Qty','Unit','Released by','Criteria','Source'],dvRows):empty('No delivery','no delivery note is stored against this order.')));
+  block.push(sec(P+'.8 Delivery of this work order',dvRows.length?tbl(['Delivery note','Date','Batch','Qty','Unit','Carrier','Way of shipping','Tracking','Released by','Release criterion','Source'],dvRows):empty('No delivery of this work order','no delivery note carries a line for this work order.')));
 
   /* 8. stock movements */
   (function(){
@@ -7520,8 +7524,17 @@ function printOrderReport(so,skip){
     });
     const head=tbl(['Customer','Order','Delivery note','Date','Batch or work order','Quantity','Released against'],specRows);
     const statement='<div class="gtext">We certify that the goods listed above were supplied to the order and the delivery note shown against them, and that they conform to the specification agreed with the customer. This certificate refers only to those goods.</div>';
-    const sig=tbl(['For the company','Signature','Name','Date'],[['Quality','','',''],['Production','','','']]);
-    parts.push(sec((4+NW)+'. Certificate of conformity',(specRows.length?head+statement+sig:empty('No delivery','no delivery note is stored against this order, so there is nothing to certify.'))));
+    /* A certificate is issued by a person on a day. Without both, nothing is printed
+       that could be read as a signed certificate: the sheet says so and names what
+       is missing. */
+    const signer=String(so.certSigner||'').trim(),signedOn=String(so.certDate||'').trim();
+    const issued=!!(signer&&signedOn);
+    const sig=issued?tbl(['For the company','Signed by','Date'],[['Quality',signer,fmtD(signedOn)]]):'';
+    let certBody;
+    if(!specRows.length)certBody=empty('No delivery','no delivery note is stored against this order, so there is nothing to certify.');
+    else if(!issued)certBody=empty('Certificate not issued','the goods are listed above, but the certificate carries no signatory or no date on the order, so it is not printed. Name the signatory and the date on the order, save it, and print again.');
+    else certBody=head+statement+sig;
+    parts.push(sec((4+NW)+'. Certificate of conformity',certBody));
   })();
   }
 
@@ -11850,7 +11863,9 @@ function orderDetail(o,isNew){
               ${fld('Order acceptance criteria','acceptanceCriteria',o.acceptanceCriteria||lastAcceptanceCriteria(o),{area:1,full:1})}
               ${criteriaBox(o,'acceptanceRows','Acceptance criteria as rows')}
               ${fld('Released by (delivery)','releaseBy',o.releaseBy||curUser(),empPick())}${fld('Release criteria (delivery)','releaseCriteria',o.releaseCriteria||DEFAULT_CRITERIA)}${criteriaBox(o,'releaseRows','Release criteria as rows')}
-              ${fld('Shipping company','shipCarrier',o.shipCarrier||'',{note:'The company that carries the goods. It is written on the delivery note.'})}`:''}
+              ${fld('Shipping company','shipCarrier',o.shipCarrier||'',{note:'The company that carries the goods. It is written on the delivery note.'})}
+              ${fld('Certificate of conformity: signatory','certSigner',o.certSigner||'',Object.assign({note:'The person who signs the certificate of conformity. The certificate does not print until this and the date are on the order.'},empPick()))}
+              ${fld('Certificate of conformity: date','certDate',o.certDate||'',{type:'date',note:'The day the certificate is signed. The report refuses to print a certificate without both.'})}`:''}
             ${registeredWork(o)?`<div class="fld full"><label>Planned net batch weight (kg)</label><input id="wo-planned-kg" type="number" min="0" step="any" value="${esc(o.plannedKg||(computedPlannedKg(o)==null?'':computedPlannedKg(o)))}"${['In progress','Done'].includes(o.status)?' readonly':''}><div class="fldnote">${esc(plannedKgNote(o))} ${orderTechnical(o)?`Product: ${esc(orderTechnical(o).code||orderTechnical(o).name||'')}.`:''} </div></div>`:''}
             </div>`}
           </div>
