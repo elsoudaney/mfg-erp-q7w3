@@ -21391,8 +21391,18 @@ function formCodeFor(key,dept){
 }
 /* The screen a form belongs to: the tab and the sub-tab it is drawn on. */
 function formKeyNow(){
-  const sub=ui.qtab||ui.stab||ui.ptab||ui.sstab||ui.atab||ui.itab||'';
-  return String(ui.tab||'Home')+'|'+String(sub||'');
+  /* The sub-tab that belongs to the tab that is open, never one left behind by
+     another tab: a stale name would hand the same screen a second code. */
+  const t=String(ui.tab||'Home');
+  let sub='';
+  if(t==='Production')sub=ui.ptab||'';
+  else if(t==='Quality')sub=ui.qtab||'';
+  else if(t==='Customers')sub=ui.sstab||'';
+  else if(t==='Suppliers')sub=ui.stab||'';
+  else if(t==='Warehouse'){try{sub=docSub('Stock')||''}catch(e){sub=''}}
+  else if(t==='People'||t==='Maintenance'||t==='TopMgmt'||t==='Documents'||t==='Coverage')sub=ui.qtab||ui.dtab||'';
+  else sub=ui.itab||'';
+  return t+'|'+String(sub||'');
 }
 /* The document a sheet is: read from its own title, so the delivery note keeps
    one code whatever screen it was printed from. */
