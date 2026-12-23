@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev785';
+const BUILD='rev786';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -7217,39 +7217,62 @@ function printOrderReport(so,skip){
         :empty('No line on this work order','the work order carries no line, so there is no quantity to print.')));
     })();
   /* 2. product to BOM to the lots actually issued */
+  /* One row per BOM item. The required, the issued and the variance are the
+     material's own figures and are printed once, on its row; the lots it drew from
+     follow under it, one line each, carrying only that lot's quantity and paper.
+     A material issued from twelve lots is one row and twelve lot lines, not twelve
+     rows repeating the same totals. */
   const bomRows=[];
   if(pr&&(pr.bom||[]).length){
     wos.forEach(w=>{
       warrantMaterialRows(pr,w).forEach(r=>{
         const lots=warrantLots(w).filter(l=>l.item===r.item);
-        if(!lots.length){bomRows.push([r.name,'','',num(w.plannedKg),r.required==null?'':r.required,'',r.variance,'no lot issued','','','','work order '+w.num]);return}
-        lots.forEach(l=>bomRows.push([r.name,itCode(r.item),bomPerKg(pr,r.item),num(w.plannedKg),r.required==null?'':r.required,l.kg,r.variance,l.issueNum+' (lot)',l.receiptNum,l.invoice,fmtD(l.date),'issue '+l.issueNum]));
+        const issued=lots.reduce(function(a,l){return a+num(l.kg)},0);
+        const variance=(r.required==null)?'':(Math.round((num(r.required)-issued)*100)/100);
+        bomRows.push([r.name,itCode(r.item),bomPerKg(pr,r.item),num(w.plannedKg),r.required==null?'':r.required,qtyFmt(issued),variance,
+          lots.length?(lots.length+' lot'+(lots.length===1?'':'s')):'no lot issued','','','','work order '+w.num]);
+        lots.forEach(function(l){
+          bomRows.push(['· lot '+String(l.issueNum||l.receiptNum||''),'','','','',qtyFmt(num(l.kg)),'',l.issueNum?('lot of issue '+l.issueNum):'',l.receiptNum||'',l.invoice||'',fmtD(l.date||''),'issue '+String(l.issueNum||'')]);
+        });
       });
     });
   }
   block.push(sec(P+'.2 Bill of materials to the lots issued',bomRows.length
-    ?tbl(['BOM item','Item code','Per kg','Batch kg','Required kg','Issued kg','Variance','Lot','Receipt','Invoice','Date','Source'],bomRows)
+    ?tbl(['BOM item','Item code','Per kg','Batch kg','Required kg','Issued kg','Variance kg (required \u2212 issued)','Lot','Receipt','Invoice','Date','Source'],bomRows)
     :empty('No bill of materials on the product','the registered product D-7712 has no BOM rows, so nothing could be issued against it.')));
 
   /* 2b. every dye and chemical on this order: the lot it came from, what that lot
      measured against the limits on the material, the reference those limits come
      from, and who accepted it. A material with no specification is printed as
      such, not as a pass. */
+  /* The same shape as the bill of materials: one row per dye or chemical, with the
+     lots it was drawn from under it, not one row per issue document. */
   const dyeRows=[];
+  const dyeByItem={};
   wos.forEach(w=>{
     issueRows(w.id).forEach(x=>{
       const it=byId(DB.items,x.item);
       if(!it||DYE_TYPES.indexOf(it.type)<0)return;
+      const k=String(it.id);
+      (dyeByItem[k]=dyeByItem[k]||{it:it,qty:0,unit:'',lots:[]});
+      dyeByItem[k].qty+=num(x.qty);
+      dyeByItem[k].unit=ucode(x.unit||it.unit);
+      dyeByItem[k].lots.push(x);
+    });
+  });
+  Object.keys(dyeByItem).forEach(function(k){
+    const g=dyeByItem[k],it=g.it,spec=arrivalRows(it);
+    dyeRows.push([it.name,'',qtyFmt(g.qty)+' '+g.unit,g.lots.length+' lot'+(g.lots.length===1?'':'s'),'','',spec.length?(spec.map(function(s){return s.ref}).filter(Boolean).join('; ')||'no reference written'):'no specification recorded']);
+    g.lots.forEach(function(x){
       const r=lotById(x.receipt)||null;
       const c=r?lotCheckOf(r):null;
-      const spec=arrivalRows(it);
       const readings=c&&(c.rows||[]).length?c.rows.map(function(rr){return (rr.property||'')+' '+(rr.measured||'')+(rr.unit?' '+rr.unit:'')+' against '+arrivalText(rr)+' = '+String(rr.result||'not computed').toUpperCase()}).join('; '):'no reading recorded';
       const st=r?lotState(r,it).text:'the lot is not on file';
-      dyeRows.push([it.name+(r?(' \u00b7 lot '+r.num):' \u00b7 not linked to a lot'),(r?supplierName(r.supplier):'')+(r&&r.invoiceNo?(' \u00b7 invoice '+r.invoiceNo):''),qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit)+' \u00b7 issue '+x.num,readings,st+(c&&c.concession?(' \u2014 concession by '+c.concession.by+': '+c.concession.reason):''),(c&&c.by?actorCell(c.by,'Items'):'not recorded')+(c?(' \u00b7 '+fmtD(c.at)):''),spec.length?(spec.map(function(s){return s.ref}).filter(Boolean).join('; ')||'no reference written'):'no specification recorded']);
+      dyeRows.push(['· lot '+String(r?r.num:('issue '+x.num)),(r?supplierName(r.supplier):'')+(r&&r.invoiceNo?(' · invoice '+r.invoiceNo):''),qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit),readings,st+(c&&c.concession?(' — concession by '+c.concession.by+': '+c.concession.reason):''),(c&&c.by?actorCell(c.by,'Items'):'not recorded')+(c?(' · '+fmtD(c.at)):''),'issue '+x.num]);
     });
   });
   block.push(sec(P+'.3 Dyes and chemicals: the lot each came from, what it measured, who accepted it',dyeRows.length?('<div class="dye2b">'+
-    tbl(['Dye or chemical and the lot it came from','Supplier and invoice','Issued','What it measured against its limits','Verdict','Checked by and date','Reference the limits come from'],dyeRows)+'</div>')
+    tbl(['Dye or chemical','Supplier and invoice','Issued','What it measured against its limits','Verdict','Checked by and date','Reference the limits come from'],dyeRows)+'</div>')
     :empty('No dye or chemical issued','no dye or chemical from the colour recipe has been issued to the work orders of this order.')));
 
   /* 3. work order to route, planned hours against actual */
@@ -7350,7 +7373,9 @@ function printOrderReport(so,skip){
     if(!a||a.work!==w.id)return;
     wparts.push(tbl(['Warrant','Scope','Decision','Signed by','Date','Source'],[['psw '+a.id,a.mode,a.status,actorCell(a.signer,'PPAP'),fmtD(a.date),'warrant record '+a.id]]));
     const mat=(a.matRows||warrantMaterialRows(pr,w));
-    wparts.push(tbl(['Material','Required kg','Issued kg','Variance kg','Lots'],[].concat(mat.map(r=>[r.name,r.required==null?'not on the BOM':r.required,r.issued,r.variance,r.lots.join(', ')||'—']))));
+    /* One row per material here too, with the same variance the bill of materials
+       prints: required minus issued, computed once. */
+    wparts.push(tbl(['Material','Required kg','Issued kg','Variance kg (required \u2212 issued)','Lots'],[].concat(mat.map(r=>[r.name,r.required==null?'not on the BOM':r.required,r.issued,(r.required==null?'':Math.round((num(r.required)-num(r.issued))*100)/100),r.lots.join(', ')||'—']))));
     const perf=a.perfRows||warrantPerfRows(w);
     wparts.push(tbl(['Performance test','Limits','Measured','Unit','Result','Inspector','Date'],[].concat((perf.rows||[]).map(r=>[r.property,r.limits||(String(r.required||'').trim()?String(r.required).trim()+' (written, not numeric)':'no numeric limits stored'),(r.measNum!=null?r.measNum:r.measured),r.unit,String(r.result||'not computed').toUpperCase(),perf.by||'',fmtD(perf.date)]))));
     const rt=a.routeRows||warrantRouteRows(pr);
