@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev784';
+const BUILD='rev785';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -7141,15 +7141,28 @@ function printOrderReport(so,skip){
   /* The customer PO this order belongs to, read from the order's own link first:
      a number typed on the order can point at another PO, and the report must name
      the record the order actually hangs from. */
-  const po=(function(){
+  const poPick=(function(){
     const list=DB.customerPOs||[];
     const byLink=so.fromPO?byId(list,so.fromPO):null;
-    if(byLink)return byLink;
-    const back=list.find(function(p){return p.so&&p.so===so.id});
-    if(back)return back;
+    if(byLink)return {own:byLink,how:'the order\u2019s own PO link'};
+    const back=list.filter(function(p){return p.so&&p.so===so.id});
+    if(back.length===1)return {own:back[0],how:'the PO that records this order as its own'};
+    if(back.length>1){
+      /* More than one PO record claims this order. The one that carries the
+         order's own number and customer is the order's own; the others are named
+         on the sheet, never silently dropped. */
+      const own=back.find(function(p){return String(p.num||'')===String(so.poNum||'')&&(!so.customer||p.customer===so.customer)})||back[0];
+      return {own:own,how:'the PO that carries the order\u2019s number',others:back.filter(function(p){return p.id!==own.id})};
+    }
     const byNum=list.filter(function(p){return String(p.num||'')===String(so.poNum||'')&&(!so.customer||p.customer===so.customer)});
-    return byNum[0]||null;
+    if(byNum.length===1)return {own:byNum[0],how:'the PO number typed on the order'};
+    if(byNum.length>1)return {own:byNum[0],how:'the PO number typed on the order',others:byNum.slice(1)};
+    return {own:null,how:''};
   })();
+  const po=poPick.own||null;
+  /* Any other PO record that also points at this order, whichever way the order's
+     own PO was found: the sheet says so instead of quietly choosing one. */
+  const poOthers=(DB.customerPOs||[]).filter(function(p){return p.so&&p.so===so.id&&(!po||p.id!==po.id)});
   const ncr=(DB.ncrs||[]).filter(n=>n.source==='Customer'&&(n.soRef===so.id||(!n.soRef&&[so.num,...dvs.map(d=>d.num)].includes(String(n.ref||'').trim()))))[0]||null;
   /* A customer PO is split across work orders, and one work order is not the whole
      story. The report walks the PO's work orders one after another, each with its
@@ -7176,9 +7189,13 @@ function printOrderReport(so,skip){
     : (allWos.length
       ? ('This customer PO was split into '+allWos.length+' work orders: '+allWos.map(function(w){return w.num||w.id}).join(', ')+'. Each one is printed in full below, in that order, and the PO is gathered back together after the last of them.')
       : 'No work order has been raised from this customer PO yet, so there is nothing to print below.');
+  const poClaimNote=poOthers.length
+    ? '<div class="pnote"><b>Another record claims this order.</b> '+esc('Customer PO '+poOthers.map(function(p){return p.num||p.id}).join(', ')+' also points at '+so.num+'. This report names '+(po?po.num:'no PO')+', the record the order hangs from ('+poPick.how+'). The other record is left untouched and is not printed here.')+'</div>'
+    : '';
   parts.push(sec('1. Customer PO and the work orders it was split into',
     '<div class="gtext"><b>'+esc((po?po.num:(so.poNum||'no PO number')))+'</b> — '+esc(splitWords)+'</div>'
-    +(splitRows.length?tbl(['#','Work order','Sales order','Raised','Quantity','State','Customer PO'],splitRows):'')));
+    +(splitRows.length?tbl(['#','Work order','Sales order','Raised','Quantity','State','Customer PO'],splitRows):'')
+    +poClaimNote));
 
   /* One block per work order, in the PO's own order. Everything inside speaks
      about this work order and nothing else: the figures of two work orders are
@@ -7507,7 +7524,7 @@ function printOrderReport(so,skip){
   const pfLabel=pfThis?((pfThis.num||pfThis.id)+(pfThis.rev?(' rev '+pfThis.rev):'')+(pfThis.date?(' · '+fmtD(pfThis.date)):'')+' · Quality > PFMEA'):'';
   parts.push(sec((5+NW)+'. Records this order has none of',tbl(['Record','State','Why'],
     [['Customer signature or written authority',acceptanceValid(so)?'recorded on the order':'empty',acceptanceValid(so)?('the order carries the acceptance: '+actorCell(so.acceptedBy,'Sales Orders')+' · '+fmtD(so.acceptedOn)):'the trial records the customer PO number, not a signed document; nothing is claimed here'],
-     ['Customer PO document',(po&&(po.atts||[]).length)?'attached':'empty',(po&&(po.atts||[]).length)?'attached to the customer PO record':(po?('customer PO '+po.num+' carries no file'):'no customer PO record is stored against this order')],
+     ['Customer PO document',(po&&(po.atts||[]).length)?'attached':'empty',(po&&(po.atts||[]).length)?('attached to customer PO '+(po.num||po.id)):(po?('customer PO '+(po.num||po.id)+', the record this order hangs from, carries no file'+(poOthers.length?('; '+poOthers.map(function(x){return x.num||x.id}).join(', ')+' also claims the order and is not read here'):'')):'no customer PO record is stored against this order')],
      ['Process FMEA record',pfThis?'stored':'empty',pfThis?pfLabel:('Quality > PFMEA holds no process FMEA for '+((pr&&(pr.name||pr.code))||line.yarn||'this product'))],
      ['Dimensional measurement',insTotal?'see the work order blocks':'empty',insTotal?('the work order inspections print '+insTotal+' measured row'+(insTotal===1?'':'s')+' in the blocks above'):'the work order inspection holds no measured row for this order'],
      ['Real customer contact dates',simulatedOrder(so)?'empty for a simulation':(so.acceptedOn?'see section 1':'empty'),simulatedOrder(so)?'a marked simulation records its own dated entries and leaves the real receipt, acknowledgement and answer dates empty':'the order carries no dated acknowledgement of its own'],
@@ -24292,16 +24309,24 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     save();render();toast('Follow-up saved for '+dv.num);return}
   if(a==='po-print'){const po=poDraftOf();if(!po)return;poReadForm(po);printCPO(po);return}
   if(a==='cpo-del'){if(!needUser())return;
-    /* A customer purchase order could be created and never removed. It can be
-       removed now, unless a sales order was made from it: then the sales order is
-       the record that matters and the PO goes only after it does. */
-    const po=(DB.customerPOs||[]).find(function(x){return x.id===ui.poOpen});
-    if(!po)return;
+    /* A customer purchase order could be created and never removed. It is removed
+       here, and only here: the record leaves the app, with the app's own
+       confirmation and a line in the action log. The record deleted is the one on
+       the screen, whether it is open by its id or still in the working copy. */
+    const want=String(ui.poOpen||((ui.poDraft||{}).id)||'');
+    const po=(DB.customerPOs||[]).find(function(x){return x.id===want})||null;
+    if(!po){toast('No saved customer PO is open, so there is nothing to delete');return}
     const used=(DB.orders||[]).filter(function(o){return o.fromPO===po.id});
     if(used.length){popup('Delete is blocked','Cannot delete this PO: '+(used.length===1?'a sales order was made from it':'sales orders were made from it')+' ('+used.slice(0,3).map(function(o){return o.num}).join(', ')+'). Remove those first.');return}
     const snap=snapDB();
-    ask('Delete this purchase order?',(String(po.num||'').trim()?'PO '+po.num:'This purchase order')+' is removed for good. No sales order was made from it.',
-      'Delete it',function(){DB.customerPOs=(DB.customerPOs||[]).filter(function(x){return x.id!==po.id});poDrop();ui.poOpen=null;save();render();undoBar('Purchase order removed',snap)},
+    ask('Delete this purchase order?',(String(po.num||'').trim()?'PO '+po.num:'This purchase order')+' is removed from the app for good. No sales order was made from it.',
+      'Delete it',function(){
+        const name=String(po.num||po.id||'');
+        DB.customerPOs=(DB.customerPOs||[]).filter(function(x){return x.id!==po.id});
+        try{docLogAdd({id:po.id,code:name},'Deleted customer PO',name?('customer PO '+name+' removed'):'customer PO removed');}catch(e){}
+        poDrop();ui.poOpen=null;save();render();
+        toast(name?('PO '+name+' deleted'):'Purchase order deleted');
+        undoBar('Purchase order removed',snap)},
       {cancel:'Keep it'});return}
   if(a==='po-back'){poDrop();ui.poOpen=null;render();return}
   if(a==='po-cancel'){poDrop();render();toast('Changes dropped, the PO is as it was saved');return}
