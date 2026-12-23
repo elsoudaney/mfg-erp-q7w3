@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev801';
+const BUILD='rev802';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -9882,6 +9882,7 @@ function riskBox(){
       <div class="kpi"><b>${due}</b><span>Past their due date</span></div></div>
     <section class="panel"><div class="phead">Risk register · ISO 9001:2015 6.1, IATF 16949 6.1.2.1</div><div class="pbody tight">
       ${scaleNote}
+      ${areaOwnerLine('risk','the risk register')}
       <div class="scroll"><table class="regtab"><thead><tr>
         <th>ID</th><th>Risk or opportunity</th><th style="min-width:240px">What it is</th><th>Process</th><th>L</th><th>C</th><th>Score</th><th>Band</th><th style="min-width:110px">Owner</th><th>Status</th><th></th>
       </tr></thead><tbody>${body||'<tr><td colspan="11" class="note">No entry yet.</td></tr>'}</tbody></table></div>
@@ -10524,8 +10525,17 @@ const LEAD_RESP=[
  ['cap','5.3.1 Capacity analysis'],
  ['log','5.3.1 Logistics information'],
  ['score','5.3.1 Customer scorecards'],
- ['portal','5.3.1 Customer portals']
+ ['portal','5.3.1 Customer portals'],
+ /* The four owners he named. A duty may be held by a role as well as by a person,
+    so the owner of the PFMEA, the risk register, the improvement register and
+    product safety is written here once and read by those screens. */
+ ['fmea','5.1.1.3 Process FMEA: who owns the analysis'],
+ ['risk','6.1 Risk management: who owns the risk register'],
+ ['imp','10.3 Continual improvement: who owns the improvement register'],
+ ['safety','4.4.1.2 Product safety: who carries it']
 ];
+/* Who owns each of the four areas he named, and where the name is kept. */
+const AREA_OWNER_ROLE={fmea:'Quality Manager',risk:'Quality Manager',imp:'Production Manager',safety:'Production Manager'};
 /* The leadership record is one record with several panels on it: responsibility,
    corporate responsibility and the organisation chart all read and write the same
    object, so they share one working copy. One way in, one Save, one Cancel - the
@@ -10546,6 +10556,18 @@ function leadRec(){
   if(!L.corpSeeded){L.corpSeeded=true;LEAD_CORP.forEach(function(x){if(!L.corp.some(function(r){return r.k===x[0]}))L.corp.push({k:x[0],name:x[1]})})}
   L.resp=Array.isArray(L.resp)?L.resp:[];
   if(!L.respSeeded){L.respSeeded=true;LEAD_RESP.forEach(function(x){if(!L.resp.some(function(r){return r.k===x[0]}))L.resp.push({k:x[0],area:x[1]})})}
+  /* The two roles he named, and the four owners written against their duties. A
+     holder he has already named is never overwritten. */
+  if(!L.areaOwnersSeeded){
+    L.areaOwnersSeeded=true;
+    DB.roles=Array.isArray(DB.roles)?DB.roles:[];
+    Object.keys(AREA_OWNER_ROLE).forEach(function(k){
+      const role=AREA_OWNER_ROLE[k];
+      if(!DB.roles.some(function(x){const n=(x&&typeof x==='object')?String(x.name||x.label||''):String(x||'');return n.toLowerCase()===role.toLowerCase()}))DB.roles.push(role);
+      const row=L.resp.filter(function(r){return r.k===k})[0];
+      if(row&&!String(row.holder||'').trim()){row.holder=role;row.docDate=row.docDate||today()}
+    });
+  }
   L.owners=Array.isArray(L.owners)?L.owners:[];
   if(!L.ownersSeeded){L.ownersSeeded=true;procList().forEach(function(p){if(!L.owners.some(function(o){return o.code===p.code}))L.owners.push({code:p.code,name:p.name,owner:p.owner||''})})}
   L.ethics=Array.isArray(L.ethics)?L.ethics:[];
@@ -10580,11 +10602,16 @@ function ldSel(path,val,opts){
 }
 function empSelect(path,val,ph){
   const list=(DB.employees||[]).map(function(e){return String(e.name||'').trim()}).filter(Boolean).sort();
+  /* A duty can be held by a role as well as by a person, so the roles in the app's
+     own list are offered here and marked as roles. */
+  const roles=(DB.roles||[]).map(function(x){return (x&&typeof x==='object')?String(x.name||x.label||x.code||''):String(x||'')}).map(function(x){return x.trim()}).filter(Boolean).sort();
   const cur=String(val||'').trim();
   const opts=['<option value="">'+esc(ph||'\u2014 not named')+'</option>'].concat(list.map(function(n){
     return '<option value="'+esc(n)+'"'+(n===cur?' selected':'')+'>'+esc(n)+'</option>';
+  })).concat(roles.filter(function(r){return list.indexOf(r)<0}).map(function(r){
+    return '<option value="'+esc(r)+'"'+(r===cur?' selected':'')+'>'+esc(r)+' (role)</option>';
   }));
-  if(cur&&list.indexOf(cur)<0)opts.push('<option value="'+esc(cur)+'" selected>'+esc(cur)+' (not in Human Resources)</option>');
+  if(cur&&list.indexOf(cur)<0&&roles.indexOf(cur)<0)opts.push('<option value="'+esc(cur)+'" selected>'+esc(cur)+' (not in Human Resources)</option>');
   return '<select data-ld="'+path+'" style="min-width:180px">'+opts.join('')+'</select>';
 }
 /* ---------- Picks that read from another record ----------
@@ -10641,6 +10668,18 @@ function resBox(){
     +'<tbody>'+(body||'<tr><td colspan="9" class="note">No request recorded yet. The first one is the next thing somebody asks for.</td></tr>')+'</tbody></table></div>'
     +'<div class="toolbar"><button class="btn" data-act="resdec-add">+ Record a request</button><button class="btn sec" data-act="resdec-save">Save the resource decisions</button><span class="note">'+rows.length+' recorded</span></div>'
     +'</div></section>';
+}
+/* Who owns an area, read from the responsibility record so a name is kept once. */
+function areaOwner(k){
+  const L=leadRec();
+  const row=(L.resp||[]).filter(function(r){return r.k===k})[0];
+  return row?String(row.holder||'').trim():'';
+}
+function areaOwnerLine(k,what){
+  const who=areaOwner(k);
+  return '<div class="pnote" data-owner-of="'+esc(k)+'"><b>Owner of '+esc(what)+':</b> '
+    +(who?esc(who):'<span style="color:var(--amber);font-weight:800">not named yet</span>')
+    +' <span class="note" style="text-transform:none;letter-spacing:0;font-weight:600">\u00b7 read from People \u00b7 Responsibility ('+esc(what)+'), kept in one place</span></div>';
 }
 function respBox(){
   const L=leadCur();
@@ -14217,7 +14256,7 @@ function pfBox(){
     {k:'date',label:'Date',fmt:fmtD},{k:'rows',label:'Rows',get:p=>(p.rows||[]).length},
     {k:'status',label:'Status',html:p=>`<span class="tag t-${p.status==='Approved'?'OK':'EXPIRING'}">${esc(p.status||'Draft')}</span>`},
     {k:'gaps',label:'Missing',get:p=>pfGaps(p).length}];
-  const left=panel('Process FMEA',`<div class="pbody tight">${table('pfmeas',cols,list)}
+  const left=panel('Process FMEA',`<div class="pbody tight">${areaOwnerLine('fmea','the process FMEA')}${table('pfmeas',cols,list)}
     <div class="toolbar"><button class="btn" data-act="pf-new">+ New PFMEA</button><span class="note">${list.length} analyses · a control plan points at one of these</span></div>
     </div>`);
   const cur=ui.draft.pf;
@@ -14827,6 +14866,7 @@ function psBox(){
     +'<div class="kpi"><b>'+doneAll+'</b><span>Elements answered</span></div>'
     +'<div class="kpi"><b>'+(rows.length*13-doneAll)+'</b><span>Still empty</span></div></div>'
     +'<section class="panel"><div class="phead">Product safety \u00b7 IATF 16949 4.4.1.2</div><div class="pbody tight">'
+    +areaOwnerLine('safety','product safety')
     +'<div class="note" style="padding:8px 10px 0">A written process is required for every product that carries a safety risk, and the clause names thirteen things it has to cover, a) to m). Each record below is one such product. An element left empty is counted at the top, so the screen never claims a process it does not have.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:220px">Product</th><th style="min-width:130px">Owner</th><th>Answered</th><th>State</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="5" class="note">No safety-related product recorded. If none of the products carries a safety risk, say so here once and it is a decision on the record rather than an empty screen.</td></tr>')+'</tbody></table></div>'
@@ -15339,6 +15379,7 @@ function impBox(){
   }).join('');
   const noEff=rows.filter(function(p){return !String(p.eff||'').trim()}).length;
   return '<section class="panel"><div class="phead">Improvement register \u00b7 ISO 9001 10.1, 10.3 and IATF 16949 10.3.1</div><div class="pbody tight">'
+    +areaOwnerLine('imp','the improvement register')
     +'<div class="note" style="padding:8px 10px 0">Every improvement in one place, with where it came from, the method and the objective it serves, how it is measured against a target, whether it reduces variation or waste on the manufacturing process, and the effectiveness check that says whether it worked. '+noEff+' line'+(noEff===1?'':'s')+' have no effectiveness check yet.</div>'
     +'<div class="scroll"><table class="regtab"><thead><tr><th style="min-width:220px">What is improved</th><th style="width:180px">Came from</th><th style="min-width:220px">Method and objective</th><th style="min-width:220px">Measure and target</th><th style="width:110px">Variation or waste</th><th style="min-width:220px">Effectiveness</th><th style="min-width:140px">Owner</th><th style="width:120px">Due</th><th></th></tr></thead>'
     +'<tbody>'+(body||'<tr><td colspan="9" class="note">No improvement recorded yet. Corrective actions, audit findings and objectives all produce actions; this register is where an improvement that is not one of those is written down.</td></tr>')+'</tbody></table></div>'
