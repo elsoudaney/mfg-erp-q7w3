@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev797';
+const BUILD='rev798';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -7023,6 +7023,14 @@ function criteriaBox(o,key,label){
     <div class="mini" style="margin-top:4px"><input id="crnew-${esc(key)}" placeholder="Add a criterion" style="flex:2"><button class="btn" data-crrowadd="${esc(key)}">Add</button>
       <span class="note">${rows.length?(rows.filter(function(r){return r.met}).length+' of '+rows.length+' met'):'No rows: the sentence above stands on its own'}</span></div></div>`;
 }
+/* What the customer gave, kept apart from what this factory recorded. When the
+   customer gave nothing, the sheet says so: the factory's own acceptance is not
+   printed as the customer's. */
+function customerAcceptanceText(o){
+  const by=String((o&&o.custAcceptedBy)||'').trim(),on=String((o&&o.custAcceptedOn)||'').trim(),ref=String((o&&o.custAcceptedRef)||'').trim();
+  if(!by&&!on&&!ref)return 'none recorded';
+  return (by||'no name')+(on?' on '+fmtD(on):'')+(ref?' \u00b7 '+ref:'');
+}
 function acceptanceValid(o){return !!(o&&o.acceptedBy&&o.acceptedOn&&o.acceptanceCriteria&&o.acceptedCriteria===o.acceptanceCriteria&&o.acceptanceKey===acceptanceKey(o))}
 function salesStatus(o){return o.status==='Accepted'&&!acceptanceValid(o)?'Acceptance not recorded':o.status}
 /* One production step planning more than a working week of hours on a single
@@ -7595,7 +7603,7 @@ function printOrderReport(so,skip){
   })();
   const pfLabel=pfThis?((pfThis.num||pfThis.id)+(pfThis.rev?(' rev '+pfThis.rev):'')+(pfThis.date?(' · '+fmtD(pfThis.date)):'')+' · Quality > PFMEA'):'';
   parts.push(sec((5+NW)+'. Records this order has none of',tbl(['Record','State','Why'],
-    [['Customer signature or written authority',acceptanceValid(so)?'recorded on the order':'empty',acceptanceValid(so)?('the order carries the acceptance: '+actorCell(so.acceptedBy,'Sales Orders')+' · '+fmtD(so.acceptedOn)):'the trial records the customer PO number, not a signed document; nothing is claimed here'],
+    [['Customer signature or written authority',(String(so.custAcceptedBy||'').trim()||String(so.custAcceptedRef||'').trim())?'recorded on the order':'none recorded',(String(so.custAcceptedBy||'').trim()||String(so.custAcceptedRef||'').trim())?('the customer\u2019s acceptance: '+esc(String(so.custAcceptedBy||'no name'))+(so.custAcceptedOn?' · '+fmtD(so.custAcceptedOn):'')+(so.custAcceptedRef?' · '+esc(String(so.custAcceptedRef)):'')):('the factory acceptance recorded by '+esc(so.acceptedBy||'no name')+' on '+fmtD(so.acceptedOn||'')+' is this factory\u2019s own record, not the customer\u2019s')],
      ['Customer PO document',(po&&(po.atts||[]).length)?'attached':'empty',(po&&(po.atts||[]).length)?('attached to customer PO '+(po.num||po.id)):(po?('customer PO '+(po.num||po.id)+', the record this order hangs from, carries no file'+(poOthers.length?('; '+poOthers.map(function(x){return x.num||x.id}).join(', ')+' also claims the order and is not read here'):'')):'no customer PO record is stored against this order')],
      ['Process FMEA record',pfThis?'stored':'empty',pfThis?pfLabel:('Quality > PFMEA holds no process FMEA for '+((pr&&(pr.name||pr.code))||line.yarn||'this product'))],
      ['Dimensional measurement',insTotal?'see the work order blocks':'empty',insTotal?('the work order inspections print '+insTotal+' measured row'+(insTotal===1?'':'s')+' in the blocks above'):'the work order inspection holds no measured row for this order'],
@@ -7700,7 +7708,9 @@ function printOrder(o,skip){
   /* The sheet prints the record as it stands, not a working copy left open on the
      screen: an order delivered since the panel was opened used to print "New". */
   if(isSO){const saved=o.id?byId(DB.orders,o.id):null,so=saved||o;
-    meta.push(['Order No.',so.num],['Date',fmtD(so.date)],['Status',salesStatus(so)],['Accepted by',acceptanceValid(so)?so.acceptedBy:'Not recorded']);if(num(so.editCount))meta.push(['Edits carried into work orders',num(so.editCount)])}
+    meta.push(['Order No.',so.num],['Date',fmtD(so.date)],['Status',salesStatus(so)],
+      ['Accepted by (this factory)',acceptanceValid(so)?so.acceptedBy:'Not recorded'],
+      ['Customer acceptance',customerAcceptanceText(so)]);if(num(so.editCount))meta.push(['Edits carried into work orders',num(so.editCount)])}
   else if(isWO){const wos=o.id?byId(DB.orders,o.id)||o:o;
     meta.push(['Work order',wos.num],['Receive date',fmtD(wos.received||wos.date)],['Scheduled start',fmtD(wos.date)],['Actual end',actualEnd(wos)?fmtD(actualEnd(wos)):'not finished'],['Status',wos.status],['Stage',pipelineStage(wos)],['Next step',nextStepText(wos)]);
     const wyc=woYarnColour(o);const wy=orderTechnical(o);
@@ -11910,8 +11920,11 @@ function orderDetail(o,isNew){
               ${isPO?'':`${o.type==='Sales Order'?'':`${fld('Machine','machine',o.machine||defaultMachineFor(o),{opts:DB.machines||[],blank:1,add:addListButton('machines','machine')})}
               <div class="fld"><label>Sales order</label><input value="${soSrc?esc(soSrc.num)+(o.lineGone?' \u00b7 line removed':(o.fromLine?' \u00b7 line '+o.fromLine:'')):'—'}" readonly tabindex="-1" ${soSrc?`data-openso="${esc(o.fromSales)}" title="Open the sales order"`:'title="This work order is not linked to a sales order"'} style="background:var(--bg2);${soSrc?'cursor:pointer;color:var(--acc-t);font-weight:800':'cursor:default'}"></div>`}
 `}
-            ${o.type==='Sales Order'?`${fld('Accepted by','acceptedBy',acceptanceValid(o)?o.acceptedBy:'Not recorded',{ro:1})}
-              ${fld('Accepted on','acceptedOn',acceptanceValid(o)?fmtD(o.acceptedOn):'',{ro:1})}
+            ${o.type==='Sales Order'?`${fld('Accepted by (this factory)','acceptedBy',acceptanceValid(o)?o.acceptedBy:'Not recorded',{ro:1})}
+              ${fld('Accepted on (this factory)','acceptedOn',acceptanceValid(o)?fmtD(o.acceptedOn):'',{ro:1})}
+              ${fld('Customer acceptance: given by','custAcceptedBy',o.custAcceptedBy||'',{note:'The customer\u2019s own person or reference for their acceptance. Leave it empty when the customer gave none: the sheet then prints "none recorded" and claims nothing on their behalf.'})}
+              ${fld('Customer acceptance: on','custAcceptedOn',o.custAcceptedOn||'',{type:'date'})}
+              ${fld('Customer acceptance: reference','custAcceptedRef',o.custAcceptedRef||'',{note:'The customer order number or written authority the acceptance came with'})}
               ${fld('Order acceptance criteria','acceptanceCriteria',o.acceptanceCriteria||lastAcceptanceCriteria(o),{area:1,full:1})}
               ${criteriaBox(o,'acceptanceRows','Acceptance criteria as rows')}
               ${fld('Released by (delivery)','releaseBy',o.releaseBy||curUser(),empPick())}${fld('Release criteria (delivery)','releaseCriteria',o.releaseCriteria||DEFAULT_CRITERIA)}${criteriaBox(o,'releaseRows','Release criteria as rows')}
