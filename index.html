@@ -128,6 +128,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .iconbtn.icondel{color:#ef6a5f;border-color:#7d2620;background:#2a1a19}
 .iconbtn.icondel:hover{background:#7d2620;color:#fff}
 .pactions{display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:6px 10px 0;flex-wrap:wrap}
+/* One fixed code per form: the department's own two letters, F for form, and a
+   serial handed out once. It sits beside the title on screen and beside the
+   document name on the sheet. */
+.formcode{display:inline-block;margin-left:8px;padding:1px 7px;border:1px solid #43566c;border-radius:9px;font-size:10px;font-weight:800;letter-spacing:.06em;color:#cfd8e3;vertical-align:middle}
+.pform{display:inline-block;margin-top:4px;padding:1px 8px;border:1px solid #12395f;border-radius:9px;font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#12395f}
 @media print{.pactions{display:none!important}}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .tabs{display:flex;flex-wrap:wrap;gap:2px;background:var(--panel2);padding:6px 8px 0;border-bottom:1px solid var(--line)}
@@ -1201,7 +1206,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev773';
+const BUILD='rev774';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -9182,6 +9187,7 @@ function tabPages(atoms,usable){
    waits for it and then takes the sheet away: a printed sheet is not a preview and must
    not stay under the page after the dialog closes. A preview that is open stays open. */
 function printAndClear(){
+  try{stampFormCodeOnPrint()}catch(e){}
   /* A document used to go straight to the printer with nothing to look at first.
      It now opens on the same A4 sheet as the tab reports: the company block, the
      document title and number, the page count, and who printed it. The generated
@@ -21252,6 +21258,7 @@ function render(){try{screenSave()}catch(e){}
   try{fitKpiRows()}catch(e){}
   try{dateFirstDay()}catch(e){}
   try{iconiseButtons()}catch(e){}
+  try{showFormCode()}catch(e){}
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   try{draftDeleteHints()}catch(e){}
   try{attachRecordPrint()}catch(e){}
@@ -21333,6 +21340,89 @@ function iconiseButtons(){
       const dup=head.querySelector('.infoi.recprint');if(dup)dup.remove();
     }
   });
+}
+/* ---------- the form code ----------
+   Every printable screen and every printed document carries one code: the
+   department's own two letters, then F, then a serial. It is a name, not a
+   counter: the code is handed out once, kept with the data, and printing the
+   same form a hundred times prints the same code. The department letters are
+   read from his own documents first (docSchemePrefixForDept) and only then from
+   the app's own department table, so no letter is invented here. */
+const FORM_DEPT_BY_TAB={Home:'Top Management',TopMgmt:'Top Management',Customers:'Sales',Sales:'Sales',
+  Suppliers:'Purchasing',Purchasing:'Purchasing',Production:'Production',Products:'Production',
+  Quality:'Quality',Warehouse:'Warehouse',Stock:'Warehouse',Maintenance:'Maintenance',
+  People:'Human Resources','Human Resources':'Human Resources',Documents:'Documents',
+  Coverage:'Administration',Settings:'Administration',Admin:'Administration'};
+/* A printed document belongs to the department that owns the form, not to the
+   screen it happened to be printed from: a delivery note is a Sales form
+   wherever the press is. */
+const FORM_DEPT_BY_SHEET={'delivery-note':'Sales','sales-order':'Sales','customer-po':'Sales',
+  'purchase-order':'Purchasing','work-order':'Production','dimensional-results':'Quality',
+  'management-review':'Top Management','control-plan':'Quality','process-fmea':'Quality',
+  'part-submission-warrant':'Quality','lot-label':'Warehouse','stock-sheet':'Warehouse',
+  'non-conformity':'Quality','supplier-evaluation':'Purchasing','training-record':'Human Resources'};
+const FORM_DEPT_FALLBACK={Sales:'SA',Purchasing:'EP',Production:'PR',Quality:'QC',Warehouse:'WH',
+  Maintenance:'MN','Human Resources':'HR','Top Management':'TM',Documents:'AD',Administration:'AD'};
+function formScopeGlobal(){return String(((DB.settings||{}).formCodeScope)||'dept')==='global'}
+function formDeptCodeFor(dept){
+  let own='';
+  try{own=docSchemePrefixForDept(dept)}catch(e){}
+  if(own)return own;
+  return FORM_DEPT_FALLBACK[dept]||'AD';
+}
+function formCodeFor(key,dept){
+  DB.settings=DB.settings||{};
+  DB.settings.formCodes=DB.settings.formCodes||{};
+  const reg=DB.settings.formCodes;
+  if(reg[key]&&reg[key].code)return reg[key].code;
+  const k=String(key||'');
+  const d=dept||(k.indexOf('doc:')===0?(FORM_DEPT_BY_SHEET[k.slice(4)]||FORM_DEPT_BY_TAB[ui.tab]||'Administration'):(FORM_DEPT_BY_TAB[k.split('|')[0]]||'Administration'));
+  const pre=formDeptCodeFor(d);
+  let n=0;
+  Object.keys(reg).forEach(function(k){
+    const c=String((reg[k]||{}).code||'');
+    const m=formScopeGlobal()?/-F-(\d+)$/.exec(c):new RegExp('^'+pre+'-F-(\\d+)$').exec(c);
+    if(m){const v=+m[1];if(v>n)n=v}
+  });
+  const code=pre+'-F-'+String(n+1).padStart(3,'0');
+  reg[key]={code:code,dept:d,at:todayStr(),by:curUser()};
+  try{save()}catch(e){}
+  return code;
+}
+/* The screen a form belongs to: the tab and the sub-tab it is drawn on. */
+function formKeyNow(){
+  const sub=ui.qtab||ui.stab||ui.ptab||ui.sstab||ui.atab||ui.itab||'';
+  return String(ui.tab||'Home')+'|'+String(sub||'');
+}
+/* The document a sheet is: read from its own title, so the delivery note keeps
+   one code whatever screen it was printed from. */
+function formKeyOfSheet(){
+  const t=document.querySelector('#printdoc .ptitle');
+  const name=t?String(t.textContent||'').replace(/\s+/g,' ').trim():'';
+  if(name)return 'doc:'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  return formKeyNow();
+}
+function stampFormCodeOnPrint(){
+  const pd=document.getElementById('printdoc');
+  if(!pd)return;
+  if(pd.querySelector('.pform'))return;
+  const code=formCodeFor(formKeyOfSheet());
+  const chip=document.createElement('div');chip.className='pform';chip.textContent=code;
+  const right=pd.querySelector('.pright');
+  if(right)right.appendChild(chip);else pd.insertBefore(chip,pd.firstChild);
+}
+/* On the screen: the same code, beside the form's title, so it is read without
+   printing. Only the screen's own first title carries it. */
+function showFormCode(){
+  const main=document.querySelector('main');
+  if(!main)return;
+  const head=main.querySelector('.phead');
+  if(!head)return;
+  const key=formKeyNow();
+  const code=formCodeFor(key);
+  let chip=head.querySelector('.formcode');
+  if(!chip){chip=document.createElement('span');chip.className='formcode';head.appendChild(chip)}
+  if(chip.textContent!==code)chip.textContent=code;
 }
 function dateFirstDay(){
   document.querySelectorAll('input[type="date"]').forEach(function(e){
