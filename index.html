@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev792';
+const BUILD='rev793';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -7668,7 +7668,8 @@ function printOrder(o,skip){
      screen: an order delivered since the panel was opened used to print "New". */
   if(isSO){const saved=o.id?byId(DB.orders,o.id):null,so=saved||o;
     meta.push(['Order No.',so.num],['Date',fmtD(so.date)],['Status',salesStatus(so)],['Accepted by',acceptanceValid(so)?so.acceptedBy:'Not recorded']);if(num(so.editCount))meta.push(['Edits carried into work orders',num(so.editCount)])}
-  else if(isWO){meta.push(['Work order',o.num],['Receive date',fmtD(o.received||o.date)],['Scheduled start',fmtD(o.date)],['Actual end',actualEnd(o)?fmtD(actualEnd(o)):'not finished'],['Status',o.status]);
+  else if(isWO){const wos=o.id?byId(DB.orders,o.id)||o:o;
+    meta.push(['Work order',wos.num],['Receive date',fmtD(wos.received||wos.date)],['Scheduled start',fmtD(wos.date)],['Actual end',actualEnd(wos)?fmtD(actualEnd(wos)):'not finished'],['Status',wos.status],['Stage',pipelineStage(wos)],['Next step',nextStepText(wos)]);
     const wyc=woYarnColour(o);const wy=orderTechnical(o);
     const wsp=((wy&&wy.specRows)||[]).filter(x=>x.sc);
     const wcp=cpFor(wyc.y,wyc.c||o.shade||'');
@@ -7871,8 +7872,11 @@ function viewFloor(){
 function pipelineStage(o){
   if(o.type==='Sales Order')return o.status==='Accepted'&&acceptanceValid(o)?'Ordered':'New';
   if(o.type==='Work Order'){
+    /* The stage follows the record: once it is finished and received into stock
+       it is done, whatever material list is left behind on it. A received order
+       was counted as still in materials before this. */
+    if(o.status==='Done'||o.receivedQty)return 'Done';
     if(woShortList(o).length)return 'Materials';
-    if(o.status==='Done')return 'Done';
     return 'In production';
   }
   return 'Ordered';
@@ -7882,7 +7886,8 @@ function nextStepText(o){
   if(st==='New')return 'Accept it, then make the work order';
   if(st==='Ordered')return 'Release the work orders';
   if(st==='Materials'){const sh=woShortList(o);return `Waiting for ${sh.length} material${sh.length===1?'':'s'} (${sh[0]?sh[0].name:''}${sh.length>1?' +'+(sh.length-1):''})`}
-  if(st==='In production'){const tot=(o.steps||[]).length,done=(o.steps||[]).filter(s=>s.done).length;return `${done} of ${tot} work orders done`}
+  if(st==='In production'){const tot=(o.steps||[]).length,done=(o.steps||[]).filter(s=>s.done).length;return `${done} of ${tot} steps done`}
+  if(o.receivedQty)return 'Received into stock'+(o.received?' on '+fmtD(o.received):'')+' \u00b7 nothing left on it';
   return 'Nothing left on it';
 }
 const PIPE_STAGES=['New','Ordered','Materials','In production','Done'];
