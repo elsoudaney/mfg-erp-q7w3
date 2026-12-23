@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev787';
+const BUILD='rev788';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -21254,12 +21254,12 @@ function actLogBox(){
    will remove, and removes nothing until the button is pressed. */
 function viewAdmin(){
   const dsub=docSub('Admin')||'Settings';
-  const atabNow=ui.adtab||'company';
+  const atabNow=(ui.adtab==='accounts'?'account':(ui.adtab||'company'));
   /* One row, not two: the settings' own screens (Company, Accounts, Planning,
      Backup, Lists) sit on the same line as the risk scales, the screen help and
      the action log, and the word "Settings" is gone - the rail already says it. */
   const dtabs=`<div class="tabs">`
-    +[['company','Company'],['accounts','Accounts'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']]
+    +[['company','Company'],['account','Account & permissions'],['planning','Planning'],['backup','Backup & restore'],['lists','Lists']]
         .map(x=>`<button data-adtab="${x[0]}" class="${dsub==='Settings'&&atabNow===x[0]?'on':''}">${x[1]}</button>`).join('')
     +['Risk scales','Screen help','Action log'].map(x=>`<button data-dsub="Admin|${x}" class="${dsub===x?'on':''}">${screenName('Admin',x)}</button>`).join('')
     +`</div>`;
@@ -21288,11 +21288,13 @@ ${(DB.settings.logo||'')?`<div class="pic"><img src="${DB.settings.logo}" alt="$
 <div class="note">The logo is yours: nothing is built into the app. What you upload here is drawn on the app header and at the head of every printed sheet, in place of the company's initials. It is kept with the company details in this browser and it travels in the backup file.</div><div class="note">It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`, 'cfg');
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn" data-act="set-save">Save the planning values</button></div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
-  const atab=ui.adtab||'company';
+  /* The account and its permissions are one tab of their own. A stored tab name
+     from before the split still lands on it. */
+  const atab=(ui.adtab==='accounts'?'account':(ui.adtab||'company'));
   const atabs='';
   /* The account panels have their own tab: the company details are the company
      details, and an account is not a company setting. */
-  if(atab==='accounts')return dtabs+atabs+accountSection+curUserPanel();
+  if(atab==='account')return dtabs+atabs+accountSection+curUserPanel();
   if(atab==='company')return dtabs+atabs+set;
   if(atab==='planning')return dtabs+atabs+plan+wc;
   if(atab==='backup'){
