@@ -128,6 +128,22 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .iconbtn.icondel{color:#ef6a5f;border-color:#7d2620;background:#2a1a19}
 .iconbtn.icondel:hover{background:#7d2620;color:#fff}
 .pactions{display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:6px 10px 0;flex-wrap:wrap}
+/* Every control of a record sits in its title row, on the right: the save, the
+   bin, the cross and the printer, one size, beside the "!" that explains the
+   panel. The title keeps clear of them. */
+.pheadacts{position:absolute!important;right:6px!important;top:50%!important;transform:translateY(-50%)!important;display:flex;align-items:center;gap:4px;z-index:3}
+.phead.hasacts{padding-right:138px}
+/* The "!" and the record printer were drawn as free-floating buttons pinned to the
+   head's own edge; inside this row they are ordinary buttons in a line, so every
+   rule that pinned them is overridden here rather than fought with later. */
+.phead .pheadacts .iconbtn,.phead .pheadacts .infoi,.phead .pheadacts .svcbtn{position:static!important;right:auto!important;top:auto!important;left:auto!important;transform:none!important;margin:0!important;width:22px!important;height:22px!important;min-width:22px!important;max-width:22px!important;padding:0!important;border:0!important;background:transparent!important;color:#cfd8e3!important;display:inline-flex!important;align-items:center;justify-content:center;opacity:1!important;border-radius:4px}
+.phead .pheadacts .iconbtn:hover,.phead .pheadacts .infoi:hover,.phead .pheadacts .svcbtn:hover{background:rgba(255,255,255,.14)!important;color:#fff!important;filter:none!important}
+.phead .pheadacts .infoi{border:1px solid #43566c!important;border-radius:50%!important;font-size:11px;font-weight:800;line-height:1}
+.phead .pheadacts .infoi.recprint{border:0!important;border-radius:4px!important}
+.phead .pheadacts .iconbtn.icondel{color:#ff8b80!important;background:transparent!important;border:0!important}
+.phead .pheadacts .iconbtn.icondel:hover{color:#fff!important;background:#7d2620!important}
+.phead .pheadacts svg{display:block;width:15px!important;height:15px!important}
+@media(max-width:860px){.phead.hasacts{padding-right:132px}}
 /* One fixed code per form: the department's own two letters, F for form, and a
    serial handed out once. It sits beside the title on screen and beside the
    document name on the sheet. */
@@ -1206,7 +1222,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev774';
+const BUILD='rev775';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -9419,7 +9435,7 @@ function printPanel(pn){
   const head=pn.querySelector('.phead');
   /* The panel title carries an info button whose glyph is a "!", and the title
      goes into the sheet header and every page footer: take the words only. */
-  const name=head?[...head.childNodes].filter(function(n){return !(n.nodeType===1&&n.classList&&n.classList.contains('infoi'))}).map(function(n){return n.textContent||''}).join('').replace(/\s+/g,' ').trim():'';
+  const name=head?[...head.childNodes].filter(function(n){return !(n.nodeType===1&&n.classList&&(n.classList.contains('infoi')||n.classList.contains('pheadacts')))}).map(function(n){return n.textContent||''}).join('').replace(/\s+/g,' ').trim():'';
   /* A screen with no sub-tab name used to print a stray code: the
      separator was joined to an empty label. The parts are joined and the empty
      ones dropped, so the sheet header reads the same way on every screen. */
@@ -21264,6 +21280,10 @@ function render(){try{screenSave()}catch(e){}
   try{attachRecordPrint()}catch(e){}
   if(fk){const e=$(`[data-q="${fk}"]`);if(e){e.focus();try{e.setSelectionRange(pos,pos)}catch(x){}}}
   try{saveIcons()}catch(e){}
+  /* The saves are drawn by saveIcons() and the record printer by attachRecordPrint(),
+     both after the first icon pass: run the title-row placement once more so the
+     save and the printer land in that row with the rest, on the first draw. */
+  try{iconiseButtons()}catch(e){}
 }
 /* Every date in this app is day first, as the tables beside the fields are. A
    date field takes its order from the language it is marked with, so each one is
@@ -21320,25 +21340,54 @@ function iconiseButtons(){
     if(/^(delete|remove)\b/.test(t)||(cross&&/del/.test(act))||/^(delete|remove)\b/.test(act.replace(/-/g,' ')))mark(b,'del');
     else if(/^print\b/.test(t)||(act&&/print/.test(act)&&t.length<40&&/print/.test(t)))mark(b,'print');
     else if(/^close$/.test(t)||/^close the form$/.test(t)||(cross&&/close/.test(act)))mark(b,'close');
+    /* A save written as words ("Save the follow-up") is the same save the rest of
+       the app draws as a disk: it takes the disk and keeps its words in the
+       tooltip, so it can stand in the panel's title row beside the printer. */
+    else if(/^save\b/.test(t)&&!b.classList.contains('svcbtn')&&b.closest('.panel')&&!inRow(b)&&!b.closest('.toolbar')){
+      b.classList.add('svcbtn');b.innerHTML=SAVE_SVG;b.setAttribute('title',label);b.setAttribute('aria-label',label);b.dataset.iconised='1';
+    }
   });
-  /* Then one place for the record's own three: the row under the panel title,
-     on the right. Anything that lives in a line, a popup or a preview overlay
-     keeps the place it was written in. */
-  document.querySelectorAll('button.iconbtn[data-iconised]').forEach(function(b){
+  /* Then one place for the record's own controls: inside the panel's title row,
+     on the right, beside the printer and the "!". The save is the icon the panel
+     already draws, so nothing new is added: it is only moved up beside them.
+     Anything that lives in a line, a popup or a preview overlay keeps its place. */
+  document.querySelectorAll('button.iconbtn[data-iconised],button.svcbtn').forEach(function(b){
     if(b.dataset.placed)return;
     if(inRow(b))return;
     const panel=b.closest('.panel');if(!panel)return;
     const head=panel.querySelector('.phead');if(!head)return;
     if(head.contains(b))return;
-    let bar=head.nextElementSibling;
-    if(!bar||!bar.classList.contains('pactions')){bar=document.createElement('div');bar.className='pactions';head.parentNode.insertBefore(bar,head.nextSibling)}
+    /* One save per record: a second Save belongs to a table inside the panel and
+       stays with that table. */
+    if(b.classList.contains('svcbtn')&&panel.querySelector('.pheadacts .svcbtn'))return;
+    let bar=head.querySelector('.pheadacts');
+    if(!bar){bar=document.createElement('div');bar.className='pheadacts';head.appendChild(bar);head.classList.add('hasacts');}
     bar.appendChild(b);b.dataset.placed='1';
     /* The head already carries a small printer for the same record when the panel
        has its own print button: that is one control too many, so the head one
        goes and the printer in this row is the single one. */
     if(b.classList.contains('iconbtn')&&!b.classList.contains('icondel')&&b.getAttribute('title')&&/^print/i.test(b.getAttribute('title'))){
-      const dup=head.querySelector('.infoi.recprint');if(dup)dup.remove();
+      const dup=head.querySelector('.infoi.recprint');if(dup&&!bar.contains(dup))dup.remove();
     }
+  });
+  /* The "!" and the record printer belong in that same row whether they were drawn
+     before this pass or after it, so they are gathered every time. */
+  document.querySelectorAll('.panel .phead').forEach(function(head){
+    const bar=head.querySelector('.pheadacts');if(!bar)return;
+    [].slice.call(head.querySelectorAll('.infoi')).forEach(function(x){if(!bar.contains(x))bar.appendChild(x)});
+    /* One order on every panel: the save first, then the printer, the "!", the red
+       bin and the cross last, so the hand finds the same button in the same place
+       on every screen instead of wherever the screen happened to draw it. */
+    const rank=function(b){
+      if(b.classList.contains('svcbtn'))return 1;
+      if(b.classList.contains('icondel'))return 4;
+      if(/^print/i.test(b.getAttribute('title')||''))return 2;
+      if(b.classList.contains('infoi'))return 3;
+      return 5;
+    };
+    [].slice.call(bar.children).map(function(b,i){return {b:b,i:i,r:rank(b)}})
+      .sort(function(x,y){return x.r-y.r||x.i-y.i})
+      .forEach(function(o){bar.appendChild(o.b)});
   });
 }
 /* ---------- the form code ----------
