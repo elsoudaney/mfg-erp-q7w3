@@ -7664,7 +7664,10 @@ function printOrder(o,skip){
   const p=isPO?(o.supplier?byId(DB.suppliers,o.supplier):null):(o.customer?byId(DB.customers,o.customer):null);
   const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER','Delivery Note':'DELIVERY NOTE'}[o.type]||String(o.type).toUpperCase();
   const meta=[];
-  if(isSO){meta.push(['Order No.',o.num],['Date',fmtD(o.date)],['Status',salesStatus(o)],['Accepted by',acceptanceValid(o)?o.acceptedBy:'Not recorded']);if(num(o.editCount))meta.push(['Edits carried into work orders',num(o.editCount)])}
+  /* The sheet prints the record as it stands, not a working copy left open on the
+     screen: an order delivered since the panel was opened used to print "New". */
+  if(isSO){const saved=o.id?byId(DB.orders,o.id):null,so=saved||o;
+    meta.push(['Order No.',so.num],['Date',fmtD(so.date)],['Status',salesStatus(so)],['Accepted by',acceptanceValid(so)?so.acceptedBy:'Not recorded']);if(num(so.editCount))meta.push(['Edits carried into work orders',num(so.editCount)])}
   else if(isWO){meta.push(['Work order',o.num],['Receive date',fmtD(o.received||o.date)],['Scheduled start',fmtD(o.date)],['Actual end',actualEnd(o)?fmtD(actualEnd(o)):'not finished'],['Status',o.status]);
     const wyc=woYarnColour(o);const wy=orderTechnical(o);
     const wsp=((wy&&wy.specRows)||[]).filter(x=>x.sc);
@@ -7944,7 +7947,10 @@ function viewOrderBoard(kind){
   ui.bweek=ui.bweek||{so:0,po:0};
   const off=ui.bweek[kind]||0,days=boardWeekDays(off),todayS=todayStr();
   const all=DB.orders.filter(o=>o.type===type);
-  const isDone=o=>isSO?o.status==='Accepted'&&acceptanceValid(o):o.status==='Received';
+  /* A sales order is done when it has been delivered or closed, not only when it
+     still sits on "Accepted": the counters must follow the record, so an order
+     that has moved on stops being counted as open. */
+  const isDone=o=>isSO?(o.status==='Delivered'||o.status==='Closed'||(o.status==='Accepted'&&acceptanceValid(o))):o.status==='Received';
   const open=all.filter(o=>!isDone(o)&&o.status!=='Declined');
   const inWeek=open.filter(o=>days.indexOf(o.due)>=0);
   const late=open.filter(o=>o.due&&o.due<todayS);
