@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev802';
+const BUILD='rev803';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -27930,6 +27930,10 @@ function authApplyUser(acc){
     if(acc.role&&!String(p.role||'').trim())p.role=acc.role;
     DB.settings.currentUserId=p.id}
   DB.settings.currentUser=acc.name;
+  /* The owners he named are written as soon as somebody signs in, so the screens
+     that read them have a name from the first visit and not only after the
+     Responsibility screen has been opened once. */
+  try{leadRec()}catch(e){}
   save();
 }
 /* ---------- the screen he meets before the app ---------- */
