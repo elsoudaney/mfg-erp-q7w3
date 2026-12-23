@@ -1,7 +1,7 @@
 {
- "build": "rev771",
- "published": "2026-12-23T07:54:13Z",
- "bytes": 3285885,
- "sha256": "1ed20707254492d2e6f87218fa0ae1b2b0e4398b23a8994b219fc5d94282f12b",
+ "build": "rev772",
+ "published": "2026-12-23T08:03:26Z",
+ "bytes": 3290587,
+ "sha256": "fa87d0eaab8edb5add8eacec46a304f1fbb44af5ca26a81f1c5301d318b5d888",
  "file": "index.html"
 }
