@@ -119,6 +119,16 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .t-OK{background:#d8f0df;color:#17633a}.t-MADE{background:#d6e6fa;color:#1c4f8c}.t-SHORT{background:#fadcd9;color:#a1271e}.t-EXPIRING{background:#cdeef0;color:#0d5b60}
 .btn{appearance:none;border:0;background:var(--acc);color:#fff;font-weight:800;font-size:12px;padding:7px 14px;border-radius:6px;cursor:pointer;font-family:inherit}
 .btn.sec{background:#2b3849;color:var(--text)}.btn.del{background:#7d2620;color:#fff}.btn:hover{filter:brightness(1.1)}
+/* One icon per action, one size, one place. Delete is a bin and red; close is a
+   cross; print is a printer. The record's own three sit in a row under the panel
+   title, on the right, so they are in the same place on every screen. */
+.iconbtn{appearance:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:28px;padding:0;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:6px;cursor:pointer;font-family:inherit;vertical-align:middle}
+.iconbtn svg{display:block;width:15px;height:15px;pointer-events:none}
+.iconbtn:hover{filter:brightness(1.25)}
+.iconbtn.icondel{color:#ef6a5f;border-color:#7d2620;background:#2a1a19}
+.iconbtn.icondel:hover{background:#7d2620;color:#fff}
+.pactions{display:flex;justify-content:flex-end;align-items:center;gap:6px;padding:6px 10px 0;flex-wrap:wrap}
+@media print{.pactions{display:none!important}}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .tabs{display:flex;flex-wrap:wrap;gap:2px;background:var(--panel2);padding:6px 8px 0;border-bottom:1px solid var(--line)}
 .tabs button{appearance:none;border:0;background:transparent;color:var(--muted);font-weight:800;font-size:12px;padding:8px 12px;border-radius:6px 6px 0 0;cursor:pointer;font-family:inherit}
@@ -1191,7 +1201,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev769';
+const BUILD='rev770';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -21161,6 +21171,7 @@ function render(){try{screenSave()}catch(e){}
   try{foldTitleRefs()}catch(e){}
   try{fitKpiRows()}catch(e){}
   try{dateFirstDay()}catch(e){}
+  try{iconiseButtons()}catch(e){}
   if(ui.scrollTo){ui.scrollTo=0;if(innerWidth<=860){const x=$('.c2');x&&x.scrollIntoView()}}
   try{draftDeleteHints()}catch(e){}
   try{attachRecordPrint()}catch(e){}
@@ -21188,6 +21199,54 @@ function parseDayFirst(v){
     if(d>=1&&d<=31&&mo>=1&&mo<=12){const key=m[3]+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');const x=new Date(key+'T00:00:00');return !isNaN(+x)&&ymd(x)===key?key:''}
   }
   return '';
+}
+const BTN_ICON={
+  del:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
+  close:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
+  print:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg>'
+};
+/* Every Delete is a red bin, every Close a cross, every Print a printer, and the
+   words the button used to carry move into its tooltip so nothing is lost. This
+   runs after every render, so a screen written later gets the same icons without
+   anyone having to remember to add them. A button inside a table row keeps its
+   place in that row: it belongs to the line, not to the record. */
+function iconiseButtons(){
+  const inRow=function(b){return !!(b.closest('td,tr,.mini,.row2,.popbox,.popwrap'))};
+  const mark=function(b,kind){
+    if(!b||b.dataset.iconised)return false;
+    const label=String(b.textContent||'').replace(/\s+/g,' ').trim();
+    if(!label)return false;
+    b.dataset.iconised='1';
+    b.classList.add('iconbtn');
+    if(kind==='del')b.classList.add('icondel');
+    if(!b.getAttribute('title'))b.setAttribute('title',label);
+    if(!b.getAttribute('aria-label'))b.setAttribute('aria-label',label);
+    b.innerHTML=BTN_ICON[kind];
+    return true;
+  };
+  document.querySelectorAll('button').forEach(function(b){
+    if(b.dataset.iconised)return;
+    const t=String(b.textContent||'').replace(/\s+/g,' ').trim().toLowerCase();
+    const act=String(b.getAttribute('data-act')||'');
+    if(!t&&!act)return;
+    const cross=(t==='✕'||t==='×'||t==='&#10005;');
+    if(/^(delete|remove)\b/.test(t)||(cross&&/del/.test(act))||/^(delete|remove)\b/.test(act.replace(/-/g,' ')))mark(b,'del');
+    else if(/^print\b/.test(t)||(act&&/print/.test(act)&&t.length<40&&/print/.test(t)))mark(b,'print');
+    else if(/^close$/.test(t)||/^close the form$/.test(t)||(cross&&/close/.test(act)))mark(b,'close');
+  });
+  /* Then one place for the record's own three: the row under the panel title,
+     on the right. Anything that lives in a line, a popup or a preview overlay
+     keeps the place it was written in. */
+  document.querySelectorAll('button.iconbtn[data-iconised]').forEach(function(b){
+    if(b.dataset.placed)return;
+    if(inRow(b))return;
+    const panel=b.closest('.panel');if(!panel)return;
+    const head=panel.querySelector('.phead');if(!head)return;
+    if(head.contains(b))return;
+    let bar=head.nextElementSibling;
+    if(!bar||!bar.classList.contains('pactions')){bar=document.createElement('div');bar.className='pactions';head.parentNode.insertBefore(bar,head.nextSibling)}
+    bar.appendChild(b);b.dataset.placed='1';
+  });
 }
 function dateFirstDay(){
   document.querySelectorAll('input[type="date"]').forEach(function(e){
