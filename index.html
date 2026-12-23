@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev798';
+const BUILD='rev799';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -21397,6 +21397,7 @@ function viewAdmin(){
 ${(DB.settings.logo||'')?`<div class="pic"><img src="${DB.settings.logo}" alt="${esc(DB.settings.company||'')}" style="max-height:100px;max-width:100%"></div>`:'<div class="pic">No logo uploaded</div>'}
 <div class="note">The logo is yours: nothing is built into the app. What you upload here is drawn on the app header and at the head of every printed sheet, in place of the company's initials. It is kept with the company details in this browser and it travels in the backup file.</div><div class="note">It does not print: the company block below prints at the head of every sheet. Everything is stored in this browser only (local storage).</div></div>`, 'cfg');
   const plan=panel('Planning',`<div class="pbody"><div class="form">${sfPlan.map(f=>fld(f[0],'s:'+f[1],s[f[1]],{type:f[2]||'text'})).join('')}</div><div class="btns"><button class="btn" data-act="set-save">Save the planning values</button></div><div class="note">Planning weeks is the horizon the plan boards read. Order due is the working-day lead time a new order is given.</div></div>`);
+  const problems=panel('Problems noted on the screens',`<div class="pbody"><div class="note">The flag in the title row of every screen writes down what is wrong on that screen, with the tab, the sub-tab, the date and time and who was signed in. This prints them all as one report grouped by tab and screen, hands the same report to the browser as a file, and then asks whether to clear them so the next report carries only new ones.</div><div class="btns"><button class="btn" data-act="prob-report">Print and export every recorded problem</button><span class="note">${probRows().length} recorded</span></div></div>`);
   const data=panel('Backup & Restore',`<div class="pbody"><div class="note">A backup is one JSON file holding everything in the app: items, orders, customers, suppliers, people, settings and the document pictures. Download one before you enter real data, and again whenever a lot has changed.</div><div class="btns"><button class="btn" data-act="export">Download backup</button><button class="btn sec" data-act="share">Share backup</button><button class="btn sec" data-act="import">Restore from backup</button></div><div class="note">Share hands the same file to the phone's share sheet, so it goes straight to Telegram, mail or a drive. Where the browser cannot share a file, it downloads instead.</div>${restorePlanBox()}<input type="file" id="restorefile" accept="application/json,.json" style="display:none"><div class="note">${restoreHelp()}</div>${bkBox()}</div>`);
   /* The account and its permissions are one tab of their own. A stored tab name
      from before the split still lands on it. */
@@ -21408,9 +21409,110 @@ ${(DB.settings.logo||'')?`<div class="pic"><img src="${DB.settings.logo}" alt="$
   if(atab==='company')return dtabs+atabs+set;
   if(atab==='planning')return dtabs+atabs+plan+wc;
   if(atab==='backup'){
-    return dtabs+atabs+data+deviceBox()+wipeBox()}
+    return dtabs+atabs+data+problems+deviceBox()+wipeBox()}
   return dtabs+atabs+`<section class="panel"><div class="phead">Lists</div><div class="pbody"><div class="note">Add or change items inside each box.</div></div></section><div class="grid">${listBox('Item Types','itemTypes')}${listBox('Lengths (m)','coneLengths','Length is metres of thread per cone, in multiples of 1000 (1000 m to 20000 m). A line that still holds an old weight value such as 1.2 kg keeps showing it until that line is edited.')}${listBox('Item Categories','categories')}${listBox('Product Categories','productCats')}${listBox('Units','units')}${listBox('Roles','roles')}</div>`;
 }
+/* ---------- Problems noted on a screen ----------
+   He works through the screens and sees things that are wrong. The flag in the
+   title row writes down what he is looking at, with the tab, the sub-tab and the
+   screen it was written on, the date and time and who was signed in, so a report
+   can be printed and sent without him describing where he was. */
+function probKeyNow(){
+  const tab=String(ui.tab||''),sub=String(tabSubNow()||'');
+  let screen=String(tabLabelNow()||tab);
+  try{const s=screenName(tab,sub);if(s)screen=s}catch(e){}
+  return {tab:tab,sub:sub,screen:screen};
+}
+function probRows(){DB.problems=Array.isArray(DB.problems)?DB.problems:[];return DB.problems}
+function probOn(key){const k=key||probKeyNow();return probRows().filter(function(p){return p.tab===k.tab&&p.sub===k.sub})}
+function probWhen(iso){const d=new Date(iso);return fmtD(d)+' '+fmtT(d)}
+function probOpen(){
+  const k=probKeyNow();
+  const list=probOn(k);
+  const rows=list.slice().reverse().map(function(p,i){
+    return '<tr><td class="num">'+(list.length-i)+'</td><td>'+esc(p.note||'')+'</td><td class="nw">'+esc(probWhen(p.at))+'</td><td>'+esc(p.by||'')+'</td></tr>';
+  }).join('');
+  const old=document.getElementById('probwrap');if(old)old.remove();
+  const w=document.createElement('div');w.className='popwrap';w.id='probwrap';
+  w.innerHTML='<div class="popbox"><div class="phead">Problem on this screen</div><div class="pbody">'
+    +'<div class="popmsg">'+esc(k.screen)+' · '+esc(k.tab)+(k.sub?' · '+esc(k.sub):'')+'</div>'
+    +'<div class="form"><div class="fld full"><label>What is wrong here *</label><textarea id="probnote" rows="4" placeholder="what you see, and what it should be"></textarea></div></div>'
+    +'<div class="btns"><button class="btn" data-act="prob-save">Save this problem</button><button class="btn sec" data-act="prob-close">Close</button></div>'
+    +'<div class="h2" style="margin-top:10px">Already recorded on this screen ('+list.length+')</div>'
+    +(list.length?'<div class="scroll"><table><thead><tr><th class="num">#</th><th>Problem</th><th>Written</th><th>By</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+              :'<div class="note">Nothing has been written down on this screen yet.</div>')
+    +'</div></div>';
+  document.body.appendChild(w);
+}
+function probSave(){
+  const t=document.getElementById('probnote');if(!t)return;
+  const note=String(t.value||'').trim();
+  if(!note){toast('Write what is wrong before saving it');return}
+  const k=probKeyNow();
+  probRows().push({id:uid('pb'),tab:k.tab,sub:k.sub,screen:k.screen,note:note,by:curUser(),at:new Date().toISOString()});
+  save();
+  docLogAdd({id:'problems',code:'Problems'},'Problem noted on '+k.screen,note);
+  toast('Problem recorded on '+k.screen);
+  probOpen();
+}
+function probReportHtml(){
+  const rows=probRows();
+  const s=DB.settings||{};
+  const byTab={};
+  rows.forEach(function(p){(byTab[p.tab]=byTab[p.tab]||[]).push(p)});
+  let out='<div class="psec">Problems recorded in the app</div>'
+    +'<div class="pnote">'+rows.length+' problem'+(rows.length===1?'':'s')+' recorded, grouped by tab and screen. Each one carries the screen it was written on, the date and time, and who was signed in.</div>';
+  Object.keys(byTab).sort().forEach(function(tab){
+    out+='<div class="psec">'+esc(tab)+'</div>';
+    const byScreen={};
+    byTab[tab].forEach(function(p){const key=p.screen+'||'+(p.sub||'');(byScreen[key]=byScreen[key]||[]).push(p)});
+    Object.keys(byScreen).sort().forEach(function(key){
+      const parts=key.split('||'),list=byScreen[key].slice().sort(function(a,b){return String(a.at).localeCompare(String(b.at))});
+      out+='<div class="pnote"><b>'+esc(parts[0])+'</b>'+(parts[1]?' · '+esc(parts[1]):'')+' · '+list.length+' problem'+(list.length===1?'':'s')+'</div>';
+      out+='<table class="plines"><thead><tr><th class="num">#</th><th>Problem</th><th>Written</th><th>By</th></tr></thead><tbody>'
+        +list.map(function(p,i){return '<tr><td class="num">'+(i+1)+'</td><td>'+esc(p.note||'')+'</td><td>'+esc(probWhen(p.at))+'</td><td>'+esc(p.by||'')+'</td></tr>'}).join('')
+        +'</tbody></table>';
+    });
+  });
+  return out;
+}
+function probReport(){
+  const rows=probRows();
+  if(!rows.length){toast('No problem has been recorded yet');return}
+  const body=probReportHtml();
+  const pd=document.getElementById('printdoc');if(!pd)return;
+  pd.innerHTML='<div class="phead2"><div class="pleft"><div class="pname">'+esc((DB.settings||{}).company||'')+'</div></div>'
+    +'<div class="pright"><div class="ptitle">PROBLEMS RECORDED</div><div class="pnum">'+rows.length+' recorded</div></div></div>'
+    +'<div class="pbody2">'+body+'</div>';
+  try{docPreview()}catch(e){printAndClear();return}
+  /* The export: the same report as a file, so it can be sent as it is. */
+  try{
+    const html='<!doctype html><meta charset="utf-8"><title>Problems recorded</title><body>'+body+'</body>';
+    const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='problems-'+todayStr()+'.html';
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
+  }catch(e){}
+  /* Clearing is asked for, never done on its own, and the count is said out loud. */
+  const n=rows.length;
+  const w=document.createElement('div');w.className='popwrap';w.id='probclear';
+  w.innerHTML='<div class="popbox"><div class="phead">Export ready: '+n+' problem'+(n===1?'':'s')+'</div><div class="pbody">'
+    +'<div class="popmsg">The report of '+n+' recorded problem'+(n===1?'':'s')+' is on screen, and the file has been handed to the browser to save. Clear them now so the next report carries only new ones? Nothing is cleared unless you say so here.</div>'
+    +'<div class="btns"><button class="btn" data-prob-clear="1">Clear the '+n+' recorded problem'+(n===1?'':'s')+'</button><button class="btn sec" data-prob-keep="1">Keep them</button></div></div></div>';
+  w.addEventListener('click',function(e){
+    if(e.target.hasAttribute('data-prob-keep')||e.target===w){w.remove();return}
+    if(e.target.hasAttribute('data-prob-clear')){
+      const had=probRows().length;
+      DB.problems=[];save();w.remove();
+      docLogAdd({id:'problems',code:'Problems'},'Problems cleared after the export',had+' problem'+(had===1?'':'s')+' cleared');
+      toast(had+' problem'+(had===1?'':'s')+' cleared');
+    }
+  });
+  document.body.appendChild(w);
+}
+
 /* ---------- shell ---------- */
 /* The mark is 34px tall, so the phone bar gives the title a fixed slice of the
    row. Rather than cut the name with an ellipsis, step the type down until the
@@ -21720,6 +21822,24 @@ function iconiseButtons(){
     b.setAttribute('title','Print this screen');
     b.setAttribute('aria-label','Print this screen');
     b.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>';
+    bar.insertBefore(b,bar.firstChild);
+  })();
+  /* Every screen carries one small flag: the place to write down what is wrong
+     on it, with the screen, the time and the person recorded for him. */
+  (function(){
+    const main=document.querySelector('main');
+    if(!main)return;
+    if(main.querySelector('[data-act="prob-open"]'))return;
+    const head=main.querySelector('.phead');
+    let bar=null;
+    if(head){bar=head.querySelector('.pheadacts');if(!bar){bar=document.createElement('div');bar.className='pheadacts';head.appendChild(bar);head.classList.add('hasacts')}}
+    else{bar=main.querySelector('.pactions.screenacts');if(!bar){bar=document.createElement('div');bar.className='pactions screenacts';main.insertBefore(bar,main.firstChild)}}
+    const b=document.createElement('button');
+    b.className='infoi probflag';
+    b.setAttribute('data-act','prob-open');
+    b.setAttribute('title','Report a problem on this screen');
+    b.setAttribute('aria-label','Report a problem on this screen');
+    b.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2.5 4L16 12H5"/></svg>';
     bar.insertBefore(b,bar.firstChild);
   })();
   /* The "!" and the record printer belong in that same row whether they were drawn
@@ -23357,6 +23477,10 @@ function onClick(e){
   if(d.act==='order-open'){guardThen(()=>{const o=byId(DB.orders,d.id);if(!o){toast('That order is no longer in the register');return}orderOpen(o.id);render()});return}
   if(d.act==='dn-open'){guardThen(()=>{const dv=byId(DB.deliveries,d.dn);if(!dv){toast('That delivery note is no longer in the register');return}printDeliveryNote(dv)});return}
   if(d.act==='tab-print'||d.act==='screen-print'){guardThen(()=>printTab());return}
+  if(d.act==='prob-open'){probOpen();return}
+  if(d.act==='prob-close'){const w=document.getElementById('probwrap');if(w)w.remove();return}
+  if(d.act==='prob-save'){probSave();return}
+  if(d.act==='prob-report'){probReport();return}
   if(d.act==='rec-print'){const _rp=REC_PANELS[+d.rp];guardThen(()=>{
     if(d.rpact&&_rp){const c=_rp.querySelector('[data-act="'+d.rpact+'"]');if(c){c.click();return}}
     printPanel(_rp||currentRecordPanel())});return}
