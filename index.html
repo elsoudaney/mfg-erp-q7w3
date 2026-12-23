@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev791';
+const BUILD='rev792';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -6274,6 +6274,7 @@ function lotsBoardBox(){
       : '';
     return '<tr><td data-cap="Lot"><b>'+esc(r.num||'')+'</b><div class="mini" style="margin-top:4px"><button class="btn sec" data-act="lot-label" data-lot="'+esc(r.id)+'">Print the lot label</button></div></td><td data-cap="Material">'+esc(x.it.name||'')+'</td><td data-cap="Supplier">'+esc(supplierName(r.supplier)||'')+'</td>'
       +'<td data-cap="State">'+stateTag+'</td><td data-cap="Received" class="num">'+esc(qtyFmt(num(r.qty)))+' '+esc(ucode(r.unit||x.it.unit||''))+'</td>'
+      +'<td data-cap="Usable" class="num">'+esc(qtyFmt(x.rej==null?num(r.qty):Math.max(0,num(r.qty)-num(x.rej))))+' '+esc(ucode(r.unit||x.it.unit||''))+'</td>'
       +'<td data-cap="Rejected">'+esc(rejTxt||'—')+esc(backTxt)+setQty+act+ncBtn+'</td></tr>';
   };
   const tbl=function(list,cap,empty){
@@ -7498,7 +7499,7 @@ function printOrderReport(so,skip){
     return (d.lines||[]).map(function(l){
       const own=criteriaRows(d.criteriaRows);
       const use=own.length?own:criteriaRows(sor.releaseRows);
-      const crit=use.length?(use.filter(function(r){return r.met}).length+' of '+use.length+' met'):(String(sor.releaseCriteria||'').trim()?'stated on the order':'none recorded');
+      const crit=use.length?use.map(function(r){return String(r.text||'').trim()+(r.met?' (met)':' (not met)')+(String(r.evidence||'').trim()?(' · '+String(r.evidence).trim()):'')}).filter(function(x){return String(x).replace(/ \((met|not met)\)/,'').trim()}).join('; '):(String(sor.releaseCriteria||'').trim()||'none recorded');
       return [d.num,fmtD(d.date),sor.num||'—',l.batch||'—',(byId(DB.orders,l.wo)||{}).num||'—',num(l.qty),l.poUnit||'cones',d.releasedBy?actorCell(d.releasedBy,'Sales Orders'):'not recorded',crit,own.length?('delivery '+d.num):('sales order '+(sor.num||'—'))];
     });
   });
@@ -7721,7 +7722,7 @@ function printOrder(o,skip){
     <table class="plines"><thead><tr>${heads.map((h,i)=>`<th${i>=2?' class="num"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody>
       <tfoot><tr><td colspan="${heads.length-1}" class="ptotl">${esc(totalLabel)}</td><td class="num ptotv">${num(total)}</td></tr></tfoot></table>
     ${steps}
-    ${paramsPrinted(o)}
+    ${isWO?paramsPrinted(o):''}
     ${o.notes?`<div class="pnotes"><b>Notes</b><div>${esc(o.notes)}</div></div>`:''}
     <div class="pfoot"><span>${esc(s.company)}</span><span>${esc(title)} ${esc(o.num)}</span><span>Printed ${fmtD(new Date())}</span></div>`;
   if(!skip)printAndClear();
@@ -9625,7 +9626,7 @@ function attachRecordPrint(){
      a purchase order, a shipment, a management review, a control plan) keeps that
      button and its sheet: the printer in the head presses the same control, so
      there is one sheet per record and never two different ones. */
-  const own=pn.querySelector('[data-act$="-print"]:not([data-act="rec-print"]):not([data-act="tab-print"])');
+  const own=pn.querySelector('[data-act$="-print"]:not([data-act="rec-print"]):not([data-act="tab-print"]):not([data-act="screen-print"])');
   const head=pn.querySelector('.phead');
   if(!head)return;
   if(head.querySelector('.infoi.recprint'))return;
