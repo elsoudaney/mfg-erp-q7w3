@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev789';
+const BUILD='rev790';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -21585,6 +21585,33 @@ function iconiseButtons(){
       const dup=head.querySelector('.infoi.recprint');if(dup&&!bar.contains(dup))dup.remove();
     }
   });
+  /* Every screen prints. A screen that carries no print control of its own gets the
+     printer in its title row, the same press the header carries, so a register or a
+     plan is never a screen with nothing to print it. */
+  (function(){
+    const main=document.querySelector('main');
+    if(!main)return;
+    if(main.querySelector('[data-act$="-print"]'))return;
+    const head=main.querySelector('.phead');
+    if(head&&head.querySelector('[data-act="screen-print"]'))return;
+    /* The title row when the screen has one; a screen drawn as a grid of boxes has
+       no title row, so the printer sits in its own right-aligned row above them. */
+    let bar=null;
+    if(head){
+      bar=head.querySelector('.pheadacts');
+      if(!bar){bar=document.createElement('div');bar.className='pheadacts';head.appendChild(bar);head.classList.add('hasacts');}
+    }else{
+      bar=main.querySelector('.pactions.screenacts');
+      if(!bar){bar=document.createElement('div');bar.className='pactions screenacts';main.insertBefore(bar,main.firstChild);}
+    }
+    const b=document.createElement('button');
+    b.className='infoi recprint';
+    b.setAttribute('data-act','screen-print');
+    b.setAttribute('title','Print this screen');
+    b.setAttribute('aria-label','Print this screen');
+    b.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>';
+    bar.insertBefore(b,bar.firstChild);
+  })();
   /* The "!" and the record printer belong in that same row whether they were drawn
      before this pass or after it, so they are gathered every time. */
   document.querySelectorAll('.panel .phead').forEach(function(head){
@@ -23212,7 +23239,7 @@ function onClick(e){
      work orders and its delivery notes, and each one opens on its own screen. */
   if(d.act==='order-open'){guardThen(()=>{const o=byId(DB.orders,d.id);if(!o){toast('That order is no longer in the register');return}orderOpen(o.id);render()});return}
   if(d.act==='dn-open'){guardThen(()=>{const dv=byId(DB.deliveries,d.dn);if(!dv){toast('That delivery note is no longer in the register');return}printDeliveryNote(dv)});return}
-  if(d.act==='tab-print'){guardThen(()=>printTab());return}
+  if(d.act==='tab-print'||d.act==='screen-print'){guardThen(()=>printTab());return}
   if(d.act==='rec-print'){const _rp=REC_PANELS[+d.rp];guardThen(()=>{
     if(d.rpact&&_rp){const c=_rp.querySelector('[data-act="'+d.rpact+'"]');if(c){c.click();return}}
     printPanel(_rp||currentRecordPanel())});return}
