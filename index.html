@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev777';
+const BUILD='rev780';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -21541,18 +21541,49 @@ function formCodeFor(key,dept){
 }
 /* The screen a form belongs to: the tab and the sub-tab it is drawn on. */
 function formKeyNow(){
-  /* The sub-tab that belongs to the tab that is open, never one left behind by
-     another tab: a stale name would hand the same screen a second code. */
+  /* The screen is read from the tab that is actually marked on, not guessed from a
+     stored field: the marked button carries the sub-tab the app is drawing, so two
+     screens can never answer with one key. */
   const t=String(ui.tab||'Home');
   let sub='';
-  if(t==='Production')sub=ui.ptab||'';
-  else if(t==='Quality')sub=ui.qtab||'';
-  else if(t==='Customers')sub=ui.sstab||'';
-  else if(t==='Suppliers')sub=ui.stab||'';
-  else if(t==='Warehouse'){try{sub=docSub('Stock')||''}catch(e){sub=''}}
-  else if(t==='People'||t==='Maintenance'||t==='TopMgmt'||t==='Documents'||t==='Coverage')sub=ui.qtab||ui.dtab||'';
-  else sub=ui.itab||'';
-  const sk=t+'|'+String(sub||'');
+  try{
+    const on=[].slice.call(document.querySelectorAll('.tabs button.on,.tabs .on'));
+    for(let i=0;i<on.length&&!sub;i++){
+      const at=on[i].attributes;
+      for(let a=0;a<at.length;a++){
+        if(!/^data-(dsub|qtab|sstab|stab|ptab|itab|adtab|atab|asktab|covtab|v|pane)$/.test(at[a].name))continue;
+        const v=String(at[a].value||'');
+        sub=v.indexOf('|')>=0?v.split('|')[1]:v;
+        if(sub)break;
+      }
+    }
+  }catch(e){}
+  if(!sub){
+    if(t==='Production')sub=ui.ptab||'';
+    else if(t==='Quality')sub=ui.qtab||'';
+    else if(t==='Customers')sub=ui.sstab||'';
+    else if(t==='Suppliers')sub=ui.stab||'';
+    else if(t==='Warehouse'){try{sub=docSub('Stock')||''}catch(e){sub=''}}
+    else if(t==='People'||t==='Maintenance'||t==='TopMgmt'||t==='Documents'||t==='Coverage')sub=ui.qtab||ui.dtab||'';
+    else sub=ui.itab||'';
+  }
+  /* A tab with no sub-tabs of its own is its own screen, named like itself. */
+  if(!sub)sub=t;
+  let sk=t+'|'+String(sub||'');
+  /* The title drawn on the screen names the screen the app is showing, so the key
+     is taken from it: a stored field that lags behind cannot give two screens one
+     key, and a screen that was renamed keeps its own code. */
+  try{
+    const head=document.querySelector('main .phead');
+    const title=head?String(head.textContent||'').replace(/\s+/g,' ').replace(/[A-Z]{2}-F-\d{3}/g,'').trim():'';
+    if(title&&typeof screenName==='function'&&typeof PERM_SCREENS!=='undefined'){
+      const rows=PERM_SCREENS.filter(function(r){return String(r[0])===t});
+      for(let i=0;i<rows.length;i++){
+        let nm='';try{nm=String(screenName(rows[i][0],rows[i][1])||'')}catch(e){}
+        if(nm&&nm===title){sk=t+'|'+String(rows[i][1]);break}
+      }
+    }
+  }catch(e){}
   /* A screen that prints a document answers with that document's own key, so the
      number on the screen and the number on the sheet are one number. */
   if(FORM_SHEET_BY_SCREEN[sk])return 'doc:'+FORM_SHEET_BY_SCREEN[sk];
@@ -21583,6 +21614,12 @@ function showFormCode(){
   const head=main.querySelector('.phead');
   if(!head)return;
   const key=formKeyNow();
+  /* Only a form carries a form number. A list or a board screen prints a sheet of
+     its own, and that sheet's number is on the sheet: the chip on the screen shows
+     the number of the form the screen is, never a second number for the screen. */
+  const isForm=String(key).indexOf('doc:')===0;
+  const old=head.querySelector('.formcode');
+  if(!isForm){if(old)old.remove();return}
   const code=formCodeFor(key);
   let chip=head.querySelector('.formcode');
   if(!chip){chip=document.createElement('span');chip.className='formcode';head.appendChild(chip)}
