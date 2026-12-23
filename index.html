@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev781';
+const BUILD='rev782';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -21453,12 +21453,11 @@ function iconiseButtons(){
     if(/^(delete|remove)\b/.test(t)||(cross&&/del/.test(act))||/^(delete|remove)\b/.test(act.replace(/-/g,' ')))mark(b,'del');
     else if(/^print\b/.test(t)||(act&&/print/.test(act)&&t.length<40&&/print/.test(t)))mark(b,'print');
     else if(/^close$/.test(t)||/^close the form$/.test(t)||(cross&&/close/.test(act)))mark(b,'close');
-    /* A save written as words ("Save the follow-up") is the same save the rest of
-       the app draws as a disk: it takes the disk and keeps its words in the
-       tooltip, so it can stand in the panel's title row beside the printer. */
-    else if(/^save\b/.test(t)&&!b.classList.contains('svcbtn')&&b.closest('.panel')&&!inRow(b)&&!b.closest('.toolbar')){
-      b.classList.add('svcbtn');b.innerHTML=SAVE_SVG;b.setAttribute('title',label);b.setAttribute('aria-label',label);b.dataset.iconised='1';
-    }
+    /* A save that carries its own words keeps them. Turning "Save the planning
+       values" and "Save the work centers" into two identical disks on the same
+       screen made them impossible to tell apart, so only a save the app already
+       draws as an icon moves into the title row; a worded one stays where it is,
+       with its words. */
   });
   /* Then one place for the record's own controls: inside the panel's title row,
      on the right, beside the printer and the "!". The save is the icon the panel
