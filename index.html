@@ -1201,7 +1201,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev770';
+const BUILD='rev771';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -6767,7 +6767,7 @@ function lotCheckBox(it,lots){
   if(!r)return '';
   const spec=arrivalRows(it);
   const c=lotCheckOf(r);
-  const head='<div class="h2" style="margin-top:12px">Arrival check \u00b7 lot '+esc(r.num)+(r.invoiceNo?' \u00b7 invoice '+esc(r.invoiceNo):'')+(r.batchNo?' \u00b7 supplier batch '+esc(r.batchNo):' \u00b7 no supplier batch written')+(r.receivedBy?' \u00b7 received by '+esc(r.receivedBy):'')+'</div>'
+  const head='<div class="h2" id="lotCheckBox" style="margin-top:12px">Arrival check \u00b7 lot '+esc(r.num)+(r.invoiceNo?' \u00b7 invoice '+esc(r.invoiceNo):'')+(r.batchNo?' \u00b7 supplier batch '+esc(r.batchNo):' \u00b7 no supplier batch written')+(r.receivedBy?' \u00b7 received by '+esc(r.receivedBy):'')+'</div>'
     +(r.coa?'<div class="btns"><button class="btn sec" data-act="lot-coa" data-lot="'+esc(r.id)+'">See the certificate of analysis</button></div>':'');
   if(!spec.length){
     return head+'<div class="note">This material has no arrival specification recorded, so there is nothing to measure the lot against. The lot cannot be issued to a work order until the specification is written above and the lot is checked against it.</div>'
@@ -17983,9 +17983,11 @@ function traceHtml(it){
   const docBal=documentBalance(it);
   const opening=num(it.open)-docBal;
   const lots=lotsOf(it.id);
-  const lotsTbl=lots.length?`<div class="h2" style="margin-top:12px">Purchase receipts, one lot each</div>
+  const waiting=lots.filter(function(r){const st=lotState(r,it);return st.state!=='pass'&&st.state!=='concession'});
+  const lotsTbl=lots.length?`<div class="h2" style="margin-top:12px">Purchase receipts, one lot each${waiting.length?' <span class="tag t-SHORT" style="margin-left:6px">'+waiting.length+' waiting for its arrival check</span>':''}</div>
+    ${waiting.length?`<div class="note" id="lotWaitNote">${waiting.length===1?'One lot is':waiting.length+' lots are'} waiting for the arrival check, and material cannot be issued from a lot that has not passed it. <button class="lnk" data-act="lot-check" data-lot="${esc(waiting[0].id)}">Open the check for lot ${esc(waiting[0].num)}</button></div>`:''}
     <div class="scroll"><table><thead><tr><th>Lot</th><th>Supplier</th><th>Invoice</th><th>Invoice date</th><th class="num">Received</th><th class="num">Remaining</th><th>Expiry</th><th>Arrival check</th><th>Issued to work orders</th><th>Invoice picture</th></tr></thead><tbody>
-    ${lots.map(r=>`<tr><td><b>${esc(r.num)}</b></td><td>${esc(supplierName(r.supplier))}</td><td>${esc(r.invoiceNo||'')}</td><td>${esc(r.invoiceDate?fmtD(r.invoiceDate):'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||it.unit))}</td><td class="num">${qtyFmt(lotRemaining(r))} ${esc(ucode(r.unit||it.unit))}</td><td>${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td>${lotTag(r,it)} <button class="btn sec" data-act="lot-check" data-lot="${esc(r.id)}">${lotCheckOf(r)?'Open':'Check'}</button></td><td>${(function(){const is=issueRowsOfLot(r.id);return is.length?is.map(x=>esc(x.woNum||'')+' <span class="note">'+esc(qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit))+'</span>'+(isReversed(x.id)?' <span class="tag t-MADE">reversed</span>':'')).join('<br>'):'<span class="note">not issued yet</span>'})()}</td><td>${r.img?`<span class="tag t-OK" title="An invoice picture is attached" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}
+    ${lots.map(r=>`<tr><td><button class="lnk" data-act="lot-check" data-lot="${esc(r.id)}" title="Open the arrival check for this lot">${esc(r.num)}</button></td><td>${esc(supplierName(r.supplier))}</td><td>${esc(r.invoiceNo||'')}</td><td>${esc(r.invoiceDate?fmtD(r.invoiceDate):'')}</td><td class="num">${qtyFmt(num(r.qty))} ${esc(ucode(r.unit||it.unit))}</td><td class="num">${qtyFmt(lotRemaining(r))} ${esc(ucode(r.unit||it.unit))}</td><td>${r.expiry?esc(fmtD(r.expiry))+' '+expTag(r.expiry):'<span class="note">none</span>'}</td><td>${lotTag(r,it)} <button class="btn sec" data-act="lot-check" data-lot="${esc(r.id)}">${lotCheckOf(r)?'Open':'Check'}</button></td><td>${(function(){const is=issueRowsOfLot(r.id);return is.length?is.map(x=>esc(x.woNum||'')+' <span class="note">'+esc(qtyFmt(num(x.qty))+' '+ucode(x.unit||it.unit))+'</span>'+(isReversed(x.id)?' <span class="tag t-MADE">reversed</span>':'')).join('<br>'):'<span class="note">not issued yet</span>'})()}</td><td>${r.img?`<span class="tag t-OK" title="An invoice picture is attached" data-lotimg="${esc(r.id)}" style="cursor:pointer">view</span>`:'<span class="note">none</span>'}</td></tr>`).join('')}
     </tbody></table></div>`+lotCheckBox(it,lots):'';
   const movesTbl=`<div class="h2" style="margin-top:12px">Stock movements</div>
     <div class="scroll"><table><thead><tr><th>Date</th><th>Document</th><th class="num">In</th><th class="num">Out</th><th>Expiry of the delivery</th></tr></thead><tbody>
@@ -21246,6 +21248,12 @@ function iconiseButtons(){
     let bar=head.nextElementSibling;
     if(!bar||!bar.classList.contains('pactions')){bar=document.createElement('div');bar.className='pactions';head.parentNode.insertBefore(bar,head.nextSibling)}
     bar.appendChild(b);b.dataset.placed='1';
+    /* The head already carries a small printer for the same record when the panel
+       has its own print button: that is one control too many, so the head one
+       goes and the printer in this row is the single one. */
+    if(b.classList.contains('iconbtn')&&!b.classList.contains('icondel')&&b.getAttribute('title')&&/^print/i.test(b.getAttribute('title'))){
+      const dup=head.querySelector('.infoi.recprint');if(dup)dup.remove();
+    }
   });
 }
 function dateFirstDay(){
@@ -25039,7 +25047,11 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     if(nameless.length){toast('Give every property a name before saving');render();return}
     it.arrival=rows;commitStock();ui.arrFor=null;ui.arrDraft=null;render();
     toast(rows.length?('The arrival specification is saved, '+rows.length+' propert'+(rows.length===1?'y':'ies')):'The arrival specification is now empty');return}
-  else if(a==='lot-check'){ui.lotCheck=d.lot||null;ui.lotEdit=null;render();return}
+  else if(a==='lot-check'){ui.lotCheck=d.lot||null;ui.lotEdit=null;ui.itab='Details';render();
+    /* The check is drawn on the item's Details pane. Before this the press only
+       set the lot, so from any other pane of the same item nothing appeared and
+       the press looked dead. */
+    setTimeout(function(){const box=document.getElementById('lotCheckBox');if(box&&box.scrollIntoView)box.scrollIntoView({block:'center'})},40);return}
   else if(a==='lot-edit'){ui.lotEdit=d.lot||null;render();return}
   else if(a==='lot-edit-cancel'){ui.lotEdit=null;render();toast('The check is back as it was recorded');return}
   else if(a==='exp-view'){ui.expView=d.v==='list'?'list':'week';render();return}
@@ -25139,8 +25151,19 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     actLog('Nonconformity raised',n.num+' from lot '+r.num+' of '+(it.name||'the material'),n.id);
     save();ncrOpen(n.id);render();
     toast('Nonconformity '+n.num+' raised for lot '+r.num);return}
-  else if(a==='inc-check'){const r=lotById(d.lot);if(!r)return;const it=byId(DB.items,r.item);if(!it)return;
-    tabGo('Warehouse');docSubSet('Stock','Items');ui.sel.stock=it.id;ui.draft.stock=JSON.parse(JSON.stringify(it));ui.itab='Details';ui.lotCheck=r.id;render();return}
+  else if(a==='inc-check'){const r=lotById(d.lot);
+    if(!r){toast('That lot is no longer in the register');return}
+    const it=byId(DB.items,r.item);
+    if(!it){toast('Lot '+r.num+' points at a material that is no longer in the register, so its check has nothing to measure against');return}
+    tabGo('Warehouse');docSubSet('Stock','Items');ui.sel.stock=it.id;ui.draft.stock=JSON.parse(JSON.stringify(it));ui.itab='Details';ui.lotCheck=r.id;render();
+    /* Never a press that looks dead: if the check is not on the screen after the
+       jump, say where it is and why it is not here. */
+    setTimeout(function(){
+      if(document.getElementById('lotCheckBox'))return;
+      if(!arrivalRows(it).length){toast('Lot '+r.num+': '+it.name+' has no arrival specification yet, so there is nothing to check it against. Write the specification on the material first');return}
+      toast('Open Warehouse > Stock, '+it.name+', its Details tab: the check for lot '+r.num+' is under its receipts');
+    },60);
+    return}
   else if(a==='lot-coa'){const r=lotById(d.lot);if(!r||!r.coa)return;openCoa(r.coa,'Certificate of analysis · lot '+r.num);return}
   else if(a==='lot-rejqty'){
     const r=lotById(d.lot);if(!r)return;
@@ -25259,7 +25282,12 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;
     ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();
     toast(short.length?('Received '+num(n)+' into stock, but this batch is not traceable: '+short.map(x=>x.item).join(', ')+' was never issued'):('Received '+num(n)+' into stock'))}
-  else if(a==='wo-complete'){if(!permAllows('Orders','full'))return;const o=ui.draft.orders;if(registeredWork(o)&&(!(o.steps||[]).length||(o.steps||[]).some(s=>!s.done))){toast('Mark each production step done after its set-up and first-off approval');return}(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
+  else if(a==='wo-complete'){if(!permAllows('Orders','full'))return;const o=ui.draft.orders;if(registeredWork(o)&&(!(o.steps||[]).length||(o.steps||[]).some(s=>!s.done))){toast('Mark each production step done after its set-up and first-off approval');return}
+    /* Stock moves by document. An order that closes with material never issued
+       leaves a batch nobody can trace, so it does not close: the shortfall is
+       named and the material is issued first. */
+    if(registeredWork(o)){const shortNow=woShortages(o);
+      if(shortNow.length){toast('Cannot complete '+o.num+': '+shortNow.map(function(x){return x.item+(x.issued>0.0001?' (issued '+qtyFmt(x.issued)+' of '+qtyFmt(x.need)+')':' (never issued)')}).join(', ')+'. Issue the material on the order first, then complete it');return}}(o.steps||[]).forEach(s=>s.done=true);o.status='Done';DB.orders[DB.orders.findIndex(x=>x.id===o.id)]=o;ui.draft.orders=JSON.parse(JSON.stringify(o));save();render();toast('Work order complete')}
   else if(a==='voc-new'){ui.sel.voc='new';
     ui.draft.voc={id:'',date:today(),source:'Customer',customer:'',ref:'',severity:'Minor',status:'Open',rating:'',desc:'',action:'',closed:'',by:''};render()}
   else if(a==='voc-save'){if(!actRec('Voice of the customer saved','voc-save'))return;const v=ui.draft.voc;if(!v)return;
@@ -25323,6 +25351,9 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     if(k==='qmsTests'&&r.shade&&!(DB.colours||[]).some(c=>rkey(c)===rkey(r.shade))){toast('That colour is not in the colour list. Add it under Production › Colours first.');return}
     if(k==='ncrs'){
       if(!String(r.num||'').trim())r.num=nextNcrNum();
+      /* The disposition panel carries its own quantity box. When that is the one
+         he filled, the non-conformity takes the value instead of saving blank. */
+      if(!String(r.qty||'').trim()){const qe=document.querySelector('[data-dspf="qty"]');if(qe&&String(qe.value||'').trim()){r.qty=String(qe.value).trim();const ue=document.querySelector('[data-dspf="unit"]');if(ue&&!String(r.unit||'').trim())r.unit=ue.value}}
       if(r.status==='Closed'){
         if(vocSimulation(r)&&byId(DB.ncrs,r.id)?.status!=='Closed'){toast('Use Verify effectiveness and close to sign the simulation closure');return}
         const gaps=ncrGaps(r);
