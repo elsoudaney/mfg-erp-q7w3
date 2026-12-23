@@ -7659,6 +7659,8 @@ function printOrder(o,skip){
      are not money, and a footer. One style for all of them. */
   const s=DB.settings;
   const isSO=o.type==='Sales Order',isWO=o.type==='Work Order',isPO=o.type==='Purchase Order',isDN=o.type==='Delivery Note';
+  /* A saved record prints its plan gap; a new one has no plan yet. */
+  const isNew=!o.id;
   const p=isPO?(o.supplier?byId(DB.suppliers,o.supplier):null):(o.customer?byId(DB.customers,o.customer):null);
   const title={'Sales Order':'SALES ORDER','Work Order':'WORK ORDER','Purchase Order':'PURCHASE ORDER','Delivery Note':'DELIVERY NOTE'}[o.type]||String(o.type).toUpperCase();
   const meta=[];
