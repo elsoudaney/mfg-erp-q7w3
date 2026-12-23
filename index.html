@@ -1191,7 +1191,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev766';
+const BUILD='rev767';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -1830,13 +1830,41 @@ function stepMachine(w,i){
    computed from what is already stored, and the screen says which of the three
    it was, so the origin of every figure is visible. Nothing here fills a reading
    or a decision: a measurement is typed, and a verdict is computed from it. */
-function lineDenier(o,l){
+/* The yarn's linear density, and where the number came from.
+   The product's own specification row is the source: its unit decides the
+   conversion, because a count in Ne and a dtex are not deniers. Reading "30/1" as
+   30 denier, as this used to, made the planned weight six times too light. When the
+   product carries no such row the yarn's own count is converted the way the trade
+   writes it (Ne 30/1 = 5315/30 = 177 denier, dtex x 0.9 = denier); when even that is
+   missing the answer is 0, and the screen says it does not know rather than guessing. */
+function lineDenierInfo(o,l){
   const pr=orderTechnical(o)||{};
-  const row=((pr.specRows)||[]).find(function(r){return /linear density|denier/i.test(String(r.property||''))});
-  if(row){const cand=[row.nominal,row.value,row.lo,row.hi];for(const c of cand){const v=parseFloat(c);if(!isNaN(v)&&v>0)return v}}
-  const m=/(\d{2,4})\s*\/\s*\d+/.exec(String((l&&l.yarn)||o.yarn||''));
-  return m?parseFloat(m[1]):0;
+  const row=((pr.specRows)||[]).find(function(r){return /linear density|denier|dtex|yarn count|\bcount\b/i.test(String(r.property||''))});
+  if(row){
+    const u=String(row.unit||'').trim().toLowerCase();
+    const cand=[row.nominal,row.value,row.lo,row.hi];
+    for(const c of cand){
+      const v=parseFloat(String(c==null?'':c).replace(',','.'));
+      if(isNaN(v)||v<=0)continue;
+      if(/dtex/.test(u))return {den:Math.round(v*0.9*10)/10,from:"the product's linear density in dtex, taken to denier"};
+      if(/^ne\b|cotton count/.test(u))return {den:Math.round(5315/v*10)/10,from:"the product's linear density as an Ne count, converted to denier"};
+      if(/^nm\b|metric/.test(u))return {den:Math.round(9000/v*10)/10,from:"the product's linear density as an Nm count, converted to denier"};
+      return {den:v,from:"the product's linear density"};
+    }
+  }
+  const s=String((l&&(l.yarn||l.desc))||o.yarn||'');
+  const dt=/dtex\s*([0-9]+(?:\.[0-9]+)?)/i.exec(s);
+  if(dt){const v=parseFloat(dt[1]);if(v>0)return {den:Math.round(v*0.9*10)/10,from:'the dtex written in the yarn name, taken to denier'}}
+  const ne=/(?:\bne\s*)?([0-9]{1,3}(?:\.[0-9]+)?)\s*\/\s*([0-9]{1,2})\b/i.exec(s);
+  if(ne){
+    const x=parseFloat(ne[1]),ply=parseFloat(ne[2])||1;
+    if(x>0)return {den:Math.round(5315*ply/x*10)/10,from:'the yarn count in its own name, converted from Ne to denier'};
+  }
+  const nm=/(?:\bnm\s*)([0-9]+(?:\.[0-9]+)?)/i.exec(s);
+  if(nm){const v=parseFloat(nm[1]);if(v>0)return {den:Math.round(9000/v*10)/10,from:'the Nm count in the yarn name, converted to denier'}}
+  return {den:0,from:''};
 }
+function lineDenier(o,l){return lineDenierInfo(o,l).den}
 /* The batch weight in kg from the order line itself: cones × metres per cone ×
    the yarn's denier. It is offered, not imposed: the field stays editable. */
 function computedPlannedKg(o){
@@ -1848,9 +1876,10 @@ function computedPlannedKg(o){
 }
 function plannedKgNote(o){
   const l=(o&&o.lines||[])[0];if(!l)return '';
-  const cones=num(l.qty),len=num(l.length||l.cone),den=lineDenier(o,l),kg=computedPlannedKg(o);
-  if(kg==null)return 'Planned weight: not on this order line (no length per cone and no denier on the line).';
-  return 'Planned weight from the order line: '+qtyFmt(cones)+' cones × '+qtyFmt(len)+' m × '+qtyFmt(den)+' denier = '+qtyFmt(kg)+' kg.';
+  const cones=num(l.qty),len=num(l.length||l.cone),info=lineDenierInfo(o,l),kg=computedPlannedKg(o);
+  if(kg==null)return 'Planned weight: not on this order line (no length per cone and no linear density for the yarn).';
+  return 'Planned weight from the order line: '+qtyFmt(cones)+' cones × '+qtyFmt(len)+' m × '+qtyFmt(info.den)+' denier'
+    +(info.from?(' ('+info.from+')'):'')+' = '+qtyFmt(kg)+' kg.';
 }
 /* The set-up machine a product's parameters are set on, when its parameter list
    names one. Picking it is not a decision: the list already says where the
@@ -18133,7 +18162,7 @@ function ask(title,body,okLabel,onOk,opts){
   const key=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
   const close=()=>{document.removeEventListener('keydown',key,true);w.remove()};
   const go=()=>{close();try{onOk&&onOk()}catch(err){toast('Action failed: '+((err&&err.message)||err))}};
-  w.addEventListener('click',e=>{
+  w.addEventListener('click',e=>{e.stopPropagation();
     if(e.target===w||e.target.closest('[data-ask-no]')){close();return}
     if(e.target.closest('[data-ask-yes]'))go();
   });
@@ -19060,6 +19089,7 @@ function poForm(po){
       +'<td><input data-pof="desc|'+i+'" value="'+esc(l.desc||'')+'" style="width:100%"'+ro+'></td>'
       +'<td><input data-pof="qty|'+i+'" value="'+esc(l.qty||'')+'" style="width:90px;text-align:right"></td>'
       +'<td><input data-pof="unit|'+i+'" value="'+esc(l.unit||'')+'" style="width:56px"'+ro+'></td>'
+       +'<td><input data-pof="length|'+i+'" value="'+esc(l.length||l.cone||'')+'" style="width:80px;text-align:right" title="Metres of yarn per cone"></td>'
       +'<td><input data-pof="delivDate|'+i+'" type="date" value="'+esc(l.delivDate||'')+'" style="width:140px"></td>'
       +'<td>'+(m?'<span class="tag t-OK">'+esc(poMappedLabel(m))+'</span>':'<span class="tag t-SHORT">not mapped</span>')+'</td></tr>';
   }).join('');
@@ -19085,8 +19115,8 @@ function poForm(po){
     ${poPickList(po.customer)}
     <div class="phead" style="margin-top:10px">Lines</div>
     <div class="note" style="margin-bottom:6px">Pick the line from what is already registered: type a code or a name and the list offers it. Registered customer products match by their exact code. Keep the quantity, unit and delivery date from the customer’s PO.</div>
-    <div class="scroll"><table class="reftbl"><thead><tr><th style="width:160px">Customer item code</th><th>Description</th><th style="width:90px">Qty</th><th style="width:56px">Unit</th><th style="width:140px">Delivery date</th><th style="width:150px">Mapped to</th></tr></thead>
-      <tbody>${lines||'<tr><td colspan="6" style="text-align:center;padding:8px">No line yet.</td></tr>'}</tbody></table></div>
+    <div class="scroll"><table class="reftbl"><thead><tr><th style="width:160px">Customer item code</th><th>Description</th><th style="width:90px">Qty</th><th style="width:56px">Unit</th><th style="width:80px">Length (m)</th><th style="width:140px">Delivery date</th><th style="width:150px">Mapped to</th></tr></thead>
+      <tbody>${lines||'<tr><td colspan="7" style="text-align:center;padding:8px">No line yet.</td></tr>'}</tbody></table></div>
     <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="po-addline">+ Add line</button></div>
     <div class="phead" style="margin-top:10px">The paper</div>
     <div class="btns"><input type="file" id="po-file" multiple accept="image/*,application/pdf" style="display:none"><button class="btn sec" data-act="po-att">Attach the PO document</button></div>
@@ -19232,7 +19262,7 @@ function poReadForm(po){
      when the PO is printed, never copied onto the order. */
   ['customerCode','customerAddr','customerContact','quote','sentVia','forwarder','place','notes'].forEach(function(k){delete po[k]});
   (po.lines||[]).forEach(function(l,i){
-    ['code','desc','qty','unit','delivDate'].forEach(function(k){
+    ['code','desc','qty','unit','length','delivDate'].forEach(function(k){
       const e=document.querySelector('[data-pof="'+k+'|'+i+'"]');
       if(e)l[k]=e.value;
     });
@@ -19257,7 +19287,7 @@ function poCreateSO(po){
     const yc=m.kind==='item'?lineYC({item:m.item.id}):null;
     if(m.kind==='item'&&m.item.type!=='Finished product'){toast(code+' maps to a stock material, not a finished product. Register the customer product first.');return}
     if(!['cone','cones'].includes(unit)||!Number.isInteger(qty)){toast(code+' must be stated in whole cones before making a sales order. The PO quantity and unit are unchanged.');return}
-    const fields={qty,unit:'',poUnit:l.unit,poCode:code,due:l.delivDate||'',desc:l.desc||''};
+    const fields={qty,unit:'',poUnit:l.unit,poCode:code,due:l.delivDate||'',desc:l.desc||'',cone:Number(l.length)||Number(l.cone)||0};
     lines.push(Object.assign(fields,m.kind==='product'?{product:m.product.id,yarn:m.product.yarn,shade:m.product.colour||''}:{item:m.item.id,yarn:yc.y,shade:yc.c}));
   }
   if(missing.length){toast('Register or map these item codes for '+cust.name+' first: '+missing.join(', '));return}
@@ -22399,9 +22429,16 @@ function logoPrepare(im){
 function onClick(e){
   /* Every attribute a click has to route on belongs in this list: a control whose
      attribute is missing here is drawn, pressed, and nothing happens. */
-  const t=e.target.closest('[data-refstd],[data-clread],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash],[data-pmiss],[data-permsetall]');
+  const t=e.target.closest('[data-refstd],[data-clread],[data-bkpick],[data-adtab],[data-dsub],[data-covtab],[data-tab],[data-sort],[data-row],[data-clr],[data-itab],[data-act],[data-crrowadd],[data-crrowdel],[data-bomdel],[data-cpick],[data-qtab],[data-stab],[data-sstab],[data-ptab],[data-openorder],[data-crlinedel],[data-rtdel],[data-lstdel],[data-lstadd],[data-wcdel],[data-bar],[data-boardwo],[data-rmonth],[data-tesel],[data-week],[data-newo],[data-ofilter],[data-oldel],[data-oledit],[data-olok],[data-rtup],[data-rtdn],[data-pstage],[data-pstage-clear],[data-atab],[data-auditkey],[data-cyc],[data-fi],[data-soboard],[data-poboard],[data-bweek],[data-bdrop],[data-openso],[data-dash],[data-pmiss],[data-permsetall]');
   if(!t)return;const d=t.dataset;
-  if(d.act==='pdt'){ui.pdt=d.v||'data';render();return}
+  if(d.act==='pdt'){
+    /* Leaving the tab keeps what was typed on it: the working copy is committed and
+       saved, and the action log carries the line every other save carries. */
+    if(ui.prDraft&&ui.prDraftId&&(typeof prDirty!=='function'||prDirty())){
+      prCommit();save();actLog('Bill of materials and route saved','left the tab for '+(d.v||'data'));
+      toast('Saved the bill of materials and the route');
+    }
+    ui.pdt=d.v||'data';render();return}
   if(d.pmiss){ui.pnew=false;ui.sel.preg=d.pmiss;ui.pdt='ppap';render();return}
   if(d.act==='ppap-tab'){ui.ppapTab=+d.i;render();return}
   if(d.act==='ppap-att'){ppapAttach(d.pid,+d.i);return}
@@ -25885,7 +25922,7 @@ document.addEventListener('change',e=>{
     const v=(raw!==''&&/^[+-]?\d+(?:[.,]\d+)?$/.test(raw))?Number(raw.replace(',','.')):null;
     p.specRows[i][d.speclo!==undefined?'lo':'hi']=v;
     if(p.specRows[i].lo!=null||p.specRows[i].hi!=null)delete p.specRows[i].vunparsed;
-    render();return}
+    return}
   if(d.rtwc!==undefined){const p=PR();if(p)p.routing[+d.rtwc].wc=e.target.value;render();return}
   if(d.bomu!==undefined){const p=PR();if(p)p.bom[+d.bomu].unit=e.target.value;render();return}
   if(d.crunit!==undefined){const r=CR();if(r){r.unit=e.target.value;markDirty();render()}return}
