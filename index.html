@@ -1191,7 +1191,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev768';
+const BUILD='rev769';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -7351,7 +7351,7 @@ function printOrder(o,skip){
     const wcp=cpFor(wyc.y,wyc.c||o.shade||'');
     if(wcp)meta.push(['Control plan',wcp.num]);
     meta.push(['Special characteristics',wsp.length?wsp.map(x=>x.sc+' '+x.property).join(', '):'none marked'])}
-  else if(isDN){meta.push(['Delivery note',o.num],['Date',fmtD(o.date)],['Against order',o.against||''],['Status','Delivered'],
+  else if(isDN){meta.push(['Delivery note',o.num],['Date',fmtD(o.date)],['Against order',o.against||''],['Shipping company',o.carrier||'—'],['Status','Delivered'],
     ['Released by',o.releasedBy||'—'],['Released on',o.releasedOn?fmtD(o.releasedOn):'—'],['Acceptance criteria',o.criteria||'—'])}
   else {meta.push(['Purchase order',o.num],['Date',fmtD(o.date)],['Due',fmtD(o.due)],['Status',o.status])}
   const planGap=(o.type==='Sales Order'&&!isNew)?soPlanGap(o):null;
@@ -11544,7 +11544,8 @@ function orderDetail(o,isNew){
               ${fld('Accepted on','acceptedOn',acceptanceValid(o)?fmtD(o.acceptedOn):'',{ro:1})}
               ${fld('Order acceptance criteria','acceptanceCriteria',o.acceptanceCriteria||lastAcceptanceCriteria(o),{area:1,full:1})}
               ${criteriaBox(o,'acceptanceRows','Acceptance criteria as rows')}
-              ${fld('Released by (delivery)','releaseBy',o.releaseBy||curUser(),empPick())}${fld('Release criteria (delivery)','releaseCriteria',o.releaseCriteria||DEFAULT_CRITERIA)}${criteriaBox(o,'releaseRows','Release criteria as rows')}`:''}
+              ${fld('Released by (delivery)','releaseBy',o.releaseBy||curUser(),empPick())}${fld('Release criteria (delivery)','releaseCriteria',o.releaseCriteria||DEFAULT_CRITERIA)}${criteriaBox(o,'releaseRows','Release criteria as rows')}
+              ${fld('Shipping company','shipCarrier',o.shipCarrier||'',{note:'The company that carries the goods. It is written on the delivery note.'})}`:''}
             ${registeredWork(o)?`<div class="fld full"><label>Planned net batch weight (kg)</label><input id="wo-planned-kg" type="number" min="0" step="any" value="${esc(o.plannedKg||(computedPlannedKg(o)==null?'':computedPlannedKg(o)))}"${['In progress','Done'].includes(o.status)?' readonly':''}><div class="fldnote">${esc(plannedKgNote(o))} ${orderTechnical(o)?`Product: ${esc(orderTechnical(o).code||orderTechnical(o).name||'')}.`:''} </div></div>`:''}
             </div>`}
           </div>
@@ -11656,7 +11657,8 @@ function orderDetail(o,isNew){
               <button class="btn sec" data-act="wo-start"${['In progress','Done'].includes(o.status)?' disabled':''}>Start</button>
               <button class="btn sec" data-act="wo-stepdone"${(o.steps||[]).length?'':' disabled'} title="${esc((function(){const k=(o.steps||[]).findIndex(s=>!s.done);if(k<0)return ((o.steps||[]).every(s=>s.done))?'Every step is already marked done':'No step to mark';const st=o.steps[k];const w=byId(DB.workCenters,st.wc);return 'Marks step '+(k+1)+' · '+(st.name||(w?w.name:''))+' done, and nothing else'})())}">${esc((function(){const k=(o.steps||[]).findIndex(s=>!s.done);if(k<0)return ((o.steps||[]).every(s=>s.done))?'Every step is done':'No step to mark';const st=o.steps[k];const w=byId(DB.workCenters,st.wc);return 'Mark '+(k+1)+' · '+(st.name||(w?w.name:''))+' done'})())}</button>
               <button class="btn sec" data-act="wo-complete"${o.status==='Done'?' disabled':''}>Complete</button>
-              <button class="btn" data-act="wo-receive"${o.status!=='Done'||o.receivedQty?' disabled':''}>${o.receivedQty?'Received '+num(o.receivedQty)+' into stock':'Receive into stock'}</button>`:''}
+              <button class="btn" data-act="wo-receive"${o.status!=='Done'||o.receivedQty?' disabled':''}>${o.receivedQty?'Received '+num(o.receivedQty)+' into stock':'Receive into stock'}</button>
+              ${o.status==='Done'&&!o.receivedQty&&woShortages(o).length?`<input id="woRecvWhy" placeholder="reason for receiving without the material" style="min-width:220px" title="Material that was never issued makes the batch untraceable. Issue it first, or say here why it is received without it.">`:''}`:''}
             ${o.type==='Sales Order'&&!isNew?`${o.status==='Delivered'?'':`<button class="btn sec" data-act="so-accept">${acceptanceValid(o)?'Record acceptance again':'Accept sales order'}</button>`}<button class="btn sec" data-act="to-wo">Make Work Order</button>
               ${o.status==='Delivered'?'<button class="btn" data-act="so-close">Close order</button>':o.status==='Closed'?'<div>Order closed '+esc(fmtD(o.closedOn))+' by '+esc(o.closedBy||'')+'</div>':'<button class="btn" data-act="so-deliver">Deliver</button>'}
               <button class="btn sec" data-act="so-report">Order report</button>`:''}
@@ -13265,7 +13267,10 @@ const NC_STATUS=['Open','Under review','Closed'];
 /* IATF 16949 8.7.1 with SI 9: every nonconformity names what was done with the
    product. "Use as is" is the one that needs the customer's written concession,
    so it is the one that opens the concession block. */
-const NC_DISPOSITIONS=['','Scrap','Segregation / containment','Rework','Repair','Use as is (concession)','Return to supplier','Regrade / sort'];
+const NC_DISPOSITIONS=['','Scrap','Segregation / containment','Rework','Re-dye','Repair','Use as is (concession)','Return to supplier','Regrade / sort'];
+/* Re-dye is not rework: the batch goes back through the dyeing stage and comes
+   out as a dye lot again, so it is counted and routed apart from Rework. */
+const NC_DISPO_STAGE={'Re-dye':'Dyeing'};
 const NC_RC_METHODS=['','5 Why','Ishikawa (fishbone)','8D','Fault tree','Other'];
 const NC_VERDICTS=['','Effective','Not effective'];
 /* The figures somebody has to look at: how many are open, how many are past
@@ -13456,6 +13461,7 @@ function ncrBlocks(r){
     <div class="h2" style="margin-top:12px">Disposition of the product</div>
     <div class="form">
       ${nfld('Disposition','disposition',r.disposition,{opts:NC_DISPOSITIONS,req:1})}
+      ${r.disposition==='Re-dye'?'<div class="fld full"><div class="fldnote">Re-dye sends the batch back through the <b>Dyeing</b> stage, where it is dyed again and inspected as a new dye lot. It is recorded as re-dyed, not as rework.</div></div>':''}
       ${nfld('Customer approval','custApproval',r.custApproval,{opts:['','Not required','Obtained','Refused'],blank:1})}
       ${nfld('Customer’s own control','custCtrl',r.custCtrl)}
       ${nfld('Quantity affected','qty',r.qty)}
@@ -17794,14 +17800,15 @@ function qualityWarrants(){
   const route=(p.routing||[]).map((x,i)=>`${i+1}. ${x.name||(byId(DB.workCenters,x.wc)||{}).name||'Work centre'} (${x.hours} h/kg)`).join(' → ');
   const performance=w?.inspection?.rows?.map(r=>`${r.property}: ${r.measured||'not measured'} ${r.unit||''}, required ${r.required||'not set'} (${r.result||'unchecked'})`).join('; ');
   const refs=warrantEvidence(p,w);
+  const dref=warrantDerived(p,w);
   return `<section class="panel"><div class="phead">PPAP · product warrant · ${esc(p.code||'')}</div><div class="pbody">
     <div class="form">${selector}<label for="ppw-work">Evidence work order</label><select id="ppw-work"><option value="">${work.length?'Choose a work order':'No linked work order'}</option>${workOptions}</select></div>
     ${!w?'<p>No linked work order to provide evidence yet.</p>':`<p><b>${mode==='Simulation'?'SIMULATION ONLY · not customer approval':'Production · internal company decision'}</b></p><p>Decision on file: <b>${esc(past?.status||'None')}</b>${past?' · '+esc(past.signer)+' · '+esc(fmtD(past.date)):''}</p>
     <div class="h2">Evidence read from the selected product and work order</div>
     <p><b>Process flow:</b> ${esc(route||'Missing')}</p><p><b>Material lots:</b> ${esc(refs.join('; ')||'No net material issues')}</p><p><b>Performance test:</b> ${esc(performance||'No inspection recorded')}${w.inspection?.by?' · '+esc(w.inspection.by)+' · '+esc(fmtD(w.inspection.date)):''}</p>
-    <div class="form"><div class="fld full"><label for="ppw-material">Material result and evidence reference</label><textarea id="ppw-material">${esc(past?.material||'')}</textarea></div>
-    <div class="fld full"><label for="ppw-dim">Dimensional result and evidence reference</label><textarea id="ppw-dim">${esc(past?.dim||'')}</textarea></div>
-    <div class="fld full"><label for="ppw-fmea">Process FMEA reference</label><input id="ppw-fmea" value="${esc(past?.fmea||'')}"></div>
+    <div class="form"><div class="fld full"><label>Material result and evidence reference</label><div class="roval">${esc(dref.material.text||'— nothing to point at —')}</div><div class="fldnote"${dref.material.ok?'':' style="color:#d93a3a"'}>${esc(dref.material.ok?'Read from the lots issued to this work order and their arrival checks.':dref.material.why)}</div></div>
+    <div class="fld full"><label>Dimensional result and evidence reference</label><div class="roval">${esc(dref.dim.text||'— nothing to point at —')}</div><div class="fldnote"${dref.dim.ok?'':' style="color:#d93a3a"'}>${esc(dref.dim.ok?'Read from the dimensional rows of the product specification, as measured on this order.':dref.dim.why)}</div></div>
+    <div class="fld full"><label>Process FMEA reference</label><div class="roval">${esc(dref.fmea.text||'— nothing to point at —')}</div><div class="fldnote"${dref.fmea.ok?'':' style="color:#d93a3a"'}>${esc(dref.fmea.ok?'Read from the process FMEA record below.':dref.fmea.why)}</div></div>
     <div class="fld full"><label for="ppw-fmea-ref">Process FMEA record</label>${(()=>{const list=(DB.pfmeas||[]).map(x=>[x.id,(x.num||x.id)+(x.product?' · '+((byId(DB.productReg,x.product)||{}).code||''):'')]);
       return `<select id="ppw-fmea-ref"><option value="">— none recorded —</option>${list.map(x=>`<option value="${esc(x[0])}"${past?.fmeaRef===x[0]?' selected':''}>${esc(x[1])}</option>`).join('')}</select><div class="fldnote">${list.length?'Pick the PFMEA this warrant rests on.':'No PFMEA exists in the app yet, so this stays empty and the report says so.'}</div>`})()}</div>
     <div class="fld full"><label>Dimensional measurement</label>
@@ -17844,20 +17851,66 @@ function dimResultText(r){
   if(r.tol==null)return 'measured '+r.measured+' '+(r.unit||'')+' · no tolerance, no verdict';
   return r.measured+' '+(r.unit||'')+' against '+r.nominal+' ± '+r.tol+' · '+String(r.result||'').toUpperCase();
 }
+/* The three references the warrant used to ask him to type. Each one is read
+   from a record the app already holds, and where the app holds nothing the
+   screen says which record is missing and where it is made. */
+function isDimRow(r){
+  const t=String((r&&r.property)||'')+' '+String((r&&r.unit)||'');
+  return /diam|width|height|length|thick|dimension|denier|gauge|micron|\bmm\b|\bcm\b|inch/i.test(t);
+}
+function warrantDerived(p,w){
+  const out={};
+  /* the lots issued to this order, each with the arrival check recorded on it */
+  try{
+    const lots=warrantLots(w),parts=[],gaps=[];
+    lots.forEach(function(l){
+      const r=lotById(l.receipt)||{},it=byId(DB.items,l.item)||{};
+      const st=r.id?lotState(r,it):null;
+      parts.push((r.num||l.issueNum||'a lot')+(l.invoice?' (invoice '+l.invoice+')':'')+(it.name?' '+it.name:'')+(st?' · arrival check: '+String(st.label||'')+(st.state==='pass'||st.state==='concession'?'':' · '+String(st.text||'')):''));
+      if(!r.id)gaps.push('the lot behind '+(l.issueNum||'an issue')+' is not on file');
+      else if(!st||(st.state!=='pass'&&st.state!=='concession'))gaps.push('lot '+(r.num||r.id)+' has no passing arrival check'+(st&&st.state==='not-checked'?' (check it on the lot, in Warehouse)':''));
+    });
+    out.material={text:parts.join('; '),ok:lots.length>0&&gaps.length===0,
+      why:lots.length?('The material result has no source yet: '+gaps.join('; ')):'No material was issued to this work order, so there are no lots to point at: issue the material on the order first'};
+  }catch(e){out.material={text:'',ok:false,why:'The material lots could not be read: '+((e&&e.message)||e)}}
+  /* the product's own dimensional rows, as measured on this order */
+  try{
+    const rows=((w.inspection||{}).rows||[]).filter(isDimRow);
+    const measured=rows.filter(function(r){return String(r.measured||'').trim()!==''});
+    const bad=measured.filter(function(r){return r.result!=='pass'});
+    out.dim={text:measured.map(function(r){return r.property+' '+r.measured+' '+(r.unit||'')+(r.result?(' · '+r.result):'')}).join('; '),
+      ok:measured.length>0&&bad.length===0,
+      why:measured.length?('The dimensional rows are not all passing: '+bad.map(function(r){return r.property}).join(', '))
+        :'The product carries no dimensional characteristic that was measured on this order, so there is no dimensional result to point at: add the dimension to the product specification in Production > Products, and record it in the work order inspection'};
+  }catch(e){out.dim={text:'',ok:false,why:'The dimensional rows could not be read: '+((e&&e.message)||e)}}
+  /* the process FMEA record itself, not a typed reference to it */
+  try{
+    const pick=String((($('#ppw-fmea-ref')||{}).value)||'').trim();
+    const all=(DB.pfmeas||[]).filter(function(x){return !x.product||x.product===p.id||rkey(x.yarn)===rkey(p.yarn)});
+    const rec=pick?(byId(all,pick)||byId(DB.pfmeas,pick)):all[0];
+    out.fmea={text:rec?((rec.num||rec.id)+(rec.rev?(' rev '+rec.rev):'')+(rec.date?(' · '+fmtD(rec.date)):'')+(rec.product?(' · '+((byId(DB.productReg,rec.product)||{}).code||'')):'')):'',
+      ok:!!rec,why:rec?'':'No process FMEA exists in the app for this product, so there is nothing to point at: build it in Quality > PFMEA, then approve the warrant'};
+  }catch(e){out.fmea={text:'',ok:false,why:'The FMEA records could not be read: '+((e&&e.message)||e)}}
+  return out;
+}
 function saveProductWarrant(){
  const p=byId(productReg(),ui.ppwProduct);
  const w=byId(DB.orders,$('#ppw-work')?.value), signer=needUser();if(!signer)return;
  if(!p||!w||w.type!=='Work Order'||!(w.lines||[]).some(l=>l.product===p.id)){toast('Select a work order linked to this product');return}
  const read=k=>String($('#ppw-'+k)?.value||'').trim();
- const status=read('result'),date=read('date'),material=read('material'),dim=read('dim'),fmea=read('fmea');
+ const status=read('result'),date=read('date');
+ const dref=warrantDerived(p,w);
+ const material=dref.material.ok?dref.material.text:read('material');
+ const dim=dref.dim.ok?dref.dim.text:read('dim');
+ const fmea=dref.fmea.ok?dref.fmea.text:read('fmea');
  if(!['Approved','Rejected'].includes(status)||!date){toast('Choose Approved or Rejected and enter a valid decision date');return}
  if(date>todayStr()){toast('The signed decision date cannot be in the future');return}
  if(status==='Approved'){
    const missing=[];
    if(!p.routing?.length)missing.push('the product process flow');
-   if(!warrantEvidence(p,w).length||!material)missing.push('the material lots and signed material result reference');
-   if(!dim)missing.push('the dimensional result reference');
-   if(!fmea)missing.push('the process FMEA reference');
+   if(!material)missing.push(dref.material.why);
+   if(!dim)missing.push(dref.dim.why);
+   if(!fmea)missing.push(dref.fmea.why);
    if(!woInspState(w).ok||w.status!=='Done')missing.push('a completed work order with passing performance tests');
    if(missing.length){toast('Cannot approve: missing '+missing.join('; '));return}
  }
@@ -21148,7 +21201,6 @@ function dateFirstDay(){
     [].slice.call(e.attributes).forEach(function(at){
       if(at.name.indexOf('data-')===0)hid.setAttribute(at.name,at.value);
     });
-    if(e.getAttribute('onchange'))txt.setAttribute('onchange',e.getAttribute('onchange'));
     let held=iso;
     const txt=document.createElement('input');
     txt.type='text';
@@ -21157,11 +21209,25 @@ function dateFirstDay(){
     txt.placeholder='dd/mm/yyyy';
     txt.value=iso?fmtD(iso):'';
     if(e.style&&e.style.width)txt.style.width=e.style.width;
+    /* Carried over after the field exists: on the old line it read txt before it
+       was declared, and the throw stopped the whole pass, so every date field
+       after the first one with an onchange was left as a native field. */
+    if(e.getAttribute('onchange'))txt.setAttribute('onchange',e.getAttribute('onchange'));
     const sync=function(){
       const v=parseDayFirst(txt.value);
       held=v;
       // Keep the complaint draft in step with what the operator types into the visible date.
       if(hid.dataset.ncf){const rec=ncrDraft(),keys=hid.dataset.ncf.split('.');if(rec){const dst=keys.length>1?(rec[keys[0]]||(rec[keys[0]]={})):rec;const key=keys[keys.length-1];if(String(dst[key]||'')!==v){dst[key]=v;markDirty()}}}
+      else{
+        /* Every other date field writes into its record the way a typed field
+           does: the hidden field carries the field's own data- attributes, so one
+           input event from it reaches the handler that owns that field. Before
+           this only the complaint dates ever reached their record, and every
+           other date typed on any screen was thrown away while the form looked
+           filled: the non-conformity was refused for a missing date it was
+           showing on screen. */
+        try{hid.dispatchEvent(new Event('input',{bubbles:true}))}catch(e2){}
+      }
       txt.style.borderColor=(v||!String(txt.value||'').trim())?'':'#d93a3a';
     };
     txt.addEventListener('input',sync);
@@ -23967,6 +24033,10 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       popup('Already delivered',stored.num+' has already left the plant on '+(doneDeliveries.map(x=>x.num).join(', ')||'a delivery note')+'. That note is the record of what went out, so it is not written a second time. A further dispatch of the same order needs its own sales order.');
       return}
     if(!acceptanceValid(stored)){toast('Record the sales order acceptance before delivery');return}
+    /* The note names the company that carries the goods, so the name is asked
+       for before anything is taken out of stock, not left off the paper. */
+    const carrier=String(stored.shipCarrier||'').trim();
+    if(!carrier){popup('Who is carrying it?','The delivery note names the company that carries the goods, and this order has none. Type it in Shipping company on this sales order, save the order, then press Deliver.');return}
     const lines=(stored.lines||[]).map(l=>Object.assign({},l));
     if(!lines.length){toast('The order has no lines to deliver');return}
     /* Each delivered quantity is taken out of a named batch, oldest first, so
@@ -24005,7 +24075,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     const criteria=String(stored.releaseCriteria||'').trim()||DEFAULT_CRITERIA;
     const dv={id:uid('d'),num:nextDeliveryNum(),soId:stored.id,date:ymd(new Date()),simulation:simulatedOrder(stored),
       against:stored.num,customer:stored.customer,lines:outLines,notes:simulatedOrder(stored)?'SIMULATION ONLY · no goods or customer communication sent.':'',
-      releasedBy:releasedBy,releasedOn:ymd(new Date()),criteria:criteria};
+      releasedBy:releasedBy,releasedOn:ymd(new Date()),criteria:criteria,carrier:carrier,method:String(stored.shipMethod||'')};
     (DB.deliveries=DB.deliveries||[]).push(dv);
     /* The finished goods leave the warehouse: the stock row of the delivered
        item goes down by what was delivered. */
@@ -25111,6 +25181,15 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     if(o.receivedQty)return toast('Already received into stock');
     if(o.status!=='Done')return toast('Finish the work order first');
     if(registeredWork(o)){const insp=woInspState(o);if(!insp.ok){toast('Cannot receive '+o.num+': '+insp.why);return}}
+    /* A batch that never had its material issued is not traceable. It is not
+       received and then warned about: the receipt stops here, and the only way
+       past it is the reason, recorded on the order. */
+    const shortNow=woShortages(o);
+    if(shortNow.length){
+      const why=String((($('#woRecvWhy')||{}).value)||'').trim();
+      if(!why){toast('Cannot receive '+o.num+': '+shortNow.map(x=>x.item+(x.issued>0.0001?' (issued '+qtyFmt(x.issued)+' of '+qtyFmt(x.need)+')':' (never issued)')).join(', ')+'. Issue the material first, or type the reason for receiving without it beside the button');return}
+      o.receiveWhy=why;
+    }
     let n=0;
     (o.lines||[]).forEach(l=>{const it=byId(DB.items,l.item);if(it){it.open=num(it.open)+num(l.qty);n+=num(l.qty)}});
     o.receivedQty=n;o.receivedOn=today();if(warrantMode(o)==='Simulation')o.stockScope='Simulation';
@@ -27558,7 +27637,7 @@ function dispSeed(id){
     cno:c.no||'',authDate:c.authDate||'',expiry:c.expiry||'',cqty:c.qty||'',labelled:c.labelled?'Yes':'No'};
 }
 function dispNeedsConc(d){return d==='Use as is (concession)'||d==='Repair'}
-function dispNeedsRisk(d){return d==='Rework'||d==='Repair'}
+function dispNeedsRisk(d){return d==='Rework'||d==='Re-dye'||d==='Repair'}
 function dispFld(label,name,val,o){
   o=o||{};
   let inp;
