@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev796';
+const BUILD='rev797';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -1940,13 +1940,35 @@ function defaultMachineFor(o){
   const count={};names.forEach(function(n){count[n]=(count[n]||0)+1});
   return Object.keys(count).sort(function(a,b){return count[b]-count[a]})[0];
 }
+/* Whether a step needs a set-up is a decision that is recorded on the step, not
+   only worked out from the machine and the parameters. Somebody may decide a
+   step runs without one; that decision carries a name and a reason, and a "no"
+   with no person and no reason is not a decision, it is a blank. */
+function setupDecision(w,i){
+  const r=((w||{}).setups||{})[i]||{};
+  if(r.applies==='yes')return {applies:true,decided:!!(r.appliesBy&&String(r.appliesWhy||'').trim()),by:r.appliesBy||'',at:r.appliesAt||'',why:r.appliesWhy||''};
+  if(r.applies==='no'){const ok=!!(String(r.appliesWhy||'').trim()&&r.appliesBy);
+    return {applies:false,decided:ok,by:r.appliesBy||'',at:r.appliesAt||'',why:r.appliesWhy||''}}
+  return null;
+}
 function stepNeedsSetup(w,i){
   const st=((w.steps||[])[i])||{};
+  const d=setupDecision(w,i);
+  if(d&&d.applies)return true;
+  if(d&&d.decided)return false;
   const m=stepMachine(w,i);
   if(!m)return false;
   const wc=byId(DB.workCenters,st.wc);
   const name=st.name||(wc?wc.name:'');
   return paramSpecsFor(orderTechnical(w),name,m).length>0;
+}
+/* One line for the sheet: why a step carries no set-up, and who said so. */
+function setupWhyNoText(w,i){
+  const d=setupDecision(w,i);
+  if(!d)return '';
+  if(d.applies)return d.by?('set-up required, decided by '+d.by+(d.at?' on '+fmtD(d.at):'')+(String(d.why||'').trim()?': '+d.why:'')):'set-up required';
+  if(!d.decided)return 'set-up recorded as not applying, but no person or reason is on it';
+  return 'no set-up: decided by '+d.by+(d.at?' on '+fmtD(d.at):'')+(String(d.why||'').trim()?' \u2014 '+d.why:'');
 }
 function paramSpecsFor(prod,stepName,machine){
   if(!prod)return [];
@@ -7361,15 +7383,24 @@ function printOrderReport(so,skip){
       if(m!=='')prow.push({c:[p.name||'',p.unit||'',p.nominal||'',LO,HI,'set-up',m,res(m)],n:nl});
       if(rn!=='')prow.push({c:[p.name||'',p.unit||'',p.nominal||'',LO,HI,'during the run',rn,res(rn)],n:nl});
     });
-    setupBlocks.push('<div class="pnote"><b>'+esc(head)+'</b><br>'+who+'</div>'
+    const dec=setupWhyNoText(w,i);
+    setupBlocks.push('<div class="pnote"><b>'+esc(head)+'</b><br>'+who+(dec?'<br><b>'+esc(dec)+'</b>':'')+'</div>'
       +(prow.length?('<table class="plines paramtbl"><thead><tr>'+['Parameter','Unit','Nominal','Min','Max','When','Measured','Result'].map(function(x){return '<th>'+esc(x)+'</th>'}).join('')+'</tr></thead><tbody>'
           +prow.map(function(r){return '<tr'+(r.n?' class="pnolim"':'')+'>'+r.c.map(function(c,k){return '<td'+(k===2||k===3||k===4||k===6?' class="num"':'')+'>'+esc(String(c==null?'':c))+'</td>'}).join('')+'</tr>'}).join('')
           +'</tbody></table>')
         :empty('Nothing was recorded for this set-up','this step needs a set-up and nothing was entered for it.')));
   }));
-  block.push(sec(P+'.6 Set-up and first-off',setupBlocks.length
+  const noSetup=[];
+  wos.forEach(w=>(w.steps||[]).forEach((st,i)=>{
+    if(stepNeedsSetup(w,i))return;
+    const d=setupDecision(w,i);
+    if(!d)return;
+    noSetup.push('work order '+w.num+' · step '+(i+1)+' · '+(st.name||(byId(DB.workCenters,st.wc)||{}).name||'')+': '+setupWhyNoText(w,i));
+  }));
+  block.push(sec(P+'.6 Set-up and first-off',(setupBlocks.length
     ?setupBlocks.join('')
-    :empty('No step in this order needs a set-up','every step is manual or visual: no machine carrying parameters, so no set-up applies.')));
+    :empty('No step in this order needs a set-up','every step is manual or visual: no machine carrying parameters, so no set-up applies.'))
+    +(noSetup.length?('<div class="pnote"><b>Steps decided to run without a set-up</b><br>'+noSetup.map(esc).join('<br>')+'</div>'):'')));
 
   /* 6. the warrant and the evidence it read */
   const wparts=[];
@@ -11969,6 +12000,19 @@ function orderDetail(o,isNew){
             <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Machine</th><th>Set up by</th><th>Set up on</th><th>First off approved by</th><th>Approved on</th><th>Result</th><th>State</th></tr></thead><tbody>
             ${rows||'<tr><td colspan="9" style="text-align:center;padding:10px">No step in this order needs a set-up</td></tr>'}</tbody></table></div>
             ${skip.length?`<div class="note">No set-up required: ${esc(skip.join(', '))}</div>`:''}
+            <div class="h2" style="margin-top:12px">Does a set-up apply to each step</div>
+            <div class="scroll fit-reg"><table class="setuptbl fit-grid fit-setup"><thead><tr><th>#</th><th>Step</th><th>Set-up applies</th><th>Decided by</th><th>Why</th><th>State</th></tr></thead><tbody>
+            ${steps.map((st,i)=>{const r=(su[i]||{});const wc=byId(DB.workCenters,st.wc);
+              const dd=setupDecision(o,i);
+              const cur=String(r.applies||'');
+              const state=dd?(dd.applies?'<span class="tag t-OK">set-up required</span>':(dd.decided?'<span class="tag t-MADE">no set-up, decided</span>':'<span class="tag t-SHORT">no set-up, no reason</span>')):'<span class="note">by the rule: '+(stepNeedsSetup(o,i)?'needs one':'none')+'</span>';
+              return `<tr><td data-cap="Step no.">${i+1}</td><td data-cap="Step">${esc(st.name||(wc?wc.name:''))}</td>
+                <td data-cap="Set-up applies"><select data-ws="${i}|applies"><option value=""${cur===''?' selected':''}>by the rule</option><option value="yes"${cur==='yes'?' selected':''}>applies</option><option value="no"${cur==='no'?' selected':''}>does not apply</option></select></td>
+                <td data-cap="Decided by"><input data-ws="${i}|appliesBy" value="${esc(r.appliesBy||'')}" style="width:110px" placeholder="who decided"></td>
+                <td data-cap="Why"><input data-ws="${i}|appliesWhy" value="${esc(r.appliesWhy||'')}" style="width:180px" placeholder="why no set-up applies"></td>
+                <td data-cap="State">${state}</td></tr>`}).join('')}
+            </tbody></table></div>
+            <div class="note">A decision that a step runs without a set-up is a record, not a blank: choose "does not apply" and give the person and the reason, then save. Without a name and a reason the rule stands and the step still needs its set-up.</div>
             ${woParamPanels(o)}
             <div class="btns" style="margin-top:6px"><button class="btn sec" data-act="wo-setup-save">Save the set-up records</button></div>
             <div class="note">Set up by and the two dates are filled with the current user and today, and the machine with the one this product's parameters are set on: change any of them where somebody else did it or it ran another day. IATF 16949 8.5.1.3: the set-up is verified and the first-off is approved before the step runs. A step cannot be marked done until its set-up and its first-off are both recorded here.</div>`})():''}
