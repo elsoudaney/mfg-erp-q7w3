@@ -1191,7 +1191,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev767';
+const BUILD='rev768';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -2280,24 +2280,55 @@ function specParseLimits(r){
     return {lo:a,hi:a,unparsed:false}}
   return {lo:null,hi:null,unparsed:true};
 }
+/* The limits a row is judged against, and the only place they come from.
+   The value written on the row wins over any pair of numbers stored beside it: a
+   stale pair left by an earlier edit must never judge a reading, which is how a
+   reading equal to the requirement was reported outside the specification. A
+   tolerance, written as ±x, +/-x or +-x on the row or in its notes, is applied
+   around the nominal, so a reading equal to the nominal is always inside. When no
+   value is written the Min and Max boxes are the limit, and only then. */
+function specLimitsOf(r){
+  if(!r)return {lo:null,hi:null,unparsed:false};
+  const s=String(r.value||'').trim(),n=String(r.notes||'');
+  const tm=/(?:\u00b1|\+\/-|\+-)\s*([0-9]+(?:[.,][0-9]+)?)/.exec(s+' '+n);
+  const tol=tm?parseFloat(tm[1].replace(',','.')):null;
+  if(s){
+    const rng=s.match(/(-?\d+(?:[.,]\d+)?)\s*(?:-|\u2013|\u2014|to|\.\.)\s*(-?\d+(?:[.,]\d+)?)/i);
+    if(rng){const a=parseFloat(rng[1].replace(',','.')),b=parseFloat(rng[2].replace(',','.'));return {lo:Math.min(a,b),hi:Math.max(a,b),unparsed:false}}
+    const one=s.match(/[+-]?\d+(?:[.,]\d+)?/);
+    if(one){
+      const a=parseFloat(one[0].replace(',','.'));
+      if(tol!=null)return {lo:a-tol,hi:a+tol,unparsed:false};
+      if(/\bmin\b/i.test(n))return {lo:a,hi:null,unparsed:false};
+      if(/\bmax\b/i.test(n))return {lo:null,hi:a,unparsed:false};
+      return {lo:a,hi:a,unparsed:false};
+    }
+  }
+  const num1=function(x){const v=Number(String(x==null?'':x).replace(',','.'));return isFinite(v)?v:null};
+  const lo=num1(r.lo),hi=num1(r.hi);
+  if(lo!=null||hi!=null)return {lo:lo,hi:hi,unparsed:false};
+  return {lo:null,hi:null,unparsed:!!s};
+}
 function specLimitsText(r){
   if(!r)return '';
-  if(r.lo==null&&r.hi==null)return '';
-  if(r.lo!=null&&r.hi!=null&&r.lo===r.hi)return String(r.lo);
-  if(r.lo!=null&&r.hi!=null)return r.lo+' to '+r.hi;
-  if(r.lo!=null)return 'min '+r.lo;
-  return 'max '+r.hi;
+  const L=specLimitsOf(r);
+  if(L.lo==null&&L.hi==null)return '';
+  if(L.lo!=null&&L.hi!=null&&L.lo===L.hi)return String(L.lo);
+  if(L.lo!=null&&L.hi!=null)return L.lo+' to '+L.hi;
+  if(L.lo!=null)return 'min '+L.lo;
+  return 'max '+L.hi;
 }
-function specHasLimits(r){return !!(r&&(r.lo!=null||r.hi!=null))}
+function specHasLimits(r){const L=specLimitsOf(r);return !!(L.lo!=null||L.hi!=null)}
 /* The verdict is computed from the stored numbers. Nothing is typed in. */
 function specRowVerdict(r,m){
   const raw=String(m==null?'':m).trim();
   if(!raw)return {result:'',why:'no value'};
   const v=/^[+-]?\d+(?:[.,]\d+)?$/.test(raw)?Number(raw.replace(',','.')):NaN;
-  if(specHasLimits(r)){
+  const L=specLimitsOf(r);
+  if(L.lo!=null||L.hi!=null){
     if(isNaN(v))return {result:'',why:'not a number'};
-    if(r.lo!=null&&v<r.lo)return {result:'fail',why:''};
-    if(r.hi!=null&&v>r.hi)return {result:'fail',why:''};
+    if(L.lo!=null&&v<L.lo)return {result:'fail',why:''};
+    if(L.hi!=null&&v>L.hi)return {result:'fail',why:''};
     return {result:'pass',why:''};
   }
   const legacy=specResult(r?r.value:'',r?r.notes:'',raw);
@@ -11563,8 +11594,8 @@ function orderDetail(o,isNew){
               <div class="note" id="state-wo-missing" style="color:var(--amber);font-weight:800">This order carries no inspection limits of its own. The product has ${liveSp.length} limit${liveSp.length===1?'':'s'} that ${liveSp.length===1?'was':'were'} never carried in, so nothing can be inspected until ${liveSp.length===1?'it is':'they are'}.</div>
               <div class="btns"><button class="btn" data-act="wo-carry">Show the limits and carry them in</button></div>`;
           }
-          return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th><th>Method used</th><th>Measured</th><th>Result</th><th>Samples</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td data-cap="Property">${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td data-cap="Min">${r.lo==null?'<span class="tag t-SHORT">none</span>':esc(r.lo)}</td><td data-cap="Max">${r.hi==null?'<span class="tag t-SHORT">none</span>':esc(r.hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td><td data-cap="Method used">${(()=>{const t=labTestFor(r.property);return t?('<span style="text-transform:none;letter-spacing:0">'+esc(String(t.method||'no method written'))+'</span>'):'<span class="tag t-SHORT">no test in the lab</span>'})()}</td><td data-cap="Measured"><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td data-cap="Result">${insCell(r,g)}</td><td data-cap="Samples"><input data-inssamp="${i}" type="number" step="1" min="0" inputmode="numeric" value="${esc(g.samples!=null?g.samples:'')}" style="width:64px" placeholder="n"></td></tr>`}).join('')}</tbody></table></div>
-          <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}</div>`})()}</div>`:''}
+          return `<div class="h2">Inspection against the specification (${sp.length})</div>${cpLine}<div class="scroll"><table><thead><tr><th>Property</th><th>Min</th><th>Max</th><th>Unit</th><th>Method used</th><th>Measured</th><th>Result</th><th>Samples</th></tr></thead><tbody>${sp.map((r,i)=>{const g=got[i]||{};return `<tr><td data-cap="Property">${r.sc?`<span class="tag t-SHORT" title="${esc(SC_NAMES[r.sc]||'')} characteristic">${esc(r.sc)}</span> `:''}${esc(r.property||'')}</td><td data-cap="Min">${specLimitsOf(r).lo==null?'<span class="tag t-SHORT">none</span>':esc(specLimitsOf(r).lo)}</td><td data-cap="Max">${specLimitsOf(r).hi==null?'<span class="tag t-SHORT">none</span>':esc(specLimitsOf(r).hi)}</td><td data-cap="Unit">${esc(r.unit||'')}</td><td data-cap="Method used">${(()=>{const t=labTestFor(r.property);return t?('<span style="text-transform:none;letter-spacing:0">'+esc(String(t.method||'no method written'))+'</span>'):'<span class="tag t-SHORT">no test in the lab</span>'})()}</td><td data-cap="Measured"><input data-insmeas="${i}" type="number" step="any" inputmode="decimal" value="${esc(g.measNum!=null?g.measNum:(g.measured||''))}" style="width:80px" placeholder="measured"></td><td data-cap="Result">${insCell(r,g)}</td><td data-cap="Samples"><input data-inssamp="${i}" type="number" step="1" min="0" inputmode="numeric" value="${esc(g.samples!=null?g.samples:'')}" style="width:64px" placeholder="n"></td></tr>`}).join('')}</tbody></table></div>
+          <div class="btns" style="margin-top:6px"><button class="btn" data-act="wo-inspect">Save inspection</button>${insp.date?`<span class="note">Recorded ${esc(fmtD(insp.date))}${insp.by?' by '+esc(insp.by):''}</span>`:''}${['Done','Closed','Received'].indexOf(String(o.status||''))>=0?`<input id="woInspWhy" placeholder="reason for changing a finished order's inspection" style="min-width:280px">`:''}</div>${(o.inspection&&o.inspection.override)?`<div class="note" style="margin-top:4px">Corrected after the order was finished by ${esc(o.inspection.override.by||'')} on ${esc(fmtD(o.inspection.override.at||''))}: ${esc(o.inspection.override.reason||'')}</div>`:''}`})()}</div>`:''}
         ${o.type==='Work Order'?(()=>{
           const steps=o.steps||[];const T=stepTimes(o);
           const wcOpts=(DB.workCenters||[]).map(w=>`<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
@@ -11622,7 +11653,7 @@ function orderDetail(o,isNew){
             ${o.type==='Work Order'&&!isNew?`<button class="btn sec" data-act="wo-schedule">Schedule</button>
               <button class="btn sec" data-act="wo-release"${['Released','In progress','Done'].includes(o.status)?' disabled':''}>Release</button>
               <button class="btn sec" data-act="wo-start"${['In progress','Done'].includes(o.status)?' disabled':''}>Start</button>
-              <button class="btn sec" data-act="wo-stepdone"${(o.steps||[]).length&&o.status!=='Done'?'':' disabled'}>Step Done</button>
+              <button class="btn sec" data-act="wo-stepdone"${(o.steps||[]).length?'':' disabled'} title="${esc((function(){const k=(o.steps||[]).findIndex(s=>!s.done);if(k<0)return ((o.steps||[]).every(s=>s.done))?'Every step is already marked done':'No step to mark';const st=o.steps[k];const w=byId(DB.workCenters,st.wc);return 'Marks step '+(k+1)+' · '+(st.name||(w?w.name:''))+' done, and nothing else'})())}">${esc((function(){const k=(o.steps||[]).findIndex(s=>!s.done);if(k<0)return ((o.steps||[]).every(s=>s.done))?'Every step is done':'No step to mark';const st=o.steps[k];const w=byId(DB.workCenters,st.wc);return 'Mark '+(k+1)+' · '+(st.name||(w?w.name:''))+' done'})())}</button>
               <button class="btn sec" data-act="wo-complete"${o.status==='Done'?' disabled':''}>Complete</button>
               <button class="btn" data-act="wo-receive"${o.status!=='Done'||o.receivedQty?' disabled':''}>${o.receivedQty?'Received '+num(o.receivedQty)+' into stock':'Receive into stock'}</button>`:''}
             ${o.type==='Sales Order'&&!isNew?`${o.status==='Delivered'?'':`<button class="btn sec" data-act="so-accept">${acceptanceValid(o)?'Record acceptance again':'Accept sales order'}</button>`}<button class="btn sec" data-act="to-wo">Make Work Order</button>
@@ -11945,26 +11976,30 @@ function yarnsBox(){
   const prodTech=picked?productTech(picked,true):null;
   const inf=prodTech||(recName?yarnInfo(recName,true):null);
   const techLabel=prodTech?prodLabel(picked):(yarnLabel(recName)||recName||'');
+  /* The specifications, the bill and the route are edited in a working copy. The
+     tables below draw that copy, so a line added, removed, retyped or re-united
+     is on the screen at once and the record's Save is what puts it on the record. */
+  const wk=(isNew||!inf)?inf:(PR()||inf);
   const form=inf?`<div class="form">
       ${prodTech?'':`<div class="fld full"><label>Yarn name *</label><input id="y-name" value="${esc(inf.name)}" placeholder="for example GLOFIL 20"></div>
       <div class="fld"><label>Count or size</label>${gradeField(inf.grade,recName)}</div>`}
       ${(inf.specSource&&inf.specSource.provisional)?`<div class="note" style="padding:7px 9px;border:1px solid #c9a227;border-radius:6px">Specifications copied from <b>${esc(inf.specSource.from)}</b> on ${esc(fmtD(inf.specSource.at))}. They are starting values for this customer until someone here checks them and presses Save on this record.<button class="btn sec" style="margin-left:8px" data-act="spec-confirm">I have checked them</button></div>`:''}
-      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=inf.specRows||[];return `<div class="scroll"><table style="min-width:560px"><thead><tr><th>Property</th><th>Written value</th><th>Min</th><th>Max</th><th>Unit</th><th>Method</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td data-cap="Property"><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td data-cap="Written value"><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td data-cap="Min"><input data-speclo="${i}" type="number" step="any" inputmode="decimal" value="${r.lo==null?'':r.lo}" placeholder="min" style="width:70px" title="Minimum the inspection is compared against"></td><td data-cap="Max"><input data-spechi="${i}" type="number" step="any" inputmode="decimal" value="${r.hi==null?'':r.hi}" placeholder="max" style="width:70px" title="Maximum the inspection is compared against">${r.vunparsed?'<span class="tag t-SHORT" title="The written value could not be read as numbers. Set min and max so an inspection can be compared.">not numeric</span>':''}</td><td data-cap="Unit"><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td data-cap="Test in the lab">${labTestSelect('data-specm="'+i+'" style="min-width:150px"',r.property,(r.test||((labTestFor(r.property)||{}).id)||''))}</td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
+      <div class="fld full"><label>Quality specifications the customer asks for</label>${isNew?'<div class="note">Save the yarn first, then its specifications go in as rows.</div>':(()=>{const sp=wk.specRows||[];return `<div class="scroll"><table style="min-width:560px"><thead><tr><th>Property</th><th>Written value</th><th>Min</th><th>Max</th><th>Unit</th><th>Method</th><th>Notes</th><th title="IATF 16949 8.3.3.3 with SI 6: CC critical, SC significant. The mark follows the characteristic to the control plan, the work order and the inspection sheet.">Special</th><th></th></tr></thead><tbody>${sp.map((r,i)=>`<tr><td data-cap="Property"><input data-specp="${i}" value="${esc(r.property||'')}" style="width:100%"></td><td data-cap="Written value"><input data-specv="${i}" value="${esc(r.value||'')}" style="width:100%"></td><td data-cap="Min"><input data-speclo="${i}" type="number" step="any" inputmode="decimal" value="${r.lo==null?'':r.lo}" placeholder="min" style="width:70px" title="Minimum the inspection is compared against"></td><td data-cap="Max"><input data-spechi="${i}" type="number" step="any" inputmode="decimal" value="${r.hi==null?'':r.hi}" placeholder="max" style="width:70px" title="Maximum the inspection is compared against">${r.vunparsed?'<span class="tag t-SHORT" title="The written value could not be read as numbers. Set min and max so an inspection can be compared.">not numeric</span>':''}</td><td data-cap="Unit"><input data-specu="${i}" value="${esc(r.unit||'')}" style="width:100%"></td><td data-cap="Test in the lab">${labTestSelect('data-specm="'+i+'" style="min-width:150px"',r.property,(r.test||((labTestFor(r.property)||{}).id)||''))}</td><td><input data-specn="${i}" value="${esc(r.notes||'')}" style="width:100%"></td><td><select data-specsc="${i}">${SC_MARKS.map(x=>`<option value="${x}"${String(r.sc||'')===x?' selected':''}>${x?x+' · '+SC_NAMES[x]:'—'}</option>`).join('')}</select></td><td><button class="clr" data-specdel="${i}" title="Remove this row">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;padding:10px">No specifications yet</td></tr>'}</tbody></table></div>
       <div class="mini" style="margin-top:6px"><input id="specp" placeholder="Property" style="flex:2"><input id="specv" placeholder="Required value" style="flex:1"><input id="specu" placeholder="Unit" style="max-width:80px">${labTestSelect('id="specm" style="flex:1;min-width:140px"','','')}<input id="specn" placeholder="Notes" style="flex:1"><button class="btn" data-act="spec-add">Add</button></div>
       <div class="note" style="margin-top:6px">A property with no test in the lab cannot be inspected: register the test first, under Quality &gt; Tests.</div>`})()}</div>
     </div>
     ${isNew?'':(()=>{
       const mats=DB.items.filter(x=>x.type!=='Finished product');
-      const rt=inf.routing||[],tot=rt.reduce((a,r)=>a+num(r.hours),0);
+      const rt=wk.routing||[],tot=rt.reduce((a,r)=>a+num(r.hours),0);
       return `<div class="h2" style="margin-top:14px">Bill of materials</div>
       <div class="note">What one kg of this yarn takes: the raw material, cones, boxes, anything that does not follow the colour. The dyes come with the colour, on its own recipe.</div>
-      ${bomTableHtml(inf,'kg')}
+      ${bomTableHtml(wk,'kg')}
       <div class="mini"><select id="bomadd" data-keep="bomadd">${mats.map(m=>`<option value="${esc(m.id)}"${keepVal('bomadd')===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</select><input id="bomqty" data-keep="bomqty" type="number" value="${esc(keepVal('bomqty',1))}" step="any" style="max-width:70px"><button class="btn" data-act="bom-add">Add</button></div>
       <div class="h2" style="margin-top:16px">Routing</div>
       <div class="note">Steps and hours per unit, in the order the work runs (per one kg). This is what the work order steps are generated from.</div>
       <div class="mini"><select id="rtadd">${DB.workCenters.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('')}</select><input id="rthrs" type="number" value="0.1" step="any" style="max-width:90px" placeholder="Hours per unit"><button class="btn" data-act="rt-add">Add</button></div>
       <div class="scroll"><table><thead><tr><th>Work center</th><th class="num">Hours per unit</th><th style="width:60px">Order</th><th></th></tr></thead><tbody>${rt.map((r,i)=>{const w=byId(DB.workCenters,r.wc);return `<tr><td title="${esc(w?w.name:'')}">${esc(r.name||(w?w.name:'?'))}</td><td class="num"><input style="width:70px" type="number" step="any" value="${r.hours}" data-rth="${i}"></td><td><button class="clr" data-rtup="${i}" title="Move this step up"${i===0?' disabled':''}>▲</button><button class="clr" data-rtdn="${i}" title="Move this step down"${i===rt.length-1?' disabled':''}>▼</button></td><td><button class="clr" data-rtdel="${i}">✕</button></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;padding:12px">No steps yet</td></tr>'}</tbody></table></div>
-      <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>${paramBox(inf)}`})()}
+      <div class="row2 tot"><span>Total hours per unit</span><b>${tot.toFixed(2)}</b></div>${paramBox(wk)}`})()}
     <div class="form" style="margin-top:14px"><div class="fld full"><label>Notes</label><textarea id="y-notes">${esc(inf.notes||'')}</textarea></div></div>
     <div class="btns"><button class="btn sec" data-act="yarn-save">${prodTech?'Save the product record':'Save the yarn record'}</button>${(isNew||prodTech)?'':'<button class="btn del" data-act="yarn-del">Delete the yarn record</button>'}</div>`
     :'<div class="note">No product is registered yet.</div>';
@@ -23841,6 +23876,10 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     if(!o.id||ui.sel.orders==='new'){toast('Save the work order first');return}
     if(a==='wo-stepdone'){if(!permAllows('Orders','edit'))return;
       const i=(o.steps||[]).findIndex(s=>!s.done);
+      /* The button marks one step, the next one. When there is no next step it says
+         so instead of doing nothing under the finger. */
+      if(i<0){toast((o.steps||[]).length?'Every step on this order is already marked done':'This order has no steps yet: use the product route or add them');return}
+      if(o.status==='Done'||o.status==='Closed'){toast('This order is '+o.status+'. Reopen it before marking a step done');return}
       const r=(o.setups||{})[i]||{};
       const badP=i>=0?paramFails(o,i):[];
       const ovP=r.override;
@@ -24005,9 +24044,18 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     docLogAdd({id:o.id,code:o.num},'Carried the limits into the order',sp.length+' limit'+(sp.length===1?'':'s')+' from '+(tpr.name||tpr.code||'the product'));
     ui.draft.orders=JSON.parse(JSON.stringify(o));
     save();render();toast('The limits are now this order’s own');return}
-  else if(a==='wo-inspect'){if(!permAllows('Orders','edit'))return;const o=ui.draft.orders;
+  else if(a==='wo-inspect'){
+    if(!permAllows('Orders','edit')){toast('Recording an inspection needs edit level on Orders');return}
+    const o=ui.draft.orders;
     if(!o.id){toast('Save the work order first');return}
     const who=needUser();if(!who)return;
+    /* A finished or received order is evidence, and evidence is corrected only with
+       a reason. It is never locked: a reading typed wrong has to be put right, or the
+       receipt stays refused for a fault that is not there. */
+    const doneStates=['Done','Closed','Received'];
+    const frozen=doneStates.indexOf(String(o.status||''))>=0;
+    const why=String((($('#woInspWhy')||{}).value)||'').trim();
+    if(frozen&&!why){toast('This order is '+String(o.status||'').toLowerCase()+'. Type the reason for changing its inspection, beside the button, before saving it again');return}
     const pri=orderTechnical(o);const sp=(pri&&pri.specRows)||[];
     if(!sp.length){toast('Add the customer specification to the product in Production > Products > PPAP > Design records first');return}
     const rows=sp.map((r,i)=>{const el=document.querySelector('[data-insmeas="'+i+'"]');const m=el?el.value.trim():'';
@@ -24021,7 +24069,8 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     const bad=rows.filter(r=>r.result==='fail').length;
     if(o.inspection){o.inspectionHistory=o.inspectionHistory||[];o.inspectionHistory.push(o.inspection)}
     o.inspection={date:ymd(new Date()),by:who,rows};
-    docLogAdd({id:o.id,code:o.num},'Recorded inspection',bad?String(bad)+' outside specification':rows.every(r=>r.result==='pass')?'All passed':'Not all results verified');
+    if(frozen&&why)o.inspection.override={by:who,at:today(),reason:why};
+    docLogAdd({id:o.id,code:o.num},'Recorded inspection',(bad?String(bad)+' outside specification':rows.every(r=>r.result==='pass')?'All passed':'Not all results verified')+(frozen&&why?(' · corrected on a finished order: '+why):''));
     const k=DB.orders.findIndex(x=>x.id===o.id);if(k>=0)DB.orders[k]=o;
     ui.draft.orders=JSON.parse(JSON.stringify(o));
     save();render();
@@ -24290,6 +24339,7 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     },{cancel:'Keep it'})}
   else if(a==='yarn-new'){ui.ynew=true;ui.ysel=undefined;render()}
   else if(a==='yarn-save'){
+    if(typeof prCommit==='function')prCommit();
     if(onProducts()&&ui.sel&&ui.sel.preg){
       const p=productReg().filter(function(x){return x.id===ui.sel.preg})[0];
       if(p){productTech(p,true);p.notes=(($('#y-notes')||{}).value||'');if(!saveRec('Yarn saved','yarn-save'))return;render();toast('Saved the technical record for '+prodLabel(p));return}
@@ -24455,7 +24505,40 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       'The stock item is removed for good'+(oh>0?', and '+uqStock(oh,it)+' still on hand goes with it':'')+'.',
       'Delete '+it.name,()=>{DB.items=DB.items.filter(x=>x.id!==it.id);ui.sel.stock=null;ui.draft.stock=null;save();render();undoBar(it.name+' deleted',snap)},
       {cancel:'Keep it'})}
-  else if(a==='bom-add'){const row=t.closest('.mini'),pick=row&&row.querySelector('#bomadd'),qty=row&&row.querySelector('#bomqty'),it=PR();if(!it)return;const c=pick&&byId(DB.items,pick.value);if(!c){toast('Choose a component first');return}const q=qty&&Number(qty.value);if(!(q>0)){toast('Enter a quantity greater than zero');return}it.bom=it.bom||[];it.bom.push({id:c.id,qty:q,unit:c.unit});keepClear(['bomqty']);save();render();toast('Added '+c.name)}
+  else if(a==='bom-add'){
+    const row=t.closest('.mini'),pick=row&&row.querySelector('#bomadd'),qty=row&&row.querySelector('#bomqty'),it=PR();
+    if(!it)return;
+    const c=pick&&byId(DB.items,pick.value);
+    if(!c){toast('Choose a component first');return}
+    const q=qty&&Number(qty.value);
+    if(!(q>0)){toast('Enter a quantity greater than zero');return}
+    const addRow=function(){
+      it.bom=it.bom||[];it.bom.push({id:c.id,qty:q,unit:c.unit});
+      keepClear(['bomqty']);save();render();toast('Added '+c.name);
+    };
+    /* The bill is written per one unit of product. A component whose quantity is
+       more than the product it goes into is almost always a unit left as kg where
+       grams were meant, and it then asks the store for a hundred times what exists.
+       Nothing is refused: the arithmetic is put in front of him and he decides. */
+    const pu=ucode(it.unit||'kg'),cu=ucode(c.unit||'');
+    if(sameFamily(cu,pu)){
+      const conv=convQty(q,cu,pu,c);
+      /* Five of a component to one of product is not a recipe, it is a unit left
+         in kg where grams were meant: the work order then asks the store for a
+         hundred times what exists. Nothing is refused and nothing is added until
+         he answers, and the question carries the arithmetic. */
+      if(conv!=null&&conv>=5){
+        const batch=100;
+        const need=Math.round(conv*batch*1000)/1000;
+        ask('More component than product?',
+          'This line says '+q+' '+cu+' of '+c.name+' for every 1 '+pu+' of product, so a '+batch+' '+pu+' batch would ask the store for '+need+' '+cu+'. '
+          +'If the unit is right and the number is not, write the quantity for one '+pu+' of product here: '+q+' g is '+(q/1000)+' kg. The line is added only if you say so.',
+          'Add it as written',addRow,{cancel:'Change the quantity',safe:true});
+        return;
+      }
+    }
+    addRow()}
+
   else if(a==='wo-param-override'){if(!permAllows('Orders','full'))return;
     const i=+d.i;const reason=String(($('#ovr'+i)||{}).value||'').trim();
     if(!reason){toast('Type the reason for the override');return}
