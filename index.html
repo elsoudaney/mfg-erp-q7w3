@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev783';
+const BUILD='rev784';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -7138,7 +7138,18 @@ function printOrderReport(so,skip){
   const empty=(t,why)=>`<p class="note"><b>${esc(t)}</b> — ${esc(why)}</p>`;
   const pr=orderTechnical(so);
   const line=(so.lines||[])[0]||{};
-  const po=(DB.customerPOs||[]).find(p=>p.id===so.fromPO||p.num===so.poNum)||null;
+  /* The customer PO this order belongs to, read from the order's own link first:
+     a number typed on the order can point at another PO, and the report must name
+     the record the order actually hangs from. */
+  const po=(function(){
+    const list=DB.customerPOs||[];
+    const byLink=so.fromPO?byId(list,so.fromPO):null;
+    if(byLink)return byLink;
+    const back=list.find(function(p){return p.so&&p.so===so.id});
+    if(back)return back;
+    const byNum=list.filter(function(p){return String(p.num||'')===String(so.poNum||'')&&(!so.customer||p.customer===so.customer)});
+    return byNum[0]||null;
+  })();
   const ncr=(DB.ncrs||[]).filter(n=>n.source==='Customer'&&(n.soRef===so.id||(!n.soRef&&[so.num,...dvs.map(d=>d.num)].includes(String(n.ref||'').trim()))))[0]||null;
   /* A customer PO is split across work orders, and one work order is not the whole
      story. The report walks the PO's work orders one after another, each with its
@@ -7371,33 +7382,66 @@ function printOrderReport(so,skip){
   });
 
   /* The PO gathered back together: per PO line, what was ordered, what the work
-     orders covered, what was produced and what was delivered. */
+     orders covered, what was produced and what was delivered. A row is built only
+     from the records that belong to its own line; the PO's totals get a row of
+     their own, so no line can print a figure that belongs to another line. */
   (function(){
     const rows=[];
-    const poLines=(po&&(po.lines||[]).length)?po.lines:[];
-    const seenLine={};
-    const pushLine=function(code,desc,ordered,unit){
-      const key=String(code||desc||'line');
-      if(seenLine[key])return;seenLine[key]=1;
-      const sos=poSos;
-      const soLines=sos.flatMap(function(o){return (o.lines||[]).filter(function(l){return String(l.poCode||l.desc||'')===String(code||'')||(!code&&String(l.desc||'')===String(desc||''))})});
-      const wosOf=sos.flatMap(function(o){return allWos.filter(function(w){return w.fromSales===o.id})});
-      const covered=soLines.reduce(function(a,l){return a+num(l.qty)},0);
-      const woQty=wosOf.reduce(function(a,w){return a+(w.lines||[]).filter(function(l){return soLines.some(function(sl){return sl.item===l.item||sl.product===l.product})}).reduce(function(b,l){return b+num(l.qty)},0)},0);
-      const prod=wosOf.reduce(function(a,w){
+    const poLines=((po&&po.lines)||[]).slice();
+    const soLines=poSos.flatMap(function(o){return (o.lines||[]).map(function(l){return {l:l,o:o}})});
+    const low=function(v){return String(v==null?'':v).trim().toLowerCase()};
+    /* A PO line finds its own sales-order lines by the customer's own code. A line
+       with no code finds one by description, and only against a sales line that
+       carries no code either: an empty code never matches every line on the PO. */
+    const matchLine=function(pl){
+      const code=low(pl.code),desc=low(pl.desc);
+      return soLines.filter(function(x){
+        const lc=low(x.l.poCode),ld=low(x.l.desc);
+        if(code)return lc===code;
+        if(desc)return !lc&&ld===desc;
+        return false;
+      });
+    };
+    const itemName=function(id){const it=byId(DB.items,id);return it?(it.name||''):''};
+    const push=function(pl){
+      const matched=matchLine(pl);
+      const ids={},pids={};
+      matched.forEach(function(x){if(x.l.item)ids[x.l.item]=1;if(x.l.product)pids[x.l.product]=1});
+      const wosOf=allWos.filter(function(w){return matched.some(function(x){return x.o.id===w.fromSales})});
+      const mine=wosOf.filter(function(w){
+        if(!Object.keys(ids).length&&!Object.keys(pids).length)return true;
+        return (w.lines||[]).some(function(l){return (l.item&&ids[l.item])||(l.product&&pids[l.product])});
+      });
+      const covered=matched.reduce(function(a,x){return a+num(x.l.qty)},0);
+      const woQty=mine.reduce(function(a,w){return a+(w.lines||[]).filter(function(l){return (l.item&&ids[l.item])||(l.product&&pids[l.product])||(!Object.keys(ids).length&&!Object.keys(pids).length)}).reduce(function(b,l){return b+num(l.qty)},0)},0);
+      const prod=mine.reduce(function(a,w){
         const its=[...new Set((w.lines||[]).map(function(l){return l.item}).filter(Boolean))];
         its.forEach(function(id){const it=byId(DB.items,id);if(!it)return;
           stockMovements(it).filter(function(r){return r.wo===w.id&&/production|made|finished/i.test(String(r.docType||''))}).forEach(function(r){a+=num(r.din)})});
         return a;},0);
-      const dvQty=allDvs.reduce(function(a,d){return a+(d.lines||[]).filter(function(l){return wosOf.some(function(w){return w.id===l.wo})}).reduce(function(b,l){return b+num(l.qty)},0)},0);
-      rows.push([code||'—',desc||'—',ordered==null?'—':(num(ordered)+' '+(unit||'')),num(covered)?qtyFmt(num(covered)):'none',num(woQty)?qtyFmt(num(woQty)):'none',prod?qtyFmt(prod):'none recorded',dvQty?qtyFmt(dvQty):'none']);
+      const dvQty=allDvs.reduce(function(a,d){return a+(d.lines||[]).filter(function(l){
+        if(!mine.some(function(w){return w.id===l.wo}))return false;
+        if(!Object.keys(ids).length)return true;
+        return !!ids[l.item];
+      }).reduce(function(b,l){return b+num(l.qty)},0)},0);
+      const desc=String(pl.desc||'').trim()||itemName((matched[0]||{}).l?matched[0].l.item:'')||String(pl.code||'').trim()||'—';
+      rows.push([pl.code||'—',desc,num(pl.qty)+' '+(pl.unit||''),matched.length?qtyFmt(covered):'not linked',mine.length?qtyFmt(woQty):'no work order',prod?qtyFmt(prod):'none recorded',dvQty?qtyFmt(dvQty):'none']);
+      return {o:num(pl.qty),c:covered,w:woQty,p:prod,d:dvQty};
     };
-    poLines.forEach(function(l){pushLine(l.code,l.desc,l.qty,l.unit)});
-    if(!poLines.length)poSos.forEach(function(o){(o.lines||[]).forEach(function(l){pushLine(l.poCode,l.desc,l.qty,l.poUnit)})});
-    const totalOrdered=rows.length?rows.map(function(r){return r[2]}).length:0;
+    const totals={o:0,c:0,w:0,p:0,d:0};
+    poLines.forEach(function(pl){
+      /* A line with no code, no description and no quantity is not a line: it is
+         never printed as an empty row. */
+      if(!String(pl.code||'').trim()&&!String(pl.desc||'').trim()&&!num(pl.qty))return;
+      const t=push(pl);totals.o+=t.o;totals.c+=t.c;totals.w+=t.w;totals.p+=t.p;totals.d+=t.d;
+    });
+    if(!poLines.length)poSos.forEach(function(o){(o.lines||[]).forEach(function(l){
+      const t=push({code:l.poCode,desc:l.desc,qty:l.qty,unit:l.poUnit});totals.o+=t.o;totals.c+=t.c;totals.w+=t.w;totals.p+=t.p;totals.d+=t.d;
+    })});
+    if(rows.length>1)rows.push(['PO total','all lines of '+(po?po.num:'the PO'),qtyFmt(totals.o),qtyFmt(totals.c),qtyFmt(totals.w),totals.p?qtyFmt(totals.p):'none recorded',totals.d?qtyFmt(totals.d):'none']);
     parts.push(sec((2+NW)+'. Customer PO summary: ordered, covered, produced, delivered',rows.length
       ?(tbl(['PO line','Description','Ordered','Covered by the work orders','On the work orders','Produced','Delivered'],rows)
-        +'<div class="pnote">'+esc('The PO was split into '+NW+' work order'+(NW===1?'':'s')+'. Each line above is gathered from the same records printed in the blocks before it; nothing here is added up twice.')+'</div>')
+        +'<div class="pnote">'+esc('The PO was split into '+NW+' work order'+(NW===1?'':'s')+'. Each row is gathered only from the records of its own line, printed in the blocks before it; the PO total is the last row.')+'</div>')
       :empty('No PO line to gather','the customer PO carries no lines, so there is nothing to total.')));
   })();
 
