@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev788';
+const BUILD='rev789';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -21784,7 +21784,15 @@ function formKeyNow(){
 function formKeyOfSheet(){
   const t=document.querySelector('#printdoc .ptitle');
   const name=t?String(t.textContent||'').replace(/\s+/g,' ').trim():'';
-  if(name)return 'doc:'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+  if(name){
+    const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,'-');
+    /* A sheet that is one of the app's documents keeps the document's own code,
+       the same one the screen that prints it carries. */
+    if(FORM_DEPT_BY_SHEET[slug])return 'doc:'+slug;
+  }
+  /* Any other sheet is the screen it was printed from: it prints that screen's own
+     code, the one the registry holds, instead of a second number made from its
+     title. */
   return formKeyNow();
 }
 function stampFormCodeOnPrint(){
