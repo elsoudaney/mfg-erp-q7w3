@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev795';
+const BUILD='rev796';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -7290,12 +7290,14 @@ function printOrderReport(so,skip){
       /* The plan is st.hours, laid out by stepTimes; the actual is what he
          recorded on the step. They are never mixed: a variance of zero here
          means the job ran to plan, not that the number was edited to match. */
-      const act=st.actHours==null?'not recorded':num(st.actHours);
+      const shc=stepStampedHours(w,i);
+      const act=(st.actHours==null)?(shc?shc.hours:'not recorded'):num(st.actHours);
       const planTxt=(t.start?fmtD(t.start)+' '+fmtT(t.start):'not planned')+' → '+(t.end?fmtD(t.end)+' '+fmtT(t.end):'not planned');
       const at=x=>x?fmtD(new Date(x))+' '+fmtT(new Date(x)):'—';
       const actTxt=(st.actStart||st.actEnd)?(at(st.actStart)+' → '+(st.actEnd?at(st.actEnd):'not finished')):'not recorded';
       const varTxt=(planned==null||act==='not recorded')?'':Math.round((act-planned)*100)/100;
-      routeRows.push([i+1,st.name||wc.name||'',wc.name||'',rt?num(rt.hours):'no route row',planned==null?'':Math.round(planned*100)/100,planTxt,actTxt,act,varTxt,(st.doneBy?actorCell(st.doneBy,'Orders'):'not recorded')+' · '+(st.doneOn?fmtD(st.doneOn):'—'),'work order '+w.num+' step '+(i+1)]);
+      const actNote=(shc&&shc.overlap>0)?(String(act)+' \u00b7 '+shc.overlap+' min shared with step '+shc.others.join(', ')+', counted once'):act;
+      routeRows.push([i+1,st.name||wc.name||'',wc.name||'',rt?num(rt.hours):'no route row',planned==null?'':Math.round(planned*100)/100,planTxt,actTxt,actNote,varTxt,(st.doneBy?actorCell(st.doneBy,'Orders'):'not recorded')+' · '+(st.doneOn?fmtD(st.doneOn):'—'),'work order '+w.num+' step '+(i+1)]);
     });
   });
   block.push(sec(P+'.4 Route: planned hours against actual',routeRows.length
@@ -7710,9 +7712,14 @@ function printOrder(o,skip){
   }
   const rowsHtml=rows||`<tr><td colspan="${heads.length}" style="text-align:center;padding:14px">No lines yet</td></tr>`;
   const steps=(isWO&&(o.steps||[]).length)?(()=>{const T=stepTimes(o);
-    return `<div class="psec">Production steps</div><table><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Planned start</th><th>Planned end</th><th class="num">Planned h</th><th class="num">Actual h</th><th>Done</th></tr></thead><tbody>
+    return `<div class="psec">Production steps</div><table><thead><tr><th>#</th><th>Step</th><th>Work center</th><th>Planned start</th><th>Planned end</th><th class="num">Planned h</th><th>Stamped start → end</th><th class="num">Actual h</th><th>Done</th></tr></thead><tbody>
       ${o.steps.map((st,i)=>{const w=byId(DB.workCenters,st.wc);const t=T[i]||{};
-        return `<tr><td>${i+1}</td><td>${esc(st.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(st.hours).toFixed(2)}</td><td class="num">${st.actHours==null?'not recorded':num(st.actHours).toFixed(2)}</td><td>${st.done?'yes':''}</td></tr>`}).join('')}
+        const sh=stepStampedHours(o,i);
+        const stamp=(st.actStart||st.actEnd)?(fmtDT(st.actStart?new Date(st.actStart):null)+' → '+(st.actEnd?fmtDT(new Date(st.actEnd)):'not finished')):'not stamped';
+        const hrs=((st.actHours==null)?(sh?sh.hours.toFixed(2):'not recorded'):num(st.actHours).toFixed(2))
+          +(st.actTyped!=null?' (written down '+num(st.actTyped).toFixed(2)+')':'')
+          +(sh&&sh.overlap>0?' \u00b7 '+sh.overlap+' min shared with step '+sh.others.join(', ')+', not counted twice':'');
+        return `<tr><td>${i+1}</td><td>${esc(st.name||(w?w.name:''))}</td><td>${esc(w?w.name:'')}</td><td>${esc(fmtDT(t.start))}</td><td>${esc(fmtDT(t.end))}</td><td class="num">${num(st.hours).toFixed(2)}</td><td>${esc(stamp)}</td><td class="num">${esc(hrs)}</td><td>${st.done?'yes':''}</td></tr>`}).join('')}
     </tbody></table>`})():'';
   $('#printdoc').innerHTML=`<div class="phead2">
       <div class="pleft">${coMarkHTML('pcr-comark')}<div class="pname">${esc(s.company)}</div>
@@ -18023,6 +18030,26 @@ function lotIssues(receiptId){return (DB.issues||[]).filter(x=>x.receipt===recei
 /* A reversal never erases an issue: it is its own row against the same lot,
    so the lot's net figure falls by both, while the original link stays. */
 function lotIssued(receiptId){return lotIssues(receiptId).reduce((a,x)=>a+(x.reversal?-num(x.qty):num(x.qty)),0)}
+/* The hours a step took are the hours between its two stamps. Two steps running
+   at the same time on one order must not both count those minutes, so the
+   overlap with a step already stamped is taken out and the raw figure is kept
+   beside it: the record shows what the clock said and what was counted. */
+function stepStampedHours(o,i){
+  const st=((o||{}).steps||[])[i];if(!st||!st.actStart||!st.actEnd)return null;
+  const a=+new Date(st.actStart),b=+new Date(st.actEnd);
+  if(!(b>a))return {raw:0,hours:0,overlap:0,others:[]};
+  const others=[];
+  let overlap=0;
+  ((o.steps||[]).forEach(function(x,j){
+    if(j===i||!x.actStart||!x.actEnd)return;
+    const c=+new Date(x.actStart),d=+new Date(x.actEnd);
+    const lo=Math.max(a,c),hi=Math.min(b,d);
+    if(hi>lo){overlap+=(hi-lo);others.push(j+1)}
+  }));
+  const raw=(b-a)/3600000;
+  const hours=Math.max(0,raw-overlap/3600000);
+  return {raw:Math.round(raw*100)/100,hours:Math.round(hours*100)/100,overlap:Math.round(overlap/60000),others:others};
+}
 function issueRows(woId){return issuesOf(woId).filter(x=>!x.reversal)}
 /* More material issued to an order than its bill of materials calls for. The
    reason is typed by the person who issues it, and it is read back beside the
@@ -24664,12 +24691,20 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       const ovP=r.override;
       if(badP.length&&!paramOverrideCovers(badP,ovP)){
         popup('Not yet','Step '+(i+1)+' cannot be marked done: '+badP.map(function(b){return b.name+' '+b.why+(b.measured!==''?' (measured '+b.measured+')':'')+' against '+b.limit+' ('+b.when+')'}).join('; ')+'. '+(ovP&&paramRaw(ovP.reason)?'The override on file covers different readings, so it no longer applies. ':'')+'Correct the readings and save the set-up records, or override exactly these readings with a reason, then mark the step done.');return}
+      /* The hours are read off the two stamps, never typed in as the record. A
+         figure written in the box is kept beside the stamped one as what the man
+         wrote down, so the two can be compared and neither replaces the other. */
       if(i>=0){
         const box=document.querySelector('[data-ach="'+i+'"]');
         const typed=box?num(box.value):0;
-        const have=typed>0?typed:num((o.steps[i]||{}).actHours);
-        if(!(have>0)){popup('Record what the step actually took','Step '+(i+1)+' has no actual hours. Enter them in the Actual h column for that step, then press Step Done. The planned hours stay as they are: the plan and what happened are two records, and only the second one is the truth.');return}
-        o.steps[i].actHours=have;
+        const st=o.steps[i];
+        if(!st.actStart)st.actStart=new Date().toISOString();
+        st.actEnd=new Date().toISOString();
+        st.actRecordedAt=st.actEnd;
+        if(typed>0)st.actTyped=typed;
+        const calc=stepStampedHours(o,i);
+        st.actHours=calc?calc.hours:0;
+        if(calc){st.actHoursRaw=calc.raw;st.actOverlapMin=calc.overlap}
       }
       if(i>=0&&stepNeedsSetup(o,i)&&!setupVerified(r)){
         popup('Not yet','8.5.1.3: this step cannot be marked done before its set-up is verified and its first-off approved. Fill Set up by, Set up on, First off approved by and Approved on for step '+(i+1)+', save the set-up records, then mark the step done.');return}}
@@ -24721,11 +24756,13 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       docLogAdd({id:o.id,code:o.num},'Started production step',(st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step')+', planned '+num(st.hours).toFixed(2)+' h')}
     else{const st=(o.steps||[]).find(s=>!s.done);if(!st){toast('Every step is already done');return}if(!needUser())return;
       if(!st.actStart)st.actStart=new Date().toISOString();
-      /* start + the hours he recorded. Pressing Done in the same minute as Start
-         is a man writing the job down afterwards, not a twenty-six hour step
-         that began and ended together. */
-      st.actEnd=new Date(+new Date(st.actStart)+num(st.actHours)*3600000).toISOString();
-      st.actRecordedAt=new Date().toISOString();st.actBy=curUser();
+      /* The end is the moment the step is stamped, not the start plus a typed
+         figure: what the clock said is the record. */
+      st.actEnd=new Date().toISOString();
+      st.actRecordedAt=st.actEnd;st.actBy=curUser();
+      const calc2=stepStampedHours(o,(o.steps||[]).indexOf(st));
+      st.actHours=calc2?calc2.hours:0;
+      if(calc2){st.actHoursRaw=calc2.raw;st.actOverlapMin=calc2.overlap}
       st.done=true;st.doneBy=curUser();st.doneOn=todayStr();
       const nm=st.name||(byId(DB.workCenters,st.wc)||{}).name||'Production step';
       actLog('Finished production step',nm+', planned '+num(st.hours).toFixed(2)+' h, actual '+num(st.actHours).toFixed(2)+' h, ended '+fmtDT(new Date(st.actEnd))+(st.actRecordedAt&&Math.abs(+new Date(st.actRecordedAt)-+new Date(st.actEnd))>3600000?', written down '+fmtDT(new Date(st.actRecordedAt)):''),String(o.num||o.id));
