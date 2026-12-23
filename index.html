@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev790';
+const BUILD='rev791';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -21768,20 +21768,27 @@ function formKeyNow(){
     for(let i=0;i<on.length&&!sub;i++){
       const at=on[i].attributes;
       for(let a=0;a<at.length;a++){
-        if(!/^data-(dsub|qtab|sstab|stab|ptab|itab|adtab|atab|asktab|covtab|v|pane)$/.test(at[a].name))continue;
+        if(!/^data-(dsub|qtab|sstab|stab|ptab|itab|adtab|atab|asktab|covtab|dt|v|pane)$/.test(at[a].name))continue;
         const v=String(at[a].value||'');
-        sub=v.indexOf('|')>=0?v.split('|')[1]:v;
+        /* A value that names its tab (TopMgmt|Scope) is the surest one: it can only
+           belong to this tab. */
+        if(v.indexOf('|')>=0){if(v.split('|')[0]===t){sub=v.split('|')[1];break}continue}
+        sub=v;
         if(sub)break;
       }
     }
   }catch(e){}
   if(!sub){
+    /* Every tab keeps its open sub-tab in its own field; each one is asked here, so
+       two tabs can never answer with one screen's name. */
     if(t==='Production')sub=ui.ptab||'';
     else if(t==='Quality')sub=ui.qtab||'';
     else if(t==='Customers')sub=ui.sstab||'';
     else if(t==='Suppliers')sub=ui.stab||'';
+    else if(t==='Maintenance')sub=ui.mtab||'';
     else if(t==='Warehouse'){try{sub=docSub('Stock')||''}catch(e){sub=''}}
-    else if(t==='People'||t==='Maintenance'||t==='TopMgmt'||t==='Documents'||t==='Coverage')sub=ui.qtab||ui.dtab||'';
+    else if(t==='Documents')sub=ui.docTab||'';
+    else if(t==='People'||t==='TopMgmt'||t==='Coverage')sub=ui.qtab||ui.dtab||'';
     else sub=ui.itab||'';
   }
   /* A tab with no sub-tabs of its own is its own screen, named like itself. */
