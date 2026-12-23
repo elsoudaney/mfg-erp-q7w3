@@ -1225,7 +1225,7 @@ table.apptab tr.lvl1 td.ap,table.apptab tr.lvl1 td.ah{font-weight:800}
    Settings screen can say which one this device is actually running: a device
    holding an older copy shows an older build, and that is the point of it being
    on the screen at all. */
-const BUILD='rev782';
+const BUILD='rev783';
 const KEY='mfgerp.v3';
 /* One key per collection. The whole blob stays where it was and is kept as the
    fallback: it is read when the split store cannot be read, and it is refreshed
@@ -24513,12 +24513,26 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
     if(a==='wo-start'&&registeredWork(o)&&o.status!=='Released'){toast('Release the work order before starting it');return}
     if(a==='wo-stepdone'&&registeredWork(o)&&o.status!=='In progress'){toast('Start the work order before marking a step done');return}
     if(a==='wo-stepstart'&&registeredWork(o)&&o.status!=='In progress'){toast('Start the work order before starting a step');return}
-    if(a==='wo-schedule'){let sc;try{sc=scheduleOrder(o)}catch(e){toast(e.message);return}o.steps=sc.steps;o.due=sc.finish;
+    if(a==='wo-schedule'){
+      let sc;try{sc=scheduleOrder(o)}catch(e){toast(e.message);return}
+      /* Scheduling lays the work out on the calendar; it does not decide what the
+         work is. When the order already carries steps, or the route yields nothing
+         to plan, the steps stay exactly as they are and are laid out again - a
+         press never empties the record. */
+      const keptSteps=(o.steps||[]).length&&(o.stepsEdited||!(sc.steps||[]).length);
+      if(keptSteps){
+        relayoutSteps(o);
+      }else if(!(sc.steps||[]).length){
+        toast('Nothing to schedule: the product route plans no hours, and this work order has no steps of its own');
+        return;
+      }else{
+        o.steps=sc.steps;o.due=sc.finish;
+      }
       const big=(o.steps||[]).filter(function(s){return num(s.hours)>PLAN_STEP_HOURS}).sort(function(a,b){return num(b.hours)-num(a.hours)})[0];
       if(big){
         const kg=num(o.plannedKg),per=kg>0?(num(big.hours)/kg):0;
         popup('This plan runs long','Step \u201c'+(big.name||'a step')+'\u201d plans '+num(big.hours).toFixed(2)+' hours of work, from '+fmtD((big.days&&big.days[0]&&big.days[0].day)||o.date)+' to '+fmtD(big.endDay||o.due)+'. That is a planned weight of '+qtyFmt(kg)+' kg at '+(per?per.toFixed(3):'?')+' hours per kilogram on this step. If the weight or the route hours per kilogram are wrong, correct them and schedule again. Nothing is blocked.');
-      }if(registeredWork(o))docLogAdd({id:o.id,code:o.num},'Scheduled work order',qtyFmt(o.plannedKg)+' kg planned, '+o.steps.length+' steps from the product route') }
+      }if(registeredWork(o))docLogAdd({id:o.id,code:o.num},'Scheduled work order',qtyFmt(o.plannedKg)+' kg planned, '+(o.steps||[]).length+' steps'+(keptSteps?' kept as they were and laid out again':' from the product route')) }
     else if(a==='wo-release'){if(!permAllows('Orders','full'))return;const who=needUser();if(!who)return;o.status='Released';o.releaseRecordedBy=who;docLogAdd({id:o.id,code:o.num},'Released work order','Production authorised');}
     else if(a==='wo-start'){if(!permAllows('Orders','edit'))return;if(!needUser())return;o.status='In progress';docLogAdd({id:o.id,code:o.num},'Started work order','Production started');}
     else if(a==='wo-stepstart'){if(!permAllows('Orders','edit'))return;const i=(o.steps||[]).findIndex(s=>!s.done);if(i<0){toast('Every step is already done');return}const who=needUser();if(!who)return;const st=o.steps[i];
@@ -25246,7 +25260,12 @@ if(!saveRec('Readings saved','wcr-save'))return;toast('Readings saved');render()
       if(o.type==='Sales Order'&&!o.due)o.due=o.date||'';
       if(o.type==='Work Order'){o.shade=orderShade(o);if(!o.received)o.received=o.date||today()} 
       const cr=colourRecipe(o.shade,false);if(cr)o.recipe=cr.code||'';
-      if(o.type==='Work Order'){const src=o.fromSales?byId(DB.orders,o.fromSales):null;if(src&&src.customer)o.customer=src.customer;if(!registeredWork(o)){const sc=scheduleOrder(o);o.steps=sc.steps;o.due=sc.finish;if(o.status==='Done')(o.steps||[]).forEach(st=>st.done=true)}}
+      if(o.type==='Work Order'){const src=o.fromSales?byId(DB.orders,o.fromSales):null;if(src&&src.customer)o.customer=src.customer;if(!registeredWork(o)){const sc=scheduleOrder(o);
+        /* The same rule as the Schedule press: a save lays the work out, it does
+           not empty it. Steps the order already carries stay unless the route
+           plans something of its own. */
+        if((sc.steps||[]).length||!(o.steps||[]).length){o.steps=sc.steps;if(sc.finish)o.due=sc.finish}
+        if(o.status==='Done')(o.steps||[]).forEach(st=>st.done=true)}}
       /* A work order's inspection limits are its own copy, taken from the product
          at the moment the order is created. From then on the order answers to the
          copy it carries, so a later change to the product cannot rewrite a record
